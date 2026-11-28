@@ -22,6 +22,8 @@
 // Spotrebiče na zásuvkách Shelly (docs/navrhy/pracka-zasuvka.html, shared/zasuvka.js): skript hlási cez /spotrebic, objekt
 // drží stav zásuviek (`zs:`), beh zapíše do spoločných behov (`bz:`) a pri konci pošle push telefónom, ktoré ho chcú
 // (`zo:`). Príkon zásuviek sa do spotreby domu nepočíta. Appka dostane stav zásuviek s /bezi.
+// Panely dlaždíc karty Teraz (docs/navrhy/teraz-panely-zladenie.html): posledné dni bojlera z histórie (`bdn:`, zapíše sa
+// pri konci dňa bojlera) idú appke so stavom bojlera, počty behov spotrebičov za PANEL_DNI dní s /bezi.
 //
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch`, ktorú
 // Cloudflare podporuje ďalej. Telo dopytu je JSON od Workera, nie od používateľa.
@@ -29,9 +31,9 @@
 import { BOJLER, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT } from '../../shared/config.js';
 import { autoTiche, krokAuta } from '../../shared/auto-nabija.js';
 import { prahyZ, rozhodni, PAMAT_ZACIATOK, zaznamenaj, zariadenieBojlera, zmenaOhrevu } from '../../shared/bojler.js';
-import { behyVeci, parseBezi, zapisZmeny } from '../../shared/bezi.js';
+import { behyVeci, parseBezi, pocetBehov, zapisZmeny } from '../../shared/bezi.js';
 import { hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna } from '../../shared/bojler-voda.js';
-import { domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
+import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
 import { localDateKey } from '../../shared/solar.js';
@@ -270,8 +272,22 @@ export class UcetHuawei {
     async koniecDna(plant, info, novy) {
         const stary = info?.den;
         if (!stary || stary.den === novy.den) return {};
-        const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-        return { [`hd:${plant}`]: sBojlerom(dni, stary), [`um:${plant}`]: null };
+        const dni = sBojlerom(/** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [], stary);
+        return { [`hd:${plant}`]: dni, [`bdn:${plant}`]: bojlerDni(dni), [`um:${plant}`]: null };
+    }
+
+    /**
+     * Posledné dni bojlera pre panel Bojler (riadok Posledných 14 dní): malý kľúč `bdn:`, aby sa pri každom stave bojlera
+     * nečítala celá história. Prvýkrát ho dopočíta z histórie `hd:`.
+     * @param {string} plant
+     */
+    async dniBojlera(plant) {
+        const kluc = `bdn:${plant}`;
+        const ulozene = /** @type {ReturnType<typeof bojlerDni> | undefined} */ (await this.storage.get(kluc));
+        if (Array.isArray(ulozene)) return ulozene;
+        const dni = bojlerDni(/** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? []);
+        await this.storage.put(kluc, dni);
+        return dni;
     }
 
     /**
@@ -301,7 +317,7 @@ export class UcetHuawei {
         const zasuvky = /** @type {Record<string, import('../../shared/zasuvka.js').StavZasuvky> | undefined} */ (
             await this.storage.get(`zs:${plant}`)
         );
-        return { bezi: bezi.filter((z) => z.d === req.d), zasuvky: infoZasuviek(zasuvky ?? {}) };
+        return { bezi: bezi.filter((z) => z.d === req.d), zasuvky: infoZasuviek(zasuvky ?? {}, req.d), dni: pocetBehov(bezi, req.d) };
     }
 
     /**
@@ -542,7 +558,8 @@ export class UcetHuawei {
         const bojler = /** @type {BojlerInfo | undefined} */ (await this.storage.get(`b:${plant}`));
         if (!bojler) return null;
         const body = /** @type {import('../../shared/bojler-voda.js').BodyVody | undefined} */ (await this.storage.get(`bt:${plant}`));
-        return body?.length ? { ...bojler, teploty: teplotyDna(body, now, NB.pasmo) } : bojler;
+        const dni = await this.dniBojlera(plant);
+        return { ...bojler, dni, ...(body?.length ? { teploty: teplotyDna(body, now, NB.pasmo) } : {}) };
     }
 
     /**

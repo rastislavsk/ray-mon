@@ -1401,7 +1401,10 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     // Začala o 13:01, koniec podľa programu práčky (120 min).
     const b = await bezi(3);
     assert.deepEqual(b.bezi, [{ id: 'pracka', d: '2026-09-05', m: 13 * 60 + 1, k: 15 * 60 + 1 }]);
-    assert.deepEqual(b.zasuvky, { pracka: { at: po(2).getTime(), w: 2000, bezi: true } });
+    assert.deepEqual({ ...b.zasuvky.pracka, wh: undefined }, { at: po(2).getTime(), w: 2000, bezi: true, wh: undefined, dnes: [] });
+    assert.ok(b.zasuvky.pracka.wh >= 0, 'energia bežiaceho behu');
+    // Počty behov za 14 dní pre panel spotrebiča (docs/navrhy/teraz-panely-zladenie.html): dnešok je posledný.
+    assert.deepEqual(b.dni.pracka, [...Array(13).fill(0), 1]);
     // Iná zásuvka pre práčku, kým sa prvá ozýva: 409. Zlé hlásenie 400.
     assert.equal((await hlas(3, 5, 'shellyplugmg3-ina')).status, 409);
     assert.equal(
@@ -1513,11 +1516,16 @@ test('história: Durable Object skladá hodiny z meraní a deň bojlera, telefó
     const bezBojlera = Math.round((pv.realTimePowerKw + 1.409 - 2) * 1000) / 1000;
     assert.deepEqual(dni[0].h[13], [pv.realTimePowerKw, Math.round(((dom + bezBojlera) / 2) * 1000) / 1000, 2]);
     assert.equal(dni[0].b, null);
+    // Dni bojlera pre panel (docs/navrhy/teraz-panely-zladenie.html): kým sa deň neskončil, žiadne.
+    const stav = async (/** @type {number} */ m) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(m))).json()).bojler;
+    assert.deepEqual((await stav(63)).dni, []);
     // Prvý dopyt zásuvky na druhý deň uzavrie deň bojlera.
     await handleBojler(bojlerReq({ pecat: zasuvka, rele: true, w: 10, e: 1300 }), env, po(30));
     await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1300 }), env, po(13 * 60));
     const dalsi = (await (await historia(telefon, 13 * 60 + 1)).json()).dni;
-    assert.deepEqual(dalsi[0].b, { wh: 1200, hotovo: true });
+    assert.deepEqual(dalsi[0].b, { wh: 1200, ws: 3, hotovo: true });
+    assert.deepEqual((await stav(13 * 60 + 2)).dni, [{ d: '2026-09-05', wh: 1200, ws: 3 }], 'deň bojlera ide appke so stavom');
     assert.deepEqual(dalsi[0].h[13], dni[0].h[13], 'hodiny ostali');
     // Iba pečať telefónu Northbound, nie zdieľaný odkaz; bez Durable Objects 503.
     const key = /** @type {Promise<CryptoKey>} */ (pecatKey(ENV.PECAT_KLUC));
@@ -1679,18 +1687,20 @@ test('jednorazová oprava: prvé hlásenie zahodí históriu od 23. 11. 2026, be
 });
 
 test('spoločné behy: telefón zapíše „Už beží“, druhý telefón ho dostane cez /bezi, staršie dni zmiznú', async () => {
+    // Počty behov za 14 dní (`dni`) overuje test zásuvky spotrebiča, tu len behy a zásuvky.
+    const bez = (/** @type {any} */ o) => ({ bezi: o.bezi, zasuvky: o.zasuvky });
     const { env, telefon } = await sBojlerom();
     const D = '2026-09-05';
     const bezi = async (/** @type {object} */ telo) => handleBezi(post('/bezi', JSON.stringify({ pecat: telefon, ...telo })), env, po(1));
-    assert.deepEqual(await (await bezi({ d: D })).json(), { bezi: [], zasuvky: {} }, 'zatiaľ nič');
+    assert.deepEqual(bez(await (await bezi({ d: D })).json()), { bezi: [], zasuvky: {} }, 'zatiaľ nič');
     const beh = { id: 'pracka', d: D, m: 600, k: 720 };
     const vcera = { id: 'umyvacka', d: '2026-09-04', m: 600, k: 720 };
-    assert.deepEqual(await (await bezi({ d: '2026-09-04', zmeny: [{ id: 'umyvacka', d: '2026-09-04', behy: [vcera] }] })).json(), {
+    assert.deepEqual(bez(await (await bezi({ d: '2026-09-04', zmeny: [{ id: 'umyvacka', d: '2026-09-04', behy: [vcera] }] })).json()), {
         bezi: [vcera],
         zasuvky: {},
     });
     assert.deepEqual(
-        await (await bezi({ d: D, zmeny: [{ id: 'pracka', d: D, behy: [beh] }] })).json(),
+        bez(await (await bezi({ d: D, zmeny: [{ id: 'pracka', d: D, behy: [beh] }] })).json()),
         { bezi: [beh], zasuvky: {} },
         'telefón dostane len dnešok',
     );
@@ -1703,10 +1713,10 @@ test('spoločné behy: telefón zapíše „Už beží“, druhý telefón ho do
     const obsah = /** @type {any} */ (await otvor(key, telefon, NOW));
     const druhy = await zapecat(key, { sposob: 'huawei-northbound', pristup: { ...obsah.pristup, tokenAt: 0 } });
     const r = await handleRequest(post('/bezi', JSON.stringify({ pecat: druhy, d: D })), env, po(2));
-    assert.deepEqual(await r.json(), { bezi: [beh], zasuvky: {} });
+    assert.deepEqual(bez(await r.json()), { bezi: [beh], zasuvky: {} });
     // „Nebeží“ z druhého telefónu.
     await handleBezi(post('/bezi', JSON.stringify({ pecat: druhy, d: D, zmeny: [{ id: 'pracka', d: D, behy: [] }] })), env, po(3));
-    assert.deepEqual(await (await bezi({ d: D })).json(), { bezi: [], zasuvky: {} });
+    assert.deepEqual(bez(await (await bezi({ d: D })).json()), { bezi: [], zasuvky: {} });
     // Bez dňa, so zdieľaným odkazom či bez Durable Objects nie.
     assert.equal((await bezi({ d: '5. 9.' })).status, 400);
     const zdielana = await zapecat(key, { sposob: 'huawei-northbound', pristup: obsah.pristup, platiDo: po(60).getTime() });

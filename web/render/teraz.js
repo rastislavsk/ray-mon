@@ -342,6 +342,32 @@ const energiaHtml = (casti, spolu, suhrn = '') =>
     (suhrn ? `<p class="bj-hrial">${escapeHtml(suhrn)}</p>` : '');
 
 /**
+ * Posledných 14 dní v kostre panelov: zbalený riadok, stĺpce dní s časťami podľa zdroja (dnešok zvýraznený), skratky dní
+ * a deň s najväčšou hodnotou. Bez dát riadok nie je.
+ * @param {HTMLDetailsElement} d @param {HTMLElement} n @param {HTMLElement} el
+ * @param {ReturnType<typeof import('../../shared/teraz-panel.js').dniPanela> | null | undefined} m
+ */
+function renderDni(d, n, el, m) {
+    show(d, !!m);
+    zbalene(n, null, PANEL_TEXTS.dni14);
+    setHtml(
+        el,
+        m
+            ? `<div class="pn-dni-st" aria-hidden="true">${m.stlpce
+                  .map(
+                      (s) =>
+                          `<span${s.dnes ? ' data-dnes' : ''}>${s.casti
+                              .map((c) => `<i data-tone="${c.tone}" style="height:${c.h}%"></i>`)
+                              .join('')}</span>`,
+                  )
+                  .join('')}</div>` +
+                  `<div class="pn-dni-os" aria-hidden="true">${m.popisky.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div>` +
+                  (m.najviac ? `<p class="bj-hrial">${escapeHtml(m.najviac)}</p>` : '')
+            : '',
+    );
+}
+
+/**
  * Zbalený riadok kostry: meno vľavo, hodnota vpravo (bez prvku hodnoty len meno).
  * @param {HTMLElement} n @param {HTMLElement | null} v @param {string} meno @param {string} [hodnota]
  */
@@ -417,6 +443,7 @@ function renderVecDen(state, v, os, dom) {
     const e = 'energia' in v ? (v.energia ?? null) : null;
     show(dom.tzVecEnergia, !!e);
     setHtml(dom.tzVecEnergia, e ? energiaHtml(e.casti, e.spolu, e.suhrn) : '');
+    renderDni(dom.tzVecDniD, dom.tzVecDniN, dom.tzVecDni, 'dni' in v ? v.dni : null);
 }
 
 /**
@@ -694,6 +721,7 @@ function renderBojlerSheet(state, dom, plan) {
         renderVoda(d.voda, dom.tzBojlerVoda);
         renderBojlerPas(d.pas, dom.tzBojlerPas);
         renderBojlerEnergia(d, dom);
+        renderDni(dom.tzBojlerDniD, dom.tzBojlerDniN, dom.tzBojlerDni, d.dni);
         renderBojlerRezim(state, d.rezim, dom);
         renderBojlerOznam(state, dom);
         zbalene(dom.tzBojlerNastN, dom.tzBojlerNastV, PANEL_TEXTS.nastavenie, TERAZ_BOJLER_TEXTS.rezim.riadi(d.rezim.rucne));
@@ -900,6 +928,7 @@ function renderAutoSheet(state, dom) {
         setHtml(dom.tzAutoEnergia, energiaHtml(d.energia, d.spolu));
         show(dom.tzAutoBehyD, d.behy.length > 0);
         zbalene(dom.tzAutoBehyN, dom.tzAutoBehyPocet, d.behyNadpis, d.behyPocet);
+        renderDni(dom.tzAutoDniD, dom.tzAutoDniN, dom.tzAutoDni, d.dni);
         setHtml(
             dom.tzAutoBehy,
             d.behy

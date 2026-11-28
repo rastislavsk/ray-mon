@@ -4,7 +4,7 @@
 // predpovede na každý deň a behy z „Už beží“ (shared/bezi.js), ktoré inak po dni zahodí. Čisté funkcie - čas
 // a dáta prichádzajú ako parametre, úložisko rieši volajúci.
 
-import { BOJLER, HISTORIA } from './config.js';
+import { BOJLER, HISTORIA, PANEL_DNI } from './config.js';
 import { parseBezi } from './bezi.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
@@ -16,9 +16,10 @@ import { DATE_RE, isObj } from './valid.js';
  */
 /** Súhrn hodiny: priemer výroby, medián domu (kW, bez merania null) a počet meraní. @typedef {[number | null, number | null, number]} SuhrnHodiny */
 /**
- * Deň histórie: dátum, 24 hodín (bez merania null) a bojler - energia ohrevu vo Wh (aj zo siete) a či ho na
- * konci dňa držal vypnutý termostat (voda nahriata). Bez zásuvky `b` null.
- * @typedef {{ d: string, h: Array<SuhrnHodiny | null>, b: { wh: number, hotovo: boolean } | null }} DenHistorie
+ * Deň histórie: dátum, 24 hodín (bez merania null) a bojler - energia ohrevu vo Wh (aj zo siete), z toho zo siete
+ * (`ws`, od 28. 11. 2026, staršie dni ho nemajú) a či ho na konci dňa držal vypnutý termostat (voda nahriata).
+ * Bez zásuvky `b` null.
+ * @typedef {{ d: string, h: Array<SuhrnHodiny | null>, b: { wh: number, ws?: number, hotovo: boolean } | null }} DenHistorie
  */
 /**
  * Snímka predpovede dňa: dátum, minúta dňa, keď ju telefón videl, výkon `k` (kW) a oblačnosť `c` (%) po hodinách
@@ -101,9 +102,27 @@ function uzavri(dni, h) {
  */
 export function sBojlerom(dni, bojlerDen) {
     const x = den(dni, bojlerDen.den);
-    x.b = { wh: Math.round(bojlerDen.behy.reduce((s, b) => s + b.wh, 0)), hotovo: bojlerDen.hotovo !== null };
+    x.b = {
+        wh: Math.round(bojlerDen.behy.reduce((s, b) => s + b.wh, 0)),
+        ws: Math.round(bojlerDen.behy.reduce((s, b) => s + Math.min(b.wh, b.whSiet), 0)),
+        hotovo: bojlerDen.hotovo !== null,
+    };
     return sDnom(dni, x);
 }
+
+/**
+ * Posledné dni bojlera z histórie pre riadok Posledných 14 dní v paneli Bojler (docs/navrhy/teraz-panely-zladenie.html):
+ * dátum, energia (Wh) a z nej zo siete (`ws`, keď ju deň má). Dni bez zásuvky vynechá.
+ * @param {DenHistorie[]} dni @returns {Array<{ d: string, wh: number, ws?: number }>}
+ */
+export const bojlerDni = (dni) =>
+    dni
+        .filter((x) => x.b)
+        .slice(-PANEL_DNI)
+        .map((x) => {
+            const b = /** @type {NonNullable<DenHistorie['b']>} */ (x.b);
+            return { d: x.d, wh: b.wh, ...(typeof b.ws === 'number' ? { ws: b.ws } : {}) };
+        });
 
 /**
  * Snímka predpovede na dnešok (`date`), keď ju telefón ešte nemá a je aspoň HISTORIA.snimkaOdMin. Bez dňa

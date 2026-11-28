@@ -491,14 +491,16 @@ export const AUTO_NABIJA = {
     merani: 2,
     medzeraMin: 15,
     zakladMaxKw: 1.5,
-    dni: 7,
-    maxBehov: 40,
+    dni: 14,
+    maxBehov: 80,
     platnostMin: 30,
     nocOd: 22,
     nocDo: 6,
 };
 /** Oznámenia o nabíjaní auta na tomto telefóne: { z: začiatok, k: koniec } (prepínače v paneli Auto). */
 export const AUTO_OZNAM_STORAGE_KEY = 'auto-oznam-v1';
+/** Koľko dní ukazuje riadok Posledných 14 dní v paneloch dlaždíc karty Teraz (docs/navrhy/teraz-panely-zladenie.html). */
+export const PANEL_DNI = 14;
 
 /**
  * Hodiny, v ktorých karta Predpoveď na karte Dnes hľadá zrážky (od `od` do `do` bez nej): deň, ako ho

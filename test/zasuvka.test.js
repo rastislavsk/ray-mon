@@ -55,7 +55,10 @@ test('krokZasuvky: beh začne po ZASUVKA.potvrdenie hláseniach nad prahom, od p
     // Začal o 10:02, koniec podľa programu práčky (120 min).
     assert.deepEqual(kroky[3].zapis, { id: 'pracka', d: '2026-11-26', m: 10 * 60 + 2, k: 12 * 60 + 2 });
     assert.equal(stav?.beh?.at, T0 + 2 * MIN);
-    assert.deepEqual(infoZasuviek({ pracka: /** @type {any} */ (stav) }), { pracka: { at: T0 + 3 * MIN, w: 2000, bezi: true } });
+    // Bežiaci beh so zmeranou energiou od začiatku, dnešné skončené behy zatiaľ žiadne.
+    const info = infoZasuviek({ pracka: /** @type {any} */ (stav) }, '2026-11-26');
+    assert.deepEqual({ ...info.pracka, wh: undefined }, { at: T0 + 3 * MIN, w: 2000, bezi: true, wh: undefined, dnes: [] });
+    assert.equal(info.pracka.wh, Math.round((stav?.e ?? 0) - (stav?.beh?.e0 ?? 0)));
     // Jedno hlásenie nad prahom a potom pod ním nič nezačne.
     assert.equal(pust([2000, 3, 2000, 3]).stav?.beh, null);
 });

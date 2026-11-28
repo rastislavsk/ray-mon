@@ -13,8 +13,9 @@ import { loadBeziCaka, saveBezi, saveBeziCaka } from './storage.js';
 /**
  * Stav, ktorý zladenie potrebuje (appka aj obnova dát, web/refresh.js).
  * @typedef {{ get: () => { zdroj: import('../shared/zdroje.js').Zdroj | null, site: { timezone: string }, bezi: Zapis[],
- *   zasuvky?: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo> },
- *   setState: (patch: { bezi?: Zapis[], zasuvky?: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo> }) => void }} Store
+ *   zasuvky?: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo>, behyDni?: Record<string, number[]> },
+ *   setState: (patch: { bezi?: Zapis[], zasuvky?: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo>,
+ *     behyDni?: Record<string, number[]> }) => void }} Store
  */
 
 /**
@@ -24,6 +25,15 @@ import { loadBeziCaka, saveBezi, saveBeziCaka } from './storage.js';
  */
 function prevezmiZasuvky(store, zasuvky) {
     if (JSON.stringify(zasuvky) !== JSON.stringify(store.get().zasuvky ?? {})) store.setState({ zasuvky });
+}
+
+/**
+ * Počty behov spotrebičov za 14 dní (riadok Posledných 14 dní v detaile, docs/navrhy/teraz-panely-zladenie.html) do stavu,
+ * keď sa zmenili. `?? {}`: starý web/state.js z cache po nasadení pole nemá.
+ * @param {Store} store @param {Record<string, number[]>} behyDni
+ */
+function prevezmiDni(store, behyDni) {
+    if (JSON.stringify(behyDni) !== JSON.stringify(store.get().behyDni ?? {})) store.setState({ behyDni });
 }
 
 /** Poradie dopytov: odpoveď staršieho dopytu, ktorá príde po novšom, už nič neprepíše. */
@@ -52,6 +62,7 @@ export async function zladBehy(store, zmena) {
     if (!spolocne || cislo < prevzaty || teraz.zdroj?.sposob !== zdroj.sposob || teraz.zdroj.nazov !== zdroj.nazov) return;
     prevzaty = cislo;
     prevezmiZasuvky(store, spolocne.zasuvky);
+    prevezmiDni(store, spolocne.dni);
     const lokalne = teraz.bezi ?? [];
     // Potvrdená je zmena, ktorej behy sa odvtedy v telefóne nezmenili; ďalšia zmena toho istého spotrebiča ešte čaká.
     const ostava = loadBeziCaka().filter((c) => {

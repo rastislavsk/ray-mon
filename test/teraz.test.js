@@ -504,6 +504,7 @@ test('terazModel: detail spotrebiča - kedy, od-do, prečo, deň a úsek na osi 
             slot: undefined,
             useky: [],
             energia: null,
+            dni: null,
             zapis: { stav: 'moze', hotove: [], cas: null },
         },
     );
@@ -972,7 +973,7 @@ test('spotrebič beží: detail so zápisom, krémový úsek na osi; zapísať s
     const m = terazModel(input(at('13:00'), { bezi: ZAPISY }));
     const umyvacka = detail(m, 'umyvacka');
     assert.deepEqual(
-        { ...umyvacka, slot: undefined, why: undefined, useky: undefined, energia: undefined },
+        { ...umyvacka, slot: undefined, why: undefined, useky: undefined, energia: undefined, dni: undefined },
         {
             id: 'umyvacka',
             name: 'Umývačka',
@@ -984,6 +985,7 @@ test('spotrebič beží: detail so zápisom, krémový úsek na osi; zapísať s
             slot: undefined,
             useky: undefined,
             energia: undefined,
+            dni: undefined,
             zapis: { stav: 'bezi', hotove: [], cas: { zvysok: null, od: '12:00', max: '13:00', konci: 'skončí o 14:30' } },
         },
     );
@@ -1073,4 +1075,31 @@ test('terazBublinaText: čo sa nastavilo a či príde oznámenie o konci', () =>
     assert.equal(terazBublinaText('pracka', { k: hm(17, 15) }, hm(14), 'zakazane'), 'Práčka skončí o 17:15 · oznámenie nepríde');
     assert.equal(terazBublinaText('umyvacka', { k: hm(12) }, hm(14), 'ok'), 'Umývačka dobehla o 12:00');
     assert.equal(terazBublinaText('pracka', null, hm(14), 'ok'), 'Práčka nebeží');
+});
+
+test('detail spotrebiča na zásuvke: energia zmeraná zásuvkou bez „≈“, 14 dní behov od Workera s dneškom z telefónu', () => {
+    const teraz = at('13:00').getTime();
+    const behy = [
+        { id: 'pracka', d: '2026-09-05', m: hm(9), k: hm(11) },
+        { id: 'pracka', d: '2026-09-05', m: hm(12), k: hm(14) },
+    ];
+    const zasuvky = { pracka: { at: teraz - 60000, w: 2100, bezi: true, wh: 600, dnes: [{ m: hm(9), wh: 900 }] } };
+    const behyDni = { pracka: [...Array(13).fill(1), 0] };
+    const v = detail(terazModel(input(at('13:00'), { bezi: behy, zasuvky, behyDni })), 'pracka');
+    const e = 'energia' in v ? v.energia : null;
+    assert.equal(e?.spolu, '1,5 kWh', 'skončený 0,9 kWh a bežiaci 0,6 kWh zo zásuvky');
+    assert.equal(e?.suhrn, '2× dnes · zmerala zásuvka');
+    const dni = 'dni' in v ? v.dni : null;
+    assert.deepEqual(
+        dni?.stlpce.slice(-2).map((s) => s.casti),
+        [[{ tone: 'beh', h: 50 }], [{ tone: 'beh', h: 100 }]],
+        'dnes 2 behy z telefónu, nie 0 od Workera',
+    );
+    // Beh, ktorý zásuvka nezmerala (starší Worker bez `dnes`), je odhad.
+    const odhad = detail(
+        terazModel(input(at('13:00'), { bezi: behy, zasuvky: { pracka: { at: teraz - 60000, w: 2100, bezi: true, wh: 600 } } })),
+        'pracka',
+    );
+    assert.equal('energia' in odhad && odhad.energia?.suhrn, '2× dnes · odhad podľa typického programu');
+    assert.equal('dni' in odhad && odhad.dni, null, 'bez počtov od Workera riadok 14 dní nie je');
 });

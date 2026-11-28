@@ -6,7 +6,7 @@
 // Plán dňa z neho vie, čo už beží alebo dobehlo (shared/plan-dna.js). Overiť to appka nevie - je to na
 // slovo. Čisté funkcie, úložisko rieši web/storage.js a čas prichádza v parametroch.
 
-import { BEZI, HISTORIA, MINUTES_PER_DAY, MOZEM_ITEMS } from './config.js';
+import { BEZI, HISTORIA, MINUTES_PER_DAY, MOZEM_ITEMS, PANEL_DNI } from './config.js';
 import { addDays } from './solar.js';
 import { isObj } from './valid.js';
 
@@ -111,6 +111,34 @@ export function vratBehy(list, id, d, behy) {
  */
 
 /** Spotrebič, ktorého zmenu Worker ešte nepotvrdil. @typedef {{ id: string, d: string }} Caka */
+
+/**
+ * Koľko behov mal každý spotrebič za posledných PANEL_DNI dní končiacich dňom `d` (najstarší prvý) - riadok Posledných
+ * 14 dní v detaile spotrebiča (docs/navrhy/teraz-panely-zladenie.html). Spotrebič bez behov v tom čase nie je.
+ * @param {Zapis[]} list @param {string} d @returns {Record<string, number[]>}
+ */
+export function pocetBehov(list, d) {
+    const od = addDays(d, 1 - PANEL_DNI);
+    /** @type {Record<string, number[]>} */ const out = {};
+    for (const z of list) {
+        if (z.d < od || z.d > d) continue;
+        out[z.id] ??= Array.from({ length: PANEL_DNI }, () => 0);
+        out[z.id][PANEL_DNI - 1 - Math.round((Date.parse(d) - Date.parse(z.d)) / 86400000)]++;
+    }
+    return out;
+}
+
+/**
+ * Počty behov od Workera (nedôveryhodné): len spotrebiče, ktoré sa dajú zapísať, s PANEL_DNI celými číslami.
+ * @param {unknown} raw @returns {Record<string, number[]>}
+ */
+export function pocetBehovZ(raw) {
+    if (!isObj(raw)) return {};
+    /** @type {Record<string, number[]>} */ const out = {};
+    for (const [id, v] of Object.entries(raw))
+        if (daSaZapisat(id) && Array.isArray(v) && v.length === PANEL_DNI && v.every((n) => cele(n, 0, 99))) out[id] = v;
+    return out;
+}
 
 /** Behy spotrebiča `id` v deň `d`. @param {Zapis[]} list @param {string} id @param {string} d */
 export const behyVeci = (list, id, d) => list.filter((z) => z.id === id && z.d === d);

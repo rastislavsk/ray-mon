@@ -113,7 +113,7 @@ test('nabíjanie: skončí po dvoch meraniach pod 3,5 kW, koniec je prvé z nich
 test('nabíjanie: bez merania domu nič, staré behy po AUTO_NABIJA.dni dňoch preč', () => {
     const r = krokAuta(AUTO_ZACIATOK, { at: T0, domKw: null, sietKw: 1 });
     assert.equal(r.stav, AUTO_ZACIATOK);
-    const stary = { m: T0 - 9 * 24 * 60 * MIN, k: T0 - 9 * 24 * 60 * MIN + 60 * MIN, wh: 7000, whSiet: 0, kw: 0, q: [] };
+    const stary = { m: T0 - 15 * 24 * 60 * MIN, k: T0 - 15 * 24 * 60 * MIN + 60 * MIN, wh: 7000, whSiet: 0, kw: 0, q: [] };
     const s = krokAuta({ ...AUTO_ZACIATOK, at: T0 - MIN, behy: [stary] }, { at: T0, domKw: 0.5, sietKw: 1 }).stav;
     assert.deepEqual(s.behy, []);
     assert.equal(krokAuta(s, { at: T0, domKw: 9, sietKw: 0 }).stav, s, 'meranie s tým istým časom nič nemení');
@@ -280,4 +280,23 @@ test('texty oznámení o nabíjaní', () => {
         autoZmenaText({ zacal: false, beh: { ...BEH, k: T0, wh: 0, whSiet: 0 }, slnkoKw: 0 }, TZ).body,
         'Asi je nabité. 12:00 – 13:00, 0,0 kWh, 0 % zo slnka.',
     );
+});
+
+test('panel Auto: posledných 14 dní po dňoch začiatku, súčet zo slnka len za 7 dní', () => {
+    const now = new Date(T0 + 3 * 60 * MIN);
+    const pred10 = { ...BEH, m: T0 - 10 * 24 * 60 * MIN, k: T0 - 10 * 24 * 60 * MIN + 60 * MIN };
+    const d = autoDetail(
+        { at: now.getTime(), behy: [pred10, { ...BEH, k: T0 }] },
+        { now, tz: TZ, tariff: null, slnko: null, vyroba: null },
+    );
+    assert.ok(d.dni);
+    assert.equal(d.dni.stlpce.length, 14);
+    assert.deepEqual(
+        d.dni.stlpce[13].casti.map((c) => c.tone),
+        ['slnko', 'siet'],
+        'dnešné nabíjanie, bez drahého pásma sieť bez VT',
+    );
+    assert.equal(d.dni.stlpce[3].casti.length, 2, 'nabíjanie pred desiatimi dňami');
+    assert.equal(d.tyzden.v, '~20 km', 'nabíjanie spred 10 dní do súčtu za 7 dní nepatrí');
+    assert.equal(d.behyPocet, '2');
 });

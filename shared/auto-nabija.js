@@ -13,7 +13,7 @@ import { kmOf } from './mozem-jadro.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { bandAt, scheduleFor } from './tariff.js';
 import { maDrahu } from './teraz-bojler.js';
-import { casti, krivkaVyroby, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { isObj } from './valid.js';
 
 const MIN = 60 * 1000;
@@ -303,6 +303,28 @@ function behModel(b, e, { teraz, tz }) {
 }
 
 /**
+ * Energia nabíjaní po dňoch začiatku behu pre riadok Posledných 14 dní: slnko, sieť a drahá sieť (Wh).
+ * @param {BehAuta[]} behy @param {{ tz: string, tariff: Tariff | null }} k @returns {import('./teraz-panel.js').DenStlpca[]}
+ */
+function dniAuta(behy, { tz, tariff }) {
+    /** @type {Map<string, { slnko: number, siet: number, vt: number }>} */ const dni = new Map();
+    for (const b of behy) {
+        const d = localDateKey(new Date(b.m), tz);
+        const e = energiaBehu(b, tariff, tz);
+        const s = dni.get(d) ?? { slnko: 0, siet: 0, vt: 0 };
+        dni.set(d, { slnko: s.slnko + e.slnko, siet: s.siet + e.siet, vt: s.vt + e.vt });
+    }
+    return [...dni].map(([d, e]) => ({
+        d,
+        casti: [
+            { tone: 'slnko', v: e.slnko },
+            { tone: 'siet', v: e.siet },
+            { tone: 'vt', v: e.vt },
+        ],
+    }));
+}
+
+/**
  * Energia dneška podľa zdroja vo Wh: štvrťhodiny behov, ktoré patria dnešku (nočné nabíjanie cez polnoc len jeho dnešná časť).
  * @param {BehAuta[]} behy @param {{ now: Date, tz: string, tariff: Tariff | null }} k
  */
@@ -332,13 +354,16 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
     const posl = behy[behy.length - 1] ?? null;
     const sVt = maDrahu(tariff, localDateKey(now, tz));
     const e = posl ? energiaBehu(posl, tariff, tz) : null;
-    const tyzden = behy.reduce(
-        (s, b) => {
-            const x = energiaBehu(b, tariff, tz);
-            return { kwh: s.kwh + x.slnko / 1000, uspora: s.uspora + x.uspora };
-        },
-        { kwh: 0, uspora: 0 },
-    );
+    // Worker drží nabíjania AUTO_NABIJA.dni dní (pre 14 dní), súčet zo slnka je za posledných 7.
+    const tyzden = behy
+        .filter((b) => b.m >= now.getTime() - 7 * DEN)
+        .reduce(
+            (s, b) => {
+                const x = energiaBehu(b, tariff, tz);
+                return { kwh: s.kwh + x.slnko / 1000, uspora: s.uspora + x.uspora };
+            },
+            { kwh: 0, uspora: 0 },
+        );
     const pod = podText(teraz, posl, now, tz);
     const eDnes = energiaDnes(behy, { now, tz, tariff });
     return {
@@ -354,6 +379,7 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
         beh: posl && e ? behModel(posl, e, { teraz: posl === teraz, tz }) : null,
         energia: casti(eDnes, sVt),
         spolu: spoluKwh(casti(eDnes, sVt)),
+        dni: dniPanela(dniAuta(behy, { tz, tariff }), localDateKey(now, tz), kwhDna),
         behyNadpis: PANEL_TEXTS.nabijania,
         behyPocet: String(behy.length),
         behy: [...behy].reverse().map((b) => {
