@@ -204,7 +204,12 @@ vtedy - krivka výroby, teplota vody či teploty klímy -, dole pás behov: pln�
 (len „Už beží“), Energia dnes so súčtom vpravo (`spoluKwh` zo zaokrúhlených častí) a pod ňou zbalené `<details>` Behy,
 Posledných 14 dní, Nastavenie (riadenie a oznámenia), Prečo. Čo vec nemá, chýba, poradie zvyšku sa nemení. Texty kostry,
 `casti` a `krivkaVyroby` sú v `shared/teraz-panel.js`; drahé pásmo je všade „drahá sieť“. Energia spotrebiča bez merania
-je odhad z typického programu a podielov Plánu dňa (`behyVeci` v `shared/teraz.js`). Nový údaj panela patrí na miesto kostry.
+je odhad z typického programu a podielov Plánu dňa (`behyVeci` v `shared/teraz.js`); zmeraná je, keď zásuvka Shelly pošle
+energiu bežiaceho behu a dnešných skončených (`wh`, `dnes` v `infoZasuviek`) - zdroj aj vtedy delí podiel Plánu dňa.
+Posledných 14 dní (`dniPanela`, `PANEL_DNI`): bojler z histórie `hd:` cez malý kľúč `bdn:` (zapíše `koniecDna`,
+dni od 28. 11. 2026 majú aj `ws` zo siete) so stavom bojlera, auto z behov (`AUTO_NABIJA.dni` 14, súčet zo slnka za 7 dní),
+spotrebič počty behov z `bz:` (`pocetBehov`, s `/bezi`), klíma ako predtým. Od staršieho Workera tie riadky chýbajú.
+Nový údaj panela patrí na miesto kostry.
 
 ## Dlaždice bez farby stavu
 

@@ -99,6 +99,9 @@ function terazBojlerDom() {
         tzBojlerTtl: byId('tz-bojler-ttl'),
         tzBojlerPod: byId('tz-bojler-pod'),
         tzBojlerVelkeB: byId('tz-bojler-velke-b'),
+        tzBojlerDniD: /** @type {HTMLDetailsElement} */ (byId('tz-bojler-dni-d')),
+        tzBojlerDniN: byId('tz-bojler-dni-n'),
+        tzBojlerDni: byId('tz-bojler-dni'),
         tzBojlerVelke: byId('tz-bojler-velke'),
         tzBojlerVeta: byId('tz-bojler-veta'),
         tzBojlerNastN: byId('tz-bojler-nast-n'),
@@ -119,12 +122,21 @@ function terazBojlerDom() {
         tzBojlerOznam: /** @type {HTMLButtonElement} */ (byId('tz-bojler-oznam')),
         tzBojlerOznamT: byId('tz-bojler-oznam-t'),
         tzBojlerOznamChyba: byId('tz-bojler-oznam-chyba'),
+    };
+}
+
+/** Karta Teraz: panel Auto (docs/navrhy/auto-nabija.html). */
+function terazAutoDom() {
+    return {
         tzAutoSheet: /** @type {HTMLDialogElement} */ (byId('tz-auto-sheet')),
         tzAutoIco: byId('tz-auto-ico'),
         tzAutoTtl: byId('tz-auto-ttl'),
         tzAutoPod: byId('tz-auto-pod'),
         tzAutoOs: byId('tz-auto-os'),
         tzAutoVelkeB: byId('tz-auto-velke-b'),
+        tzAutoDniD: /** @type {HTMLDetailsElement} */ (byId('tz-auto-dni-d')),
+        tzAutoDniN: byId('tz-auto-dni-n'),
+        tzAutoDni: byId('tz-auto-dni'),
         tzAutoVelke: byId('tz-auto-velke'),
         tzAutoVeta: byId('tz-auto-veta'),
         tzAutoEnergia: byId('tz-auto-energia'),
@@ -150,6 +162,9 @@ function terazZapisDom() {
     return {
         tzVecZapis: byId('tz-vec-zapis'),
         tzVecEnergia: byId('tz-vec-energia'),
+        tzVecDniD: /** @type {HTMLDetailsElement} */ (byId('tz-vec-dni-d')),
+        tzVecDniN: byId('tz-vec-dni-n'),
+        tzVecDni: byId('tz-vec-dni'),
         tzVecBehyD: /** @type {HTMLDetailsElement} */ (byId('tz-vec-behy-d')),
         tzVecBehyN: byId('tz-vec-behy-n'),
         tzVecBehyPocet: byId('tz-vec-behy-pocet'),
@@ -618,6 +633,7 @@ export function collectDom() {
         ...mozemDom(),
         ...terazDom(),
         ...terazBojlerDom(),
+        ...terazAutoDom(),
         ...klimaDom(),
         ...terazZapisDom(),
         ...sedemDom(),

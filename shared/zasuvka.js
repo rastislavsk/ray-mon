@@ -19,12 +19,17 @@ const ID_ZARIADENIA = /^[A-Za-z0-9-]{1,64}$/;
  */
 /**
  * Stav jednej zásuvky: zariadenie, posledné hlásenie (čas, príkon W, energia Wh), hlásenia nad prahom za sebou pred
- * začiatkom behu (`nad`, prvé z nich `od` s energiou `e0`), beh a dokončené behy (dĺžka v minútach, energia Wh).
+ * začiatkom behu (`nad`, prvé z nich `od` s energiou `e0`), beh a dokončené behy (dĺžka v minútach, energia Wh, miestny
+ * deň a minúta začiatku - tie od 28. 11. 2026, staršie ich nemajú).
  * @typedef {{ id: string, at: number, w: number, e: number, nad: number, od: number | null, e0: number,
- *   beh: BehZasuvky | null, behy: Array<{ min: number, wh: number }> }} StavZasuvky
+ *   beh: BehZasuvky | null, behy: Array<{ min: number, wh: number, d?: string, m?: number }> }} StavZasuvky
  */
 /** Hlásenie zásuvky: zariadenie, čas, príkon (W) a počítadlo energie (Wh). @typedef {{ id: string, at: number, w: number, e: number }} Hlasenie */
-/** Stav zásuvky pre appku: posledné hlásenie, príkon a či spotrebič beží. @typedef {{ at: number, w: number, bezi: boolean }} ZasuvkaInfo */
+/**
+ * Stav zásuvky pre appku: posledné hlásenie, príkon a či spotrebič beží; zmeraná energia bežiaceho behu (`wh`) a dnešných
+ * skončených behov podľa minúty začiatku (`dnes`) pre panel spotrebiča - od staršieho Workera chýbajú.
+ * @typedef {{ at: number, w: number, bezi: boolean, wh?: number, dnes?: Array<{ m: number, wh: number }> }} ZasuvkaInfo
+ */
 
 /** Konečné číslo. @param {unknown} v @returns {v is number} */
 const cislo = (v) => typeof v === 'number' && Number.isFinite(v);
@@ -76,7 +81,7 @@ function uzavri(vec, s, beh, koniec, e) {
     const min = minut(beh.at, koniec);
     const zapis = { id: vec, d: beh.d, m: beh.m, k: beh.m + Math.min(MINUTES_PER_DAY, Math.max(1, min)) };
     if (min < ZASUVKA.minBehMin) return { zapis: null, zrus: zapis, skoncil: null, behy: s.behy };
-    const hotovy = { min, wh: Math.round(Math.max(0, e - beh.e0)) };
+    const hotovy = { min, wh: Math.round(Math.max(0, e - beh.e0)), d: beh.d, m: beh.m };
     return { zapis, zrus: null, skoncil: hotovy, behy: [...s.behy, hotovy].slice(-ZASUVKA.typBehov) };
 }
 
@@ -155,11 +160,23 @@ function vBehu(vec, s, beh, h) {
 export const prijmiZasuvku = (stav, h) => !stav || stav.id === h.id || h.at - stav.at > ZASUVKA.tichoMin * MIN;
 
 /**
- * Stav zásuviek pre appku z toho, čo drží Durable Object: posledné hlásenie, príkon a či beží.
- * @param {Record<string, StavZasuvky>} zasuvky @returns {Record<string, ZasuvkaInfo>}
+ * Stav zásuviek pre appku z toho, čo drží Durable Object: posledné hlásenie, príkon, či beží, energia bežiaceho behu
+ * a dnešné (`d`) skončené behy s energiou.
+ * @param {Record<string, StavZasuvky>} zasuvky @param {string} d @returns {Record<string, ZasuvkaInfo>}
  */
-export const infoZasuviek = (zasuvky) =>
-    Object.fromEntries(Object.entries(zasuvky).map(([vec, s]) => [vec, { at: s.at, w: s.w, bezi: !!s.beh }]));
+export const infoZasuviek = (zasuvky, d) =>
+    Object.fromEntries(
+        Object.entries(zasuvky).map(([vec, s]) => [
+            vec,
+            {
+                at: s.at,
+                w: s.w,
+                bezi: !!s.beh,
+                wh: s.beh ? Math.round(Math.max(0, s.e - s.beh.e0)) : 0,
+                dnes: s.behy.flatMap((b) => (b.d === d && typeof b.m === 'number' ? [{ m: b.m, wh: b.wh }] : [])),
+            },
+        ]),
+    );
 
 /**
  * Stav zásuviek od Workera (nedôveryhodný): len spotrebiče zo ZASUVKA.veci s číslami, inak prázdny.
@@ -170,7 +187,16 @@ export function zasuvkyZ(raw) {
     /** @type {Record<string, ZasuvkaInfo>} */ const out = {};
     for (const [vec, z] of Object.entries(raw)) {
         if (!vecZasuvky(vec) || !isObj(z) || !cislo(z.at) || !cislo(z.w)) continue;
-        out[vec] = { at: z.at, w: z.w, bezi: z.bezi === true };
+        const dnes = Array.isArray(z.dnes)
+            ? z.dnes.flatMap((b) => (isObj(b) && cislo(b.m) && cislo(b.wh) ? [{ m: b.m, wh: Math.max(0, b.wh) }] : []))
+            : null;
+        out[vec] = {
+            at: z.at,
+            w: z.w,
+            bezi: z.bezi === true,
+            ...(cislo(z.wh) ? { wh: Math.max(0, z.wh) } : {}),
+            ...(dnes ? { dnes } : {}),
+        };
     }
     return out;
 }

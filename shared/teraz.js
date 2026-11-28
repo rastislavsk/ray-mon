@@ -35,9 +35,9 @@ import { chosen } from './plan-dna.js';
 import { offlineLead, pvStatus } from './mozem-sky.js';
 import { pocasie } from './pocasie.js';
 import { pristupModel } from './pristup.js';
-import { localDateKey, localMinutes, localToUtc } from './solar.js';
+import { addDays, localDateKey, localMinutes, localToUtc } from './solar.js';
 import { bojlerRiadeny, maDrahu } from './teraz-bojler.js';
-import { casti, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { tokDnaModel } from './teraz-scena.js';
 import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok, nudzoveCasy } from './tyzden.js';
 import { domProfil, potrebaBojlera } from './ucenie.js';
@@ -48,7 +48,7 @@ import { meria } from './zasuvka.js';
  *   known: import('./settings.js').Known, previewMinutes: number | null,
  *   pristup?: import('./pristup.js').Odmietnutie | null, vecNavrh?: { id: string, min: number } | null,
  *   autoDen?: import('./auto-slnko.js').AutoDen | null, autoNabija?: import('./auto-nabija.js').AutoInfo | null,
- *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo> }} TerazInput
+ *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, behyDni?: Record<string, number[]> }} TerazInput
  * @typedef {import('./day-chart.js').Tone} Tone
  */
 
@@ -248,25 +248,58 @@ function behDetail(b, span, zapis) {
 }
 
 /**
- * Dnešné behy spotrebiča `id` na osi a energia z nich (odhad z typického programu) - behyVeci pre dnešok.
+ * Dnešné behy spotrebiča `id` na osi, energia z nich (zmeraná zásuvkou, inak odhad z typického programu) a počty behov
+ * za 14 dní - behyVeci a dniVeci pre dnešok.
  * @param {TerazInput} input @param {{ behy?: import('./plan-dna.js').BehRow[], nowMin: number }} teraz @param {{ from: number, to: number }} span
  */
 function dnesBehyOf(input, teraz, span) {
-    const sVt = maDrahu(input.tariff, localDateKey(input.now, input.site.timezone));
-    return (/** @type {string} */ id) =>
-        behyVeci(
-            (teraz.behy ?? []).filter((b) => b.id === id),
-            { span, nowMin: teraz.nowMin, runKwh: MOZEM_ITEMS.find((x) => x.id === id)?.runKwh ?? 0, sVt },
-        );
+    const dnes = localDateKey(input.now, input.site.timezone);
+    const sVt = maDrahu(input.tariff, dnes);
+    return (/** @type {string} */ id) => {
+        const behy = (teraz.behy ?? []).filter((b) => b.id === id);
+        const zasuvka = meria(input.zasuvky, id, input.now.getTime()) ? (input.zasuvky?.[id] ?? null) : null;
+        const runKwh = MOZEM_ITEMS.find((x) => x.id === id)?.runKwh ?? 0;
+        return {
+            ...behyVeci(behy, { span, nowMin: teraz.nowMin, runKwh, sVt, zasuvka }),
+            dni: dniVeci(input.behyDni?.[id] ?? null, behy.length, dnes),
+        };
+    };
+}
+
+/**
+ * Posledných 14 dní spotrebiča: počty behov od Workera, dnešok podľa behov v telefóne (aj nepotvrdených). Bez počtov
+ * (iný zdroj merania, starší Worker) null.
+ * @param {number[] | null} pocty najstarší prvý, posledný dnešok @param {number} dnesN @param {string} dnes
+ */
+function dniVeci(pocty, dnesN, dnes) {
+    if (!pocty) return null;
+    const dni = pocty.map((n, i) => ({
+        d: addDays(dnes, i - pocty.length + 1),
+        casti: [{ tone: 'beh', v: i === pocty.length - 1 ? dnesN : n }],
+    }));
+    return dniPanela(dni, dnes, (n) => `${n}×`);
+}
+
+/**
+ * Wh behu `b` zmerané zásuvkou: skončený podľa minúty začiatku, bežiaci od začiatku po teraz. Nezmeraný null.
+ * @param {import('./plan-dna.js').BehRow} b @param {import('./zasuvka.js').ZasuvkaInfo | null} z
+ */
+function zmeraneWh(b, z) {
+    if (!z) return null;
+    if (b.kind === 'run') return z.bezi && typeof z.wh === 'number' ? z.wh : null;
+    return z.dnes?.find((x) => x.m === b.start)?.wh ?? null;
 }
 
 /**
  * Dnešné behy spotrebiča (Plán dňa, `behy`) v detaile: úseky na osi (`useky`, plné - čo už bežalo, bežiaci po teraz;
- * farba podľa zdroja, ktorý v behu prevládal) a energia dneška (`energia`) - odhad z typického programu (`runKwh`, bežiaci
- * podľa toho, koľko z neho prešlo) rozdelený podielom slnka a drahého pásma, ktorý ráta Plán dňa. Bez behov `energia` null.
- * @param {import('./plan-dna.js').BehRow[]} behy @param {{ span: { from: number, to: number }, nowMin: number, runKwh: number, sVt: boolean }} k
+ * farba podľa zdroja, ktorý v behu prevládal) a energia dneška (`energia`) - zmeraná zásuvkou (`zasuvka`), inak odhad
+ * z typického programu (`runKwh`, bežiaci podľa toho, koľko z neho prešlo), rozdelená podielom slnka a drahého pásma,
+ * ktorý ráta Plán dňa. Súčet bez „≈“ len vtedy, keď zásuvka zmerala všetky behy. Bez behov `energia` null.
+ * @param {import('./plan-dna.js').BehRow[]} behy
+ * @param {{ span: { from: number, to: number }, nowMin: number, runKwh: number, sVt: boolean,
+ *   zasuvka?: import('./zasuvka.js').ZasuvkaInfo | null }} k
  */
-function behyVeci(behy, { span, nowMin, runKwh, sVt }) {
+function behyVeci(behy, { span, nowMin, runKwh, sVt, zasuvka = null }) {
     const useky = behy.flatMap((b) => {
         const po = b.kind === 'run' ? Math.min(b.end, Math.max(b.start, nowMin)) : b.end;
         if (po <= b.start) return [];
@@ -274,17 +307,25 @@ function behyVeci(behy, { span, nowMin, runKwh, sVt }) {
         return [{ left: spanPct(span, b.start), width: Math.round((spanPct(span, po) - spanPct(span, b.start)) * 10) / 10, tone }];
     });
     if (!behy.length) return { useky, energia: null };
+    const zmerane = behy.map((b) => zmeraneWh(b, zasuvka));
     const e = behy.reduce(
-        (sum, b) => {
+        (sum, b, i) => {
             const cast = b.kind === 'run' ? Math.min(1, Math.max(0, (nowMin - b.start) / Math.max(1, b.end - b.start))) : 1;
-            const wh = runKwh * 1000 * cast;
+            const wh = zmerane[i] ?? runKwh * 1000 * cast;
             const slnko = (wh * b.podiel) / 100;
             const vt = Math.min(wh - slnko, (wh * b.draha) / 100);
             return { slnko: sum.slnko + slnko, siet: sum.siet + wh - slnko - vt, vt: sum.vt + vt };
         },
         { slnko: 0, siet: 0, vt: 0 },
     );
-    return { useky, energia: { casti: casti(e, sVt), spolu: `≈ ${spoluKwh(casti(e, sVt))}`, suhrn: PANEL_TEXTS.odhad(behy.length) } };
+    const c = casti(e, sVt);
+    const vsetko = zmerane.every((x) => x !== null);
+    return {
+        useky,
+        energia: vsetko
+            ? { casti: c, spolu: spoluKwh(c), suhrn: PANEL_TEXTS.zmerane(behy.length) }
+            : { casti: c, spolu: `≈ ${spoluKwh(c)}`, suhrn: PANEL_TEXTS.odhad(behy.length) },
+    };
 }
 
 /** Minúta dňa ako hodnota výberu času, „09:05“. @param {number} min */
@@ -476,7 +517,8 @@ function soFar(hourly, nowMin) {
  * modrý, núdzový čas s kúskom slnka zlatý (`part`), čo beží, krémový (`bezi`). `zapis`: spotrebič sa dá zapísať.
  * @typedef {{ id: string, name: string, tone: string, den: string, kedy: string, cas: string, why: string,
  *   slot: { left: number, width: number, tone: 'go' | 'cheap' | 'part' | 'bezi', dnes: boolean } | null,
- *   zapis?: VecZapis, useky?: Array<{ left: number, width: number, tone: string }>, energia?: VecEnergia | null }} VecDetail
+ *   zapis?: VecZapis, useky?: Array<{ left: number, width: number, tone: string }>, energia?: VecEnergia | null,
+ *   dni?: ReturnType<typeof dniPanela> }} VecDetail
  */
 /**
  * Energia dneška v detaile spotrebiča: časti podľa zdroja, súčet a riadok pod nimi.

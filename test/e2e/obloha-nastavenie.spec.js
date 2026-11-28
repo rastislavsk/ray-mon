@@ -1214,7 +1214,8 @@ test.describe('bojler na prebytky', () => {
             hotovo: null,
             posledneAt: FIXED_NOW.getTime() - 60000,
         };
-        const info = { ...BOJLER_INFO, den };
+        // Včerajší deň bojlera z histórie (`dni` od Workera) pre riadok Posledných 14 dní.
+        const info = { ...BOJLER_INFO, den, dni: [{ d: '2026-09-04', wh: 4200, ws: 900 }] };
         const errors = await openObloha(page, {
             settings: { ...OWNER, zdroj: NB_ZDROJ },
             bojler: info,
@@ -1308,6 +1309,10 @@ test.describe('bojler na prebytky', () => {
         const vysky = await behy.evaluateAll((ps) => ps.map((p) => p.getBoundingClientRect().height));
         expect(new Set(vysky).size, 'riadky behov rovnako vysoké').toBe(1);
         await expect(page.locator('#tz-bojler-pas .bj-teraz')).toHaveCount(1);
+        await expect(page.locator('#tz-bojler-energia .bj-hrial')).toContainText('včera 4,2 kWh');
+        await page.locator('#tz-bojler-dni-d summary').click();
+        await expect(page.locator('#tz-bojler-dni .pn-dni-st span')).toHaveCount(14);
+        await expect(page.locator('#tz-bojler-dni .bj-hrial')).toHaveText(d.dni?.najviac ?? '');
         // Čo riadi bojler a oznámenia sú zbalené v Nastavení, vpravo kto riadi.
         await expect(page.locator('#tz-bojler-nast-d summary span')).toHaveText([
             PANEL_TEXTS.nastavenie,
@@ -1504,8 +1509,10 @@ test.describe('bojler na prebytky', () => {
             [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['pracka', 'susicka']))],
         );
         const beh = { id: 'pracka', d: '2026-09-05', m: 12 * 60, k: 14 * 60 };
-        const zasuvky = { pracka: { at: FIXED_NOW.getTime() - 60000, w: 2100, bezi: true } };
-        await page.route(WORKER_BEZI_URL, (route) => route.fulfill({ json: { bezi: [beh], zasuvky } }));
+        // Zásuvka zmerala bežiaci beh, Worker posiela aj počty behov za 14 dní (docs/navrhy/teraz-panely-zladenie.html).
+        const zasuvky = { pracka: { at: FIXED_NOW.getTime() - 60000, w: 2100, bezi: true, wh: 1400, dnes: [] } };
+        const dni = { pracka: [0, 1, 0, 2, 1, 0, 0, 1, 0, 1, 0, 0, 1, 1] };
+        await page.route(WORKER_BEZI_URL, (route) => route.fulfill({ json: { bezi: [beh], zasuvky, dni } }));
         await page.route(WORKER_BOJLER_PECAT_URL, (route) => route.fulfill({ json: { pecat: PECAT_ZASUVKY } }));
         const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
         const prDl = page.locator('#tz-co [data-vec="pracka"]');
@@ -1514,6 +1521,13 @@ test.describe('bojler na prebytky', () => {
         // Príkon zo zásuvky je na konci riadku pod nadpisom, oznámenie o konci v zbalenom Nastavení.
         await expect(page.locator('#tz-vec-kedy')).toHaveText(/ · 2,1 kW$/);
         await expect(page.locator('#tz-vec-zapis')).toBeHidden();
+        // Energia zmeraná zásuvkou (bez „≈“) a riadok Posledných 14 dní s behmi.
+        await expect(page.locator('#tz-vec-energia .pn-en-n b')).toHaveText('1,4 kWh');
+        await expect(page.locator('#tz-vec-energia .bj-hrial')).toHaveText(PANEL_TEXTS.zmerane(1));
+        await expect(page.locator('#tz-vec-dni-d summary')).toHaveText(PANEL_TEXTS.dni14);
+        await page.locator('#tz-vec-dni-d summary').click();
+        await expect(page.locator('#tz-vec-dni .pn-dni-st span')).toHaveCount(14);
+        await expect(page.locator('#tz-vec-dni .pn-dni-st span[data-dnes] i[data-tone="beh"]')).toHaveCount(1);
         await expect(page.locator('#tz-vec-nast-d summary span')).toHaveText([PANEL_TEXTS.nastavenie, PANEL_TEXTS.vypnute]);
         await page.locator('#tz-vec-nast-d summary').click();
         await expect(page.locator('#tz-vec-oznam')).toBeVisible();

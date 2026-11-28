@@ -1358,7 +1358,8 @@
 }
 .bj-pas i[data-tone],
 .bj-stoh i,
-.bj-zdroje small i {
+.bj-zdroje small i,
+.pn-dni-st i {
     background: var(--bj-farba, rgba(255, 255, 255, 0.45));
 }
 /* Plán na páse (docs/navrhy/teraz-panely-zladenie.html, C): obrys farbou zdroja - plné je, čo sa stalo. */
@@ -1921,4 +1922,44 @@
 }
 .bj-behy-d > .bj-oznam:last-of-type {
     margin-bottom: 4px;
+}
+/* Posledných 14 dní v paneloch (docs/navrhy/teraz-panely-zladenie.html): stĺpce dní s časťami podľa zdroja (slnko dole),
+   dnešok nie je celý - má obrys. Behy spotrebiča sú biele. */
+.pn-dni-st {
+    display: flex;
+    align-items: flex-end;
+    gap: 4px;
+    height: 64px;
+}
+.pn-dni-st span {
+    display: flex;
+    flex: 1;
+    flex-direction: column-reverse;
+    gap: 1px;
+    height: 100%;
+}
+.pn-dni-st span[data-dnes] {
+    border-radius: 3px;
+    box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+}
+.pn-dni-st i {
+    border-radius: 2px;
+}
+.pn-dni-st i[data-tone='beh'] {
+    background: rgba(255, 255, 255, 0.85);
+}
+.pn-dni-os {
+    display: flex;
+    gap: 4px;
+    margin: 4px 0 0;
+}
+.pn-dni-os span {
+    flex: 1;
+    font-size: 0.7rem;
+    font-weight: 700;
+    text-align: center;
+    color: var(--dim);
+}
+.pn-dni {
+    margin-bottom: 12px;
 }

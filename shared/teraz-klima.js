@@ -8,7 +8,7 @@ import { klimaSpojena } from './klima.js';
 import { male } from './messages-teraz.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
-import { casti, spoluKwh } from './teraz-panel.js';
+import { casti, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 
 /** @typedef {import('./klima.js').KlimaStav} KlimaStav */
 /** @typedef {import('./config.js').Tariff} Tariff */
@@ -38,7 +38,6 @@ export const TERAZ_KLIMA_TEXTS = {
     vonkuVeta: (/** @type {string} */ t) => `Vonku ${t}`,
     bezi: (/** @type {string} */ ako) => `Beží ${ako}`,
     vcera: (/** @type {string} */ kwh) => `včera ${kwh} kWh`,
-    najviac: (/** @type {string} */ kedy, /** @type {string} */ kwh) => `Najviac ${kedy}: ${kwh} kWh`,
     rok: 'Tento rok a minulý',
     kurenieRok: (/** @type {number} */ r) => `kúrenie ${r}`,
     chladenieRok: (/** @type {number} */ r) => `chladenie ${r}`,
@@ -64,8 +63,6 @@ export const TERAZ_KLIMA_TEXTS = {
     ventilator: (/** @type {string} */ f) =>
         f === 'A' ? 'automaticky' : f === 'B' ? 'tichý' : /^[3-7]$/.test(f) ? `stupeň ${Number(f) - 2}` : f,
     rezimDlho: { kurenie: 'kúrenie', chladenie: 'chladenie', auto: 'automaticky', susenie: 'sušenie', ventilator: 'ventilátor' },
-    /** „v stredu“ - deň v týždni v 6. páde (podľa getUTCDay). */
-    vDen: ['v nedeľu', 'v pondelok', 'v utorok', 'v stredu', 'vo štvrtok', 'v piatok', 'v sobotu'],
     mesiace: ['Január', 'Február', 'Marec', 'Apríl', 'Máj', 'Jún', 'Júl', 'August', 'September', 'Október', 'November', 'December'],
     mesiaceSkratka: ['J', 'F', 'M', 'A', 'M', 'J', 'J', 'A', 'S', 'O', 'N', 'D'],
 };
@@ -257,7 +254,6 @@ function grafDna(k, dnes, terazMin) {
  */
 function dni14(k, dnes) {
     if (!k.dni || k.dni.d !== dnes) return null;
-    const T = TERAZ_KLIMA_TEXTS;
     const dni = k.dni.k.map((wh, i) => ({ d: addDays(dnes, -i), wh })).reverse();
     const max = Math.max(1, ...dni.map((x) => x.wh));
     const top = dni.slice(0, -1).reduce((a, b) => (b.wh > a.wh ? b : a), dni[0]);
@@ -265,7 +261,7 @@ function dni14(k, dnes) {
     return {
         stlpce: dni.map((x, i) => ({ h: pct(x.wh, max), dnes: i === dni.length - 1 })),
         popisky: dni.map((x, i) => (i % 2 === 1 ? dayNameShort(x.d) : '')),
-        najviac: top.wh > 0 ? T.najviac(`${T.vDen[dow]} ${day}. ${month}.`, kwh(top.wh)) : '',
+        najviac: top.wh > 0 ? PANEL_TEXTS.najviac(`${PANEL_TEXTS.vDen[dow]} ${day}. ${month}.`, `${kwh(top.wh)} kWh`) : '',
     };
 }
 

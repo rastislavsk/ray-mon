@@ -24,6 +24,7 @@ import {
 } from '../shared/config.js';
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
+import { pocetBehovZ } from '../shared/bezi.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
 import { nauceneZ, parseHistoria } from '../shared/ucenie.js';
@@ -143,16 +144,19 @@ export async function ucenieZWorkera(pecat, telo, fetchImpl = fetch) {
 /**
  * Spoločné behy „Už beží“ domácnosti (Worker `/bezi`, docs/navrhy/bezi-spolocne.html): pošle zmeny tohto telefónu
  * a vráti dnešné behy všetkých telefónov (nedôveryhodné, prečistí shared/bezi.js) so stavom zásuviek spotrebičov
- * (docs/navrhy/pracka-zasuvka.html; starší Worker ho nemá - prázdny), alebo null, keď to nevyšlo.
+ * (docs/navrhy/pracka-zasuvka.html; starší Worker ho nemá - prázdny) a počtami behov za 14 dní (`dni`, starší Worker
+ * ich nemá - prázdne), alebo null, keď to nevyšlo.
  * @param {string} pecat zapečatený prístup tejto appky @param {string} d dnešok @param {import('../shared/bezi.js').Zmena[]} zmeny
  * @param {typeof fetch} [fetchImpl]
- * @returns {Promise<{ bezi: unknown[], zasuvky: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo> } | null>}
+ * @returns {Promise<{ bezi: unknown[], zasuvky: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo>, dni: Record<string, number[]> } | null>}
  */
 export async function spolocneBehy(pecat, d, zmeny, fetchImpl = fetch) {
     try {
         const res = await postWorker(WORKER_BEZI_URL, JSON.stringify({ pecat, d, zmeny }), fetchImpl);
         const body = res.ok ? await res.json() : null;
-        return isObj(body) && Array.isArray(body.bezi) ? { bezi: body.bezi, zasuvky: zasuvkyZ(body.zasuvky) } : null;
+        return isObj(body) && Array.isArray(body.bezi)
+            ? { bezi: body.bezi, zasuvky: zasuvkyZ(body.zasuvky), dni: pocetBehovZ(body.dni) }
+            : null;
     } catch {
         return null;
     }

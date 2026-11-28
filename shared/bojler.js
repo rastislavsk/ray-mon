@@ -5,7 +5,7 @@
 
 import { BOJLER } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
-import { isObj } from './valid.js';
+import { DATE_RE, isObj } from './valid.js';
 
 const MIN = 60 * 1000;
 
@@ -231,9 +231,10 @@ function pripocitajQ(beh, min, wh, siet) {
  * (docs/navrhy/bojler-teplota.html) aj posledná teplota vody (`voda`, °C a kedy) a dnešné body [minúta dňa, °C]
  * (`teploty`, pridá ich Worker až do odpovede, v objekte ich niet). Bez teplomera, či od staršieho Workera, nič.
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
- *   voda?: { t: number, at: number } | null, teploty?: Array<[number, number]>, hranica?: number | null, nahriata?: boolean }} BojlerInfo
+ *   voda?: { t: number, at: number } | null, teploty?: Array<[number, number]>, hranica?: number | null, nahriata?: boolean,
+ *   dni?: Array<{ d: string, wh: number, ws?: number }> }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
- * (docs/navrhy/bojler-hranica.html).
+ * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
  */
 
 /**
@@ -327,7 +328,22 @@ export function bojlerInfoZ(raw) {
         ...vodaZ(o.voda, o.teploty),
         ...(typeof o.hranica === 'number' ? { hranica: o.hranica } : {}),
         ...(o.nahriata === true ? { nahriata: true } : {}),
+        ...dniZ(o.dni),
     };
+}
+
+/**
+ * Dni bojlera z histórie od Workera (nedôveryhodné): dátum, Wh a zo siete. Bez poľa (starší Worker) nič.
+ * @param {unknown} raw @returns {{ dni?: Array<{ d: string, wh: number, ws?: number }> }}
+ */
+function dniZ(raw) {
+    if (!Array.isArray(raw)) return {};
+    const num = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v) && v >= 0;
+    const dni = raw.flatMap((x) => {
+        if (!isObj(x) || typeof x.d !== 'string' || !DATE_RE.test(x.d) || !num(x.wh)) return [];
+        return [{ d: x.d, wh: /** @type {number} */ (x.wh), ...(num(x.ws) ? { ws: /** @type {number} */ (x.ws) } : {}) }];
+    });
+    return { dni };
 }
 
 /**

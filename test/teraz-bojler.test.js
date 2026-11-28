@@ -374,3 +374,21 @@ test('hranica teploty: nahriata na hranicu na dlaždici aj v paneli, čiara hran
     assert.equal(d.pod, 'Voda nahriata na 60 °C');
     assert.equal(d.voda?.ciel?.text, 'hranica 60 °C');
 });
+
+test('panel Bojler: posledných 14 dní z histórie a včerajšok v riadku pod energiou, starší Worker bez nich', () => {
+    const dni = [
+        { d: '2026-11-13', wh: 3000 },
+        { d: '2026-11-14', wh: 4200, ws: 1200 },
+    ];
+    const d = bojlerDetail(info({ dni }), NOW, TZ);
+    assert.equal(d.hrial, '2× zapnutý · hrial 1 h 45 min · včera 4,2 kWh');
+    assert.ok(d.dni);
+    // Staršie dni bez údaja zo siete sú bez zdroja, včerajšok slnko a sieť, dnešok zo záznamu dňa.
+    assert.deepEqual(
+        d.dni.stlpce.slice(-3).map((s) => s.casti.map((c) => c.tone)),
+        [['hotovo'], ['slnko', 'siet'], ['slnko', 'siet']],
+    );
+    assert.equal(d.dni.najviac, 'Najviac v sobotu 14. 11.: 4,2 kWh');
+    assert.equal(bojlerDetail(info(), NOW, TZ).dni, null);
+    assert.equal(bojlerDetail(info({ dni, den: null }), NOW, TZ).hrial, 'Včera 4,2 kWh');
+});

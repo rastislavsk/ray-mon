@@ -7,9 +7,9 @@ import { bojlerStav, suctyDna } from './bojler.js';
 import { krivkaVody, stupne, vodaTeraz } from './bojler-voda.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { male } from './messages-teraz.js';
-import { localDateKey, localMinutes } from './solar.js';
+import { addDays, localDateKey, localMinutes } from './solar.js';
 import { bandAt, bandById, scheduleFor } from './tariff.js';
-import { casti, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { casti, dniPanela, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 
 /** @typedef {import('./bojler.js').BojlerInfo} BojlerInfo */
 
@@ -59,6 +59,8 @@ export const TERAZ_BOJLER_TEXTS = {
     },
     /** Riadok pod energiou: koľkokrát a ako dlho dnes hrial. */
     zapnutyHrial: (/** @type {number} */ n, /** @type {string} */ hrial) => `${n}× zapnutý · hrial ${hrial}`,
+    /** Za riadkom pod energiou: včerajšok z histórie. */
+    vcera: (/** @type {string} */ kwh) => `včera ${kwh}`,
     teraz: 'teraz',
     rezim: {
         nazov: 'Čo riadi bojler?',
@@ -463,6 +465,49 @@ function podDetail(b, den, now, tz) {
 }
 
 /**
+ * Včerajšia energia bojlera z histórie (`dni` od Workera), bez nej prázdne.
+ * @param {BojlerInfo} b @param {string} dnes
+ */
+function vceraText(b, dnes) {
+    const v = b.dni?.find((x) => x.d === addDays(dnes, -1));
+    return v ? TERAZ_BOJLER_TEXTS.vcera(kwhDna(v.wh)) : '';
+}
+
+/**
+ * Posledných 14 dní bojlera (docs/navrhy/teraz-panely-zladenie.html): staršie dni z histórie (slnko a sieť, keď deň vie,
+ * koľko išlo zo siete, inak bez zdroja), dnešok z jeho záznamu (`e`, s drahým pásmom). Od staršieho Workera (bez `dni`) null.
+ * @param {BojlerInfo} b @param {{ slnko: number, siet: number, vt: number } | null} e @param {string} dnes
+ */
+function dniBojlera(b, e, dnes) {
+    if (!b.dni) return null;
+    const stare = b.dni
+        .filter((x) => x.d < dnes)
+        .map((x) => ({
+            d: x.d,
+            casti:
+                x.ws === undefined
+                    ? [{ tone: 'hotovo', v: x.wh }]
+                    : [
+                          { tone: 'slnko', v: x.wh - Math.min(x.wh, x.ws) },
+                          { tone: 'siet', v: Math.min(x.wh, x.ws) },
+                      ],
+        }));
+    const teraz = e
+        ? [
+              {
+                  d: dnes,
+                  casti: [
+                      { tone: 'slnko', v: e.slnko },
+                      { tone: 'siet', v: e.siet },
+                      { tone: 'vt', v: e.vt },
+                  ],
+              },
+          ]
+        : [];
+    return dniPanela([...stare, ...teraz], dnes, kwhDna);
+}
+
+/**
  * Riadok pod energiou: koľkokrát a ako dlho dnes hrial. Kým dnes nehrial, prázdny - povie to už riadok pod nadpisom.
  * @param {import('./bojler.js').Den | null} den
  */
@@ -564,7 +609,8 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
         pas: pasDna(den, teraz, tariff, plan),
         energia: casti(e, sVt),
         spolu: spoluKwh(casti(e, sVt)),
-        hrial: hrialText(den),
+        hrial: velke([hrialText(den), vceraText(b, localDateKey(now, tz))].filter(Boolean).join(' · ')),
+        dni: dniBojlera(b, den ? e : null, localDateKey(now, tz)),
         behyNadpis: PANEL_TEXTS.behy,
         behyPocet: den?.behy.length ? PANEL_TEXTS.dnes(den.behy.length) : '',
         behy: den ? den.behy.map((x) => behRiadok(x, { b, den, now, tz, jeDraha, sVt })) : [],

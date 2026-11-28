@@ -481,7 +481,7 @@ export const handleHistoria = cezUcet('/historia', lenPecat, (r) => json(200, { 
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 
 /**
- * POST /bezi: `{ pecat, d, zmeny }` od appky (pečať telefónu) -> `{ bezi, zasuvky }`, dnešné behy „Už beží“ všetkých
+ * POST /bezi: `{ pecat, d, zmeny }` od appky (pečať telefónu) -> `{ bezi, zasuvky, dni }`, dnešné behy „Už beží“ všetkých
  * telefónov domácnosti (docs/navrhy/bezi-spolocne.html) a stav zásuviek spotrebičov (docs/navrhy/pracka-zasuvka.html).
  * `d` je dnešok telefónu, `zmeny` behy spotrebičov, ktoré sa na ňom zmenili (shared/bezi.js). Len Huawei Northbound -
  * iné zdroje Durable Object nemajú.
@@ -489,7 +489,7 @@ const DATUM = /^\d{4}-\d{2}-\d{2}$/;
 export const handleBezi = cezUcet(
     '/bezi',
     (req) => (typeof req.d === 'string' && DATUM.test(req.d) ? { d: req.d, zmeny: req.zmeny ?? [] } : null),
-    (r) => json(200, { bezi: r.bezi, zasuvky: r.zasuvky ?? {} }),
+    (r) => json(200, { bezi: r.bezi, zasuvky: r.zasuvky ?? {}, dni: r.dni ?? {} }),
 );
 
 /**

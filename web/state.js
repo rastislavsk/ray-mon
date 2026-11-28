@@ -101,6 +101,7 @@ import { setupInit } from '../shared/setup-flow.js';
  *   klimaNast: { ip: string },
  *   klimaSkript: import('../shared/nastavenie-klima.js').KlimaSkript,
  *   zasuvky: Record<string, import('../shared/zasuvka.js').ZasuvkaInfo>,
+ *   behyDni: Record<string, number[]>,
  *   zasuvkaOznam: boolean,
  *   zasuvkaOznamStav: 'uklada' | 'zakazane' | 'chyba' | null,
  *   zasuvkaSkript: import('../shared/nastavenie-klima.js').KlimaSkript,
@@ -191,6 +192,8 @@ const telefon = ({
     // Spotrebiče na zásuvkách Shelly (docs/navrhy/pracka-zasuvka.html): stav zásuviek z Workera (s /bezi), oznámenie o konci
     // behu na tomto telefóne a či sa ukladá, a v Nastavení zvolený spotrebič a príprava skriptu do zásuvky.
     zasuvky: /** @type {Record<string, import('../shared/zasuvka.js').ZasuvkaInfo>} */ ({}),
+    // Počty behov spotrebičov za 14 dní od Workera (`/bezi`, docs/navrhy/teraz-panely-zladenie.html).
+    behyDni: /** @type {Record<string, number[]>} */ ({}),
     zasuvkaOznam,
     zasuvkaOznamStav: /** @type {'uklada' | 'zakazane' | 'chyba' | null} */ (null),
     zasuvkaSkript: /** @type {import('../shared/nastavenie-klima.js').KlimaSkript} */ ({ stav: 'nic', text: '', schranka: false }),

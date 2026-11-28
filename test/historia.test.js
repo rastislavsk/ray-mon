@@ -5,6 +5,7 @@ import {
     domBezBojlera,
     parsePredpovedHist,
     pridajBehy,
+    bojlerDni,
     sBojlerom,
     snimkaPredpovede,
     zapisMeranie,
@@ -79,7 +80,16 @@ test('sBojlerom: energia behov dňa a či bojler na konci držal termostat, aj d
         posledneAt: 0,
     });
     const dni = sBojlerom([], den(760));
-    assert.deepEqual(dni, [{ d: '2026-09-05', h: Array(24).fill(null), b: { wh: 2200, hotovo: true } }]);
+    // Zo siete (`ws`) pre stĺpce 14 dní v paneli Bojler (docs/navrhy/teraz-panely-zladenie.html).
+    assert.deepEqual(dni, [{ d: '2026-09-05', h: Array(24).fill(null), b: { wh: 2200, ws: 100, hotovo: true } }]);
+    assert.deepEqual(bojlerDni(dni), [{ d: '2026-09-05', wh: 2200, ws: 100 }]);
+    assert.deepEqual(
+        bojlerDni([
+            { d: '2026-09-04', h: [], b: { wh: 5, hotovo: false } },
+            { d: '2026-09-05', h: [], b: null },
+        ]),
+        [{ d: '2026-09-04', wh: 5 }],
+    );
     /** @type {any} */ const s = zapisMeranie(zapisMeranie({ hodina: null, dni: [] }, { at: min(0), tz: TZ, vyrobaKw: 1, domKw: 1 }), {
         at: min(60),
         tz: TZ,
@@ -87,7 +97,7 @@ test('sBojlerom: energia behov dňa a či bojler na konci držal termostat, aj d
         domKw: 1,
     });
     const spolu = sBojlerom(s.dni, den(null));
-    assert.deepEqual(spolu[0].b, { wh: 2200, hotovo: false });
+    assert.deepEqual(spolu[0].b, { wh: 2200, ws: 100, hotovo: false });
     assert.deepEqual(spolu[0].h[10], [1, 1, 1], 'hodiny ostanú');
 });
 
