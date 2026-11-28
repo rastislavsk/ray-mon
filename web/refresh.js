@@ -26,6 +26,7 @@ import {
     saveSucty,
 } from './storage.js';
 import { obnovAutoDen } from './auto-den.js';
+import { posliVstupyBojlera } from './bojler-plan.js';
 import { obnovUcenie } from './ucenie.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
@@ -250,8 +251,9 @@ export function createRefresh(store) {
         store.setState({ forecast: result.forecast, loading: false, now, pokusAt: now.getTime(), dayLog, ...pecat, ...meranie, ...bojler });
         zapamatajRannu(store);
         // Učenie z histórie (web/ucenie.js): model od Workera raz za deň, inak prepočíta v telefóne. Auto zo slnka
-        // (web/auto-den.js) ráta až s ním - ranný odhad sa zamrazí.
-        void obnovUcenie(store).then(() => obnovAutoDen(store));
+        // (web/auto-den.js) ráta až s ním - ranný odhad sa zamrazí -, vstupy dňa pre termín bojlera (web/bojler-plan.js,
+        // docs/navrhy/bojler-termin.html) tiež.
+        void obnovUcenie(store).then(() => Promise.all([obnovAutoDen(store), posliVstupyBojlera(store)]));
         // Behy „Už beží“ z ostatných telefónov domácnosti (web/bezi-spolocne.js).
         void zladBehy(store);
         // Nabíjanie auta z Durable Objectu účtu (web/auto-nabija.js, docs/navrhy/auto-nabija.html).

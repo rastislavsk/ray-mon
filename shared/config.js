@@ -573,6 +573,48 @@ export const BOJLER = {
 };
 
 /**
+ * Bojler nahriaty do času (docs/navrhy/bojler-termin.html, L3 + D2, R1 + R2, N2, P1, 28. 11. 2026). Termín sa nastavuje
+ * po `krokMin` minútach od `odMin` do `doMin`, kým ho nikto nezmení, platí `predvolenyMin` (16:00). Cieľ je hranica
+ * teploty, bez nej `cielC` (pri nižšom termostate stačí, že vypol). Potrebný čas = rozdiel teplôt / rýchlosť ohrevu × `rezerva`
+ * + `rezervaMin`. Rýchlosť (°C za hodinu) je medián posledných `behov` úsekov ohrevu, keď ich je aspoň `minBehov` (úsek kratší
+ * než `minUsekMin` či s rastom pod `minRastC` sa nepočíta, rýchlosť mimo `rychlostMin` až `rychlostMax` tiež nie), inak
+ * z objemu bojlera (`whNaLiterC` Wh ohreje liter o 1 °C; objem po `objemKrokL` od `objemMinL` do `objemMaxL`, prvé zapnutie
+ * ponúkne `objemStartL`), bez neho `rychlostC`. Telefón posiela vstupy dňa po štvrťhodinách (`stvrtMin`), keď sa zmenia,
+ * najviac raz za `posielanieMin` minút. Výber štvrťhodín ráta so slnkom krát `neistota`, prebytok opraví pomerom skutočného
+ * a čakaného (od `korekciaOdKw`, najviac `korekciaMax`), ktorý sa za `korekciaMin` minút vytratí, a skorší ohrev zaťaží
+ * chladnutím vody `strataC` °C za hodinu. Oznámenie príde, keď bojler podľa odhadu dohreje viac než `nestihneMin` po termíne.
+ */
+export const BOJLER_TERMIN = {
+    predvolenyMin: 960,
+    krokMin: 30,
+    odMin: 360,
+    doMin: 1320,
+    cielC: 60,
+    rezerva: 1.2,
+    rezervaMin: 15,
+    rychlostC: 8,
+    behov: 10,
+    minBehov: 3,
+    minUsekMin: 15,
+    minRastC: 1,
+    rychlostMin: 1,
+    rychlostMax: 40,
+    whNaLiterC: 1.163,
+    objemKrokL: 10,
+    objemMinL: 30,
+    objemMaxL: 300,
+    objemStartL: 150,
+    stvrtMin: TARIFF_LIMITS.stepMin,
+    posielanieMin: 15,
+    neistota: 0.8,
+    korekciaOdKw: 0.3,
+    korekciaMax: 1.5,
+    korekciaMin: 180,
+    strataC: 0.4,
+    nestihneMin: 10,
+};
+
+/**
  * Klimatizácia Daikin s lokálnym API (docs/navrhy/klima-daikin.html, adaptér BRP069B4X a podobné). Skript na Shelly sa
  * jej pýta každú minútu na stav a teploty, každých `hodinyMin` minút aj na energiu po hodinách a dňoch, každých `rokMin`
  * na mesiace roka; na jeden dopyt čaká `getS` sekúnd. Daikin hlási príkon (`mompow`) a energiu po `jednotkaWh` Wh.
@@ -805,6 +847,8 @@ export const UCENIE_OD_STORAGE_KEY = 'ucenie-od-v1';
 export const UCENIE_WORKER_STORAGE_KEY = 'ucenie-worker-v1';
 /** Oznámenia bojlera na tomto telefóne zapnuté (vypínač v paneli Bojler dnes). */
 export const BOJLER_OZNAM_STORAGE_KEY = 'bojler-oznam-v1';
+/** Oznámenie, že voda nestihne termín nahriatia, na tomto telefóne zapnuté (docs/navrhy/bojler-termin.html, P1). */
+export const BOJLER_TERMIN_OZNAM_STORAGE_KEY = 'bojler-termin-oznam-v1';
 
 /**
  * Všetky kľúče, pod ktorými appka niečo ukladá v localStorage - toľko zmaže „Vymazať údaje“
@@ -829,6 +873,7 @@ export const STORAGE_KEYS = [
     BEZI_STORAGE_KEY,
     BEZI_CAKA_STORAGE_KEY,
     BOJLER_OZNAM_STORAGE_KEY,
+    BOJLER_TERMIN_OZNAM_STORAGE_KEY,
     PREDPOVED_HIST_STORAGE_KEY,
     BEHY_HIST_STORAGE_KEY,
     HISTORIA_STORAGE_KEY,
@@ -941,6 +986,13 @@ export const WORKER_BOJLER_REZIM_PATH = '/bojler-rezim';
 export const WORKER_BOJLER_REZIM_URL = new URL(WORKER_BOJLER_REZIM_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_HRANICA_PATH = '/bojler-hranica';
 export const WORKER_BOJLER_HRANICA_URL = new URL(WORKER_BOJLER_HRANICA_PATH, WORKER_URL).href;
+/** Termín nahriatia a objem bojlera z Nastavenia, vstupy dňa a odber oznámenia o termíne (docs/navrhy/bojler-termin.html). */
+export const WORKER_BOJLER_TERMIN_PATH = '/bojler-termin';
+export const WORKER_BOJLER_TERMIN_URL = new URL(WORKER_BOJLER_TERMIN_PATH, WORKER_URL).href;
+export const WORKER_BOJLER_PLAN_PATH = '/bojler-plan';
+export const WORKER_BOJLER_PLAN_URL = new URL(WORKER_BOJLER_PLAN_PATH, WORKER_URL).href;
+export const WORKER_BOJLER_TERMIN_OZNAM_PATH = '/bojler-termin-oznamenia';
+export const WORKER_BOJLER_TERMIN_OZNAM_URL = new URL(WORKER_BOJLER_TERMIN_OZNAM_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_STAV_PATH = '/bojler-stav';
 export const WORKER_BOJLER_STAV_URL = new URL(WORKER_BOJLER_STAV_PATH, WORKER_URL).href;
 // Auto sa nabíja (docs/navrhy/auto-nabija.html): `/auto` vráti appke stav a behy nabíjania z Durable Objectu účtu (bez

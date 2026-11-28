@@ -7,7 +7,7 @@ import { simulujBojler } from '../shared/bojler.js';
 import { dayKwAt, opravaPredpovede, opravenaPredpoved } from '../shared/chart-model.js';
 import { planDnaRowText, planTileText, terazRiadokText } from '../shared/messages.js';
 import { dayCtx, freeKw, ziveMeranie } from '../shared/mozem-jadro.js';
-import { planDna, planDnaModel } from '../shared/plan-dna.js';
+import { planDna, planDnaModel, vstupTerminu } from '../shared/plan-dna.js';
 import { bojlerDetail, bojlerDlazdica } from '../shared/teraz-bojler.js';
 import { fixtureData } from './helpers.js';
 
@@ -137,6 +137,33 @@ test('simulujBojler: hreje teraz, časť už nahrial, nahriaty, ručný režim',
     assert.equal(rucne.dohreje, 600, 'ručne zapnutý hreje aj bez slnka');
 });
 
+test('simulujBojler s termínom: zapne v štvrťhodinách od Workera, od najneskoršej chvíle, nasilu teraz; nahriata nič', () => {
+    /** @param {object} o */
+    const t = (o) => ({
+        min: 960,
+        objem: null,
+        rychlost: 8,
+        zdroj: /** @type {const} */ ('odhad'),
+        najneskor: null,
+        stvrte: [],
+        od: null,
+        dohreje: null,
+        nasilu: false,
+        nestihla: false,
+        hotova: false,
+        ...o,
+    });
+    const bezSlnka = prebytok(0, 0);
+    const sim = (/** @type {object} */ o) => simulujBojler(bezSlnka, bojlerInfo({ termin: t(o) }), SIM);
+    assert.deepEqual([sim({ stvrte: [44, 45, 46, 47] }).zapne, sim({ stvrte: [44, 45, 46, 47] }).dohreje], [660, 720], 'L3: 11:00 - 12:00');
+    assert.deepEqual([sim({ najneskor: 900 }).zapne, sim({ najneskor: 900 }).dohreje], [900, 960], 'L1 od 15:00');
+    assert.equal(sim({ nasilu: true }).zapne, 540);
+    assert.equal(sim({ nestihla: true }).dohreje, 600);
+    assert.equal(sim({ stvrte: [70] }).zapne, null, 'po termíne nič nové');
+    assert.equal(sim({ hotova: true }).nahriaty, true);
+    assert.equal(simulujBojler(bezSlnka, bojlerInfo({ termin: t({ nasilu: true }), rucne: true }), SIM).zapne, null, 'ručne nie');
+});
+
 /** Predpoveď dneška zmenšená na zlomok - slnko na bojler aj práčku naraz nestačí. @param {number} k */
 function slabsie(k) {
     const { forecast } = fixtureData(at('09:00'));
@@ -246,4 +273,17 @@ test('texty: po bojleri pri spotrebiči, zapne okolo na dlaždici bojlera, dohre
     assert.equal(bojlerDetail(caka, now, SITE.timezone, { ...plan, nahriaty: true }).veta, '');
     assert.equal(bojlerDetail(caka, now, SITE.timezone).veta, '');
     assert.equal(bojlerDetail(caka, now, SITE.timezone, { ...plan, dohreje: null }).pas.useky.filter((u) => u.plan).length, 0);
+});
+
+test('vstupy pre termín bojlera: prebytok bez bojlera po štvrťhodinách, bez cien poradie úrovní; bez zásuvky či predpovede null', () => {
+    const s = vstup('09:00', null, { bojler: bojlerInfo() });
+    const v = /** @type {NonNullable<ReturnType<typeof vstupTerminu>>} */ (vstupTerminu(s, ['pracka']));
+    assert.equal(v.d, '2026-09-05');
+    assert.equal(v.free.length, 96);
+    assert.ok(v.free[48] > 0 && v.free[0] === 0, 'na poludnie prebytok, v noci nič');
+    // TARIFF bez cien: lacná 1, drahá 3.
+    assert.deepEqual([...new Set(v.cena)].sort(), [1, 3]);
+    assert.equal(vstupTerminu(vstup('09:00', null, {}), ['pracka']), null, 'bez zásuvky');
+    assert.equal(vstupTerminu(vstup('09:00', null, { bojler: bojlerInfo({ rucne: true }) }), ['pracka']), null);
+    assert.equal(vstupTerminu({ ...s, forecast: null }, ['pracka']), null);
 });

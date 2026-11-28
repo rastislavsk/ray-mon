@@ -247,8 +247,21 @@ export function initOznamZrkadlo(store, app) {
         }
         const { hour } = s.oznamenia;
         const bojler = s.bojler && { ...s.bojler, teploty: undefined };
+        // Pečať pri Huawei Northbound: service worker s ňou ráno pošle vstupy pre termín bojlera (docs/navrhy/bojler-termin.html).
+        const pecat = s.zdroj?.sposob === 'huawei-northbound' ? s.zdroj.pecat : null;
         /** @type {import('../shared/oznamenia.js').Zrkadlo} */
-        const z = { site: s.site, plant: s.plant, tariff: s.tariff, devices: s.doma, voice: s.voice, app, hour, ucenie: s.ucenie, bojler };
+        const z = {
+            site: s.site,
+            plant: s.plant,
+            tariff: s.tariff,
+            devices: s.doma,
+            voice: s.voice,
+            app,
+            hour,
+            ucenie: s.ucenie,
+            bojler,
+            pecat,
+        };
         const text = JSON.stringify(z);
         if (text === posledne) return;
         posledne = text;
@@ -273,5 +286,6 @@ export function initOznamZrkadlo(store, app) {
  * @typedef {{ site: import('../shared/config.js').Site, plant: import('../shared/config.js').Plant,
  *   tariff: import('../shared/config.js').Tariff, known: import('../shared/settings.js').Known,
  *   oznamenia: import('../shared/oznamenia.js').Oznamenia, doma: string[], voice: import('../shared/messages.js').Voice,
- *   ucenie: import('../shared/ucenie.js').Naucene | null, bojler: import('../shared/bojler.js').BojlerInfo | null }} MirrorSource
+ *   ucenie: import('../shared/ucenie.js').Naucene | null, bojler: import('../shared/bojler.js').BojlerInfo | null,
+ *   zdroj: import('../shared/zdroje.js').Zdroj | null }} MirrorSource
  */

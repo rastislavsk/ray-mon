@@ -5,7 +5,8 @@
 import { OZNAMENIA, PLAN_DNA, TARIFF_LIMITS } from './config.js';
 import { koniecText, oznameniaTexts, planNoticeText, reminderText } from './messages-core.js';
 import { dayCtx, planWindows } from './mozem-jadro.js';
-import { planDna, vec } from './plan-dna.js';
+import { planDna, vec, vstupTerminu } from './plan-dna.js';
+import { bojlerRiadeny } from './teraz-bojler.js';
 import { bojlerInfoZ } from './bojler.js';
 import { buildForecast, localMinutes } from './solar.js';
 import { naucenaPredpoved, nauceneZ } from './ucenie.js';
@@ -171,10 +172,11 @@ export function reminderNotice(input, { id, voice = 'drzy' }) {
  * tarifa, spotrebiče, tón, ktorú appku ťuknutie otvorí - cesta voči koreňu - a hodina, s ktorou sa
  * pri obnove odberu prihlási znova). Aby plán v oznámení sedel s kartou Teraz (docs/navrhy/plan-dna-oznamenie-vt.html,
  * O2), odloží aj to, čo sa naučila (`ucenie`), a posledný stav bojlera, ktorý riadi zásuvka (`bojler`); zrkadlo
- * zo staršej appky ich nemá.
+ * zo staršej appky ich nemá. Pri Huawei Northbound aj pečať telefónu (`pecat`), aby ráno poslal Workerovi vstupy dňa pre
+ * termín bojlera (swVstupy, docs/navrhy/bojler-termin.html).
  * @typedef {{ site: import('./config.js').Site, plant: import('./config.js').Plant, tariff: import('./config.js').Tariff,
  *   devices: string[], voice: import('./messages.js').Voice, app: string, hour: number,
- *   ucenie?: import('./ucenie.js').Naucene | null, bojler?: import('./bojler.js').BojlerInfo | null }} Zrkadlo
+ *   ucenie?: import('./ucenie.js').Naucene | null, bojler?: import('./bojler.js').BojlerInfo | null, pecat?: string | null }} Zrkadlo
  */
 
 /**
@@ -190,6 +192,18 @@ export function swInput(z, weather, now) {
     const forecast = naucenaPredpoved(buildForecast(weather, now, z.site, z.plant), ucenie);
     return { now, site: z.site, plant: z.plant, tariff: z.tariff, pv: null, forecast, ucenie, bojler };
 }
+
+/**
+ * Vstupy dňa pre termín bojlera, ktoré service worker ráno pošle Workerovi (D2): to isté ako telefón (vstupTerminu), bez
+ * živého merania. Bez pečate či bez bojlera, ktorý riadi zásuvka, null.
+ * @param {Zrkadlo} z @param {Parameters<typeof buildForecast>[0]} weather @param {Date} now
+ */
+export function swVstupy(z, weather, now) {
+    if (typeof z.pecat !== 'string' || !z.pecat) return null;
+    const input = swInput(z, weather, now);
+    return input.bojler && bojlerRiadeny(input.bojler, now) ? vstupTerminu(input, z.devices) : null;
+}
+
 /** Pripomienka z tlačidla: spotrebič a kedy (ISO čas). @typedef {{ id: string, at: string }} Pripomienka */
 
 /**

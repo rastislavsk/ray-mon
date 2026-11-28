@@ -16,6 +16,9 @@ import {
     handleBojlerPecat,
     handleBojlerRezim,
     handleBojlerHranica,
+    handleBojlerPlan,
+    handleBojlerTermin,
+    handleBojlerTerminOznam,
     handleBojlerStav,
     handleHistoria,
     handlePripoj,
@@ -1216,6 +1219,155 @@ test('hranica teploty: telefón ju nastaví, Worker ju pošle zásuvke a pri nej
     );
     const cez = await handleRequest(post('/bojler-hranica', JSON.stringify({ pecat: telefon, hranica: 60 })), env, po(13));
     assert.equal(cez.status, 200);
+});
+
+// ---- Termín nahriatia (docs/navrhy/bojler-termin.html) ----------------------------------------
+// NOW je 13:00 miestneho času (780. minúta dňa), predvolený termín 16:00.
+
+test('termín L1: bez slnka zapne najneskôr tak, aby voda stihla, a pošle push s dôvodom termínu', async () => {
+    const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+    const { ua, keys } = await odberTelefonu();
+    const FCM = 'https://fcm.googleapis.com/fcm/send/termin1';
+    await handleBojlerOznam(post('/bojler-oznamenia', JSON.stringify({ pecat: telefon, endpoint: FCM, keys, on: true })), env, po(0));
+    await handleBojlerTerminOznam(
+        post('/bojler-termin-oznamenia', JSON.stringify({ pecat: telefon, endpoint: FCM, keys, on: true })),
+        env,
+        po(0),
+    );
+    const hlas = async (/** @type {number} */ min, /** @type {number} */ t, /** @type {boolean} */ rele) =>
+        (
+            await handleBojler(bojlerReq({ pecat: zasuvka, rele, w: rele ? 2000 : 0, e: min * 30, t, zapKw: 2.3, vypKw: 2 }), env, po(min))
+        ).json();
+    const stav = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler;
+    let videne = 0;
+    const nove = async () => {
+        const out = [];
+        for (const p of s.pushe.slice(videne)) out.push(JSON.parse(await rozsifruj(p.init.body, ua, keys.auth)));
+        videne = s.pushe.length;
+        return out.map((o) => `${o.title}: ${o.body}`);
+    };
+    // 54 °C, cieľ 60 °C, 8 °C/h: 45 min, s rezervou 69 -> najneskôr 14:51. O 13:00 čaká.
+    assert.equal((await hlas(1, 54, false)).zapni, false);
+    const b = await stav(2);
+    assert.deepEqual([b.termin.min, b.termin.najneskor, b.termin.nasilu, b.termin.zdroj, b.termin.rychlost], [960, 891, false, 'odhad', 8]);
+    // Voda vychladla na 30 °C: 225 min, s rezervou 285 -> najneskôr 11:15, už je po nej -> zapne hneď, bez prebytku.
+    // Dohreje okolo 16:48, termín nestihne - oznámi to hneď (N2).
+    assert.equal((await hlas(3, 30, false)).zapni, true);
+    assert.equal((await stav(3)).termin.nasilu, true);
+    assert.deepEqual(await nove(), ['Voda nestihne 16:00: Má 30 °C, bojler hreje. Nahriata okolo 16:48.']);
+    assert.equal((await hlas(4, 30, true)).zapni, true);
+    assert.deepEqual(await nove(), ['Bojler sa zapol: Aby bola voda do 16:00 nahriata, hreje aj zo siete.']);
+    // Hreje nasilu aj v pásme hysterézy, až po cieľ - aj bez čerstvého merania (fixture má pevný čas merania, po 15 min je staré).
+    assert.equal((await hlas(20, 57, true)).zapni, true);
+    // Nahriata: rozhoduje zase prebytok - so starým meraním vypne ako doteraz.
+    const hotova = await hlas(40, 60, true);
+    assert.equal((await stav(40)).termin.hotova, true);
+    assert.equal(hotova.zapni, false);
+    assert.equal((await stav(41)).termin.nasilu, false);
+});
+
+test('termín L3: vstupy dňa od telefónu - zapne v lacnej štvrťhodine, nie neskôr; zlé vstupy 400', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    const cena = Array.from({ length: 96 }, (_, q) => (q >= 52 && q < 56 ? 0.05 : 0.3));
+    const plan = (/** @type {object} */ o) =>
+        handleBojlerPlan(
+            post('/bojler-plan', JSON.stringify({ pecat: telefon, d: '2026-09-05', free: Array(96).fill(0), cena, ...o })),
+            env,
+            po(0),
+        );
+    assert.deepEqual(await (await plan({})).json(), { ok: true });
+    assert.equal((await plan({ cena: cena.slice(1) })).status, 400);
+    assert.equal((await plan({ d: 'dnes' })).status, 400);
+    // Starší deň nové vstupy neprepíše.
+    assert.equal((await plan({ d: '2026-09-04', cena: Array(96).fill(0) })).status, 200);
+    const r = await (
+        await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 54, zapKw: 2.3, vypKw: 2 }), env, po(1))
+    ).json();
+    assert.equal(r.zapni, true, '13:00 - 14:00 je lacné pásmo');
+    const b = (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(2))).json()).bojler;
+    assert.deepEqual(b.termin.stvrte, [52, 53, 54, 55, 63]);
+    assert.equal(b.termin.najneskor, 891);
+    assert.equal((await handleBojlerPlan(post('/bojler-plan', JSON.stringify({ pecat: telefon })), ENV, NOW)).status, 503);
+    assert.equal(
+        (
+            await handleRequest(
+                post('/bojler-plan', JSON.stringify({ pecat: telefon, d: '2026-09-05', free: Array(96).fill(0), cena })),
+                env,
+                po(3),
+            )
+        ).status,
+        200,
+    );
+});
+
+test('termín a objem z Nastavenia: Worker ich uloží, stav ich hneď ukáže; zlé hodnoty 400', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    const nastav = (/** @type {unknown} */ termin, /** @type {unknown} */ objem) =>
+        handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin, objem })), env, po(1));
+    assert.deepEqual(await (await nastav(1080, null)).json(), { ok: true, bojler: null }, 'zásuvka sa ešte neozvala');
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 54, zapKw: 2.3, vypKw: 2 }), env, po(2));
+    const b = (await (await nastav(900, 200)).json()).bojler;
+    assert.deepEqual([b.termin.min, b.termin.objem], [900, 200]);
+    const r = await (
+        await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 54, zapKw: 2.3, vypKw: 2 }), env, po(3))
+    ).json();
+    assert.equal(r.zapni, false);
+    const s = (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(3))).json()).bojler;
+    // Z objemu 200 l a 2 kW: 8,6 °C/h, 6 °C za 42 min, s rezervou 65 -> najneskôr 13:55.
+    assert.deepEqual([s.termin.min, s.termin.zdroj, s.termin.rychlost, s.termin.najneskor], [900, 'objem', 8.6, 835]);
+    for (const [t, o] of [
+        [959, null],
+        [300, null],
+        [960, 165],
+        ['960', null],
+    ])
+        assert.equal((await nastav(t, o)).status, 400);
+    assert.equal(
+        (await handleRequest(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(4))).status,
+        200,
+    );
+});
+
+test('termín: zásuvka v termíne mlčí - budík objektu pošle oznámenie raz; ozývajúca sa zásuvka nie', async () => {
+    const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+    const { ua, keys } = await odberTelefonu();
+    const FCM = 'https://fcm.googleapis.com/fcm/send/termin2';
+    const odber = (/** @type {object} */ o) =>
+        handleBojlerTerminOznam(
+            post('/bojler-termin-oznamenia', JSON.stringify({ pecat: telefon, endpoint: FCM, keys, on: true, ...o })),
+            env,
+            po(0),
+        );
+    assert.deepEqual(await (await odber({})).json(), { ok: true });
+    assert.equal((await odber({ keys: null })).status, 400);
+    const { o, u } = /** @type {{ o: UcetHuawei, u: ReturnType<typeof uloziste> }} */ ([...env.UCTY.objekty.values()][0]);
+    /** @type {number[]} */ const alarmy = [];
+    o.alarmy = { setAlarm: async (/** @type {number} */ at) => void alarmy.push(at) };
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 54, zapKw: 2.3, vypKw: 2 }), env, po(1));
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 54, zapKw: 2.3, vypKw: 2 }), env, po(2));
+    // Termín 16:00 + BOJLER.tichoMin, nastavený raz.
+    assert.deepEqual(alarmy, [po(180 + BOJLER.tichoMin).getTime()]);
+    const plant = /** @type {{ plant: string }} */ (u.m.get('ta')).plant;
+    // Ešte sa ozýva: nič.
+    await o.terminAlarm(plant, po(5));
+    assert.equal(s.pushe.length, 0);
+    await o.terminAlarm(plant, po(195));
+    await o.terminAlarm(plant, po(196));
+    assert.equal(s.pushe.length, 1, 'raz za deň');
+    const text = JSON.parse(await rozsifruj(s.pushe[0].init.body, ua, keys.auth));
+    assert.deepEqual(
+        [text.title, text.body],
+        ['Voda sa nestihla nahriať do 16:00', 'Zásuvka bojlera sa neozýva od 13:02. Naposledy 54 °C.'],
+    );
+    // Alarm bez uloženého budíka nič neurobí; s ním zavolá kontrolu termínu pre jeho elektráreň.
+    /** @type {string[]} */ const kontroly = [];
+    o.terminAlarm = async (/** @type {string} */ p) => void kontroly.push(p);
+    u.m.delete('ta');
+    await o.alarm();
+    u.m.set('ta', { plant, at: 0 });
+    await o.alarm();
+    assert.deepEqual(kontroly, [plant]);
 });
 
 test('oznámenia bojlera: telefón si ich zapne, pri každej zmene ohrevu príde push s dôvodom; vypnuté či neplatné nechodia', async () => {

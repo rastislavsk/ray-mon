@@ -52,6 +52,9 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 
 ## Funkcie na neskôr
 
+- **Presnejšia predpoveď výroby pre bojler s termínom** (28. 11. 2026): bojler musí byť nahriaty do času z Nastavenia
+  a hreje podľa predpovede, tarify a skutočného prebytku (`docs/navrhy/bojler-termin.html`, L3). Čím presnejšia
+  predpoveď, tým menej zbytočného ohrevu zo siete. Vlastná session, po zavedení termínu.
 - **Učenie aj bez Huawei Northbound** (19. 11. 2026): návrh `docs/navrhy/plan-dna-ucenie.html` počítal s tým, že pri
   kiosku FusionSolar sa appka naučí aspoň opravu predpovede z krivky dňa v telefóne. Zatiaľ sa učí len z histórie
   z Workera, ktorú má iba Northbound. Doplniť: telefón si k snímke predpovede pripíše výrobu po hodinách z krivky dňa.

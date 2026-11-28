@@ -4,12 +4,12 @@
 // Durable Object účtu. Čistá funkcia - stav dostane, texty vráti.
 
 import { ZASUVKA } from './config.js';
-import { fmt1 } from './format.js';
+import { fmt1, minutesToTimeStr } from './format.js';
 import { klimaUkaz } from './klima.js';
 import { voiceTexts } from './messages-core.js';
 import { TERAZ_BEZI } from './messages-teraz.js';
 import { AUTO_NABIJA_TEXTS } from './auto-nabija.js';
-import { bojlerSekcia, stavRiadenia, teplomerRiadok } from './nastavenie-bojler.js';
+import { bojlerSekcia, stavRiadenia, teplomerRiadok, terminObjem } from './nastavenie-bojler.js';
 import { klimaSekcia, stavKlimy } from './nastavenie-klima.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
@@ -46,7 +46,7 @@ export const DOMA_TEXTS = {
 
 /** @typedef {{ tone: string, text: string }} Stav */
 /** @typedef {{ okno: NsOkno, label: string, stav: Stav }} Pripojenie */
-/** @typedef {{ key: 'bojler' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
+/** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
 /**
  * Stav, z ktorého sa sekcia skladá. Polia môžu chýbať: starý web/state.js z cache po nasadení ich nemá.
@@ -54,7 +54,8 @@ export const DOMA_TEXTS = {
  *   voice: import('./messages-core.js').Voice, appSheet?: string | null,
  *   bojler: import('./bojler.js').BojlerInfo | null, bojlerPrahy: import('./bojler.js').Prahy,
  *   bojlerSkript: import('./nastavenie-bojler.js').BojlerSkript, teplomer?: import('./nastavenie-bojler.js').Teplomer,
- *   bojlerHranica?: 'uklada' | 'chyba' | null, bojlerOznam?: boolean, bojlerOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
+ *   bojlerHranica?: 'uklada' | 'chyba' | null, bojlerTermin?: 'uklada' | 'chyba' | null, bojlerOznam?: boolean, bojlerOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
+ *   bojlerTerminOznam?: boolean, bojlerTerminOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   klima?: { at: number } | null, klimaNast?: { ip: string }, klimaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, zasuvkaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvkaOznam?: boolean, zasuvkaOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
@@ -132,10 +133,24 @@ function oznamOkna(s, okno) {
     const chyba = (stav, T) => (stav === 'zakazane' ? T.zakazane : stav === 'chyba' ? T.chyba : '');
     if (okno === 'bojler') {
         const T = TERAZ_BOJLER_TEXTS.oznam;
+        // Oznámenie o nestihnutom termíne (docs/navrhy/bojler-termin.html, P1), keď zásuvka bojler riadi.
+        const termin = s.bojler ? terminObjem(s.bojler).termin : null;
         return {
-            prepinace: [{ key: 'bojler', label: T.nazov, small: '', on: s.bojlerOznam ?? false }],
-            busy: s.bojlerOznamStav === 'uklada',
-            chyba: chyba(s.bojlerOznamStav, T),
+            prepinace: [
+                { key: 'bojler', label: T.nazov, small: '', on: s.bojlerOznam ?? false },
+                ...(termin === null
+                    ? []
+                    : [
+                          {
+                              key: /** @type {const} */ ('bojlerTermin'),
+                              label: T.termin(minutesToTimeStr(termin)),
+                              small: '',
+                              on: s.bojlerTerminOznam ?? false,
+                          },
+                      ]),
+            ],
+            busy: s.bojlerOznamStav === 'uklada' || s.bojlerTerminOznamStav === 'uklada',
+            chyba: chyba(s.bojlerOznamStav, T) || chyba(s.bojlerTerminOznamStav, T),
         };
     }
     if (okno === 'auto') {

@@ -200,6 +200,28 @@ function renderKlima(k, dom) {
 }
 
 /**
+ * Riadok s hodnotou a tlačidlami menej a viac; tlačidlá nesú `data-<kluc>` so smerom (web/nastavenie-interactions.js).
+ * @param {import('../../shared/nastavenie-bojler.js').RiadokKrok} r @param {string} kluc
+ */
+const riadokKrok = (r, kluc) =>
+    `<div class="it pick"><span><b>${escapeHtml(r.label)}</b><small>${escapeHtml(r.small)}</small></span>` +
+    `<span class="minis prah"><button type="button" class="mini" data-${kluc}="-1" aria-label="${escapeHtml(r.menejL)}"` +
+    `${r.menej ? '' : ' disabled'}>-</button><b class="prah-v">${escapeHtml(r.value)}</b>` +
+    `<button type="button" class="mini" data-${kluc}="1" aria-label="${escapeHtml(r.viacL)}"${r.viac ? '' : ' disabled'}>+</button></span></div>`;
+
+/**
+ * Termín nahriatia a objem bojlera (docs/navrhy/bojler-termin.html); bez zásuvky nič.
+ * @param {ReturnType<typeof import('../../shared/nastavenie-bojler.js').riadkyTerminu>} t
+ * @param {Dom} dom
+ */
+function renderTermin(t, dom) {
+    setHtml(dom.nsTermin, t ? riadokKrok(t.termin, 'termin') : '');
+    setHtml(dom.nsObjem, t?.objem ? riadokKrok(t.objem, 'objem') : '');
+    show(dom.nsTerminChyba, !!t?.chyba);
+    setText(dom.nsTerminChyba, t?.chyba ?? '');
+}
+
+/**
  * Bojler na prebytky: prahy s tlačidlami menej a viac, stav zásuvky, skript a kroky, ako ho nahrať.
  * Tlačidlá obsluhuje web/nastavenie-interactions.js.
  * @param {NonNullable<Model['doma']['okno']>['bojler']} b @param {Dom} dom
@@ -234,6 +256,7 @@ function renderBojler(b, dom) {
     setText(dom.nsTeplomerIpL, t.ipLabel);
     setText(dom.nsTeplomerHesloL, t.hesloLabel);
     setText(dom.nsTeplomerPozn, t.pozn);
+    renderTermin(b.termin, dom);
     const h = t.hranica;
     show(dom.nsHranica, !!h);
     show(dom.nsHranicaChyba, !!h?.chyba);

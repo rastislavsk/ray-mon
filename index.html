@@ -1161,6 +1161,12 @@
                         <i class="tg" aria-hidden="true"></i>
                     </button>
                     <p id="tz-bojler-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                    <!-- Oznámenie, že voda nestihne termín nahriatia (docs/navrhy/bojler-termin.html, P1). -->
+                    <button type="button" id="tz-bojler-termin-oznam" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-bojler-termin-oznam-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <p id="tz-bojler-termin-oznam-chyba" class="wz-msg hidden" role="status"></p>
                 </details>
             </div>
         </dialog>
@@ -1279,6 +1285,9 @@
                                 <span><b id="ns-bojler-zasuvka"></b><small id="ns-bojler-stav"></small></span>
                             </div>
                             <p id="ns-bojler-ine" class="wz-msg hidden"></p>
+                            <!-- Termín nahriatia (docs/navrhy/bojler-termin.html); objem bojlera je pri teplomeri. -->
+                            <div id="ns-termin"></div>
+                            <p id="ns-termin-chyba" class="wz-msg err hidden" role="status"></p>
                         </div>
                         <div id="ns-bojler-tepl" class="ns-okno-cast">
                             <!-- Teplomer v bojleri (docs/navrhy/bojler-teplota.html, N2): adresa a heslo len do skriptu zásuvky. -->
@@ -1297,6 +1306,7 @@
                                     </span>
                                 </div>
                                 <p id="ns-hranica-chyba" class="wz-msg err hidden" role="status"></p>
+                                <div id="ns-objem"></div>
                                 <label class="ns-pole">
                                     <span id="ns-teplomer-ip-l"></span>
                                     <input id="ns-teplomer-ip" class="fld" inputmode="decimal" autocomplete="off" spellcheck="false" />

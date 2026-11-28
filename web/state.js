@@ -90,7 +90,10 @@ import { setupInit } from '../shared/setup-flow.js';
  *   bojlerSkript: import('../shared/nastavenie-bojler.js').BojlerSkript,
  *   bojlerRezim: 'uklada' | 'chyba' | 'ulozene' | null,
  *   bojlerHranica: 'uklada' | 'chyba' | null,
+ *   bojlerTermin: 'uklada' | 'chyba' | null,
  *   bojlerOznam: boolean,
+ *   bojlerTerminOznam: boolean,
+ *   bojlerTerminOznamStav: 'uklada' | 'zakazane' | 'chyba' | null,
  *   teplomer: import('../shared/nastavenie-bojler.js').Teplomer,
  *   bojlerOznamStav: 'uklada' | 'zakazane' | 'chyba' | null,
  *   trasy: import('../shared/trasy.js').UlozeneTrasy | null,
@@ -138,7 +141,7 @@ export const NS_FOLDS = /** @type {Exclude<(typeof NASTAVENIE_SEKCIE)[number], '
  * bojlera na prebytky (do skriptu zásuvky) a čo človek zapol („Už beží“ v detaile spotrebiča, shared/bezi.js).
  * @param {{ oznamenia?: import('../shared/oznamenia.js').Oznamenia, oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[],
  *   bojlerPrahy?: import('../shared/bojler.js').Prahy, bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean,
- *   teplomer?: import('../shared/nastavenie-bojler.js').Teplomer, autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string },
+ *   bojlerTerminOznam?: boolean, teplomer?: import('../shared/nastavenie-bojler.js').Teplomer, autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string },
  *   zasuvkaOznam?: boolean }} o
  */
 const telefon = ({
@@ -148,6 +151,7 @@ const telefon = ({
     bojlerPrahy = { zapKw: BOJLER.zapKw, vypKw: BOJLER.vypKw },
     bezi = [],
     bojlerOznam = false,
+    bojlerTerminOznam = false,
     teplomer = { on: false, ip: '' },
     autoOznam = { z: false, k: false },
     klimaNast = { ip: '' },
@@ -181,11 +185,15 @@ const telefon = ({
     bojlerRezim: /** @type {'uklada' | 'chyba' | 'ulozene' | null} */ (null),
     // Hranica teploty v Nastavení (docs/navrhy/bojler-hranica.html): ukladá sa, alebo sa uložiť nepodarilo.
     bojlerHranica: /** @type {'uklada' | 'chyba' | null} */ (null),
+    bojlerTermin: /** @type {'uklada' | 'chyba' | null} */ (null),
     // Oznámenia bojlera na tomto telefóne (web/bojler-oznam.js) a či sa práve ukladajú, alebo prečo nie.
     bojlerOznam,
     // Teplomer v bojleri (Nastavenie, docs/navrhy/bojler-teplota.html, N2): či ho človek má a jeho adresa. Heslo nie.
     teplomer,
     bojlerOznamStav: /** @type {'uklada' | 'zakazane' | 'chyba' | null} */ (null),
+    // Oznámenie, že voda nestihne termín nahriatia (docs/navrhy/bojler-termin.html, P1), a či sa práve ukladá, alebo prečo nie.
+    bojlerTerminOznam,
+    bojlerTerminOznamStav: /** @type {'uklada' | 'zakazane' | 'chyba' | null} */ (null),
     // Klimatizácia Daikin (docs/navrhy/klima-daikin.html): stav z Durable Objectu účtu (web/klima.js), jej adresa v domácej sieti
     // (Nastavenie) a príprava skriptu na Shelly.
     klima: /** @type {import('../shared/klima.js').KlimaStav | null} */ (null),
@@ -229,7 +237,8 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
  *   incoming?: import('../shared/settings.js').Settings | null, linkError?: import('../shared/settings.js').LinkError | null, look?: import('../shared/settings.js').Look,
  *   radarOblaky?: boolean, rychlost?: import('../shared/prehravanie.js').Rychlost, layout?: Layout, oznamenia?: import('../shared/oznamenia.js').Oznamenia,
  *   oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[], bojlerPrahy?: import('../shared/bojler.js').Prahy,
- *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
+ *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, bojlerTerminOznam?: boolean,
+ *   teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
  *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean }} start
  *   uložené nastavenie, bez neho uložená poloha (appka počíta s typickou strechou v nej), denník výroby, internet, nastavenie
  *   z odkazu, ktoré appka ponúkne prevziať, vzhľad (tón hlášok, živá obloha), rozloženie a prístup

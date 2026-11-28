@@ -1377,6 +1377,31 @@
     margin-left: -0.75px;
     background: rgba(255, 255, 255, 0.6);
 }
+/* Termín nahriatia (docs/navrhy/bojler-termin.html): prerušovaná čiara cez krivku aj pás, nad ňou čas. Nestihnutý koralový
+   ako meškajúca snímka na Radare. */
+.bj-termin {
+    position: absolute;
+    top: 0;
+    bottom: 20px;
+    width: 0;
+    border-left: 1.5px dashed rgba(255, 255, 255, 0.85);
+}
+.bj-termin b {
+    position: absolute;
+    top: -16px;
+    left: 0;
+    transform: translateX(-50%);
+    font-size: 0.7rem;
+    font-weight: 800;
+    white-space: nowrap;
+}
+.bj-termin[data-nestihla] {
+    border-left-color: #ff9b85;
+}
+.bj-termin[data-nestihla] b,
+.bj-pod[data-nestihla] {
+    color: #ff9b85;
+}
 .bj-osi {
     position: relative;
     height: 16px;

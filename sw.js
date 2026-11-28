@@ -8,9 +8,9 @@
 // Mimo tsc: typy prehliadača (DOM) a service workera (WebWorker) sa v jednom projekte nedajú
 // zapnúť naraz. Logika je v shared/, tam ju tsc aj testy kontrolujú.
 
-import { OZNAMENIA, openMeteoUrl, WORKER_OZNAMENIA_URL, WORKER_PRIPOMEN_URL } from './shared/config.js';
+import { OZNAMENIA, openMeteoUrl, WORKER_BOJLER_PLAN_URL, WORKER_OZNAMENIA_URL, WORKER_PRIPOMEN_URL } from './shared/config.js';
 import { oznameniaTexts } from './shared/messages-core.js';
-import { cielPushu, klikUrl, klikZnacka, swNotice, vapidKeyBytes } from './shared/oznamenia.js';
+import { cielPushu, klikUrl, klikZnacka, swNotice, swVstupy, vapidKeyBytes } from './shared/oznamenia.js';
 
 // Koreň appky. Tento súbor importuje aj obloha/sw.js (odbery z čias, keď appka bývala v obloha/), takže adresy sa nesmú počítať voči
 // rozsahu ani adrese service workera, ale voči tomuto súboru.
@@ -49,6 +49,7 @@ async function ukaz() {
         if (!z) throw new Error('bez nastavenia');
         const weather = await (await ziskaj(openMeteoUrl(z.site))).json();
         const n = swNotice(z, await citaj(OZNAMENIA.reminders, []), weather, new Date(), await citaj(OZNAMENIA.vyhlad, null));
+        await posliVstupyBojlera(z, weather);
         await zapis(OZNAMENIA.reminders, n.keep);
         await zapis(OZNAMENIA.vyhlad, n.vyhlad);
         const actions = n.remind
@@ -65,6 +66,19 @@ async function ukaz() {
         });
     } catch {
         return ukazOznamenie(TAG.plan, oznameniaTexts(z?.voice).fail, { data: { app: z?.app ?? './' } });
+    }
+}
+
+/**
+ * Vstupy dňa pre termín bojlera (docs/navrhy/bojler-termin.html, D2): ráno ich pošle aj service worker, aby Worker plánoval,
+ * aj keď appku nikto neotvorí. Chyba oznámenie nezastaví.
+ */
+async function posliVstupyBojlera(z, weather) {
+    try {
+        const v = swVstupy(z, weather, new Date());
+        if (v) await ziskaj(WORKER_BOJLER_PLAN_URL, { method: 'POST', body: JSON.stringify({ pecat: z.pecat, ...v }) });
+    } catch {
+        // Worker ich dostane pri ďalšej obnove v appke.
     }
 }
 

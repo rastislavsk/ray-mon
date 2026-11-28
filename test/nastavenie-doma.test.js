@@ -164,3 +164,16 @@ test('listText: zoznam slovom', () => {
     assert.equal(listText([]), '');
     assert.equal(listText(['juh', 'východ']), 'juh a východ');
 });
+
+test('okno veci bojler: aj oznámenie o termíne, keď sa zásuvka ozvala (docs/navrhy/bojler-termin.html, P1)', () => {
+    const b = okno({ appSheet: 'bojler', bojler: bojler(), bojlerTerminOznam: true, bojlerTerminOznamStav: 'chyba' });
+    assert.deepEqual(
+        b.prepinace.map((p) => [p.key, p.label, p.on]),
+        [
+            ['bojler', 'Oznámiť zapnutie a vypnutie', false],
+            ['bojlerTermin', 'Oznámiť, keď voda nestihne 16:00', true],
+        ],
+    );
+    assert.equal(b.chyba, 'Nepodarilo sa to uložiť, skús znova.');
+    assert.equal(okno({ appSheet: 'bojler', bojler: null }).prepinace.length, 1, 'bez zásuvky len zapnutie a vypnutie');
+});

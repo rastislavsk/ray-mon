@@ -2,9 +2,10 @@
 // stav zásuvky a skript do nej. Len pri meraní cez Huawei Northbound (iné zdroje elektromer
 // nemajú) a s bojlerom medzi spotrebičmi. Čistá funkcia - stav dostane, texty vráti.
 
-import { BOJLER } from './config.js';
+import { BOJLER, BOJLER_TERMIN } from './config.js';
 import { bojlerStav } from './bojler.js';
 import { posunHranicu, stupne, vodaTeraz } from './bojler-voda.js';
+import { posunObjem, posunTermin } from './bojler-termin.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { localDateKey, localMinutes } from './solar.js';
@@ -90,6 +91,25 @@ export const BOJLER_TEXTS = {
             'Hranicu sa nepodarilo uložiť, skúste znova.',
         ]),
     },
+    /** Termín nahriatia (docs/navrhy/bojler-termin.html). */
+    termin: {
+        label: 'Nahriata do',
+        small: 'keď slnko nestačí, aj zo siete',
+        bez: 'podľa naučenej spotreby, odhad',
+        menej: 'Nahriata do: skôr',
+        viac: 'Nahriata do: neskôr',
+    },
+    /** Objem bojlera (R2): rýchlosť ohrevu, kým sa appka nenaučí z behov. */
+    objem: {
+        label: 'Objem bojlera',
+        nezadany: 'nezadaný',
+        small: 'kým sa appka nenaučí rýchlosť ohrevu',
+        zadaj: /** @type {[string, string]} */ (['zadaj objem pre presnejší odhad', 'zadajte objem pre presnejší odhad']),
+        naucena: (/** @type {string} */ r) => `naučené: ohrev ${r} °C za hodinu`,
+        menej: 'Objem bojlera: menej',
+        viac: 'Objem bojlera: viac',
+    },
+    terminChyba: /** @type {[string, string]} */ (['Nepodarilo sa uložiť, skús znova.', 'Nepodarilo sa uložiť, skúste znova.']),
     kroky: /** @type {Array<[string, string]>} */ ([
         [
             'V prehliadači otvor zásuvku cez jej adresu v domácej sieti a choď do Scripts › Create script.',
@@ -175,6 +195,86 @@ function riadokHranice(b, stav, v) {
 }
 
 /**
+ * Riadok s hodnotou a tlačidlami menej a viac (Hriať do, Nahriata do, Objem bojlera).
+ * @typedef {{ label: string, small: string, value: string, menej: boolean, viac: boolean, menejL: string, viacL: string }} RiadokKrok
+ */
+
+/**
+ * Termín a objem, ako ich appka ukáže (posledné od Workera; starší Worker termín nemá - predvolený, objem nezadaný).
+ * @param {BojlerInfo} b
+ */
+export const terminObjem = (b) => ({ termin: b.termin?.min ?? BOJLER_TERMIN.predvolenyMin, objem: b.termin?.objem ?? null });
+
+/**
+ * Stav bojlera s inými hodnotami termínu a objemu - kým ich Worker potvrdí. Od staršieho Workera bez termínu začne s plánom,
+ * ktorý nič nehovorí.
+ * @param {BojlerInfo} b @param {{ termin: number, objem: number | null }} t @returns {BojlerInfo}
+ */
+export function sTerminom(b, t) {
+    /** @type {import('./bojler.js').TerminInfo} */
+    const prazdny = {
+        min: t.termin,
+        objem: t.objem,
+        rychlost: BOJLER_TERMIN.rychlostC,
+        zdroj: 'odhad',
+        najneskor: null,
+        stvrte: [],
+        od: null,
+        dohreje: null,
+        nasilu: false,
+        nestihla: false,
+        hotova: false,
+    };
+    return { ...b, termin: { ...(b.termin ?? prazdny), min: t.termin, objem: t.objem } };
+}
+
+/**
+ * Riadky termínu (docs/navrhy/bojler-termin.html): Nahriata do vždy, Objem bojlera len s teplomerom - bez neho sa ráta
+ * z naučenej spotreby (R3). Len keď sa zásuvka už ozvala - drží ich Worker pri jej stave. `chyba` po neúspešnom uložení.
+ * @param {BojlerInfo | null} b @param {boolean} sTeplomerom @param {'uklada' | 'chyba' | null | undefined} stav
+ * @param {(t: string | [string, string]) => string} v
+ * @returns {{ termin: RiadokKrok, objem: RiadokKrok | null, chyba: string } | null}
+ */
+export function riadkyTerminu(b, sTeplomerom, stav, v) {
+    if (!b) return null;
+    const T = BOJLER_TEXTS;
+    const { termin, objem } = terminObjem(b);
+    const volne = stav !== 'uklada';
+    return {
+        termin: {
+            label: T.termin.label,
+            small: sTeplomerom ? T.termin.small : T.termin.bez,
+            value: minutesToTimeStr(termin),
+            menej: volne && posunTermin(termin, -1) !== termin,
+            viac: volne && posunTermin(termin, 1) !== termin,
+            menejL: T.termin.menej,
+            viacL: T.termin.viac,
+        },
+        objem: sTeplomerom ? riadokObjemu(b, objem, volne, v) : null,
+        chyba: stav === 'chyba' ? v(T.terminChyba) : '',
+    };
+}
+
+/**
+ * Riadok Objem bojlera: hodnota a čo z nej plynie - naučená rýchlosť ohrevu, alebo že sa objem používa, kým sa appka nenaučí.
+ * @param {BojlerInfo} b @param {number | null} objem @param {boolean} volne neukladá sa @param {(t: string | [string, string]) => string} v
+ * @returns {RiadokKrok}
+ */
+function riadokObjemu(b, objem, volne, v) {
+    const T = BOJLER_TEXTS.objem;
+    const naucena = b.termin?.zdroj === 'naucena' ? b.termin.rychlost : null;
+    return {
+        label: T.label,
+        small: naucena !== null ? T.naucena(fmt1(naucena)) : objem === null ? v(T.zadaj) : T.small,
+        value: objem === null ? T.nezadany : `${objem} l`,
+        menej: volne && objem !== null,
+        viac: volne && posunObjem(objem, 1) !== objem,
+        menejL: T.menej,
+        viacL: T.viac,
+    };
+}
+
+/**
  * Teplomer v sekcii bojlera: prepínač so stavom teploty, adresa, heslo a hranica teploty.
  * @param {BojlerInfo | null} b @param {Teplomer} tp
  * @param {{ now: Date, site: { timezone: string }, bojlerHranica?: 'uklada' | 'chyba' | null }} s
@@ -198,7 +298,7 @@ function teplomerSekcia(b, tp, s, v) {
  * Sekcia bojlera, alebo null, keď sa riadiť nedá (iný zdroj merania, bojler nie je doma).
  * @param {{ zdroj: { sposob: string } | null, doma: readonly string[], bojler: BojlerInfo | null, bojlerPrahy: Prahy,
  *   bojlerSkript: BojlerSkript, now: Date, site: { timezone: string }, voice: import('./messages-core.js').Voice, teplomer?: Teplomer,
- *   bojlerHranica?: 'uklada' | 'chyba' | null }} s
+ *   bojlerHranica?: 'uklada' | 'chyba' | null, bojlerTermin?: 'uklada' | 'chyba' | null }} s
  */
 export function bojlerSekcia(s) {
     if (s.zdroj?.sposob !== 'huawei-northbound' || !s.doma.includes('bojler')) return null;
@@ -240,6 +340,7 @@ export function bojlerSekcia(s) {
         robim: sk.stav === 'robim',
         sprava: sprava ? { text: sprava, chyba: sk.stav === 'chyba' || sk.stav === 'teplomer' } : null,
         teplomer: teplomerSekcia(b, tp, s, v),
+        termin: riadkyTerminu(b, tp.on, s.bojlerTermin, v),
         skript: sk.stav === 'hotovo' && !sk.schranka ? sk.text : '',
         kroky: T.kroky.map(v),
     };

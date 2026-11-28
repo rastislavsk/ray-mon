@@ -50,6 +50,7 @@ export function initTeraz(store, dom, refresh) {
         if (btn instanceof HTMLElement) zmenRezim(store, btn.dataset.bojlerRezim === 'rucne');
     });
     dom.tzBojlerOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerOznam));
+    dom.tzBojlerTerminOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerTerminOznam, 'termin'));
     dom.tzVecOznam.addEventListener('click', () => zmenOznamZasuvky(store, !store.get().zasuvkaOznam));
     // Panel Auto (docs/navrhy/auto-nabija.html): ten istý krok ako detail spotrebiča, oznámenia o začiatku a konci zvlášť.
     initSheet(dom.tzAutoSheet, () => stepBack(store, { tzVec: null }));

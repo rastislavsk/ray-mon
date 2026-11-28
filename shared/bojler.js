@@ -3,7 +3,7 @@
 // aj stav prichádzajú ako parametre. Volá ich Durable Object účtu Huawei (worker/src/ucet.js)
 // pri každom dopyte zásuvky; appka z nich číta stav dlaždice.
 
-import { BOJLER } from './config.js';
+import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -72,22 +72,30 @@ export const prebytokBezBojlera = (sietKw, rele, w) => Math.round((sietKw + (rel
  * k riadeniu nezačínalo od nuly.
  * @param {Pamat} pamat
  * S teplomerom a hranicou (`nahriata`, docs/navrhy/bojler-hranica.html) vypne a nezapne, ani keď prebytok stačí.
+ * Kvôli termínu (`nasilu`, docs/navrhy/bojler-termin.html) zapne a nechá zapnutý bez ohľadu na prebytok - nie však nahriatu
+ * vodu ani v ručnom režime.
  * @param {{ rele: boolean, w: number, sietKw: number | null, meranieAt: number, now: number, prahy: Prahy, rucne?: boolean,
- *   nahriata?: boolean }} v
+ *   nahriata?: boolean, nasilu?: boolean }} v
  * @returns {{ zapni: boolean, pamat: Pamat, prebytokKw: number | null }}
  */
 export function rozhodni(pamat, v) {
     const zmenaAt = v.rele === pamat.rele ? pamat.zmenaAt : v.now;
     const stare = v.sietKw === null || v.now - v.meranieAt > BOJLER.tichoMin * MIN;
-    if (stare) return vysledok(!!v.rucne && v.rele, { ...pamat, rele: v.rele, zmenaAt, nad: 0, pod: 0 }, v, null);
+    if (stare) return vysledok(v.rucne ? v.rele : nasiluZ(v), { ...pamat, rele: v.rele, zmenaAt, nad: 0, pod: 0 }, v, null);
     const prebytokKw = prebytokBezBojlera(/** @type {number} */ (v.sietKw), v.rele, v.w);
     const nove = v.meranieAt !== pamat.meranieAt;
     const nad = nove ? (prebytokKw >= v.prahy.zapKw - 1e-9 ? pamat.nad + 1 : 0) : pamat.nad;
     const pod = nove ? (prebytokKw < v.prahy.vypKw - 1e-9 ? pamat.pod + 1 : 0) : pamat.pod;
     const p = { meranieAt: v.meranieAt, nad, pod, rele: v.rele, zmenaAt };
-    const zapni = v.rucne ? v.rele : !v.nahriata && zapnut(p, v.rele, v.now - zmenaAt);
+    const zapni = v.rucne ? v.rele : nasiluZ(v) || (!v.nahriata && zapnut(p, v.rele, v.now - zmenaAt));
     return vysledok(zapni, p, v, prebytokKw);
 }
+
+/**
+ * Zapnúť kvôli termínu? Len keď ho termín žiada, voda nie je nahriata a nie je ručný režim.
+ * @param {{ rucne?: boolean, nahriata?: boolean, nasilu?: boolean }} v
+ */
+const nasiluZ = (v) => !v.rucne && !v.nahriata && !!v.nasilu;
 
 /**
  * Prepnúť? Zapnutý vypne po BOJLER.potvrdenia meraniach pod prahom, vypnutý zapne po toľkých nad -
@@ -232,9 +240,19 @@ function pripocitajQ(beh, min, wh, siet) {
  * (`teploty`, pridá ich Worker až do odpovede, v objekte ich niet). Bez teplomera, či od staršieho Workera, nič.
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
  *   voda?: { t: number, at: number } | null, teploty?: Array<[number, number]>, hranica?: number | null, nahriata?: boolean,
- *   dni?: Array<{ d: string, wh: number, ws?: number }> }} BojlerInfo
+ *   dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
  * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
+ * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba).
+ */
+
+/**
+ * Termín nahriatia (docs/navrhy/bojler-termin.html) tak, ako ho Worker vyhodnotil pri hlásení zásuvky: termín a objem
+ * z Nastavenia (minúta dňa, litre či null), rýchlosť ohrevu (°C za hodinu) a odkiaľ je, plán - najneskoršia chvíľa (L1),
+ * vybraté štvrťhodiny (L3), od kedy by hrial aj zo siete a odhad nahriatia (minúty dňa či null) -, či teraz hreje kvôli
+ * termínu (`nasilu`), či ho nestihol a dohrieva (`nestihla`) a či je voda na dnes nahriata (`hotova`).
+ * @typedef {{ min: number, objem: number | null, rychlost: number, zdroj: 'naucena' | 'objem' | 'odhad', najneskor: number | null,
+ *   stvrte: number[], od: number | null, dohreje: number | null, nasilu: boolean, nestihla: boolean, hotova: boolean }} TerminInfo
  */
 
 /**
@@ -256,11 +274,11 @@ const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
  * Zmena ohrevu medzi dvoma hláseniami zásuvky pre oznámenie (docs/navrhy/spotrebic-koniec-opakovanie.html): zapol sa či
  * vypol a prečo - termostat (relé ostalo zapnuté), ručne v Shelly (ručný režim), zásuvka nemala spojenie (od
  * predchádzajúceho hlásenia prešlo viac než BOJLER.tichoMin - vypla sa sama), voda dosiahla hranicu `hranica`, inak
- * appka podľa prebytku `kw`.
+ * appka podľa prebytku `kw`, alebo kvôli termínu (`termin`, minúta dňa - hreje aj zo siete, docs/navrhy/bojler-termin.html).
  * Bez predchádzajúceho hlásenia či bez zmeny null.
  * @param {BojlerInfo | null} stary @param {BojlerInfo} novy
- * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica', kw: number | null,
- *   hranica: number | null } | null}
+ * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin', kw: number | null,
+ *   hranica: number | null, termin: number | null } | null}
  */
 export function zmenaOhrevu(stary, novy) {
     /** Hranica, na ktorú voda práve dosiahla (appka bojler vypla), inak null. @param {BojlerInfo} s @param {BojlerInfo} n */
@@ -270,9 +288,17 @@ export function zmenaOhrevu(stary, novy) {
     const rele = zapol ? stary.rele : novy.rele;
     const ticho = novy.kontaktAt - stary.kontaktAt > BOJLER.tichoMin * MIN;
     const hranica = zapol ? null : zastavilaHranica(stary, novy);
-    const dovod = rele ? 'termostat' : !zapol && ticho ? 'spojenie' : novy.rucne ? 'rucne' : hranica !== null ? 'hranica' : 'appka';
-    return { zapol, dovod, kw: novy.prebytokKw, hranica };
+    const termin = zapolTermin(stary, novy, rele);
+    const pravidla = rele ? 'termostat' : !zapol && ticho ? 'spojenie' : novy.rucne ? 'rucne' : hranica !== null ? 'hranica' : 'appka';
+    return { zapol, dovod: termin !== null ? 'termin' : pravidla, kw: novy.prebytokKw, hranica, termin };
 }
+
+/**
+ * Zapla appka bojler kvôli termínu (`rele` - relé bolo zapnuté už predtým, zapol termostat)? Zapína sa o hlásenie neskôr,
+ * než sa rozhodne - preto rozhoduje predchádzajúce hlásenie. Vráti termín (minúta dňa), inak null.
+ * @param {BojlerInfo} stary @param {BojlerInfo} novy @param {boolean} rele
+ */
+const zapolTermin = (stary, novy, rele) => (hrejeTo(novy) && !rele && !novy.rucne && stary.termin?.nasilu ? stary.termin.min : null);
 
 /**
  * Súčty dňa pre panel: počet zapnutí, ako dlho bojler hrial (minúty), energia zo slnka a zo siete (kWh).
@@ -329,6 +355,38 @@ export function bojlerInfoZ(raw) {
         ...(typeof o.hranica === 'number' ? { hranica: o.hranica } : {}),
         ...(o.nahriata === true ? { nahriata: true } : {}),
         ...dniZ(o.dni),
+        ...terminInfoZ(o.termin),
+    };
+}
+
+/**
+ * Termín od Workera (nedôveryhodný): len s platnými číslami; štvrťhodiny len celé indexy dňa. Bez neho (starší Worker) nič.
+ * @param {unknown} raw @returns {{ termin?: TerminInfo }}
+ */
+function terminInfoZ(raw) {
+    if (!isObj(raw)) return {};
+    const t = /** @type {Record<string, unknown>} */ (raw);
+    const num = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+    const minuta = (/** @type {unknown} */ v) => (num(v) ? /** @type {number} */ (v) : null);
+    const zdroje = /** @type {const} */ (['naucena', 'objem', 'odhad']);
+    if (!num(t.min) || !num(t.rychlost) || !zdroje.includes(/** @type {any} */ (t.zdroj))) return {};
+    const stvrte = Array.isArray(t.stvrte)
+        ? t.stvrte.filter((q) => Number.isInteger(q) && q >= 0 && q < MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin)
+        : [];
+    return {
+        termin: {
+            min: /** @type {number} */ (t.min),
+            objem: minuta(t.objem),
+            rychlost: /** @type {number} */ (t.rychlost),
+            zdroj: /** @type {TerminInfo['zdroj']} */ (t.zdroj),
+            najneskor: minuta(t.najneskor),
+            stvrte,
+            od: minuta(t.od),
+            dohreje: minuta(t.dohreje),
+            nasilu: t.nasilu === true,
+            nestihla: t.nestihla === true,
+            hotova: t.hotova === true,
+        },
     };
 }
 
@@ -352,6 +410,8 @@ function dniZ(raw) {
  * teda prebytok bez bojlera) s meraním raz za `krokMin` minút. Bojler hreje, kým nedostane `potrebaWh` bez toho, čo
  * dnes už nahrial; nahriaty (termostat vypol) nepotrebuje nič. V ručnom režime appka relé neprepína - hreje len ten,
  * čo práve hreje. Vráti odber po minútach, kedy zapne (keď teraz nehreje) a kedy dohreje (null, keď dnes nie).
+ * S termínom (`b.termin`, docs/navrhy/bojler-termin.html) zapne aj v štvrťhodinách, ktoré vybral Worker, a od najneskoršej
+ * chvíle; voda, ktorú Worker podľa teplomera považuje za nahriatu, nepotrebuje nič.
  * @param {number[]} free @param {BojlerInfo} b
  * @param {{ nowMin: number, now: number, dnes: string, potrebaWh: number, kw: number, krokMin: number }} o
  * @returns {{ odber: number[], zapne: number | null, dohreje: number | null, nahriaty: boolean }}
@@ -368,7 +428,11 @@ export function simulujBojler(free, b, { nowMin, now, dnes, potrebaWh, kw, krokM
     for (let m = nowMin; m < free.length; m += krokMin) {
         const predtym = zasuvka.rele;
         // V ručnom režime appka relé neprepína.
-        if (!b.rucne) krokZasuvky(zasuvka, (free[m] ?? 0) - (predtym ? prikon : 0), prikon, m * MIN, b.prahy);
+        if (!b.rucne)
+            krokZasuvky(zasuvka, (free[m] ?? 0) - (predtym ? prikon : 0), prikon, m * MIN, {
+                prahy: b.prahy,
+                nasilu: nasiluV(b.termin, m),
+            });
         if (zasuvka.rele && !predtym && zapne === null) zapne = m;
         if (!zasuvka.rele) continue;
         odber.fill(prikon, m, m + krokMin);
@@ -384,6 +448,8 @@ export function simulujBojler(free, b, { nowMin, now, dnes, potrebaWh, kw, krokM
  * @param {BojlerInfo} b @param {number} now @param {string} dnes @param {number} potrebaWh
  */
 function zostavaBojlera(b, now, dnes, potrebaWh) {
+    // Voda, ktorú Worker podľa teplomera považuje za nahriatu (termín, docs/navrhy/bojler-termin.html).
+    if (b.termin?.hotova) return null;
     const stav = bojlerStav(b, now);
     const den = b.den && b.den.den === dnes ? b.den : null;
     const zostava = potrebaWh - (den ? den.behy.reduce((sum, x) => sum + x.wh, 0) : 0);
@@ -394,12 +460,25 @@ function zostavaBojlera(b, now, dnes, potrebaWh) {
 /**
  * Jedno meranie zásuvky v simulácii: rozhodnutie Workera (rozhodni) pri dodávke `sietKw`, keď bojler (ak hreje) berie
  * `prikon`. Mení stav `z`.
- * @param {{ rele: boolean, pamat: Pamat }} z @param {number} sietKw @param {number} prikon @param {number} t @param {Prahy} prahy
+ * @param {{ rele: boolean, pamat: Pamat }} z @param {number} sietKw @param {number} prikon @param {number} t
+ * @param {{ prahy: Prahy, nasilu: boolean }} o prahy a či hreje kvôli termínu
  */
-function krokZasuvky(z, sietKw, prikon, t, prahy) {
-    const r = rozhodni(z.pamat, { rele: z.rele, w: z.rele ? prikon * 1000 : 0, sietKw, meranieAt: t, now: t, prahy });
+function krokZasuvky(z, sietKw, prikon, t, { prahy, nasilu }) {
+    const r = rozhodni(z.pamat, { rele: z.rele, w: z.rele ? prikon * 1000 : 0, sietKw, meranieAt: t, now: t, prahy, nasilu });
     z.pamat = r.pamat;
     z.rele = r.zapni;
+}
+
+/**
+ * Hreje v minúte dňa `m` kvôli termínu? Keď Worker už hreje nasilu či termín nestihol, do nahriatia; inak pred termínom
+ * od najneskoršej chvíle (L1) a v štvrťhodinách, ktoré vybral (L3).
+ * @param {TerminInfo | undefined} t @param {number} m
+ */
+function nasiluV(t, m) {
+    if (!t || t.hotova) return false;
+    if (t.nasilu || t.nestihla) return true;
+    if (m >= t.min) return false;
+    return (t.najneskor !== null && m >= t.najneskor) || t.stvrte.includes(Math.floor(m / BOJLER_TERMIN.stvrtMin));
 }
 
 /**
