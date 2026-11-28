@@ -7,6 +7,7 @@ import { setupStart } from '../shared/setup-flow.js';
 import { initMozem } from './mozem-interactions.js';
 import { obnovaMerania } from '../shared/hlavicka.js';
 import { pripojenieOf } from './render/header.js';
+import { saveRadar } from './storage.js';
 import { initTeraz } from './teraz-interactions.js';
 import { dashboard, isColumn, layoutOf, navChange, navStep, navStepFrom, panelChange, sameNavStep } from './state.js';
 
@@ -132,6 +133,10 @@ export function initInteractions(store, dom) {
     const refresh = createRefresh(store);
     initMozem(store, dom, refresh);
     initTeraz(store, dom, refresh);
+    // Voľby Radaru a rýchlosť prehrávania si pamätá telefón. Rýchlosť mení aj karta Dnes, preto sa ukladá tu v jadre.
+    store.subscribe((s, prev) => {
+        if (s.radarOblaky !== prev.radarOblaky || s.rychlost !== prev.rychlost) saveRadar(s.radarOblaky, s.rychlost);
+    });
     startTicks(store, refresh);
     // Bez internetu karty povedia, prečo nemajú dáta; keď sa vráti, dáta sa hneď obnovia.
     window.addEventListener('offline', () => store.setState({ online: false }));

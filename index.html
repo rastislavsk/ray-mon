@@ -96,8 +96,17 @@
                     <p id="mz-stav" class="mz-stav"></p>
                 </div>
                 <!-- Posuvník dňa (0 – 24 h): deň od východu po západ sýtejšia biela, pod čiarou ich časy. Bežec je zvolený
-                     čas; keď odíde, na teraz po ňom ostane odtlačok a ťuknutie naň ho vráti (web/mozem-interactions.js). -->
+                     čas; keď odíde, na teraz po ňom ostane odtlačok a ťuknutie naň ho vráti (web/mozem-interactions.js).
+                     Vľavo Play (deň od bežca po koniec, web/mozem-hrac.js), vpravo rýchlosť 1× / 2× / 3×, spoločná s Radarom
+                     (docs/navrhy/dnes-prehravanie.html, B). -->
                 <div id="mz-os-obal" class="mz-os-obal">
+                    <button type="button" id="mz-hraj" class="mz-hraj">
+                        <svg id="mz-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                        <svg id="mz-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
+                            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
+                        </svg>
+                    </button>
                     <div id="mz-os" class="mz-os" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1435">
                         <i class="mz-os-ciara"></i>
                         <i id="mz-os-den" class="mz-os-den"></i>
@@ -107,6 +116,7 @@
                     </div>
                     <!-- Mimo posuvníka: jeho obsah čítačka neberie ako ovládanie. Pod bežcom - ten je vždy nad ním. -->
                     <button type="button" id="mz-odtlacok" class="mz-odtlacok hidden"></button>
+                    <button type="button" id="mz-rychlost" class="mz-rychlost"></button>
                 </div>
                 <!-- Pás kariet: posúva ho prehliadač (scroll-snap), bodky ukazujú, kde si, a šípky po stranách ho posunú
                      o kartu - pre myš (render/mozem.js, mozem-karty.js). Ťah do strán je tu druhý v appke. Šípky Tab

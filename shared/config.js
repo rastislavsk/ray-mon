@@ -1017,7 +1017,6 @@ export const RADAR = {
     // Prehrávanie pri 1×: dve hodiny merania a dve predpovede za 16 s, deň za 23 s. Prehrá sa raz a zastane.
     krokovZaS: 3,
     hodinZaS: 1,
-    rychlosti: /** @type {const} */ ([1, 2, 3]),
     dbz: { od: 8, do: 60, prah: 9 },
     cistenie: { susedia: 6, ostrov: 40 },
     pohyb: { mriezka: 32, hladanie: 14, okno: 30, minEnergia: 1200, mierny: 20000, mierka: 20 },
@@ -1276,6 +1275,16 @@ export const PREVIEW = {
 export const DNES_OS = {
     krokMin: 5,
     prilepMin: 10,
+};
+
+// Prehrávanie (Radar a posuvník dňa karty Dnes, docs/navrhy/dnes-prehravanie.html, B + T2 + K1 + R1, 28. 11. 2026):
+// rýchlosť 1× / 2× / 3× je jedna pre obe karty a pamätá si ju telefón. Posuvník dňa ide pri 1× pol hodiny za sekundu
+// (deň za 48 s) a na konci dňa zastane. Krok medzi dvoma snímkami je najviac `maxKrokS` - po návrate do appky
+// (snímky medzitým stáli) neskočí.
+export const PREHRAVANIE = {
+    rychlosti: /** @type {const} */ ([1, 2, 3]),
+    dnesHodinZaS: 0.5,
+    maxKrokS: 0.1,
 };
 
 // Rozlíšenie ťuknutia od švihnutia prstom na grafoch (tooltip vo web/interactions.js, náhľad času

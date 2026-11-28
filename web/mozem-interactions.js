@@ -1,12 +1,15 @@
 // Poslucháče karty Dnes (kódové meno mozem): „Skúsiť znova“, posuvník dňa hore a odtlačok bežca na teraz
-// (docs/navrhy/dnes-tlacidlo-teraz.html, T4c), bubliny polí dlaždíc a pás kariet.
+// (docs/navrhy/dnes-tlacidlo-teraz.html, T4c), Play a rýchlosť pri ňom (docs/navrhy/dnes-prehravanie.html), bubliny polí
+// dlaždíc a pás kariet.
 // Každý končí volaním setState (alebo krokom v histórii); kreslí render/mozem.js.
 // Pravidlá dotyku sú v CLAUDE.md, časť Dotyk a kurzor: rozhoduje typ vstupu, nie druh udalosti.
 
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { dnesOsMinuta } from '../shared/dnes-nebo.js';
+import { dalsiaRychlost } from '../shared/prehravanie.js';
 import { localMinutes } from '../shared/solar.js';
 import { bindKarty } from './mozem-karty.js';
+import { initHrac } from './mozem-hrac.js';
 import { sledujObzor } from './mozem-obzor.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
@@ -48,6 +51,8 @@ export function initMozem(store, dom, refresh) {
 /**
  * Posuvník dňa hore na karte: prst, kurzor aj klávesnica posúvajú bežec po dni, blízko teraz sa prilepí na teraz
  * (dnesOsMinuta). Ťuknutie na odtlačok bežca ho vráti na teraz. Zvolený čas nie je krok navigácie.
+ * Play pustí deň od bežca, rýchlosť sa ťuknutím prepína 1× → 2× → 3× (spoločná s Radarom); oboje robí z Dnes
+ * aktívny stĺpec prehľadu ako ťah po posuvníku. Prehrávanie zastaví každá iná zmena času (web/mozem-hrac.js).
  * @param {Store} store @param {Dom} dom
  */
 function initOs(store, dom) {
@@ -63,6 +68,9 @@ function initOs(store, dom) {
         reset: () => store.setState({ mzCas: null }),
         naCas: (rel) => dnesOsMinuta(rel, nowMin()),
     });
+    initHrac(store);
+    dom.mzHraj.addEventListener('click', () => store.setState({ mzHra: !store.get().mzHra, panel: 'mozem' }));
+    dom.mzRychlost.addEventListener('click', () => store.setState({ rychlost: dalsiaRychlost(store.get().rychlost), panel: 'mozem' }));
     dom.mzOdtlacok.addEventListener('click', () => {
         store.setState({ mzCas: null });
         // Odtlačok po návrate zmizne; fokus ostane na posuvníku, z ktorého sa dá pokračovať.

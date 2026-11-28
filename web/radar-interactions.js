@@ -2,9 +2,9 @@
 // nimi neposiela navyše. `touch-action: none` má os aj mapa, stránka sa na tejto karte neposúva.
 
 import { RADAR } from '../shared/config.js';
+import { dalsiaRychlost } from '../shared/prehravanie.js';
 import { RADAR_ROZSAHY } from '../shared/radar.js';
 import { RadarHrac } from './radar-hrac.js';
-import { saveRadar } from './storage.js';
 
 /** @param {import('./state.js').Store} store @param {import('./dom.js').Dom} dom */
 export function initRadar(store, dom) {
@@ -17,7 +17,6 @@ export function initRadar(store, dom) {
         if (s.radarHra !== prev.radarHra) hrac.hra();
         if (s.radarRozsah !== prev.radarRozsah) hrac.zmenRozsah();
         if (s.radarOblaky !== prev.radarOblaky) hrac.krasli();
-        if (s.radarOblaky !== prev.radarOblaky || s.radarRychlost !== prev.radarRychlost) saveRadar(s.radarOblaky, s.radarRychlost);
     });
 
     // Kto kartu otvoril skôr, než sa stiahla táto časť appky, už zmenu karty neuvidí.
@@ -25,10 +24,7 @@ export function initRadar(store, dom) {
 
     dom.rdOblaky.addEventListener('click', () => store.setState({ radarOblaky: !store.get().radarOblaky }));
     dom.rdHraj.addEventListener('click', () => store.setState({ radarHra: !store.get().radarHra }));
-    dom.rdRychlost.addEventListener('click', () => {
-        const r = RADAR.rychlosti;
-        store.setState({ radarRychlost: r[(r.indexOf(store.get().radarRychlost) + 1) % r.length] });
-    });
+    dom.rdRychlost.addEventListener('click', () => store.setState({ rychlost: dalsiaRychlost(store.get().rychlost) }));
     dom.rdRozsahy.addEventListener('click', (e) => {
         const b = /** @type {HTMLElement} */ (e.target).closest('button');
         const rozsah = RADAR_ROZSAHY.find((x) => x === b?.dataset.rozsah);

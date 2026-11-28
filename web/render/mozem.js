@@ -63,10 +63,11 @@ function renderCard(m, dom, voice) {
 
 /**
  * Hore výkon a čo je to za číslo, pod ním posuvník dňa: deň od východu po západ, ich časy, bežec v zvolenom
- * čase a odtlačok na teraz, keď bežec odíde. Bez predpovede (a bez polohy) ani jedno nie je.
- * @param {Nebo | null} n @param {Dom} dom
+ * čase a odtlačok na teraz, keď bežec odíde; vľavo Play (počas hrania Zastaviť), vpravo rýchlosť.
+ * Bez predpovede (a bez polohy) ani jedno nie je.
+ * @param {Nebo | null} n @param {import('../state.js').AppState} state @param {Dom} dom
  */
-function renderNebo(n, dom) {
+function renderNebo(n, state, dom) {
     show(dom.mzNebo, !!n);
     show(dom.mzOsObal, !!n);
     if (!n) return;
@@ -85,6 +86,14 @@ function renderNebo(n, dom) {
     dom.mzOdtlacok.style.setProperty('--teraz', `${o.teraz}%`);
     dom.mzOdtlacok.setAttribute('aria-label', DNES_TEXTS.naTeraz);
     show(dom.mzOdtlacok, o.zvolene);
+    // `??`: starý web/state.js z cache po nasadení polia mzHra a rychlost nemá (CLAUDE.md, Nasadenie a cache).
+    const hra = state.mzHra ?? false;
+    const rychlost = state.rychlost ?? 1;
+    dom.mzHraj.setAttribute('aria-label', hra ? DNES_TEXTS.stoj : DNES_TEXTS.hraj);
+    show(dom.mzIkonaHraj, !hra);
+    show(dom.mzIkonaStoj, hra);
+    setText(dom.mzRychlost, `${rychlost}×`);
+    dom.mzRychlost.setAttribute('aria-label', DNES_TEXTS.rychlost(rychlost));
 }
 
 /**
@@ -279,7 +288,7 @@ export function renderMozem(state, dom) {
     // `?? null`: starý web/state.js z cache po nasadení pole mzCas nemá (CLAUDE.md, Nasadenie a cache).
     const n = m.ask ? null : dnesNeboModel(state, state.mzCas ?? null, state.voice);
     renderCard(m, dom, state.voice);
-    renderNebo(n, dom);
+    renderNebo(n, state, dom);
     renderPocasie(state, n, dom);
     renderKarty(m.ask ? [] : dnesKarty(m, d), dom);
     renderBublina(state, m, d, dom);

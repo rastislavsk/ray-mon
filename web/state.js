@@ -14,6 +14,7 @@ import { setupInit } from '../shared/setup-flow.js';
 /**
  * Stav. `tzVec` otvorený detail spotrebiča (id veci z MOZEM_ITEMS),
  * `mzCas` čas zvolený posuvníkom dňa hore na karte Dnes (minúta dňa, null = teraz; docs/navrhy/dnes-tlacidlo-teraz.html, T4c) - s kartou sa vráti na teraz,
+ * `mzHra` posuvník dňa sa prehráva (Play, web/mozem-hrac.js; docs/navrhy/dnes-prehravanie.html) - s kartou zastane,
  * `tzDen` deň zvolený v hrebeni týždňa karty Teraz (poradie od dneška, 0 = dnes; docs/navrhy/teraz-vyhlad-alternativy.html),
  * `tzOziv` na čo sa ťuklo v oznámení, kým čaká alebo beží oživená ikona dlaždice (docs/navrhy/oznamenia-animacie.html, web/oznamenia-klik.js),
  * `tzChip` otvorený panel Elektrina teraz zo scény či poľa toku energie karty Teraz (`tok`),
@@ -45,6 +46,7 @@ import { setupInit } from '../shared/setup-flow.js';
  *   layout: Layout,
  *   tariff: import('../shared/config.js').Tariff,
  *   mzCas: number | null,
+ *   mzHra: boolean,
  *   tzVec: string | null,
  *   tzDen: number,
  *   tzOziv: import('../shared/oznamenia.js').Ciel | null,
@@ -55,7 +57,7 @@ import { setupInit } from '../shared/setup-flow.js';
  *   statsPeriod: import('../shared/stats.js').StatsPeriod,
  *   radarRozsah: import('../shared/radar.js').RadarRozsah,
  *   radarOblaky: boolean,
- *   radarRychlost: 1 | 2 | 3,
+ *   rychlost: import('../shared/prehravanie.js').Rychlost,
  *   radarHra: boolean,
  *   radarStav: RadarStav,
  *   radarHotovo: boolean,
@@ -203,12 +205,13 @@ const telefon = ({
  * Karta Radar: čo si človek zvolil. Poloha na osi nie je v stave, patrí prehrávaču (web/radar-hrac.js).
  * `radarHotovo`: načítané je všetko a dá sa prehrávať, `radarBezModelu`: model sa pritom nenačítal,
  * `radarObnovuje`: ťuknutím spustená obnova ešte sťahuje.
- * @param {{ radarOblaky?: boolean, radarRychlost?: 1 | 2 | 3 }} ulozene
+ * `rychlost` prehrávania je spoločná s posuvníkom dňa karty Dnes (docs/navrhy/dnes-prehravanie.html, R1).
+ * @param {{ radarOblaky?: boolean, rychlost?: import('../shared/prehravanie.js').Rychlost }} ulozene
  */
-const radarStart = ({ radarOblaky = true, radarRychlost = 1 }) => ({
+const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
     radarRozsah: /** @type {import('../shared/radar.js').RadarRozsah} */ ('2h'),
     radarOblaky,
-    radarRychlost: /** @type {1 | 2 | 3} */ (radarRychlost),
+    rychlost,
     radarHra: false,
     radarStav: /** @type {RadarStav} */ ('nacitavam'),
     radarHotovo: false,
@@ -224,7 +227,7 @@ const radarStart = ({ radarOblaky = true, radarRychlost = 1 }) => ({
  *   trasy?: import('../shared/trasy.js').UlozeneTrasy | null,
  *   pristup?: import('../shared/pristup.js').Odmietnutie | null,
  *   incoming?: import('../shared/settings.js').Settings | null, linkError?: import('../shared/settings.js').LinkError | null, look?: import('../shared/settings.js').Look,
- *   radarOblaky?: boolean, radarRychlost?: 1 | 2 | 3, layout?: Layout, oznamenia?: import('../shared/oznamenia.js').Oznamenia,
+ *   radarOblaky?: boolean, rychlost?: import('../shared/prehravanie.js').Rychlost, layout?: Layout, oznamenia?: import('../shared/oznamenia.js').Oznamenia,
  *   oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[], bojlerPrahy?: import('../shared/bojler.js').Prahy,
  *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
  *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean }} start
@@ -311,6 +314,7 @@ export function panelChange(from, to) {
         panel: to,
         panelDir: /** @type {1 | -1} */ (PANELS.indexOf(to) < PANELS.indexOf(from) ? -1 : 1),
         mzCas: /** @type {number | null} */ (null),
+        mzHra: false,
         tzVec: /** @type {string | null} */ (null),
         tzDen: 0,
         tzOziv: /** @type {import('../shared/oznamenia.js').Ciel | null} */ (null),
@@ -536,6 +540,7 @@ export function navChange(state, step) {
         ...panelChange(state.panel, panel),
         // Krok späť na tej istej karte (zatvorenie panelu) nechá čas posuvníka karty Dnes, iná karta ho vráti na teraz.
         mzCas: panel === state.panel ? state.mzCas : null,
+        mzHra: panel === state.panel ? state.mzHra : false,
         weekDetail: step.detail,
         setupStep: step.setup,
         setupRoof: step.roof,
