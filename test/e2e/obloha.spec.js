@@ -12,6 +12,7 @@ import {
     OLD_STORAGE_KEYS,
     PANELS,
     PLANT,
+    RADAR_STORAGE_KEY,
     SETTINGS_STORAGE_KEY,
     SITE,
     SITE_STORAGE_KEY,
@@ -26,7 +27,8 @@ import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { cellAt, planCells } from '../../shared/day-chart.js';
 import { dayPlan } from '../../shared/day-plan.js';
 import { heroModel, stavMerania } from '../../shared/hero-model.js';
-import { HEADER_TEXTS, stavMeraniaText, TERAZ_BEZI, terazAutoText, vetaDlazdice } from '../../shared/messages-core.js';
+import { DNES_TEXTS, HEADER_TEXTS, stavMeraniaText, TERAZ_BEZI, terazAutoText, vetaDlazdice } from '../../shared/messages-core.js';
+import { DNES_KONIEC } from '../../shared/prehravanie.js';
 import { autoDnes } from '../../shared/auto-slnko.js';
 import { BUBLINY, dnesBublina } from '../../shared/dnes-bubliny.js';
 import { denVysvetlenie, dnesFaza, dnesKarty } from '../../shared/dnes-faza.js';
@@ -1049,6 +1051,72 @@ test.describe('karta Dnes', () => {
         await naDnes(page);
         await expect(os).toHaveAttribute('aria-valuenow', String(minuta('13:00')));
         await expect(odtlacok).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('posuvník dňa: Play prehrá deň od bežca a na konci zastane, rýchlosť je spoločná s Radarom, iný čas prehrávanie zastaví', async ({
+        page,
+    }) => {
+        // Najužší telefón: ikony vedľa čiary sa musia zmestiť (docs/navrhy/dnes-prehravanie.html, B).
+        await page.setViewportSize({ width: 320, height: 700 });
+        const errors = await openObloha(page, { time: at('13:00') });
+        await naDnes(page);
+        const os = page.locator('#mz-os');
+        const hraj = page.locator('#mz-hraj');
+        const rychlost = page.locator('#mz-rychlost');
+        const cas = async () => Number(await os.getAttribute('aria-valuenow'));
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.hraj);
+        await expect(rychlost).toHaveText('1×');
+        // Play vľavo, rýchlosť vpravo od čiary, obe celé na obrazovke a na prst aspoň 44 px.
+        const o = /** @type {{ x: number, y: number, width: number, height: number }} */ (await os.boundingBox());
+        for (const [b, vlavo] of /** @type {const} */ ([
+            [hraj, true],
+            [rychlost, false],
+        ])) {
+            const r = /** @type {{ x: number, width: number, height: number }} */ (await b.boundingBox());
+            expect(Math.min(r.width, r.height)).toBeGreaterThanOrEqual(44);
+            expect(r.x).toBeGreaterThanOrEqual(0);
+            expect(r.x + r.width).toBeLessThanOrEqual(320);
+            if (vlavo) expect(r.x + r.width).toBeLessThanOrEqual(o.x);
+            else expect(r.x).toBeGreaterThanOrEqual(o.x + o.width);
+        }
+        // Rýchlosť 1× → 2× → 3×, telefón si ju pamätá v tých istých voľbách ako Radar.
+        await rychlost.click();
+        await rychlost.click();
+        await expect(rychlost).toHaveText('3×');
+        await expect(rychlost).toHaveAttribute('aria-label', DNES_TEXTS.rychlost(3));
+        expect(JSON.parse((await page.evaluate((k) => localStorage.getItem(k), RADAR_STORAGE_KEY)) ?? '{}').rychlost).toBe(3);
+        // Bežec na 22:00 a Play: ide dopredu a na konci dňa zastane, bežec tam ostane.
+        await page.mouse.click(o.x + (o.width * minuta('22:00')) / 1440, o.y + o.height / 2);
+        const od = await cas();
+        expect(Math.abs(od - minuta('22:00'))).toBeLessThanOrEqual(10);
+        await hraj.click();
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.stoj);
+        await expect.poll(cas).toBeGreaterThan(od);
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.hraj, { timeout: 10000 });
+        await expect(os).toHaveAttribute('aria-valuenow', String(DNES_KONIEC));
+        // Play z konca ide od začiatku dňa; ťuknutie na čiaru prehrávanie zastaví a bežec ostane, kam ukázal kurzor.
+        await hraj.click();
+        await expect.poll(cas).toBeLessThan(minuta('06:00'));
+        await page.mouse.click(o.x + (o.width * minuta('09:00')) / 1440, o.y + o.height / 2);
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.hraj);
+        const stoji = await cas();
+        expect(Math.abs(stoji - minuta('09:00'))).toBeLessThanOrEqual(10);
+        await page.waitForTimeout(300);
+        expect(await cas()).toBe(stoji);
+        // Iná karta prehrávanie zastaví a bežec vráti na teraz.
+        await hraj.click();
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.stoj);
+        await page.locator('#nav-terazky').click();
+        await ocakavajKartu(page, 'terazky');
+        await naDnes(page);
+        await expect(os).toHaveAttribute('aria-valuenow', String(minuta('13:00')));
+        await expect(hraj).toHaveAttribute('aria-label', DNES_TEXTS.hraj);
+        // Po obnovení stránky ostáva zvolená rýchlosť.
+        await page.reload();
+        await appReady(page);
+        await naDnes(page);
+        await expect(rychlost).toHaveText('3×');
         expect(errors).toEqual([]);
     });
 

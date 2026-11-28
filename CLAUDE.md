@@ -68,6 +68,9 @@ Všetko, čo bolo nad pásom (odznak a veľké slovo, odpočet okna, Dnes zo str
 východu po západ sýtejšia biela, pod čiarou len ich časy, bežec je plný kruh a keď odíde, na teraz po ňom ostane odtlačok
 (ťuknutie ho vráti). Zvolený čas je `mzCas` v stave (nie krok navigácie, iná karta ho vráti na teraz); výkon, farby neba
 aj kresba počasia `#wx` sú vtedy v tej chvíli (`shared/dnes-nebo.js`, `render/index.js`, `render/mozem.js`).
+Vľavo od čiary je Play a vpravo rýchlosť 1× / 2× / 3×, holé ikony bez kruhu (`docs/navrhy/dnes-prehravanie.html`, B + T2 + K1 + R1, 28. 11. 2026): Play pustí deň od bežca (bez zvoleného času od teraz), pri 1× pol hodiny za sekundu, na konci dňa zastane
+a ďalšie Play ide od 0:00 (`shared/prehravanie.js`, `web/mozem-hrac.js`, stav `mzHra`). Každá iná zmena `mzCas` (prst,
+odtlačok, iná karta) prehrávanie zastaví. Rýchlosť `rychlost` je jedna pre Radar aj Dnes (`PREHRAVANIE`), ukladá ju jadro.
 
 Hviezdy a Mesiac v noci (`docs/navrhy/dnes-hviezdy-vysek.html`, R1, 24. 11. 2026) sú na Dnes tak, ako ich vidno pri pohľade
 na východ: vlastné pole `HVIEZDY.dnes` so stredom pohľadu na obzore - obzor je čiara posuvníka, kraje SV a JV, vrch obrazovky

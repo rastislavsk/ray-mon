@@ -1,7 +1,7 @@
 // Prehrávač karty Radar: mapa, snímky a poloha na osi. Poloha sa mení v každom obraze, preto nie je
 // v stave a nekreslí sa cez render (rovnako ako posun pásu dní). V stave je len to, čo si človek zvolil.
 
-import { RADAR } from '../shared/config.js';
+import { PREHRAVANIE, RADAR } from '../shared/config.js';
 import { dazdVBode, detailBody, mercX, mercY, oblakySatelitu, oblastBlokov, radarBloky } from '../shared/radar-data.js';
 import { farbaBajtu, krokovMinulost, obnovitRadar, osRadaru, pasOsi, popisChvile, typZrazok } from '../shared/radar.js';
 import { indexKroku, RadarData } from './radar-data.js';
@@ -303,9 +303,9 @@ export class RadarHrac {
         const s = this.store.get();
         if (!s.radarHra) return void (this.beh = 0);
         this.beh = requestAnimationFrame((x) => this.tik(x));
-        const dt = Math.min(0.1, (t - this.posledny) / 1000);
+        const dt = Math.min(PREHRAVANIE.maxKrokS, (t - this.posledny) / 1000);
         this.posledny = t;
-        this.poz = Math.min(this.pocet, this.poz + dt * (s.radarRozsah === '2h' ? RADAR.krokovZaS : RADAR.hodinZaS) * s.radarRychlost);
+        this.poz = Math.min(this.pocet, this.poz + dt * (s.radarRozsah === '2h' ? RADAR.krokovZaS : RADAR.hodinZaS) * s.rychlost);
         this.krasli();
         // Os sa prehrá raz a na konci zastane.
         if (this.poz >= this.pocet) this.store.setState({ radarHra: false });

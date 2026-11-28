@@ -122,11 +122,49 @@
     height: var(--wx-obzor);
 }
 /* Posuvník dňa (0 - 24 h): jedna čiara, deň od východu po západ sýtejšia biela, noc bledšia, pod ňou len časy
-   východu a západu. Plocha na prst je celá výška obalu; zvislý ťah cez ňu posúva stránku (pan-y), vodorovný čas. */
+   východu a západu. Plocha na prst je celá výška obalu; zvislý ťah cez ňu posúva stránku (pan-y), vodorovný čas.
+   Vľavo a vpravo od čiary Play a rýchlosť (docs/navrhy/dnes-prehravanie.html, B): holé ikony na oblohe s tieňom ako
+   časy pod čiarou, ťuká sa na 44 px, 8 px od čiary. Obal je len čiara - tlačidlá stoja v jeho okraji. */
 .mz-os-obal {
     position: relative;
     height: 52px;
-    margin: 0 20px;
+    margin: 0 58px;
+}
+.mz-hraj,
+.mz-rychlost {
+    position: absolute;
+    top: -2px;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+}
+.mz-hraj {
+    left: -52px;
+}
+.mz-hraj svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+}
+.mz-rychlost {
+    right: -52px;
+    font-size: 0.9375rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.mz-hraj:focus-visible,
+.mz-rychlost:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
 }
 .mz-os {
     position: absolute;

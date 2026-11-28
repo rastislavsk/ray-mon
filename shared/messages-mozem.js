@@ -104,6 +104,11 @@ export const DNES_TEXTS = {
     /** Posuvník dňa nad pásom a odtlačok bežca na teraz (docs/navrhy/dnes-tlacidlo-teraz.html, T4c). */
     os: 'Čas dňa, šípkami si pozrieš iný',
     naTeraz: 'Vrátiť na teraz',
+    /** Play a rýchlosť pri posuvníku dňa (docs/navrhy/dnes-prehravanie.html, B); rýchlosť je spoločná s Radarom. */
+    hraj: 'Prehrať deň',
+    stoj: 'Zastaviť',
+    /** @param {number} r */
+    rychlost: (r) => `Rýchlosť ${r}×`,
     /** Šípky po stranách bodiek pod pásom - posunú ho o kartu. */
     pasSpat: 'Predchádzajúca karta',
     pasDalej: 'Ďalšia karta',

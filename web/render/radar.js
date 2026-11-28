@@ -1,5 +1,6 @@
 // Karta Radar: texty a prepínače zo stavu. Mapu, snímky a polohu na osi kreslí prehrávač (web/radar-hrac.js).
 
+import { DNES_TEXTS } from '../../shared/messages-core.js';
 import { legendaPrechod } from '../../shared/radar.js';
 import { show } from './write.js';
 
@@ -25,8 +26,8 @@ export function renderRadar(state, dom) {
     dom.rdHraj.setAttribute('aria-label', state.radarHra ? 'Zastaviť' : 'Pustiť');
     show(dom.rdIkonaHraj, !state.radarHra);
     show(dom.rdIkonaStoj, state.radarHra);
-    dom.rdRychlost.textContent = `${state.radarRychlost}×`;
-    dom.rdRychlost.setAttribute('aria-label', `Rýchlosť ${state.radarRychlost}×`);
+    dom.rdRychlost.textContent = `${state.rychlost}×`;
+    dom.rdRychlost.setAttribute('aria-label', DNES_TEXTS.rychlost(state.rychlost));
     for (const b of dom.rdRozsahy.querySelectorAll('button'))
         b.setAttribute('aria-pressed', String(b.dataset.rozsah === state.radarRozsah));
     farbyLegendy(dom.rdIntenzita);
