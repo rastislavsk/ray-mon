@@ -32,6 +32,7 @@ import {
     WORKER_BOJLER_STAV_URL,
     WORKER_BOJLER_REZIM_URL,
     WORKER_BOJLER_HRANICA_URL,
+    WORKER_BOJLER_TERMIN_URL,
     WORKER_BOJLER_URL,
     WORKER_PRIPOJ_URL,
     WORKER_PV_URL,
@@ -1677,6 +1678,71 @@ test.describe('bojler na prebytky', () => {
         // Ručný režim dlaždica nehovorí (značka pri ikone zrušená 26. 11. 2026), povie ho panel Bojler dnes.
         await expect(dl.locator('.dl-ico > :not(.vi)')).toHaveCount(0);
         await expect(dl).not.toContainText('ručne');
+        expect(errors).toEqual([]);
+    });
+
+    test('termín nahriatia (docs/navrhy/bojler-termin.html): čiara a texty v paneli, oznámenie P1, Nahriata do a objem v Nastavení', async ({
+        page,
+    }) => {
+        const termin = {
+            min: 960,
+            objem: null,
+            rychlost: 8,
+            zdroj: 'odhad',
+            najneskor: 765,
+            stvrte: [],
+            od: 780,
+            dohreje: 1005,
+            nasilu: true,
+            nestihla: false,
+            hotova: false,
+        };
+        const info = { ...BOJLER_INFO, rucne: false, voda: { t: 46, at: FIXED_NOW.getTime() - 60000 }, termin };
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
+        await page.addInitScript(
+            ([k, v]) => localStorage.setItem(k, v),
+            [TEPLOMER_STORAGE_KEY, JSON.stringify({ on: true, ip: '10.10.10.50' })],
+        );
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: info });
+        await page.locator('#tz-dlazdice [data-vec="bojler"]').click();
+        const d = bojlerDetail(/** @type {any} */ (info), FIXED_NOW, SITE.timezone);
+        await expect(page.locator('#tz-bojler-pod')).toHaveText(d.pod);
+        await expect(page.locator('#tz-bojler-pod')).toHaveText('Hreje, aby stihol 16:00 · 2,2 kW');
+        await expect(page.locator('#tz-bojler-veta')).toHaveText(d.veta);
+        await expect(page.locator('#tz-bojler-pas .bj-termin b')).toHaveText('16:00');
+        await page.locator('#tz-bojler-nast-d summary').click();
+        await expect(page.locator('#tz-bojler-nast-v')).toHaveText('riadi Ray-mon · do 16:00');
+        await expect(page.locator('#tz-bojler-termin-oznam-t')).toHaveText('Oznámiť, keď voda nestihne 16:00');
+        await expect(page.locator('#tz-bojler-termin-oznam')).toHaveAttribute('aria-checked', 'false');
+        expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
+        await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-termin.png') });
+        await page.keyboard.press('Escape');
+        // Nastavenie: Nahriata do v okne riadenia, o krok neskôr ide Workeru s objemom.
+        /** @type {unknown[]} */ const poslane = [];
+        await page.route(WORKER_BOJLER_TERMIN_URL, (route) => {
+            const b = JSON.parse(route.request().postData() ?? '{}');
+            poslane.push([b.termin, b.objem]);
+            return route.fulfill({ json: { ok: true, bojler: { ...info, termin: { ...termin, min: b.termin, objem: b.objem } } } });
+        });
+        await page.locator('#nav-nastavenie').click();
+        await page.locator('#ns-fold-doma').click();
+        await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
+        const riadok = page.locator('#ns-termin');
+        await expect(riadok.locator('.prah-v')).toHaveText('16:00');
+        await riadok.locator('[data-termin="1"]').click();
+        await expect(riadok.locator('.prah-v')).toHaveText('16:30');
+        expect(poslane).toEqual([[990, null]]);
+        expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('nastavenie-termin.png') });
+        await page.keyboard.press('Escape');
+        // Objem bojlera pri teplomeri: z nezadaného 150 l.
+        await page.locator('#ns-doma [data-ns-okno="teplomer"]').click();
+        await page.locator('#ns-objem [data-objem="1"]').click();
+        await expect(page.locator('#ns-objem .prah-v')).toHaveText('150 l');
+        expect(poslane).toEqual([
+            [990, null],
+            [990, 150],
+        ]);
         expect(errors).toEqual([]);
     });
 });

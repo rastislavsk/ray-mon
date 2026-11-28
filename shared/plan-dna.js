@@ -14,7 +14,7 @@
 
 import { daSaZapisat } from './bezi.js';
 import { simulujBojler } from './bojler.js';
-import { DEVICES, MOZEM_ITEMS, PLAN_DNA, TARIFF_LIMITS } from './config.js';
+import { DEVICES, MOZEM_ITEMS, PLAN_DNA, PRICE_LEVELS, TARIFF_LIMITS } from './config.js';
 import { forecastDayPlan } from './day-plan.js';
 import { weekDayName } from './format.js';
 import { bandAt, scheduleFor } from './tariff.js';
@@ -282,7 +282,7 @@ const zoSieteNatvrdo = (r) =>
  * Plán dňa (planDna) a k nemu bojler, ktorý riadi zásuvka (bojlerPlanu) - ten riadok nemá, ide pred všetkými.
  * @param {DayCtx} ctx @param {import('./day-plan.js').PlanInput} input @param {readonly string[]} devices
  * K tomu behy (`behy`) s podielom slnka po bojleri.
- * @returns {{ rows: PlanRow[], bojler: BojlerPlan | null, behy: BehRow[] }}
+ * @returns {{ rows: PlanRow[], bojler: BojlerPlan | null, behy: BehRow[], prebytok: number[] | null }}
  */
 function planDnaCely(ctx, input, devices) {
     const sim = bojlerPlanu(ctx, input);
@@ -293,9 +293,9 @@ function planDnaCely(ctx, input, devices) {
     /** @type {Map<string, PlanRow>} */ const rows = new Map();
     const from0 = Math.ceil(ctx.nowMin / STEP) * STEP;
     const cakaj = mokre(pred);
-    const { slnko, boj } = sim
+    const { slnko, boj, prebytok } = sim
         ? bojlerPrvy(ctx, input.tariff.currency, list, { pred, cakaj }, sim)
-        : { slnko: najlepsiDen(ctx, input.tariff.currency, list, { pred, cakaj }), boj: null };
+        : { slnko: najlepsiDen(ctx, input.tariff.currency, list, { pred, cakaj }), boj: null, prebytok: null };
     for (const r of slnko) rows.set(r.id, zoSieteNatvrdo(r));
     const rest = list.filter(({ item, device }) => {
         if (rows.has(item.id)) return false;
@@ -320,6 +320,29 @@ function planDnaCely(ctx, input, devices) {
         }),
         bojler: boj ? { zapne: boj.zapne, dohreje: boj.dohreje, nahriaty: boj.nahriaty } : null,
         behy: behyPoBojleri(ctx, input, devices, pred, boj),
+        prebytok,
+    };
+}
+
+/**
+ * Vstupy dňa pre termín bojlera (D2, docs/navrhy/bojler-termin.html): po štvrťhodinách dneška čakaný prebytok bez bojlera
+ * - ten istý, nad ktorým Plán dňa simuluje bojler (výroba bez domu, bežiacich spotrebičov a prania, ktoré ide natvrdo) - a
+ * cena siete z tarify (keď niektoré pásmo cenu nemá, poradie úrovní lacná < bežná < drahá). Bez bojlera riadeného
+ * zásuvkou, v ručnom režime či bez predpovede null.
+ * @param {import('./day-plan.js').PlanInput} input @param {readonly string[]} devices
+ * @returns {import('./bojler-termin.js').Vstupy | null}
+ */
+export function vstupTerminu(input, devices) {
+    if (!input.forecast || input.bojler?.rucne) return null;
+    const ctx = dayCtx(input);
+    const { prebytok } = planDnaCely(ctx, input, devices);
+    if (!prebytok) return null;
+    const bezCien = input.tariff.bands.some((b) => b.price === null || !Number.isFinite(b.price));
+    const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
+    return {
+        d: localDateKey(input.now, input.site.timezone),
+        free: ctx.plan.map((_, q) => r3(prebytok.slice(q * STEP, (q + 1) * STEP).reduce((a, b) => a + b, 0) / STEP)),
+        cena: ctx.plan.map((slot) => (bezCien ? PRICE_LEVELS.indexOf(slot.level) + 1 : /** @type {number} */ (slot.band.price))),
     };
 }
 
@@ -371,7 +394,8 @@ export function bojlerDna(ctx, input, free) {
 export function bojlerInyDen(input, date, free) {
     const b = input.bojler;
     if (!b || !bojlerRiadeny(b, input.now)) return null;
-    return simulujBojler(free, { ...b, rele: false, w: 0, den: null, nahriata: false }, simVstup(input, date, 0)).odber;
+    // Termín Workera patrí dnešku - iný deň začína bez plánu.
+    return simulujBojler(free, { ...b, rele: false, w: 0, den: null, nahriata: false, termin: undefined }, simVstup(input, date, 0)).odber;
 }
 
 /**
@@ -387,7 +411,8 @@ function bojlerPrvy(ctx, currency, list, { pred, cakaj }, sim) {
     const prve = najlepsiDen(ctx, currency, list, { pred, cakaj, rezerva: sim(volne(ctx, pred)).odber });
     const pranie = Object.entries(PLAN_DNA.after).flat();
     const pevne = prve.filter((r) => pranie.includes(r.id)).sort((a, b) => a.start - b.start);
-    const boj = sim(volne(ctx, [...pred, ...pevne]));
+    const prebytok = volne(ctx, [...pred, ...pevne]);
+    const boj = sim(prebytok);
     const rest = list.filter(({ item }) => !pevne.some((r) => r.id === item.id));
     const ostatne = najlepsiDen(ctx, currency, rest, { pred: [...pred, ...pevne], cakaj, rezerva: boj.odber });
     // Podiel slnka prania: bojler mu ustúpi, berie z toho, čo ostane po bežiacich spotrebičoch.
@@ -402,7 +427,7 @@ function bojlerPrvy(ctx, currency, list, { pred, cakaj }, sim) {
         const b = bez.find((x) => x.id === r.id);
         return !r.after && b && r.start > b.start ? { ...r, poBojleri: true } : r;
     });
-    return { slnko, boj };
+    return { slnko, boj, prebytok };
 }
 
 /**

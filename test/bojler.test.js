@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    bojlerInfoZ,
     bojlerStav,
     PAMAT_ZACIATOK,
     prahyZ,
@@ -231,8 +232,8 @@ test('zmena ohrevu pre oznámenie: zapol, vypol a prečo; bez zmeny či prvé hl
     assert.equal(zmenaOhrevu(null, b(1, true, 2000)), null);
     assert.equal(zmenaOhrevu(b(1, true, 2000), b(2, true, 1900)), null);
     assert.equal(zmenaOhrevu(b(1, false, 0), b(2, true, 10)), null, 'relé zapnuté, ale voda nahriata - nehreje');
-    assert.deepEqual(zmenaOhrevu(b(1, false, 0), b(2, true, 2000)), { zapol: true, dovod: 'appka', kw: 2.4, hranica: null });
-    assert.deepEqual(zmenaOhrevu(b(1, true, 2000), b(2, false, 0)), { zapol: false, dovod: 'appka', kw: 2.4, hranica: null });
+    assert.deepEqual(zmenaOhrevu(b(1, false, 0), b(2, true, 2000)), { zapol: true, dovod: 'appka', kw: 2.4, hranica: null, termin: null });
+    assert.deepEqual(zmenaOhrevu(b(1, true, 2000), b(2, false, 0)), { zapol: false, dovod: 'appka', kw: 2.4, hranica: null, termin: null });
     assert.equal(zmenaOhrevu(b(1, true, 2000), b(2, true, 20))?.dovod, 'termostat');
     assert.equal(zmenaOhrevu(b(1, true, 20), b(2, true, 2000))?.dovod, 'termostat');
     assert.equal(zmenaOhrevu(b(1, false, 0, true), b(2, true, 2000, true))?.dovod, 'rucne');
@@ -269,9 +270,61 @@ test('hranica teploty (docs/navrhy/bojler-hranica.html): nahriatu vodu nepustí,
         dovod: 'hranica',
         kw: 2.5,
         hranica: 60,
+        termin: null,
     });
     // Už bola nahriata (napr. ručne zapnutá a vypnutá): dôvod nie je hranica.
     assert.equal(zmenaOhrevu({ ...stary, nahriata: true }, { ...b, kontaktAt: T0 + MIN, nahriata: true, hranica: 60 })?.dovod, 'appka');
+});
+
+/** Termín od Workera (docs/navrhy/bojler-termin.html). @param {object} [o] */
+const termin = (o = {}) => ({
+    min: 960,
+    objem: null,
+    rychlost: 8,
+    zdroj: 'odhad',
+    najneskor: 891,
+    stvrte: [],
+    od: 891,
+    dohreje: null,
+    nasilu: false,
+    nestihla: false,
+    hotova: false,
+    ...o,
+});
+
+test('termín (docs/navrhy/bojler-termin.html): nasilu zapne aj bez prebytku a merania, nie nahriatu vodu ani ručne', () => {
+    const v = { rele: false, w: 0, sietKw: 0.1, meranieAt: T0, now: T0, prahy: PRAHY, nasilu: true };
+    assert.equal(rozhodni(PAMAT_ZACIATOK, v).zapni, true);
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, sietKw: null }).zapni, true, 'bez merania');
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, nahriata: true }).zapni, false);
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, rucne: true }).zapni, false, 'ručne relé neprepína');
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, sietKw: null, rucne: true, rele: true, w: 2000 }).zapni, true);
+    // Zapol ho termín: dôvod v oznámení je termín, nie prebytok.
+    const b = { kontaktAt: T0, rele: false, w: 0, prebytokKw: 0.1, prahy: PRAHY, den: null, rucne: false };
+    const stary = { ...b, termin: termin({ nasilu: true }) };
+    assert.deepEqual(zmenaOhrevu(stary, { ...b, kontaktAt: T0 + MIN, rele: true, w: 2000 }), {
+        zapol: true,
+        dovod: 'termin',
+        kw: 0.1,
+        hranica: null,
+        termin: 960,
+    });
+    assert.equal(zmenaOhrevu({ ...stary, rucne: true }, { ...b, kontaktAt: T0 + MIN, rele: true, w: 2000, rucne: true })?.dovod, 'rucne');
+});
+
+test('termín od Workera: len platný tvar, štvrťhodiny len celé indexy dňa; od staršieho Workera nič', () => {
+    const raw = { kontaktAt: T0, rele: false, w: 0, prahy: PRAHY, den: null };
+    assert.deepEqual(
+        bojlerInfoZ({ ...raw, termin: termin({ stvrte: [44, 44.5, -1, 96, 63], objem: 160 }) })?.termin,
+        termin({ stvrte: [44, 63], objem: 160 }),
+    );
+    assert.equal(bojlerInfoZ({ ...raw, termin: termin({ zdroj: 'iny' }) })?.termin, undefined);
+    assert.equal(bojlerInfoZ({ ...raw, termin: termin({ min: '960' }) })?.termin, undefined);
+    assert.equal(bojlerInfoZ({ ...raw, termin: 'nie' })?.termin, undefined);
+    assert.deepEqual(
+        bojlerInfoZ({ ...raw, termin: { ...termin(), stvrte: 'x', najneskor: null, nasilu: 1 } })?.termin,
+        termin({ najneskor: null }),
+    );
 });
 
 test('zariadenieBojlera: riadi jedna zásuvka s meraním, po BOJLER.riadenyHod ticha ju nahradí iná', () => {

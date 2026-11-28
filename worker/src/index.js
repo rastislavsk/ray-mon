@@ -40,6 +40,9 @@ import {
     WORKER_BOJLER_OZNAM_PATH,
     WORKER_BOJLER_REZIM_PATH,
     WORKER_BOJLER_HRANICA_PATH,
+    WORKER_BOJLER_PLAN_PATH,
+    WORKER_BOJLER_TERMIN_OZNAM_PATH,
+    WORKER_BOJLER_TERMIN_PATH,
     WORKER_BEZI_PATH,
     WORKER_BOJLER_STAV_PATH,
     WORKER_HISTORIA_PATH,
@@ -58,6 +61,7 @@ import {
     WORKER_ZDIELAJ_PATH,
     ZDIELANIE,
 } from '../../shared/config.js';
+import { objemZ, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
 import { hranicaZ } from '../../shared/bojler-voda.js';
 import { kioskApiUrl } from '../../shared/kiosk.js';
 import { isObj } from '../../shared/valid.js';
@@ -466,6 +470,38 @@ export const handleBojlerHranica = cezUcet(
 );
 
 /**
+ * POST /bojler-termin: `{ pecat, termin, objem }` od appky (pečať telefónu) -> `{ ok, bojler }`. Termín nahriatia (minúta dňa
+ * po BOJLER_TERMIN.krokMin v rozsahu) a objem bojlera v litroch či null (docs/navrhy/bojler-termin.html).
+ */
+export const handleBojlerTermin = cezUcet(
+    '/termin',
+    (req) =>
+        terminZ(req.termin) !== null && (req.objem === null || objemZ(req.objem) !== null)
+            ? { termin: req.termin, objem: req.objem }
+            : null,
+    okSBojlerom,
+);
+
+/**
+ * POST /bojler-plan: `{ pecat, d, free, cena }` od appky (pečať telefónu) -> `{ ok }`. Vstupy dňa po štvrťhodinách - čakaný
+ * prebytok bez bojlera a cena siete (D2, docs/navrhy/bojler-termin.html); z nich Worker vyberá, kedy bojler hreje aj zo siete.
+ */
+export const handleBojlerPlan = cezUcet(
+    '/plan',
+    (req) => {
+        const vstupy = vstupyZ(req);
+        return vstupy ? { vstupy } : null;
+    },
+    ok,
+);
+
+/**
+ * POST /bojler-termin-oznamenia: `{ pecat, endpoint, keys, on }` od appky (pečať telefónu) -> `{ ok }`. Zapne (`on`) či vypne
+ * tomuto telefónu oznámenie, že voda nestihne byť v termíne nahriata (P1, docs/navrhy/bojler-termin.html).
+ */
+export const handleBojlerTerminOznam = cezUcet('/termin-oznam', odberOznamu, ok);
+
+/**
  * POST /bojler-stav: `{ pecat }` od appky (pečať telefónu) -> `{ bojler }`, posledné hlásenie zásuvky (null, keď sa
  * ešte neozvala). Appka sa pýta každú minútu, aby dlaždica Bojler nečakala na meranie Huawei (raz za 5 minút).
  */
@@ -530,6 +566,10 @@ const CESTY = {
     [WORKER_BOJLER_PECAT_PATH]: { limit: true, run: handleBojlerPecat },
     [WORKER_BOJLER_REZIM_PATH]: { limit: true, run: handleBojlerRezim },
     [WORKER_BOJLER_HRANICA_PATH]: { limit: true, run: handleBojlerHranica },
+    [WORKER_BOJLER_TERMIN_PATH]: { limit: true, run: handleBojlerTermin },
+    // Telefón posiela, keď sa vstupy zmenia, najviac raz za BOJLER_TERMIN.posielanieMin minút.
+    [WORKER_BOJLER_PLAN_PATH]: { limit: true, run: handleBojlerPlan },
+    [WORKER_BOJLER_TERMIN_OZNAM_PATH]: { limit: true, run: handleBojlerTerminOznam },
     // Appka sa pýta každú minútu, bez platnej pečate nič nespraví (ako meranie).
     [WORKER_BOJLER_STAV_PATH]: { limit: false, run: handleBojlerStav },
     [WORKER_OZNAMENIA_PATH]: { limit: true, run: (request, env) => oznam((body) => ulozOdber(body, env), request) },

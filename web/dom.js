@@ -126,6 +126,9 @@ function terazBojlerDom() {
         tzBojlerOznam: /** @type {HTMLButtonElement} */ (byId('tz-bojler-oznam')),
         tzBojlerOznamT: byId('tz-bojler-oznam-t'),
         tzBojlerOznamChyba: byId('tz-bojler-oznam-chyba'),
+        tzBojlerTerminOznam: /** @type {HTMLButtonElement} */ (byId('tz-bojler-termin-oznam')),
+        tzBojlerTerminOznamT: byId('tz-bojler-termin-oznam-t'),
+        tzBojlerTerminOznamChyba: byId('tz-bojler-termin-oznam-chyba'),
     };
 }
 
@@ -365,6 +368,9 @@ function teplomerDom() {
         nsTeplomerHesloL: byId('ns-teplomer-heslo-l'),
         nsTeplomerHeslo: /** @type {HTMLInputElement} */ (byId('ns-teplomer-heslo')),
         nsTeplomerPozn: byId('ns-teplomer-pozn'),
+        nsTermin: byId('ns-termin'),
+        nsTerminChyba: byId('ns-termin-chyba'),
+        nsObjem: byId('ns-objem'),
         nsHranica: byId('ns-hranica'),
         nsHranicaL: byId('ns-hranica-l'),
         nsHranicaSmall: byId('ns-hranica-small'),

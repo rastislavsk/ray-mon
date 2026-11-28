@@ -127,6 +127,21 @@ Bojler riadi jedno zariadenie (`docs/navrhy/bojler-jedno-zariadenie.html`, C + D
 `Shelly.getDeviceInfo().id`, Worker pripne prvú zásuvku s meraním príkonu (`bd:`, `zariadenieBojlera` v `shared/bojler.js`)
 a ostatným vráti 409; hlásenie bez `w` (Shelly 1 Gen3 s teplomerom) neprejde nikdy. Skript patrí len do zásuvky.
 
+## Bojler nahriaty do času
+
+Návrh a rozhodnutia: `docs/navrhy/bojler-termin.html` (L3 + D2, R1 + R2, N2, P1, 28. 11. 2026). Pri „Čo riadi bojler? → Ray-mon“
+musí byť voda nahriata najneskôr v termíne z Nastavenia (`BOJLER_TERMIN`, predvolene 16:00, 6:00 – 22:00 po 30 min, Worker drží
+`bc:`; platí vždy, kto nechce, prepne na Shelly). Rozhoduje Worker pri hlásení zásuvky (`terminBojlera` vo `worker/src/ucet.js`,
+jadro `shared/bojler-termin.js`) a `rozhodni` dostane `nasilu` - zapne aj bez prebytku a merania. L3: telefón posiela vstupy dňa
+po štvrťhodinách - prebytok bez bojlera z Plánu dňa a cenu z tarify (`vstupTerminu` v `shared/plan-dna.js`, `web/bojler-plan.js`,
+`/bojler-plan`, `bq:`), keď sa zmenia, najviac raz za `posielanieMin`, ráno aj service worker (`swVstupy`, pečať v zrkadle);
+Worker každú minútu vyberie najlacnejšie štvrťhodiny do termínu (`vyberStvrte`). L1 je poistka: od najneskoršej chvíle hreje
+nasilu až po cieľ (hranica, bez nej `cielC`, či termostat). Potrebný čas z teploty a rýchlosti ohrevu (naučená z úsekov `bk:`,
+kým nie sú 3, z objemu bojlera `bv:`, inak 8 °C/h), bez teplomera z naučenej potreby (`um:`). Oznámenie o nestihnutom termíne
+(`/bojler-termin-oznamenia`, `bto:`) príde hneď, keď to podľa odhadu nestihne, inak v termíne, najviac raz za deň (`tm:`); keď
+zásuvka v termíne mlčí, pošle ho alarm objektu (`budikTerminu`, `ta`). Telefón kreslí plán Workera (`b.termin`, `nasiluV`
+v `simulujBojler`) a v paneli čiaru termínu (`.bj-termin`, nestihnutý koralový).
+
 ## Klimatizácia Daikin
 
 Návrh a rozhodnutia: `docs/navrhy/klima-daikin.html` (cesta A, dlaždica B, pásik ako pri spotrebičoch, Z1, 26. 11. 2026).

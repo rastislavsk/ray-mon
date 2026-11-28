@@ -1,0 +1,1753 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler – nahriaty do času</title>
+        <style>
+            /* Návrh (28. 11. 2026): bojler riadený appkou musí byť nahriaty najneskôr v čase z Nastavenia (predvolene 16:00).
+               Štýly panelov sú prevzaté z docs/navrhy/teraz-panely-zladenie.html (rozmery S22, písmo appky). Čísla a časy
+               v grafoch a náhľadoch sú ilustračné, nie z merania. */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --card: #131c36;
+                --dim: rgba(255, 255, 255, 0.72);
+                --line: rgba(255, 255, 255, 0.16);
+                --yes: #b9f28c;
+                --cheap: #7cc4ff;
+                --costly: #ff6b5b;
+                --slnko: #ffd166;
+                --no: #ff8f7a;
+                --font: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: var(--font);
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1200px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 44px;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(1.8rem, 5vw, 2.6rem);
+                font-weight: 900;
+                line-height: 1.1;
+            }
+            h2 {
+                margin: 0 0 12px;
+                font-size: 1.35rem;
+                font-weight: 900;
+            }
+            h3 {
+                margin: 0 0 6px;
+                font-size: 1.05rem;
+                font-weight: 800;
+            }
+            p,
+            li,
+            td {
+                color: var(--dim);
+            }
+            b,
+            strong,
+            th {
+                color: #fff;
+            }
+            code {
+                font-size: 0.9em;
+                color: #cfe3ff;
+            }
+            ul,
+            ol {
+                margin: 6px 0;
+                padding-left: 20px;
+            }
+            .karta {
+                background: var(--card);
+                border-radius: 18px;
+                padding: 20px;
+            }
+            .tab-obal {
+                overflow-x: auto;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                text-align: left;
+                vertical-align: top;
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--line);
+            }
+            th {
+                font-size: 0.8rem;
+            }
+            .moznosti {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+                gap: 14px;
+            }
+            .moznost {
+                background: var(--card);
+                border-radius: 16px;
+                padding: 16px;
+                border: 2px solid transparent;
+            }
+            .moznost[data-odp] {
+                border-color: var(--yes);
+            }
+            .stitok {
+                display: inline-block;
+                font-size: 0.75rem;
+                font-weight: 800;
+                padding: 1px 8px;
+                border-radius: 999px;
+                margin-left: 6px;
+                vertical-align: 2px;
+                background: var(--yes);
+                color: #14300c;
+            }
+            .plus {
+                color: var(--yes);
+            }
+            .minus {
+                color: var(--no);
+            }
+            .nove {
+                color: var(--yes);
+                font-weight: 700;
+            }
+            .worker {
+                color: var(--slnko);
+                font-weight: 700;
+            }
+            .pozn {
+                font-size: 0.85rem;
+            }
+
+            /* ---- Snímky dnešného stavu ---- */
+            .snimky {
+                display: flex;
+                gap: 16px;
+                overflow-x: auto;
+                padding-bottom: 8px;
+                align-items: flex-start;
+            }
+            .snimky figure {
+                margin: 0;
+                flex: none;
+                width: 260px;
+            }
+            .snimky img {
+                width: 100%;
+                border-radius: 14px;
+                display: block;
+            }
+            figcaption {
+                font-size: 0.85rem;
+                color: var(--dim);
+                margin-top: 6px;
+            }
+
+            /* ---- Náhľady panelov (rozmery appky) ---- */
+            .nahlady {
+                display: flex;
+                gap: 22px;
+                overflow-x: auto;
+                padding-bottom: 10px;
+                align-items: flex-start;
+            }
+            .nahlad {
+                flex: none;
+                width: 392px;
+                padding-left: 32px;
+            }
+            .nahlad > p {
+                font-size: 0.85rem;
+                margin: 8px 2px 0;
+            }
+            .sh {
+                position: relative;
+                width: 360px;
+                border-radius: 26px 26px 0 0;
+                background: #0e1532;
+                box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+                color: #fff;
+            }
+            .sh-in {
+                display: grid;
+                grid-template-columns: minmax(0, 1fr);
+                gap: 10px;
+                padding: 18px 18px 22px;
+            }
+            .sh p {
+                margin: 0;
+                font-size: 0.9375rem;
+                line-height: 1.4;
+            }
+            .x {
+                position: absolute;
+                top: 14px;
+                right: 14px;
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.16);
+                display: grid;
+                place-items: center;
+            }
+            .x svg {
+                width: 12px;
+                height: 12px;
+                stroke: #fff;
+                stroke-width: 2.6;
+                stroke-linecap: round;
+            }
+            /* Čiara 82 % výšky S22 (max-height panelu): čo je pod ňou, treba doscrollovať. */
+            .zlom {
+                position: absolute;
+                left: -8px;
+                right: -8px;
+                height: 0;
+                border-top: 2px dashed rgba(255, 207, 122, 0.85);
+                pointer-events: none;
+            }
+            .zlom.skry {
+                display: none;
+            }
+            .zlom span {
+                position: absolute;
+                right: 8px;
+                top: -20px;
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: #ffcf7a;
+                background: var(--bg);
+                padding: 0 6px;
+                border-radius: 4px;
+            }
+            .top {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                padding-right: 36px;
+            }
+            .ico {
+                flex: none;
+                width: 48px;
+                height: 48px;
+                display: grid;
+                place-items: center;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.12);
+            }
+            .ico svg {
+                width: 26px;
+                height: 26px;
+                fill: none;
+                stroke: #fff;
+                stroke-width: 1.6;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .ico[data-zap] {
+                background: #f2f5fb;
+                box-shadow: 0 0 16px rgba(242, 245, 251, 0.65);
+            }
+            .ico[data-zap] svg {
+                stroke: #0e1532;
+            }
+            .top h4 {
+                margin: 0;
+                font-size: 1.5rem;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 115;
+                line-height: 1.15;
+            }
+            .pod {
+                margin-top: 2px !important;
+                font-size: 0.875rem !important;
+                color: var(--dim);
+            }
+            .pod b {
+                color: #fff;
+                font-variant-numeric: tabular-nums;
+            }
+            .pod-velke {
+                font-size: 0.8125rem !important;
+                font-weight: 800;
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--dim);
+            }
+            .sh .velke {
+                margin-top: 4px;
+                font-size: 2.25rem;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                font-variant-numeric: tabular-nums;
+                line-height: 1;
+                white-space: nowrap;
+            }
+            .sh .velke small {
+                margin-left: 4px;
+                font-size: 1.1rem;
+            }
+            .veta {
+                font-size: 1rem !important;
+                font-weight: 600;
+            }
+            .graf {
+                position: relative;
+                margin: 8px 0 0;
+            }
+            .graf svg.k {
+                display: block;
+                width: 100%;
+                height: 64px;
+            }
+            .k .slnko {
+                fill: rgba(255, 209, 102, 0.22);
+                stroke: var(--slnko);
+                stroke-width: 1.5;
+                vector-effect: non-scaling-stroke;
+            }
+            .k .voda {
+                fill: rgba(255, 255, 255, 0.1);
+                stroke: #fff;
+                stroke-width: 2;
+                vector-effect: non-scaling-stroke;
+            }
+            .k .ciel {
+                stroke: rgba(255, 255, 255, 0.6);
+                stroke-dasharray: 3 3;
+                stroke-width: 1;
+                vector-effect: non-scaling-stroke;
+            }
+            .k .doma {
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2;
+                vector-effect: non-scaling-stroke;
+            }
+            .k .vonku {
+                fill: none;
+                stroke: var(--cheap);
+                stroke-width: 2;
+                vector-effect: non-scaling-stroke;
+            }
+            .g-t {
+                position: absolute;
+                font-size: 0.75rem;
+                font-weight: 800;
+                white-space: nowrap;
+                transform: translate(6px, -50%);
+            }
+            .g-t[data-vlavo] {
+                transform: translate(calc(-100% - 6px), -50%);
+            }
+            .stlpce {
+                display: flex;
+                gap: 2px;
+                align-items: flex-end;
+                height: 34px;
+            }
+            .stlpce i {
+                flex: 1;
+                border-radius: 2px 2px 0 0;
+            }
+            .pas {
+                position: relative;
+                height: 12px;
+                margin-top: 4px;
+                border-radius: 3px;
+                background: rgba(255, 255, 255, 0.08);
+            }
+            .pas i {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                border-radius: 2px;
+            }
+            .pas i[data-plan] {
+                background: transparent !important;
+                box-shadow: inset 0 0 0 2px var(--f);
+            }
+            .teraz {
+                position: absolute;
+                top: 0;
+                bottom: 20px;
+                width: 1.5px;
+                margin-left: -0.75px;
+                background: rgba(255, 255, 255, 0.6);
+            }
+            .osi {
+                position: relative;
+                height: 16px;
+                margin-top: 4px;
+            }
+            .osi span {
+                position: absolute;
+                transform: translateX(-50%);
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+            }
+            .osi span:first-child {
+                transform: none;
+            }
+            .osi span:last-child {
+                transform: translateX(-100%);
+            }
+            [data-t='slnko'] {
+                --f: var(--slnko);
+                background: var(--slnko);
+            }
+            [data-t='siet'] {
+                --f: var(--cheap);
+                background: var(--cheap);
+            }
+            [data-t='vt'] {
+                --f: var(--costly);
+                background: var(--costly);
+            }
+            [data-t='hotovo'] {
+                --f: rgba(255, 255, 255, 0.45);
+                background: rgba(255, 255, 255, 0.45);
+            }
+            .btn {
+                display: block;
+                width: 100%;
+                min-height: 48px;
+                border: 0;
+                border-radius: 14px;
+                background: #fff;
+                color: #0e1532;
+                font: inherit;
+                font-weight: 800;
+            }
+            .energia {
+                display: grid;
+                gap: 8px;
+            }
+            .stoh {
+                display: flex;
+                gap: 2px;
+                height: 12px;
+                border-radius: 6px;
+                overflow: hidden;
+                background: rgba(255, 255, 255, 0.08);
+            }
+            .zdroje {
+                display: grid;
+                grid-template-columns: repeat(3, minmax(0, 1fr));
+                gap: 6px;
+            }
+            .zdroje b {
+                display: block;
+                font-size: 1.2rem;
+                font-weight: 900;
+                font-variant-numeric: tabular-nums;
+                line-height: 1.15;
+                white-space: nowrap;
+            }
+            .zdroje small {
+                display: flex;
+                align-items: center;
+                gap: 5px;
+                font-size: 0.78rem;
+                color: var(--dim);
+            }
+            .zdroje small i {
+                width: 8px;
+                height: 8px;
+                border-radius: 50%;
+            }
+            .suhrn {
+                font-size: 0.875rem !important;
+                color: var(--dim);
+            }
+            .nadpis {
+                margin: 6px 0 0 !important;
+                font-size: 0.75rem !important;
+                font-weight: 800;
+                letter-spacing: 0.08em;
+                text-transform: uppercase;
+                color: var(--dim);
+            }
+            .fold {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-height: 48px;
+                border-top: 1px solid var(--line);
+                font-weight: 700;
+                font-size: 0.9375rem;
+            }
+            .fold:first-of-type {
+                margin-top: 4px;
+            }
+            .fold span {
+                margin-left: auto;
+                color: var(--dim);
+                font-weight: 600;
+                font-size: 0.875rem;
+            }
+            .fold::after {
+                content: '';
+                width: 7px;
+                height: 7px;
+                margin: 0 4px 3px 2px;
+                border-right: 2px solid var(--dim);
+                border-bottom: 2px solid var(--dim);
+                transform: rotate(45deg);
+            }
+            .riadok {
+                display: grid;
+                grid-template-columns: 6.5em 1fr 4.4em;
+                align-items: center;
+                gap: 10px;
+                height: 40px;
+                border-top: 1px solid rgba(255, 255, 255, 0.12);
+                font-size: 0.875rem;
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+                color: #fff;
+            }
+            .riadok .stoh {
+                height: 8px;
+            }
+            .riadok b {
+                text-align: right;
+            }
+            .dni {
+                display: flex;
+                gap: 4px;
+                align-items: flex-end;
+                height: 56px;
+            }
+            .dni span {
+                flex: 1;
+                display: flex;
+                flex-direction: column-reverse;
+                height: 100%;
+                gap: 1px;
+            }
+            .dni i {
+                display: block;
+                border-radius: 2px;
+            }
+            .dni span[data-dnes] {
+                outline: 1.5px solid #fff;
+                outline-offset: 1px;
+                border-radius: 2px;
+            }
+            .dni-os {
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+            }
+            .prep {
+                display: flex;
+                align-items: center;
+                gap: 12px;
+                min-height: 48px;
+                border-top: 1px solid var(--line);
+                font-weight: 700;
+                font-size: 0.9375rem;
+            }
+            .prep span {
+                flex: 1;
+            }
+            .tg {
+                width: 46px;
+                height: 28px;
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.24);
+                position: relative;
+            }
+            .tg::after {
+                content: '';
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #fff;
+            }
+            .tg[data-on] {
+                background: var(--yes);
+            }
+            .tg[data-on]::after {
+                left: 21px;
+            }
+            .seg {
+                display: flex;
+                gap: 3px;
+                padding: 3px;
+                border: 1px solid rgba(255, 255, 255, 0.18);
+                border-radius: 999px;
+                background: rgba(255, 255, 255, 0.06);
+            }
+            .seg span {
+                flex: 1;
+                text-align: center;
+                padding: 9px 0;
+                border-radius: 999px;
+                font-weight: 700;
+                font-size: 0.9rem;
+            }
+            .seg span[data-on] {
+                background: #fff;
+                color: #0e1532;
+            }
+            .male {
+                font-size: 0.8125rem !important;
+                color: var(--dim);
+            }
+            .zvyraz {
+                outline: 2px dashed var(--yes);
+                outline-offset: 4px;
+                border-radius: 6px;
+            }
+            .legenda-slot {
+                display: inline-grid;
+                place-items: center;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: var(--yes);
+                color: #14300c;
+                font-size: 0.75rem;
+                font-weight: 900;
+                margin-right: 6px;
+            }
+            .slot-cislo {
+                position: absolute;
+                left: -50px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: var(--yes);
+                color: #14300c;
+                font-size: 0.75rem;
+                font-weight: 900;
+                display: grid;
+                place-items: center;
+            }
+            .s-wrap {
+                position: relative;
+            }
+
+            /* ---- Návrh termínu ---- */
+            .txt {
+                max-width: 80ch;
+            }
+            main > section {
+                min-width: 0;
+            }
+            .uvod {
+                display: grid;
+                gap: 10px;
+                max-width: 80ch;
+            }
+            .stitok {
+                display: inline-block;
+                padding: 2px 9px;
+                border-radius: 999px;
+                font-size: 0.75rem;
+                font-weight: 800;
+                background: rgba(255, 255, 255, 0.14);
+                color: #fff;
+                margin-right: 6px;
+            }
+            .stitok[data-odp] {
+                background: var(--yes);
+                color: #0b1226;
+            }
+            .moznost {
+                background: var(--card);
+                border-radius: 18px;
+                padding: 18px;
+                display: grid;
+                gap: 10px;
+                align-content: start;
+            }
+            .moznost[data-odp] {
+                box-shadow: 0 0 0 2px var(--yes);
+            }
+            .moznost h3 {
+                margin: 0;
+            }
+            .moznost p {
+                margin: 0;
+                font-size: 0.92rem;
+            }
+            .pm {
+                margin: 0;
+                padding-left: 18px;
+                font-size: 0.88rem;
+            }
+            .pm li::marker {
+                font-weight: 900;
+            }
+            .pm .plus::marker {
+                content: '+  ';
+                color: var(--yes);
+            }
+            .pm .minus::marker {
+                content: '–  ';
+                color: var(--no);
+            }
+            .vzorec {
+                font-size: 1.05rem;
+                font-weight: 700;
+                color: #fff;
+                background: rgba(255, 255, 255, 0.06);
+                border-radius: 12px;
+                padding: 12px 14px;
+            }
+            .den svg {
+                display: block;
+                width: 100%;
+                height: auto;
+            }
+            .den .vysl {
+                font-size: 0.85rem;
+                color: #fff;
+                font-weight: 700;
+            }
+            .legenda {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 6px 16px;
+                font-size: 0.8rem;
+                color: var(--dim);
+            }
+            .legenda i {
+                display: inline-block;
+                width: 14px;
+                height: 8px;
+                border-radius: 2px;
+                margin-right: 6px;
+                vertical-align: middle;
+            }
+            /* Čiara termínu v grafe panela. */
+            .termin {
+                position: absolute;
+                top: 0;
+                bottom: 20px;
+                width: 0;
+                border-left: 1.5px dashed rgba(255, 255, 255, 0.85);
+            }
+            .termin[data-nestihla] {
+                border-left-color: var(--no);
+            }
+            .termin b {
+                position: absolute;
+                top: -2px;
+                left: 4px;
+                font-size: 0.72rem;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+            .termin[data-nestihla] b {
+                color: var(--no);
+            }
+            .pod[data-nestihla] {
+                color: var(--no);
+            }
+            .preco-box {
+                width: 360px;
+                background: #0e1532;
+                border-radius: 18px;
+                padding: 16px 18px;
+                box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+            }
+            .preco-box p {
+                margin: 6px 0 0;
+                font-size: 0.9375rem;
+                line-height: 1.4;
+                color: #fff;
+            }
+            /* Nastavenie: okno Bojler (.set .it.pick s menej / hodnota / viac). */
+            .ns {
+                width: 360px;
+                background: #0e1532;
+                border-radius: 26px 26px 0 0;
+                padding: 18px 16px 12px;
+                box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.08);
+            }
+            .ns h4 {
+                margin: 0 0 6px;
+                font-size: 1.15rem;
+                font-weight: 800;
+            }
+            .ns .it {
+                display: flex;
+                flex-wrap: wrap;
+                justify-content: space-between;
+                align-items: center;
+                gap: 10px;
+                min-height: 44px;
+                padding: 10px 0;
+                border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+                font-size: 0.9375rem;
+            }
+            .ns .it:last-child {
+                border-bottom: 0;
+            }
+            .ns .it > span:first-child {
+                display: grid;
+                flex: 1;
+                min-width: 0;
+            }
+            .ns .it b {
+                font-weight: 600;
+            }
+            .ns .it small {
+                font-size: 0.7813rem;
+                color: var(--dim);
+            }
+            .ns .it[data-nove] {
+                box-shadow: inset 3px 0 0 var(--yes);
+                padding-left: 10px;
+                margin-left: -10px;
+            }
+            .ns .minis {
+                display: flex;
+                gap: 8px;
+                align-items: center;
+            }
+            .ns .mini {
+                min-height: 44px;
+                min-width: 44px;
+                display: grid;
+                place-items: center;
+                border: 1px solid rgba(255, 255, 255, 0.3);
+                border-radius: 12px;
+                font-weight: 700;
+            }
+            .ns .prah-v {
+                min-width: 4.2em;
+                text-align: center;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .ns .tg {
+                position: relative;
+                width: 48px;
+                height: 28px;
+                border-radius: 14px;
+                background: rgba(255, 255, 255, 0.22);
+            }
+            .ns .tg::after {
+                content: '';
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #fff;
+            }
+            .ns .tg[data-on] {
+                background: var(--yes);
+            }
+            .ns .tg[data-on]::after {
+                left: 23px;
+                background: #0b1226;
+            }
+            /* Oznámenie Androidu (približne). */
+            .push {
+                width: 360px;
+                background: #e9eef6;
+                color: #1b2333;
+                border-radius: 22px;
+                padding: 14px 16px;
+                display: grid;
+                grid-template-columns: 28px 1fr;
+                gap: 2px 12px;
+                font-size: 0.875rem;
+            }
+            .push .logo {
+                grid-row: span 3;
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: #0b1226;
+                display: grid;
+                place-items: center;
+            }
+            .push .logo svg {
+                width: 16px;
+                height: 16px;
+                stroke: #fff;
+                fill: none;
+                stroke-width: 1.8;
+            }
+            .push small {
+                color: #5a6478;
+                font-size: 0.75rem;
+            }
+            .push b {
+                color: #1b2333;
+                font-size: 0.95rem;
+            }
+            .push span {
+                color: #2b3446;
+            }
+            .riadky-push {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 18px;
+                align-items: flex-start;
+            }
+            .riadky-push figure {
+                margin: 0;
+                display: grid;
+                gap: 8px;
+            }
+            .riadky-push figcaption {
+                width: 360px;
+                font-size: 0.85rem;
+                color: var(--dim);
+            }
+            .odporucanie {
+                background: rgba(185, 242, 140, 0.1);
+                box-shadow: inset 0 0 0 1px rgba(185, 242, 140, 0.45);
+                border-radius: 18px;
+                padding: 18px 20px;
+            }
+            .odporucanie li {
+                margin: 4px 0;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section class="uvod">
+                <h1>Bojler nahriaty do 16:00</h1>
+                <p>
+                    Návrh 28. 11. 2026. Bojler ďalej hreje čo najlacnejšie, hlavne zo slnka. Pribudne jedna podmienka: voda musí byť
+                    nahriata najneskôr v čase z Nastavenia (predvolene 16:00). Keď to už inak nestihne, bojler hreje aj zo siete. Keď to
+                    nestihne ani tak, príde oznámenie, že voda nahriata nie je a kedy asi bude.
+                </p>
+                <p>
+                    Platí len pri <b>Čo riadi bojler? → Ray-mon</b>. Pri Shelly (ručný režim) appka relé neprepína, takže ani termín
+                    nestráži. Všetky čísla a časy v grafoch a náhľadoch sú ilustračné, nie z merania.
+                </p>
+            </section>
+
+            <section class="odporucanie">
+                <h2>Rozhodnuté 28. 11. 2026</h2>
+                <ul>
+                    <li>
+                        <b>L3</b>: bojler hreje podľa predpovede, tarify z Nastavenia a skutočného prebytku. Drahé pásmo môže byť doobeda
+                        (keď slnko ešte nie je isté) aj pred termínom. <b>L1</b> ostáva ako poistka, keď plán nie je alebo sa mýli.
+                    </li>
+                    <li>
+                        <b>R1</b> (naučená rýchlosť ohrevu). Kým nie sú aspoň 3 behy, rýchlosť z <b>R2</b> - objem bojlera zadá používateľ.
+                    </li>
+                    <li><b>N2</b>: oznámenie hneď, keď je jasné, že to nestihne, inak v termíne. <b>P1</b>: vlastný prepínač.</li>
+                    <li>Termín platí vždy. Kto automat nechce, prepne „Čo riadi bojler?“ na Shelly.</li>
+                    <li>Presnejšia predpoveď výroby (aby L3 plánovala čo najpresnejšie) je samostatná téma na inú session.</li>
+                </ul>
+            </section>
+
+            <section class="karta">
+                <h2>Ako to je dnes</h2>
+                <ul>
+                    <li>
+                        Rozhoduje <b>Worker</b> (Durable Object <code>UcetHuawei</code>), keď sa zásuvka každú minútu opýta: zapne po dvoch
+                        meraniach prebytku od 2,3 kW, vypne po dvoch pod 2,0 kW (<code>rozhodni</code> v <code>shared/bojler.js</code>).
+                    </li>
+                    <li>S teplomerom vypne aj pri hranici „Hriať do“ (napr. 60 °C), bez nej hreje po termostat.</li>
+                    <li>
+                        Worker <b>nepozná predpoveď na dnes</b> (má len snímku od telefónu pre učenie) <b>ani tarifu</b> - tú pozná len
+                        telefón. Telefón môže byť celý deň zatvorený, preto termín musí strážiť Worker (prípadne aj zásuvka).
+                    </li>
+                    <li>
+                        Telefón už dnes simuluje zvyšok dňa bojlera (<code>simulujBojler</code>) - z toho dlaždica vie „zapne okolo 13:20“.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>1. Koľko času treba na nahriatie</h2>
+                <p class="txt">
+                    Spoločné pre všetky možnosti logiky nižšie. Bojler musí začať hriať najneskôr vtedy, keď by do termínu ešte stihol.
+                    Rezerva kryje pomalší ohrev (počas ohrevu niekto púšťa teplú vodu) aj minimálny beh a potvrdenia merania.
+                </p>
+                <p class="vzorec">najneskôr zapnúť = termín − potrebný čas × 1,2 − 15 min</p>
+                <div class="moznosti">
+                    <div class="moznost" data-odp>
+                        <h3><span class="stitok" data-odp>zvolené</span>R1 · Teplomer + naučená rýchlosť</h3>
+                        <p>
+                            Potrebný čas = (cieľ − teplota teraz) ÷ rýchlosť ohrevu. Rýchlosť v °C za hodinu sa Worker naučí z behov (medián
+                            posledných 10 ohrevov: o koľko stúpla teplota za čas, keď bojler naozaj hrial). Cieľ je hranica „Hriať do“, bez
+                            nej teplota, pri ktorej termostat zvyčajne vypína. Kým nemá 3 behy, berie rýchlosť z objemu bojlera (R2), bez
+                            neho opatrne 8 °C/h.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Nič nové sa nezadáva, sedí na tvoj bojler.</li>
+                            <li class="plus">Odber vody počas ohrevu je v mediáne - odhad je skôr opatrný.</li>
+                            <li class="minus">Prvé dni len s predvolenou rýchlosťou.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost" data-odp>
+                        <h3><span class="stitok" data-odp>zvolené ako záloha</span>R2 · Objem bojlera v Nastavení</h3>
+                        <p>Zadáš litre (napr. 160 l). Rýchlosť = príkon ÷ (1,163 × litre), pri 2 kW a 160 l asi 10,7 °C/h.</p>
+                        <ul class="pm">
+                            <li class="plus">Presné od prvého dňa.</li>
+                            <li class="minus">Ďalšie pole v Nastavení, ktoré treba poznať.</li>
+                            <li class="minus">Fyzika bez strát a bez odberu - odhad býva optimistický, termín sa ľahšie minie.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost">
+                        <h3>R3 · Bez teplomera</h3>
+                        <p>
+                            Potrebný čas = (naučená potreba bojlera na dnes − čo dnes už nahrial) ÷ príkon. „Nahriata“ znamená, že termostat
+                            vypol. Pri teplomeri sa nepoužije, bez neho automaticky.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Funguje aj bez teplomera.</li>
+                            <li class="minus">
+                                Nevie, či voda nie je horúca od včera. Vtedy bojler zapne „zbytočne“, termostat ho do minúty vypne a appka
+                                vie, že je nahriata - stojí to takmer nič.
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>2. Kedy hriať aj zo siete - možnosti logiky</h2>
+                <p class="txt">
+                    Ten istý polooblačný deň pre všetky tri: ráno 40 °C, hranica 60 °C, ohrev 8 °C/h (2 kW). Doobeda je hodinu a pol
+                    prebytok nad 2,3 kW → 52 °C. Poobede sú tenké oblaky, slnko dáva 1,7 – 1,9 kW, teda pod prahom zapnutia.
+                </p>
+                <div class="legenda">
+                    <span><i style="background: rgba(255, 209, 102, 0.5)"></i>prebytok bez bojlera (kW)</span>
+                    <span><i style="background: none; border-top: 2px dashed #fff; height: 0"></i>prah zapnutia</span>
+                    <span><i style="background: var(--slnko)"></i>bojler zo slnka</span>
+                    <span><i style="background: var(--cheap)"></i>bojler zo siete</span>
+                    <span><i style="background: #fff; height: 2px"></i>teplota vody</span>
+                </div>
+                <div class="moznosti" id="logika"></div>
+                <div class="karta">
+                    <h3>Doplnok S · termín aj v skripte zásuvky (dá sa pridať ku každej)</h3>
+                    <p>
+                        Dnes zásuvka bez internetu po 15 minútach bojler vypne (aby nehrial zo siete). Worker by jej s každou odpoveďou
+                        poslal aj „najneskôr o 14:33“ a zásuvka s teplomerom by od tej chvíle hriala sama aj bez spojenia, až po hranicu.
+                        Plus: termín platí aj pri výpadku internetu. Mínus: treba vložiť nový skript do zásuvky (starý skript funguje ďalej,
+                        len bez tejto poistky). Odporúčam až v druhom kroku.
+                    </p>
+                </div>
+            </section>
+
+            <section>
+                <h2>3. Oznámenie, keď to nestihne</h2>
+                <div class="moznosti">
+                    <div class="moznost">
+                        <h3>N1 · V termíne</h3>
+                        <p>
+                            O 16:00 (prvé hlásenie zásuvky po termíne) Worker zistí, že voda nahriata nie je, a pošle oznámenie s odhadom.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Hlási len skutočnosť, nikdy planý poplach.</li>
+                            <li class="minus">Dozvieš sa to až o 16:00, hoci to bolo jasné skôr.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost" data-odp>
+                        <h3><span class="stitok" data-odp>zvolené</span>N2 · Hneď, keď je to jasné</h3>
+                        <p>
+                            Keď bojler hreje kvôli termínu a odhad dohriatia je o viac než 10 minút za termínom (napr. o 15:10 niekto
+                            vypustil teplú vodu), príde oznámenie hneď. Ak dovtedy nič neprišlo, v termíne ako N1. Najviac jedno za deň.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Vieš to včas (napr. neísť sa sprchovať o 16:00).</li>
+                            <li class="minus">Výnimočne to bojler predsa stihne - ohrev bol rýchlejší, než ukázal odhad.</li>
+                        </ul>
+                    </div>
+                </div>
+                <p class="txt">
+                    Zásuvka, ktorá sa v termíne neozýva, neposlala by nič - preto Worker v čase termínu zobudí alarm Durable Objectu (ako
+                    <code>Budik</code> pri konci programu) a pošle oznámenie aj vtedy.
+                </p>
+                <div class="moznosti">
+                    <div class="moznost" data-odp>
+                        <h3><span class="stitok" data-odp>zvolené</span>P1 · Vlastný prepínač</h3>
+                        <p>
+                            V paneli Bojler › Nastavenie pod „Oznámiť zapnutie a vypnutie“ nový riadok
+                            <b>Oznámiť, keď voda nestihne 16:00</b>. Zapne sa ťuknutím (povolenie oznámení musí dať telefón), predvolene
+                            vypnutý ako ostatné.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Kto nechce správu pri každom zapnutí, dostane len túto dôležitú.</li>
+                            <li class="minus">Ďalší prepínač; Worker drží odbery s dvoma príznakmi (ako pri aute začiatok / koniec).</li>
+                        </ul>
+                    </div>
+                    <div class="moznost">
+                        <h3>P2 · Súčasť „Oznámiť zapnutie a vypnutie“</h3>
+                        <p>Kto má zapnuté oznámenia bojlera, dostane aj toto.</p>
+                        <ul class="pm">
+                            <li class="plus">Žiadny nový prepínač.</li>
+                            <li class="minus">Kto chce len túto správu, musí brať aj všetky zapnutia a vypnutia.</li>
+                        </ul>
+                    </div>
+                </div>
+                <div class="riadky-push" id="pushe"></div>
+            </section>
+
+            <section>
+                <h2>4. Dizajn</h2>
+                <h3>Nastavenie › Čo máš doma › Bojler (okno veci)</h3>
+                <p class="txt">
+                    Nové riadky <b>Nahriata do</b> hneď pod „Hriať do“ a <b>Objem bojlera</b> (R2), s tými istými tlačidlami − a +. Termín
+                    po 30 minútach, predvolene 16:00. Bez teplomera je riadok tiež (R3), pod ním „podľa naučenej spotreby, odhad“. Drží ho
+                    Worker ako hranicu, do odkazu s nastavením nepatrí.
+                </p>
+                <div class="riadky-push" id="nastavenie"></div>
+
+                <h3 style="margin-top: 28px">Panel Bojler (kostra C) v štyroch chvíľach dňa</h3>
+                <p class="txt">
+                    Nič nové v kostre: termín je čiara na osi 0 – 24 h (prerušovaná, nad ňou čas), plánované dohriatie zo siete je na páse
+                    obrysom v modrej sieti, riadok stavu a veta pod veľkým číslom povedia, čo sa deje. Nestihnutý termín má koralovú čiaru a
+                    riadok stavu - tú istú farbu ako meškajúca snímka na Radare.
+                </p>
+                <div class="nahlady" id="panely"></div>
+                <h3 style="margin-top: 20px">Prečo (rozbalené v paneli)</h3>
+                <div class="preco-box" id="preco"></div>
+
+                <h3 style="margin-top: 28px">Dlaždica na karte Teraz</h3>
+                <p class="txt">
+                    Bez zmeny vzhľadu. Čakajúci bojler už dnes ukazuje pod menom „▶ kedy zapne“ - telefón ho po novom ráta aj s termínom,
+                    takže v zamračený deň ukáže 14:33 namiesto prahu 2,3 kW. Bojler, ktorý hreje kvôli termínu, je zapnutý (biely kruh) ako
+                    každý hrejúci. Dôvod („aby stihol 16:00“) je v skrytom texte pre čítačku a v paneli.
+                </p>
+            </section>
+
+            <section class="karta">
+                <h2>5. Okrajové prípady</h2>
+                <div class="tab-obal">
+                    <table>
+                        <tr>
+                            <th>Situácia</th>
+                            <th>Čo urobí</th>
+                        </tr>
+                        <tr>
+                            <td>Voda je ráno horúca (od včera)</td>
+                            <td>S teplomerom nič. Bez teplomera v najneskoršej chvíli zapne, termostat hneď vypne → nahriata, koniec.</td>
+                        </tr>
+                        <tr>
+                            <td>Slnko doobeda stačilo</td>
+                            <td>Hranica alebo termostat → nahriata, termín je splnený a do konca dňa nerobí nič navyše.</td>
+                        </tr>
+                        <tr>
+                            <td>Kúsok slnka ohreje vodu napoly</td>
+                            <td>
+                                Najneskorší čas sa ráta každú minútu z teploty teraz, takže sa posunie neskôr (pri 40 °C 12:45, pri 52 °C
+                                14:33).
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Hreje kvôli termínu a vyjde slnko</td>
+                            <td>
+                                Hreje ďalej, prúd ide sám najprv zo slnka (elektromer). Kým nie je nahriata, nevypne - inak by preblikávala.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>O 15:30 niekto vypustí teplú vodu</td>
+                            <td>
+                                Teplota klesne, najneskorší čas je už za nami → hreje hneď. Ak to podľa odhadu nestihne, oznámenie (N2).
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Po termíne (16:00 – polnoc)</td>
+                            <td>
+                                Späť len na slnko ako dnes. Nestihnutý ohrev, ktorý už beží, dobehne až po nahriatie (inak by oznámenie s
+                                „okolo 16:40“ klamalo).
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Termostat je nastavený nižšie ako hranica</td>
+                            <td>Termostat vypol = nahriata, aj keď hranicu nedosiahla.</td>
+                        </tr>
+                        <tr>
+                            <td>Teplomer prestane odpovedať</td>
+                            <td>Prejde na R3 (bez teplomera) - radšej skôr ako neskoro.</td>
+                        </tr>
+                        <tr>
+                            <td>Zásuvka bez spojenia</td>
+                            <td>
+                                Bez doplnku S bojler nehreje (vypne sa sama po 15 min). V termíne alarm Workera pošle oznámenie „zásuvka sa
+                                neozýva“.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Ručný režim (Shelly)</td>
+                            <td>Termín sa nestráži ani neoznamuje.</td>
+                        </tr>
+                    </table>
+                </div>
+            </section>
+
+            <section>
+                <h2>6. Ako sa L3 dostane k dátam</h2>
+                <p class="txt">
+                    Toto treba rozhodnúť pred kódom. Predpoveď, naučenú spotrebu domu, plánované spotrebiče aj tarifu má dnes len telefón.
+                    Worker zámerne nepozná polohu ani tarifu, z predpovede má len jednu snímku hodín za deň (od prvého telefónu, ktorý ju
+                    pošle, pre učenie). Rozhodovať však musí Worker, lebo telefón môže byť zatvorený.
+                </p>
+                <div class="moznosti">
+                    <div class="moznost">
+                        <h3>D1 · Telefón pošle hotový plán</h3>
+                        <p>
+                            Telefón nasimuluje deň (ako dnes <code>simulujBojler</code>, s tarifou) a pošle Workerovi štvrťhodiny, v ktorých
+                            má bojler hriať aj zo siete. Worker ich len vykoná, popri tom zapína pri prebytku a stráži L1.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Najmenej kódu vo Workeri, výpočet je tam, kde sú dáta.</li>
+                            <li class="minus">
+                                Plán nereaguje na to, čo sa deje medzi obnovami v telefóne: keď slnko ohreje vodu skôr, Worker o tom vie
+                                (teplota), ale nevie preplánovať - len skončí pri nahriatí.
+                            </li>
+                            <li class="minus">Bez telefónu v ten deň plán nie je → len L1.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost" data-odp>
+                        <h3><span class="stitok" data-odp>odporúčam</span>D2 · Telefón pošle vstupy, plánuje Worker</h3>
+                        <p>
+                            Telefón pošle na dnešok po štvrťhodinách dve čísla: predpokladaný prebytok bez bojlera (predpoveď s naučenou
+                            opravou, spotreba domu, plánované spotrebiče) a cenu siete z tarify. Worker z nich každú minútu vyberie
+                            najlacnejšie štvrťhodiny podľa teploty vody teraz a skutočného prebytku. Posiela pri každej obnove dát a ráno
+                            service worker s ranným oznámením.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Preplánuje sa každú minútu: slnko navyše, vypustená voda, iná teplota.</li>
+                            <li class="plus">Worker sa nedozvie polohu ani tarifu, len 2 × 96 čísel na dnešok.</li>
+                            <li class="plus">Výpočet je malý (zoradiť najviac 96 štvrťhodín), 10 ms procesora stačí.</li>
+                            <li class="minus">Bez telefónu v ten deň vstupy nie sú → len L1.</li>
+                            <li class="minus">Viac kódu ako D1 (výber štvrťhodín vo Workeri, s testami).</li>
+                        </ul>
+                    </div>
+                    <div class="moznost">
+                        <h3>D3 · Worker si všetko zistí sám</h3>
+                        <p>
+                            Worker dostane polohu, panely a tarifu, sám si každú hodinu stiahne predpoveď z Open-Meteo a počíta ako telefón.
+                        </p>
+                        <ul class="pm">
+                            <li class="plus">Funguje celý deň bez telefónu, predpoveď je najčerstvejšia.</li>
+                            <li class="minus">Worker sa dozvie polohu a tarifu - zmena doterajšej zásady.</li>
+                            <li class="minus">
+                                Open-Meteo z adries Cloudflare, ktoré zdieľa veľa iných: väčšie riziko limitu 429 (ten už raz zastavil
+                                appku).
+                            </li>
+                            <li class="minus">Model predpovede a učenia v 10 ms procesora je riskantný. Najviac kódu.</li>
+                        </ul>
+                    </div>
+                </div>
+
+                <div class="karta">
+                    <h3>Ako L3 vyberie štvrťhodiny (pri D1 v telefóne, pri D2 vo Workeri)</h3>
+                    <ol>
+                        <li>Koľko štvrťhodín ohrevu treba z teploty teraz: R1, kým nie sú 3 behy R2, s rezervou × 1,2 + 15 min.</li>
+                        <li>
+                            Pre každú štvrťhodinu od teraz po termín: koľko by dalo slnko (predpokladaný prebytok, opravený pomerom
+                            skutočného a predpokladaného prebytku za poslednú hodinu, so zrážkou 20 % na neistotu) a koľko by išlo zo siete.
+                        </li>
+                        <li>Cena štvrťhodiny = zo siete × cena pásma. Skorší ohrev má prirážku za chladnutie vody do termínu.</li>
+                        <li>Vyberie najlacnejšie štvrťhodiny. Keď je teraz jedna z nich, zapne a štvrťhodinu dokončí.</li>
+                        <li>Prebytok nad prahom zapne vždy (slnko je zadarmo). L1 zapne vždy, keď je najneskorší čas.</li>
+                    </ol>
+                    <p>
+                        Bez cien v tarife (len pásma) sa ráta s poradím lacné &lt; bežné &lt; drahé. Príklad: drahé pásmo 8:00 – 10:00 a
+                        zamračené doobedie → L3 počká na lacnejšie pásmo alebo slnko poobede; deň bez slnka s lacným pásmom v noci → ohreje
+                        v noci.
+                    </p>
+                </div>
+            </section>
+
+            <section class="karta">
+                <h2>7. Čo sa zmení v kóde (L3 + D2, R1 + R2, N2, P1)</h2>
+                <ul>
+                    <li>
+                        <code>shared/bojler-termin.js</code> (nové): rýchlosť ohrevu z behov a z objemu, cieľ, potrebné štvrťhodiny,
+                        <code>najneskor</code> (L1), výber štvrťhodín (L3), odhad dohriatia. Čisté funkcie s testami, používa ich Worker aj
+                        telefón.
+                    </li>
+                    <li>
+                        <code>shared/bojler.js</code>: <code>rozhodni</code> dostane <code>nasilu</code>, <code>zmenaOhrevu</code> nový
+                        dôvod <code>termin</code>; <code>simulujBojler</code> v telefóne ráta s tým istým výberom, aby dlaždica a pás
+                        ukázali to isté ako Worker.
+                    </li>
+                    <li>
+                        Telefón: vstupy dňa po štvrťhodinách (prebytok z Plánu dňa bez bojlera, cena z tarify),
+                        <code>POST /bojler-plan</code> pri obnove dát, keď sa zmenili, a zo service workera pri rannom oznámení.
+                    </li>
+                    <li>
+                        <code>worker/src/ucet.js</code>: termín a objem (ako hranica), vstupy dňa (<code>bq:</code>), rýchlosti behov, jedno
+                        oznámenie za deň, alarm v čase termínu, odbery s príznakom pre oznámenie o termíne. Worker treba nasadiť ručne.
+                    </li>
+                    <li>
+                        <code>shared/config.js</code>: termín 16:00, krok, rozsah, rezerva, zrážka na neistotu, prirážka za chladnutie,
+                        objem bojlera.
+                    </li>
+                    <li>Nastavenie (Nahriata do, Objem bojlera), panel Bojler (čiara termínu, texty, prepínač P1), texty oznámení.</li>
+                    <li>Skript zásuvky sa nemení - Worker jej len pošle <code>zapni: true</code>. Doplnok S až neskôr.</li>
+                </ul>
+            </section>
+
+            <section class="odporucanie">
+                <h2>Rozhodnuté aj toto (28. 11. 2026)</h2>
+                <ul>
+                    <li>
+                        <b>D2</b>: telefón posiela vstupy dňa, keď sa zmenia, najviac raz za 15 minút; nový deň, nová predpoveď, iné behy
+                        spotrebičov či iná cena hneď. Ráno ich pošle aj service worker s ranným oznámením.
+                    </li>
+                    <li><b>Rozsah termínu</b> 6:00 – 22:00 po 30 minútach, predvolene 16:00.</li>
+                    <li><b>Objem bojlera</b> nepovinný, po 10 l od 30 do 300 l; kým nie je a nie sú 3 behy, 8 °C/h.</li>
+                </ul>
+                <h3 style="margin-top: 16px">Ako to je v kóde inak než v náhľadoch</h3>
+                <ul>
+                    <li>
+                        Riadok <b>Nahriata do</b> je v okne „Riadenie zo zásuvky“ (pod stavom zásuvky), <b>Objem bojlera</b> v okne
+                        „Teplomer“ pod „Hriať do“ - Nastavenie má pre riadenie a teplomer dve okná, nie jedno ako v náhľade.
+                    </li>
+                    <li>Panel Bojler zbalené „Prečo“ nemá (nemal ho ani predtým); čo z termínu plynie, hovorí veta pod teplotou.</li>
+                    <li>
+                        Telefón posiela prebytok tak, ako ho počíta Plán dňa (aj s opravou podľa merania v čase poslania). Worker potom
+                        opravuje len odchýlku od toho, čo telefón čakal, takže sa oprava nezapočíta dvakrát.
+                    </li>
+                </ul>
+            </section>
+        </main>
+        <script>
+            const IKONY = {
+                pracka: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h16M7.5 5.3h.01M10.5 5.3h.01"/><circle cx="12" cy="14" r="4"/>',
+                bojler: '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 8.5c-1.6 2-2.4 3.3-2.4 4.4a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.4-2.4-4.4z"/>',
+                auto: '<path d="M3.5 15.5v-3.2L5.6 7.6a1.5 1.5 0 0 1 1.4-1h10a1.5 1.5 0 0 1 1.4 1l2.1 4.7v3.2a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 12.3h17"/><circle cx="7.5" cy="16.5" r="1.7"/><circle cx="16.5" cy="16.5" r="1.7"/>',
+                klima: '<rect x="2.5" y="4.5" width="19" height="8.5" rx="2"/><path d="M6 10h12"/><path d="M8 15.5c.7 1.1-.7 2.2 0 3.3M12 15.5c.7 1.1-.7 2.2 0 3.3M16 15.5c.7 1.1-.7 2.2 0 3.3"/>',
+            };
+            const X = '<div class="x"><svg viewBox="0 0 12 12"><path d="M2 2l8 8M10 2l-8 8"/></svg></div>';
+            const TERAZ = (13 / 24) * 100;
+            const pct = (h) => (h / 24) * 100;
+
+            // Jedno miesto kostry s číslom vľavo.
+            const slot = (n, html) => `<div class="s-wrap">${n ? `<span class="slot-cislo">${n}</span>` : ''}${html}</div>`;
+            const hlava = (id, meno, pod, zap) =>
+                `<div class="top"><span class="ico"${zap ? ' data-zap' : ''}><svg viewBox="0 0 24 24">${IKONY[id]}</svg></span><div><h4>${meno}</h4><p class="pod">${pod}</p></div></div>`;
+            const velke = (cislo, veta) =>
+                `<div><p class="velke">${cislo}</p>${veta ? `<p class="veta" style="margin-top:8px">${veta}</p>` : ''}</div>`;
+            const osi =
+                '<div class="osi"><span style="left:0">0</span><span style="left:25%">6</span><span style="left:50%">12</span><span style="left:75%">18</span><span style="left:100%">24</span></div>';
+            const pas = (useky) =>
+                `<div class="pas">${useky.map((u) => `<i data-t="${u.t}"${u.plan ? ' data-plan' : ''} style="left:${pct(u.od)}%;width:${pct(u.do - u.od)}%"></i>`).join('')}</div>`;
+            const SLNKO = '<path class="slnko" d="M27 64 C 36 64, 40 10, 50 10 S 63 64, 70 64 Z"/>';
+            const graf = (svg, useky, popisky = '', extra = '') =>
+                `<div class="graf"><svg class="k" viewBox="0 0 96 64" preserveAspectRatio="none">${svg}</svg>${popisky}${extra}${useky ? pas(useky) : ''}<i class="teraz" style="left:${TERAZ}%"></i>${osi}</div>`;
+            const energia = (casti, suhrn, nadpis = 'Energia dnes') => {
+                const spolu = casti.reduce((s, c) => s + c[0], 0) || 1;
+                const f = (x) => x.toFixed(1).replace('.', ',');
+                return (
+                    `<div class="energia">${nadpis ? `<p class="nadpis">${nadpis}</p>` : ''}` +
+                    `<div class="stoh">${casti
+                        .filter((c) => c[0] > 0)
+                        .map((c) => `<i data-t="${c[2]}" style="flex-grow:${Math.round((c[0] / spolu) * 100)}"></i>`)
+                        .join('')}</div>` +
+                    `<div class="zdroje">${casti.map((c) => `<div><b>${c[3] ?? ''}${f(c[0])} kWh</b><small><i data-t="${c[2]}"></i>${c[1]}</small></div>`).join('')}</div>` +
+                    (suhrn ? `<p class="suhrn">${suhrn}</p>` : '') +
+                    '</div>'
+                );
+            };
+            const fold = (meno, vpravo) => `<div class="fold">${meno}<span>${vpravo ?? ''}</span></div>`;
+            const zbalene = (riadky) => `<div>${riadky.map((r) => fold(r[0], r[1])).join('')}</div>`;
+            const prep = (text, on) => `<div class="prep"><span>${text}</span><i class="tg"${on ? ' data-on' : ''}></i></div>`;
+
+            // ---- Návrh termínu: grafy dňa, panely, Nastavenie, oznámenia. Čísla sú ilustračné. ----
+            const cas = (h) => `${Math.floor(h)}:${String(Math.round((h % 1) * 60)).padStart(2, '0')}`;
+            const kwh = (x) => x.toFixed(1).replace('.', ',');
+
+            // Graf dňa 6 – 18 h: teplota hore, prebytok a prah v strede, pás bojlera dole.
+            const PREBYTOK = [
+                [6, 0],
+                [7.5, 0],
+                [9, 0.4],
+                [10, 1.0],
+                [10.5, 2.4],
+                [10.75, 2.6],
+                [11.5, 2.7],
+                [11.75, 2.2],
+                [12, 1.95],
+                [12.25, 1.9],
+                [13, 1.8],
+                [13.5, 1.7],
+                [14, 1.3],
+                [14.5, 0.8],
+                [15, 0.4],
+                [15.5, 0.1],
+                [16, 0],
+                [18, 0],
+            ];
+            const gx = (h) => 24 + ((h - 6) / 12) * 326;
+            const gyT = (t) => 14 + ((62 - t) / 24) * 40;
+            const gyK = (k) => 132 - (k / 3) * 66;
+            const den = ({ prah, behy, voda, znacky, vysl }) => {
+                const plocha =
+                    `M${gx(6)} ${gyK(0)} ` + PREBYTOK.map(([h, k]) => `L${gx(h)} ${gyK(k)}`).join(' ') + ` L${gx(18)} ${gyK(0)} Z`;
+                const prahD = prah.map(([h, k], i) => `${i ? 'L' : 'M'}${gx(h)} ${gyK(k)}`).join(' ');
+                const vodaD = voda.map(([h, t], i) => `${i ? 'L' : 'M'}${gx(h)} ${gyT(t)}`).join(' ');
+                const pas = behy
+                    .map(
+                        ([od, po, t]) =>
+                            `<rect x="${gx(od)}" y="140" width="${gx(po) - gx(od)}" height="10" rx="1.5" fill="var(--${t === 'slnko' ? 'slnko' : 'cheap'})"/>`,
+                    )
+                    .join('');
+                const osi = [6, 9, 12, 15, 18].map((h) => `<text x="${gx(h)}" y="166" text-anchor="middle">${h}</text>`).join('');
+                const tl = znacky
+                    .map(
+                        ([h, t, text, kotva = 'middle', pod = false]) =>
+                            `<circle cx="${gx(h)}" cy="${gyT(t)}" r="2.6" fill="#fff"/><text x="${gx(h)}" y="${pod ? gyT(t) + 14 : gyT(t) - 6}" text-anchor="${kotva}" class="tt">${text}</text>`,
+                    )
+                    .join('');
+                return `<div class="den"><svg viewBox="0 0 360 172" role="img">
+                    <style>text{font:700 10px Archivo,sans-serif;fill:rgba(255,255,255,.72)}.tt{fill:#fff}</style>
+                    <line x1="${gx(6)}" x2="${gx(18)}" y1="${gyT(60)}" y2="${gyT(60)}" stroke="rgba(255,255,255,.35)" stroke-dasharray="3 3"/>
+                    <text x="${gx(6)}" y="${gyT(60) - 4}">60 °C</text>
+                    <path d="${vodaD}" fill="none" stroke="#fff" stroke-width="2"/>
+                    ${tl}
+                    <line x1="${gx(6)}" x2="${gx(18)}" y1="${gyK(0)}" y2="${gyK(0)}" stroke="rgba(255,255,255,.2)"/>
+                    <path d="${plocha}" fill="rgba(255,209,102,.28)" stroke="var(--slnko)" stroke-width="1.2"/>
+                    <path d="${prahD}" fill="none" stroke="#fff" stroke-width="1.4" stroke-dasharray="4 3"/>
+                    <text x="${gx(18)}" y="${gyK(2.3) - 4}" text-anchor="end">prah 2,3 kW</text>
+                    <rect x="${gx(6)}" y="140" width="${gx(18) - gx(6)}" height="10" rx="2" fill="rgba(255,255,255,.08)"/>
+                    ${pas}
+                    <line x1="${gx(16)}" x2="${gx(16)}" y1="6" y2="154" stroke="#fff" stroke-width="1.4" stroke-dasharray="3 3"/>
+                    <text x="${gx(16) + 3}" y="${gyK(0.25)}" class="tt">16:00</text>
+                    ${osi}
+                </svg><p class="vysl">${vysl}</p></div>`;
+            };
+
+            const PRAH = [
+                [6, 2.3],
+                [18, 2.3],
+            ];
+            const RANO = [
+                [6, 40],
+                [10.6, 40],
+                [12.1, 52],
+            ];
+            const logika = [
+                {
+                    n: 'L1 · Posledná chvíľa (poistka pre L3)',
+                    text: 'Do najneskoršej chvíle len slnko, ako dnes. Od nej bojler zapne bez ohľadu na prebytok a hreje, kým nie je nahriata (hranica alebo termostat). Najneskorší čas Worker ráta každú minútu z teploty teraz.',
+                    graf: den({
+                        prah: PRAH,
+                        behy: [
+                            [10.6, 12.1, 'slnko'],
+                            [14.55, 14.72, 'slnko'],
+                            [14.72, 15.55, 'siet'],
+                        ],
+                        voda: [...RANO, [14.55, 51.5], [15.55, 60], [18, 59]],
+                        znacky: [
+                            [12.1, 52, '52 °C'],
+                            [14.55, 51.5, 'od 14:33', 'middle', true],
+                            [15.55, 60, '15:33', 'start'],
+                        ],
+                        vysl: 'Nahriata 15:33 · zo siete ≈ 1,7 kWh',
+                    }),
+                    plus: [
+                        'Najjednoduchšie, všetko vo Workeri, funguje so zatvoreným telefónom.',
+                        'Ľahko sa vysvetlí: „ak slnko nepríde, od 14:33 aj zo siete“.',
+                        'Aj nasilu zapnutý bojler berie najprv slnko, čo práve je.',
+                    ],
+                    minus: [
+                        'Prebytok tesne pod prahom (1,8 kW) nechá nevyužitý a potom hreje v čase, keď slnka je už málo.',
+                        'Nepozná tarifu - v drahom pásme hreje rovnako.',
+                    ],
+                },
+                {
+                    n: 'L2 · Prah klesá s časom',
+                    text: 'Hodinu a pol pred najneskoršou chvíľou začne prah zapnutia klesať z 2,3 kW k nule. Bojler tak zapne aj pri menšom prebytku, keď ešte slnko je, a zvyšok doberie zo siete. Na nule je to L1.',
+                    graf: den({
+                        prah: [
+                            [6, 2.3],
+                            [13.05, 2.3],
+                            [14.55, 0],
+                            [18, 0],
+                        ],
+                        behy: [
+                            [10.6, 12.1, 'slnko'],
+                            [13.45, 14.1, 'slnko'],
+                            [14.1, 14.45, 'siet'],
+                        ],
+                        voda: [...RANO, [13.45, 51.7], [14.45, 60], [18, 58.8]],
+                        znacky: [
+                            [12.1, 52, '52 °C'],
+                            [13.45, 51.7, 'od 13:27', 'middle', true],
+                            [14.45, 60, '14:27', 'start'],
+                        ],
+                        vysl: 'Nahriata 14:27 · zo siete ≈ 0,7 kWh',
+                    }),
+                    plus: ['Na polooblačné dni viac slnka a menej siete.', 'Stále len vo Workeri, bez predpovede.'],
+                    minus: [
+                        'Ďalšie pravidlo, ťažšie sa vysvetľuje („prečo zaplo pri 1,7 kW?“).',
+                        'Zapne aj vtedy, keby o hodinu prišlo plné slnko.',
+                    ],
+                },
+                {
+                    n: 'L3 · Plán s predpoveďou a tarifou',
+                    odp: true,
+                    text: 'Worker (alebo telefón) nasimuluje zvyšok dňa s predpoveďou výroby, naučenou spotrebou a tarifou a vyberie najlacnejší čas, ktorý do termínu stihne. Tu vie, že poobede silné slnko nebude, a doobeda bojler nevypne. L1 ostáva ako poistka.',
+                    graf: den({
+                        prah: PRAH,
+                        behy: [
+                            [10.6, 13.02, 'slnko'],
+                            [13.02, 13.1, 'siet'],
+                        ],
+                        voda: [
+                            [6, 40],
+                            [10.6, 40],
+                            [13.1, 60],
+                            [18, 58.5],
+                        ],
+                        znacky: [[13.1, 60, '13:06', 'start']],
+                        vysl: 'Nahriata 13:06 · zo siete ≈ 0,1 kWh',
+                    }),
+                    plus: [
+                        'Najlacnejšie, keď predpoveď sedí.',
+                        'S tarifou: v dni bez slnka hreje v lacnom pásme (napr. v noci) namiesto drahého poobede.',
+                    ],
+                    minus: [
+                        'Worker potrebuje predpoveď na dnes a tarifu - dnes ich nemá (prvá snímka od telefónu, tarifa z Nastavenia).',
+                        'Chybná predpoveď = zbytočne zo siete; voda nahriata v noci do 16:00 chladne.',
+                        'Najviac kódu a najťažšie sa overuje.',
+                    ],
+                },
+            ];
+            document.getElementById('logika').innerHTML = logika
+                .map(
+                    (l) =>
+                        `<div class="moznost"${l.odp ? ' data-odp' : ''}><h3>${l.odp ? '<span class="stitok" data-odp>zvolené</span>' : ''}${l.n}</h3><p>${l.text}</p>${l.graf}<ul class="pm">${l.plus
+                            .map((p) => `<li class="plus">${p}</li>`)
+                            .join('')}${l.minus.map((p) => `<li class="minus">${p}</li>`).join('')}</ul></div>`,
+                )
+                .join('');
+
+            // ---- Oznámenia ----
+            const LOGO = '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>';
+            const push = (nadpis, text, popis, kedy) =>
+                `<figure><div class="push"><span class="logo">${LOGO}</span><small>RAY-MON · ${kedy}</small><b>${nadpis}</b><span>${text}</span></div><figcaption>${popis}</figcaption></figure>`;
+            document.getElementById('pushe').innerHTML = [
+                push(
+                    'Voda nestihne 16:00',
+                    'Má 47 °C, bojler hreje. Nahriata okolo 16:45.',
+                    'N2: o 15:10 niekto vypustil teplú vodu, bojler už hreje kvôli termínu.',
+                    '15:12',
+                ),
+                push(
+                    'Voda sa nestihla nahriať do 16:00',
+                    'Má 55 °C, bojler hreje. Nahriata okolo 16:45.',
+                    'N1 alebo N2 v termíne, keď predtým nič neprišlo.',
+                    '16:00',
+                ),
+                push(
+                    'Voda sa nestihla nahriať do 16:00',
+                    'Zásuvka bojlera sa neozýva od 13:52. Naposledy 49 °C.',
+                    'Zásuvka bez spojenia: posiela alarm Workera v termíne. Odhad nie je - bojler nehreje.',
+                    '16:00',
+                ),
+                push(
+                    'Bojler sa zapol',
+                    'Aby bola voda do 16:00 nahriata, hreje aj zo siete.',
+                    'Existujúce „Oznámiť zapnutie a vypnutie“ s novým dôvodom.',
+                    '14:33',
+                ),
+            ].join('');
+
+            // ---- Nastavenie ----
+            const it = (b, small, hodnota, nove) =>
+                `<div class="it"${nove ? ' data-nove' : ''}><span><b>${b}</b><small>${small}</small></span>${hodnota}</div>`;
+            const minis = (v) =>
+                `<span class="minis"><span class="mini">-</span><b class="prah-v">${v}</b><span class="mini">+</span></span>`;
+            const ns = (riadky, popis) =>
+                `<figure><div class="ns"><h4>Bojler</h4>${riadky}</div><figcaption>${popis}</figcaption></figure>`;
+            document.getElementById('nastavenie').innerHTML = [
+                ns(
+                    it('Riadenie zo zásuvky', '13:02 · čaká na prebytok (teraz 1,8 kW)', '') +
+                        it('Mám teplomer v bojleri', 'voda 52 °C o 13:02', '<i class="tg" data-on></i>') +
+                        it('Hriať do', 'znova zapne pod 55 °C', minis('60 °C')) +
+                        it('Nahriata do', 'keď slnko nestačí, aj zo siete', minis('16:00'), true) +
+                        it('Objem bojlera', 'kým sa appka nenaučí rýchlosť ohrevu', minis('160 l'), true),
+                    'S teplomerom, prvé dni. Zelený pásik vľavo len v návrhu - označuje nový riadok.',
+                ),
+                ns(
+                    it('Riadenie zo zásuvky', '13:02 · čaká na prebytok (teraz 1,8 kW)', '') +
+                        it('Mám teplomer v bojleri', 'zásuvka prečíta teplotu vody zo Shelly s Add-onom', '<i class="tg"></i>') +
+                        it('Nahriata do', 'podľa naučenej spotreby, odhad', minis('16:00'), true),
+                    'Bez teplomera (R3). Hriať do nie je, Nahriata do áno.',
+                ),
+                ns(
+                    it('Hriať do', 'znova zapne pod 55 °C', minis('60 °C')) +
+                        it('Nahriata do', 'keď slnko nestačí, aj zo siete', minis('16:00'), true) +
+                        it('Objem bojlera', 'naučené: ohrev 9,4 °C za hodinu', minis('160 l'), true),
+                    'Po 3 behoch: objem sa už nepoužíva, pod ním je naučená rýchlosť.',
+                ),
+            ].join('');
+
+            // ---- Panely ----
+            const gT = (t) => 8 + (60 - t) * 2.4;
+            const vodaPath = (body) => {
+                const p = body.map(([h, t], i) => `${i ? 'L' : 'M'}${h * 4} ${gT(t).toFixed(1)}`).join(' ');
+                const posl = body[body.length - 1][0] * 4;
+                return `<path class="voda" d="${p} L${posl} 64 L0 64 Z"/>`;
+            };
+            const grafT = (teraz, voda, useky, tNow, nestihla) =>
+                `<div class="graf"><svg class="k" viewBox="0 0 96 64" preserveAspectRatio="none"><line class="ciel" x1="0" x2="96" y1="8" y2="8"/>${vodaPath(voda)}</svg>` +
+                `<b class="g-t" data-vlavo style="left:${pct(teraz)}%;top:${gT(tNow) - 10}px">${tNow} °C</b>` +
+                `<span class="g-t" style="left:0;top:2px;font-weight:600;color:var(--dim);transform:translate(0,-50%)">hranica 60 °C</span>` +
+                `${pas(useky)}<i class="teraz" style="left:${pct(teraz)}%"></i>` +
+                `<span class="termin"${nestihla ? ' data-nestihla' : ''} style="left:${pct(16)}%"><b>16:00</b></span>${osi}</div>`;
+            const bjPanel = (pod, zap, cislo, veta, graf, en, suhrn, popis, nestihla) =>
+                `<div class="nahlad"><div class="sh">${X}<div class="sh-in">` +
+                `<div class="top"><span class="ico"${zap ? ' data-zap' : ''}><svg viewBox="0 0 24 24">${IKONY.bojler}</svg></span><div><h4>Bojler</h4><p class="pod"${nestihla ? ' data-nestihla' : ''}>${pod}</p></div></div>` +
+                velke(cislo, veta) +
+                graf +
+                energia(
+                    [
+                        [en[0], 'slnko', 'slnko'],
+                        [en[1], 'sieť', 'siet'],
+                        [0, 'drahá sieť', 'vt'],
+                    ],
+                    suhrn,
+                ) +
+                zbalene([
+                    ['Behy', ''],
+                    ['Posledných 14 dní', ''],
+                    ['Nastavenie', 'riadi Ray-mon · do 16:00'],
+                    ['Prečo', ''],
+                ]) +
+                `</div></div><p>${popis}</p></div>`;
+            const SLNKO_RANO = { od: 10.6, do: 12.1, t: 'slnko' };
+            document.getElementById('panely').innerHTML = [
+                bjPanel(
+                    'Čaká na slnko',
+                    false,
+                    '52 °C',
+                    'Keď slnko nepríde, od 14:33 hreje aj zo siete. Do 16:00 bude nahriata.',
+                    grafT(
+                        13,
+                        [
+                            [0, 40],
+                            [10.6, 40],
+                            [12.1, 52],
+                            [13, 51.8],
+                        ],
+                        [SLNKO_RANO, { od: 14.55, do: 15.55, t: 'siet', plan: true }],
+                        52,
+                    ),
+                    [3.0, 0],
+                    '1× zapnutý · hrial 1 h 30 min',
+                    '13:00 · čaká. Obrys na páse = plán zo siete, ak slnko nepríde. Čiara 16:00 = termín.',
+                ),
+                bjPanel(
+                    'Hreje, aby stihol 16:00 · <b>2,0 kW</b>',
+                    true,
+                    '54 °C',
+                    'Nahriata okolo 15:33.',
+                    grafT(
+                        14.83,
+                        [
+                            [0, 40],
+                            [10.6, 40],
+                            [12.1, 52],
+                            [14.55, 51.5],
+                            [14.83, 53.7],
+                        ],
+                        [SLNKO_RANO, { od: 14.55, do: 14.83, t: 'siet' }, { od: 14.83, do: 15.55, t: 'siet', plan: true }],
+                        54,
+                    ),
+                    [3.1, 0.5],
+                    '2× zapnutý · hrial 1 h 47 min',
+                    '14:50 · hreje kvôli termínu. Zapnutý = biely kruh, ako každý hrejúci bojler.',
+                ),
+                bjPanel(
+                    'Nahriata o 15:33 · stihla 16:00',
+                    false,
+                    '60 °C',
+                    'Nahriata o 15:33, pred 16:00.',
+                    grafT(
+                        15.67,
+                        [
+                            [0, 40],
+                            [10.6, 40],
+                            [12.1, 52],
+                            [14.55, 51.5],
+                            [15.55, 60],
+                            [15.67, 60],
+                        ],
+                        [SLNKO_RANO, { od: 14.55, do: 15.55, t: 'siet' }],
+                        60,
+                    ),
+                    [3.3, 1.7],
+                    '2× zapnutý · hrial 2 h 30 min',
+                    '15:40 · nahriata. Termín splnený, do konca dňa len slnko.',
+                ),
+                bjPanel(
+                    'Nestihla 16:00 · hreje · <b>2,0 kW</b>',
+                    true,
+                    '55 °C',
+                    'Nahriata okolo 16:45.',
+                    grafT(
+                        16.08,
+                        [
+                            [0, 40],
+                            [10.6, 40],
+                            [12.1, 52],
+                            [14.55, 51.5],
+                            [15.1, 55.9],
+                            [15.15, 47],
+                            [16.08, 54.5],
+                        ],
+                        [SLNKO_RANO, { od: 14.55, do: 16.08, t: 'siet' }, { od: 16.08, do: 16.75, t: 'siet', plan: true }],
+                        55,
+                        true,
+                    ),
+                    [3.3, 2.8],
+                    '2× zapnutý · hrial 3 h 2 min',
+                    '16:05 · o 15:10 niekto vypustil teplú vodu. Koralová čiara a riadok stavu = termín nestihnutý.',
+                    true,
+                ),
+            ].join('');
+            document.getElementById('preco').innerHTML =
+                '<b>Prečo</b>' +
+                '<p>Ray-mon zapína bojler, keď slnko dáva aspoň 2,3 kW, a vypína pod 2,0 kW.</p>' +
+                '<p>Aby bola voda o 16:00 nahriata, zapne najneskôr o 14:33 aj zo siete. Z 52 na 60 °C to trvá asi hodinu (hreje 8 °C za hodinu, naučené z posledných ohrevov), k tomu rezerva.</p>' +
+                '<p>Čas 16:00 zmeníš v Nastavení › Čo máš doma › Bojler.</p>';
+        </script>
+    </body>
+</html>

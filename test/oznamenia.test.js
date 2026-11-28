@@ -17,6 +17,7 @@ import {
     planNotice,
     reminderNotice,
     swInput,
+    swVstupy,
     swNotice,
     vapidKeyBytes,
 } from '../shared/oznamenia.js';
@@ -281,4 +282,44 @@ test('kľúč VAPID má 65 bajtov', () => {
     const key = vapidKeyBytes();
     assert.equal(key.length, 65);
     assert.equal(key[0], 4, 'nekomprimovaný bod P-256');
+});
+
+test('swVstupy: ráno vstupy dňa pre termín bojlera, keď má pečať a bojler riadi zásuvka; inak null (docs/navrhy/bojler-termin.html)', () => {
+    const weather = fixture('open-meteo.json');
+    const now = at('07:00');
+    const bojler = {
+        kontaktAt: now.getTime() - 60000,
+        rele: false,
+        w: 0,
+        prebytokKw: null,
+        prahy: { zapKw: 2.3, vypKw: 2 },
+        den: null,
+        rucne: false,
+    };
+    /** @type {import('../shared/oznamenia.js').Zrkadlo} */
+    const z = {
+        site: SITE,
+        plant: PLANT,
+        tariff: PRICED,
+        devices: [...DEVICES, 'bojler'],
+        voice: 'drzy',
+        app: './',
+        hour: 7,
+        bojler,
+        pecat: 'v1.abc',
+    };
+    const v = swVstupy(z, weather, now);
+    assert.ok(v);
+    assert.equal(v.free.length, 96);
+    assert.ok(
+        v.free.some((kw) => kw > 0),
+        'cez deň prebytok',
+    );
+    assert.ok(
+        v.cena.every((c) => PRICED.bands.some((b) => b.price === c)),
+        'ceny z tarify',
+    );
+    assert.equal(swVstupy({ ...z, pecat: null }, weather, now), null);
+    assert.equal(swVstupy({ ...z, bojler: { ...bojler, rucne: true } }, weather, now), null, 'ručne nič');
+    assert.equal(swVstupy({ ...z, bojler: { ...bojler, kontaktAt: 0 } }, weather, now), null, 'zásuvka dávno mlčí');
 });

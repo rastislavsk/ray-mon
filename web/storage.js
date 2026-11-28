@@ -10,6 +10,7 @@ import {
     BEZI_CAKA_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     BOJLER_OZNAM_STORAGE_KEY,
+    BOJLER_TERMIN_OZNAM_STORAGE_KEY,
     ZASUVKA_OZNAM_STORAGE_KEY,
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
@@ -450,6 +451,16 @@ export function loadBojlerOznam() {
 /** @param {boolean} on @returns {boolean} podarilo sa? */
 export function saveBojlerOznam(on) {
     return write(BOJLER_OZNAM_STORAGE_KEY, JSON.stringify(on));
+}
+
+/** Oznámenie o nestihnutom termíne bojlera na tomto telefóne zapnuté (BOJLER_TERMIN_OZNAM_STORAGE_KEY); bez úložiska nie. */
+export function loadBojlerTerminOznam() {
+    return readJson(BOJLER_TERMIN_OZNAM_STORAGE_KEY, (v) => v === true, false);
+}
+
+/** @param {boolean} on @returns {boolean} podarilo sa? */
+export function saveBojlerTerminOznam(on) {
+    return write(BOJLER_TERMIN_OZNAM_STORAGE_KEY, JSON.stringify(on));
 }
 
 /** Oznámenie o konci behu zo zásuvky na tomto telefóne zapnuté (ZASUVKA_OZNAM_STORAGE_KEY); bez úložiska nie. */

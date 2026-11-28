@@ -14,6 +14,8 @@ import {
     WORKER_BOJLER_PECAT_URL,
     WORKER_BOJLER_REZIM_URL,
     WORKER_BOJLER_HRANICA_URL,
+    WORKER_BOJLER_PLAN_URL,
+    WORKER_BOJLER_TERMIN_URL,
     WORKER_BOJLER_STAV_URL,
     WORKER_HISTORIA_URL,
     WORKER_PRIPOJ_URL,
@@ -175,6 +177,37 @@ export async function ulozHranicuBojlera(pecat, hranica, fetchImpl = fetch) {
         return isObj(body) && body.ok === true ? { bojler: bojlerInfoZ(body.bojler) } : null;
     } catch {
         return null;
+    }
+}
+
+/**
+ * Termín nahriatia a objem bojlera (Worker `/bojler-termin`, docs/navrhy/bojler-termin.html): minúta dňa a litre či null.
+ * Vráti stav bojlera s nimi (`bojler` null, keď sa zásuvka ešte neozvala), alebo null, keď sa uložiť nepodarilo.
+ * @param {string} pecat zapečatený prístup tejto appky @param {number} termin @param {number | null} objem
+ * @param {typeof fetch} [fetchImpl] @returns {Promise<{ bojler: import('../shared/bojler.js').BojlerInfo | null } | null>}
+ */
+export async function ulozTerminBojlera(pecat, termin, objem, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_BOJLER_TERMIN_URL, JSON.stringify({ pecat, termin, objem }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) && body.ok === true ? { bojler: bojlerInfoZ(body.bojler) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Vstupy dňa pre termín bojlera (Worker `/bojler-plan`, D2): čakaný prebytok a cena po štvrťhodinách. Vráti, či ich Worker
+ * prijal; nikdy nehádže.
+ * @param {string} pecat zapečatený prístup tejto appky @param {import('../shared/bojler-termin.js').Vstupy} vstupy
+ * @param {typeof fetch} [fetchImpl]
+ */
+export async function posliPlanBojlera(pecat, vstupy, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_BOJLER_PLAN_URL, JSON.stringify({ pecat, ...vstupy }), fetchImpl);
+        return res.ok;
+    } catch {
+        return false;
     }
 }
 

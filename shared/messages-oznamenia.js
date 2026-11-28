@@ -233,10 +233,12 @@ export function koniecText({ id, name, caka }) {
  * Zmena ohrevu bojlera: zapol sa, vypol sa a prečo.
  * `appka` - prepla ho appka podľa prebytku (`kw`), `termostat` - voda je nahriata či znova chladne,
  * `rucne` - prepnutý v Shelly pri ručnom režime, `spojenie` - zásuvka nemala spojenie a vypla sa sama, `hranica` - voda
- * dosiahla hranicu teploty (docs/navrhy/bojler-hranica.html).
- * @param {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica', kw: number | null, hranica?: number | null }} z
+ * dosiahla hranicu teploty (docs/navrhy/bojler-hranica.html), `termin` - zapol ho, aby bola voda v termíne (minúta dňa)
+ * nahriata (docs/navrhy/bojler-termin.html).
+ * @param {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin', kw: number | null,
+ *   hranica?: number | null, termin?: number | null }} z
  */
-export function bojlerZmenaText({ zapol, dovod, kw, hranica }) {
+export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin }) {
     const title = zapol ? 'Bojler sa zapol' : 'Bojler sa vypol';
     const prebytok = kw === null ? '' : `${fmt1(kw)} kW`;
     /** @type {Record<typeof dovod, string>} */
@@ -246,8 +248,33 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica }) {
         rucne: 'Prepnutý ručne v Shelly.',
         spojenie: 'Zásuvka nemala spojenie, vypla sa pre istotu.',
         hranica: `Voda má ${hranica ?? ''} °C, viac nehreje.`,
+        termin: `Aby bola voda do ${minutesToTimeStr(termin ?? 0)} nahriata, hreje aj zo siete.`,
     };
     return { title, body: body[dovod] };
+}
+
+/**
+ * Oznámenie o termíne bojlera (docs/navrhy/bojler-termin.html, N2): `nestihne` - hreje kvôli termínu, ale nestihne ho,
+ * `nestihla` - v termíne nahriata nie je, `ticho` - v termíne sa zásuvka neozýva (od `kontaktAt`), bojler nehreje.
+ * `t` je posledná teplota vody (bez teplomera null).
+ * @typedef {{ druh: 'nestihne' | 'nestihla' | 'ticho', info: import('./bojler.js').TerminInfo, t: number | null, kontaktAt?: number }} TerminOznam
+ */
+
+/**
+ * Text oznámenia o termíne: nadpis s termínom, teplota a kedy bude voda asi nahriata. Časy v pásme elektrárne `tz`.
+ * @param {TerminOznam} o @param {string} tz
+ */
+export function terminText({ druh, info, t, kontaktAt }, tz) {
+    const termin = minutesToTimeStr(info.min);
+    const voda = t === null ? '' : `Má ${Math.round(t)} °C`;
+    if (druh === 'ticho') {
+        const od = kontaktAt === undefined ? '' : ` od ${minutesToTimeStr(localMinutes(new Date(kontaktAt), tz))}`;
+        const posledna = t === null ? '' : ` Naposledy ${Math.round(t)} °C.`;
+        return { title: `Voda sa nestihla nahriať do ${termin}`, body: `Zásuvka bojlera sa neozýva${od}.${posledna}` };
+    }
+    const kedy = info.dohreje === null ? '' : ` Nahriata okolo ${minutesToTimeStr(info.dohreje)}.`;
+    const body = `${voda ? `${voda}, b` : 'B'}ojler hreje.${kedy}`;
+    return { title: druh === 'nestihne' ? `Voda nestihne ${termin}` : `Voda sa nestihla nahriať do ${termin}`, body };
 }
 
 /**

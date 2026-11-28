@@ -13,6 +13,7 @@ import {
     loadDoma,
     loadBezi,
     loadBojlerOznam,
+    loadBojlerTerminOznam,
     loadZasuvkaOznam,
     loadAutoOznam,
     loadRanna,
@@ -77,6 +78,7 @@ const store = createStore(
         // Čo človek dnes zapol („Už beží“) - Plán dňa s tým ráta.
         bezi: loadBezi(),
         bojlerOznam: loadBojlerOznam(),
+        bojlerTerminOznam: loadBojlerTerminOznam(),
         autoOznam: loadAutoOznam(),
         teplomer: loadTeplomer(),
         klimaNast: loadKlimaNast(),

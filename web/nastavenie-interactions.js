@@ -7,6 +7,8 @@
 import { VOICES, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
 import { posunPrahy } from '../shared/bojler.js';
 import { posunHranicu } from '../shared/bojler-voda.js';
+import { posunObjem, posunTermin } from '../shared/bojler-termin.js';
+import { sTerminom, terminObjem } from '../shared/nastavenie-bojler.js';
 import { ADRESA_V_SIETI, adresaTeplomera, skriptBojlera } from '../shared/bojler-skript.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { skriptZasuvky } from '../shared/zasuvka-skript.js';
@@ -17,7 +19,7 @@ import { NS_OKNA } from '../shared/nastavenie-doma.js';
 import { vypniOznamAuta, zmenOznamAuta } from './auto-nabija.js';
 import { zmenOznamBojlera } from './bojler-oznam.js';
 import { zmenOznamZasuvky } from './zasuvka-oznam.js';
-import { bojlerPecat, ulozHranicuBojlera, zdielajPecat } from './data.js';
+import { bojlerPecat, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
 import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { zacniOdznova } from './ucenie.js';
 import { clearStored, saveBojlerPrahy, saveDoma, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
@@ -56,6 +58,7 @@ export function initNastavenie(store, dom, refresh) {
     initFolds(store, dom);
     initDoma(store, dom);
     initBojler(store, dom);
+    initTermin(store, dom);
     initKlima(store, dom);
     initZasuvka(store, dom);
     initOkno(store, dom);
@@ -114,6 +117,7 @@ function vypniOznamyVeci(store, id, doma) {
     const s = store.get();
     if (id === 'auto') vypniOznamAuta(store);
     if (id === 'bojler' && s.bojlerOznam) zmenOznamBojlera(store, false);
+    if (id === 'bojler' && s.bojlerTerminOznam) zmenOznamBojlera(store, false, 'termin');
     const zasuvky = s.zasuvky ?? {};
     const inaZasuvka = ZASUVKA.veci.some((v) => v !== id && doma.includes(v) && !!zasuvky[v]);
     if (ZASUVKA.veci.includes(id) && s.zasuvkaOznam && !inaZasuvka) zmenOznamZasuvky(store, false);
@@ -132,8 +136,43 @@ function initOkno(store, dom) {
         const s = store.get();
         const key = btn.dataset.oznam;
         if (key === 'bojler') zmenOznamBojlera(store, !s.bojlerOznam);
+        else if (key === 'bojlerTermin') zmenOznamBojlera(store, !s.bojlerTerminOznam, 'termin');
         else if (key === 'zasuvka') zmenOznamZasuvky(store, !s.zasuvkaOznam);
         else if (key === 'z' || key === 'k') zmenOznamAuta(store, key, !(s.autoOznam ?? { z: false, k: false })[key]);
+    });
+}
+
+/**
+ * Termín nahriatia a objem bojlera v okne Bojler (docs/navrhy/bojler-termin.html): drží ich Worker, rozhoduje s nimi pri
+ * hlásení zásuvky. Kým sa ukladá, ďalšie ťuknutie nič nerobí; keď sa uložiť nepodarí, vráti sa pôvodná hodnota.
+ * @param {Store} store @param {Dom} dom
+ */
+function initTermin(store, dom) {
+    /** @param {(t: { termin: number, objem: number | null }) => Partial<{ termin: number, objem: number | null }>} zmena */
+    const zmenTermin = async (zmena) => {
+        const { zdroj, bojler, bojlerTermin } = store.get();
+        if (!zdroj || !bojler || bojlerTermin === 'uklada') return;
+        const pred = terminObjem(bojler);
+        const nove = { ...pred, ...zmena(pred) };
+        store.setState({ bojler: sTerminom(bojler, nove), bojlerTermin: 'uklada' });
+        const r = await ulozTerminBojlera(zdroj.pecat, nove.termin, nove.objem);
+        const teraz = store.get().bojler;
+        store.setState(
+            r ? { bojler: r.bojler ?? teraz, bojlerTermin: null } : { bojler: teraz && sTerminom(teraz, pred), bojlerTermin: 'chyba' },
+        );
+    };
+    /** Smer z tlačidla s `data-<kluc>`, inak null. @param {Event} e @param {string} kluc @returns {1 | -1 | null} */
+    const smer = (e, kluc) => {
+        const btn = e.target instanceof Element ? e.target.closest(`[data-${kluc}]`) : null;
+        return btn instanceof HTMLElement ? (btn.dataset[kluc] === '-1' ? -1 : 1) : null;
+    };
+    dom.nsTermin.addEventListener('click', (e) => {
+        const s = smer(e, 'termin');
+        if (s) void zmenTermin((t) => ({ termin: posunTermin(t.termin, s) }));
+    });
+    dom.nsObjem.addEventListener('click', (e) => {
+        const s = smer(e, 'objem');
+        if (s) void zmenTermin((t) => ({ objem: posunObjem(t.objem, s) }));
     });
 }
 

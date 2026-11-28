@@ -392,3 +392,44 @@ test('panel Bojler: posledných 14 dní z histórie a včerajšok v riadku pod e
     assert.equal(bojlerDetail(info(), NOW, TZ).dni, null);
     assert.equal(bojlerDetail(info({ dni, den: null }), NOW, TZ).hrial, 'Včera 4,2 kWh');
 });
+
+test('termín (docs/navrhy/bojler-termin.html): čiara na osi, riadok stavu, veta a plán zo siete obrysom', () => {
+    const tm = (/** @type {object} */ o = {}) => ({
+        min: 960,
+        objem: null,
+        rychlost: 8,
+        zdroj: 'odhad',
+        najneskor: 873,
+        stvrte: [],
+        od: 873,
+        dohreje: null,
+        nasilu: false,
+        nestihla: false,
+        hotova: false,
+        ...o,
+    });
+    const detail = (/** @type {object} */ o, /** @type {any} */ plan = null) => bojlerDetail(/** @type {any} */ (info(o)), NOW, TZ, plan);
+    const caka = detail({ rele: false, w: 0, termin: tm() }, { zapne: 873, dohreje: 933, nahriaty: false });
+    assert.equal(caka.veta, 'Keď slnko nepríde, od 14:33 hreje aj zo siete. Do 16:00 bude nahriata');
+    assert.deepEqual(caka.termin, { at: 66.67, cas: '16:00', nestihla: false });
+    assert.deepEqual(caka.pas.useky.at(-1), { left: 60.63, width: 4.16, tone: 'siet', plan: true });
+    // Plán zapne skôr, než by hrial zo siete (slnko): obrys slnka.
+    assert.equal(
+        detail({ rele: false, w: 0, termin: tm() }, { zapne: 860, dohreje: 920, nahriaty: false }).pas.useky.at(-1)?.tone,
+        'slnko',
+    );
+    const hreje = detail({ termin: tm({ nasilu: true, dohreje: 933 }) });
+    assert.deepEqual([hreje.pod, hreje.veta], ['Hreje, aby stihol 16:00 · 2,2 kW', 'Nahriata okolo 15:33']);
+    assert.equal(detail({ termin: tm({ nasilu: true, dohreje: 1005 }) }).veta, '16:00 nestihne, nahriata okolo 16:45');
+    const nestihla = detail({ termin: tm({ nasilu: true, nestihla: true, dohreje: 1005 }) });
+    assert.deepEqual(
+        [nestihla.pod, nestihla.veta, nestihla.termin?.nestihla],
+        ['Nestihla 16:00 · hreje · 2,2 kW', 'Nahriata okolo 16:45', true],
+    );
+    // Nahriata: termín nič nehovorí, ostáva veta plánu; ručne bez čiary.
+    assert.equal(detail({ rele: false, w: 0, termin: tm({ hotova: true }) }, { zapne: null, dohreje: null, nahriaty: true }).veta, '');
+    assert.equal(detail({ rucne: true, termin: tm() }).termin, null);
+    assert.equal(detail({ rele: false, w: 0 }).termin, null, 'starší Worker');
+    const dl = bojlerDlazdica(/** @type {any} */ (info({ termin: tm({ nasilu: true }) })), NOW, TZ);
+    assert.equal(dl.odr[0], TERAZ_BOJLER_TEXTS.termin.hreje('16:00'));
+});
