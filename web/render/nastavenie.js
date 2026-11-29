@@ -259,6 +259,8 @@ function renderBojler(b, dom) {
     setHtml(dom.nsBojlerStav, `<span data-tone="${b.stav.tone}">${escapeHtml(b.stav.text)}</span>`);
     show(dom.nsBojlerIne, !!b.ine);
     setText(dom.nsBojlerIne, b.ine);
+    show(dom.nsBojlerBez, !!b.bezTeplomera);
+    setText(dom.nsBojlerBez, b.bezTeplomera ?? '');
     const t = b.teplomer;
     setText(dom.nsTeplomerLabel, t.label);
     setText(dom.nsTeplomerSmall, t.small);

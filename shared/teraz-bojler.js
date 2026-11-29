@@ -10,6 +10,7 @@ import { male } from './messages-teraz.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { bandAt, bandById, scheduleFor } from './tariff.js';
 import { casti, dniPanela, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { teplomerVarovanie } from './teplomer.js';
 
 /** @typedef {import('./bojler.js').BojlerInfo} BojlerInfo */
 
@@ -335,10 +336,24 @@ function dlazdicaRucne(b, stav, den) {
  * Na dlaždici sú len čísla (docs/navrhy/teraz-dlazdice-cisla.html, B): pod menom malé čísla (`mv`) - dnešné kWh, pri čakaní
  * kedy či pri akom prebytku zapne, pri nahriatej vode bez teplomera (veľké číslo sú kWh zo slnka) kedy bola nahriata;
  * mlčiaca zásuvka má pri veľkom čísle značku ticha (`zn`). Slová (`odr`) číta čítačka.
- * @returns {{ tone: string, riadi: string, zn?: import('./messages-teraz.js').Znacka, velky: string, meno: string, odr: string[],
- *   mv: import('./messages-teraz.js').MaleCislo[], podiel: number | null }}
+ * Teplomer, ktorý neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, D2): jantárový rám (`tone` chyba)
+ * a odznak „!“ pri ikone (`vykricnik`), slovom upozornenie medzi odrážkami.
+ * @returns {DlazdicaBojlera & { vykricnik?: boolean }}
  */
 export function bojlerDlazdica(b, now, tz, plan = null) {
+    const d = dlazdicaBezVarovania(b, now, tz, plan);
+    const v = teplomerVarovanie(b, now, tz);
+    return v ? { ...d, tone: 'chyba', vykricnik: true, odr: [...d.odr, `${v.nadpis} ${v.text}`] } : d;
+}
+
+/**
+ * Dlaždica bojlera bez upozornenia na teplomer (bojlerDlazdica).
+ * @typedef {{ tone: string, riadi: string, zn?: import('./messages-teraz.js').Znacka, velky: string, meno: string, odr: string[],
+ *   mv: import('./messages-teraz.js').MaleCislo[], podiel: number | null }} DlazdicaBojlera
+ * @param {BojlerInfo} b @param {Date} now @param {string} tz @param {import('./plan-dna.js').BojlerPlan | null} plan
+ * @returns {DlazdicaBojlera}
+ */
+function dlazdicaBezVarovania(b, now, tz, plan) {
     const T = TERAZ_BOJLER_TEXTS;
     const stav = bojlerStav(b, now.getTime());
     const meno = T.meno;
@@ -659,7 +674,8 @@ function terminOs(b) {
  * zásuvky (`pod`), teplota vody veľkým číslom (`velke`, bez teplomera prázdne) a pod ňou, čo čaká plán (`veta`), krivka
  * teploty vody dnes (`voda`, P1 v docs/navrhy/bojler-teplota.html, bez teplomera null) a pod ňou pás behov na tej istej
  * osi 0 - 24 h s dohriatím podľa plánu obrysom, energia dňa podľa zdroja (VT len pri tarife s drahým pásmom) so súčtom,
- * koľkokrát a ako dlho hrial, behy a čo riadi bojler.
+ * koľkokrát a ako dlho hrial, behy a čo riadi bojler. Pred veľkým číslom upozornenie, že teplomer neposiela teplotu, s
+ * tlačidlom do Nastavenia (`varovanie`, docs/navrhy/bojler-teplomer-varovanie.html, V1), inak null.
  * @param {BojlerInfo} b @param {Date} now @param {string} tz @param {import('./plan-dna.js').BojlerPlan | null} [plan]
  * @param {Tariff | null} [tariff]
  */
@@ -674,6 +690,7 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
     return {
         nadpis: T.meno,
         pod: podDetail(b, den, now, tz) + prikon(b, now),
+        varovanie: teplomerVarovanie(b, now, tz),
         velke: voda ? stupne(voda.t) : '',
         veta: vetaPanela(b, plan, now),
         termin: terminOs(b),

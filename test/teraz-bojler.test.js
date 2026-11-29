@@ -433,3 +433,14 @@ test('termín (docs/navrhy/bojler-termin.html): čiara na osi, riadok stavu, vet
     const dl = bojlerDlazdica(/** @type {any} */ (info({ termin: tm({ nasilu: true }) })), NOW, TZ);
     assert.equal(dl.odr[0], TERAZ_BOJLER_TEXTS.termin.hreje('16:00'));
 });
+
+test('teplomer neposiela teplotu: dlaždica s rámom a „!“ (D2), panel s upozornením (V1)', () => {
+    const b = info({ voda: { t: 52, at: NOW.getTime() - 40 * MIN }, vodaTicho: 'heslo' });
+    const d = bojlerDlazdica(b, NOW, TZ);
+    assert.deepEqual([d.tone, d.vykricnik], ['chyba', true]);
+    assert.match(d.odr[d.odr.length - 1], /^Teplomer neposiela teplotu od 13:20 – teplomer odmieta heslo/);
+    assert.equal(bojlerDetail(b, NOW, TZ).varovanie?.tlacidlo, 'Opraviť v Nastavení');
+    const ok = info({ voda: { t: 52, at: NOW.getTime() - MIN } });
+    assert.equal(bojlerDlazdica(ok, NOW, TZ).vykricnik, undefined);
+    assert.equal(bojlerDetail(ok, NOW, TZ).varovanie, null);
+});

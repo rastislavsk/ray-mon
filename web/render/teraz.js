@@ -29,7 +29,8 @@ import { dialog, setHtml, setText, show } from './write.js';
 /**
  * @typedef {{ id: string, tone: string, kind?: string, riadi?: string, pred?: string, zn?: import('../../shared/messages-teraz.js').Znacka,
  *   velky: string, meno: string, podiel: number | null, draha?: number, odr: string[], mv?: import('../../shared/messages-teraz.js').MaleCislo[],
- *   potom?: import('../../shared/teraz.js').Potom | null, bezDetailu?: boolean, za?: string, zapnuty?: 'nabija', vent?: string | null }} Dlazdica
+ *   potom?: import('../../shared/teraz.js').Potom | null, bezDetailu?: boolean, za?: string, zapnuty?: 'nabija', vent?: string | null,
+ *   vykricnik?: boolean }} Dlazdica
  * `bezDetailu`: auto zo slnka, kým appka nevie o nabíjaní - ťuknutie otvorí detail len s vetou (P1). `zapnuty: 'nabija'`:
  * auto sa asi nabíja. `mv`: malé čísla pod menom (`?? []`: model zo starého shared/ z cache po nasadení ich nemá).
  */
@@ -111,7 +112,7 @@ function renderHreben(h, dom) {
  */
 const dlazdicaHtml = (d, stlpec, oziv) =>
     `<button type="button" class="dl" data-stlpec="${stlpec}"${stavDlazdice(d, oziv)}>` +
-    `<span class="dl-ico" aria-hidden="true">${vecIcon(d.id)}${odznakHtml(d.potom)}</span>${ventHtml(d.vent)}` +
+    `<span class="dl-ico" aria-hidden="true">${vecIcon(d.id)}${d.vykricnik ? VYKRICNIK : odznakHtml(d.potom)}</span>${ventHtml(d.vent)}` +
     `<span><span class="velky">${d.zn ? znackaIcon(d.zn) : ''}${predHtml(d.pred)}${escapeHtml(d.velky)}${zaHtml(d.za)}</span>` +
     `<b>${escapeHtml(d.meno)}</b>` +
     `<i class="podiel"${d.podiel === null ? ' data-prazdny' : ` style="--s:${d.podiel}%;--n:${100 - (d.draha ?? 0)}%"`}></i>` +
@@ -133,6 +134,9 @@ function ventHtml(v) {
               : [1, 2, 3, 4, 5].map((i) => `<i${i <= Number(v) ? ' data-plny' : ''}></i>`).join('');
     return `<i class="dl-vent" data-vent="${v}" aria-hidden="true">${vnutro}</i>`;
 }
+
+/** Odznak „!“: niečo nie je v poriadku (teplomer bojlera, docs/navrhy/bojler-teplomer-varovanie.html, D2). */
+const VYKRICNIK = '<em class="odz" data-varovanie>!</em>';
 
 /** Odznak pri ikone: skratka dňa, keď bude slnko (tmavý o dva a viac dní), alebo „2×“. @param {Dlazdica['potom']} p */
 const odznakHtml = (p) => (p ? `<em class="odz"${p.dlho ? ' data-dlho' : ''}>${escapeHtml(p.kratko ?? '')}</em>` : '');
@@ -705,6 +709,17 @@ function bojlerTeraz(state, co, plan) {
 }
 
 /**
+ * Upozornenie v paneli Bojler, že teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, V1).
+ * @param {{ nadpis: string, text: string, tlacidlo: string } | null} v @param {Dom} dom
+ */
+function renderVarovanie(v, dom) {
+    show(dom.tzBojlerVar, !!v);
+    setText(dom.tzBojlerVarN, v?.nadpis ?? '');
+    setText(dom.tzBojlerVarT, v?.text ?? '');
+    setText(dom.tzBojlerVarBtn, v?.tlacidlo ?? '');
+}
+
+/**
  * Panel Bojler (docs/navrhy/bojler-panel.html, A; kostra docs/navrhy/teraz-panely-zladenie.html, C): stav s príkonom,
  * teplota vody a pod ňou plán, teplota a pás behov na jednej osi, energia podľa zdroja so súčtom, zbalené behy a čo
  * riadi bojler s oznámeniami. Otvorený, kým je v stave tzVec 'bojler' a bojler riadi zásuvka.
@@ -719,6 +734,8 @@ function renderBojlerSheet(state, dom, plan) {
         setText(dom.tzBojlerPod, d.pod);
         // Nestihnutý termín (docs/navrhy/bojler-termin.html): riadok stavu koralovou farbou ako čiara termínu.
         dom.tzBojlerPod.toggleAttribute('data-nestihla', !!d.termin?.nestihla);
+        // `?? null`: starý shared/ z cache po nasadení upozornenie nemá.
+        renderVarovanie(d.varovanie ?? null, dom);
         renderVelke(dom.tzBojlerVelkeB, dom.tzBojlerVelke, dom.tzBojlerVeta, d.velke, d.veta);
         renderVoda(d.voda, dom.tzBojlerVoda);
         renderBojlerPas(d.pas, dom.tzBojlerPas, d.termin);
