@@ -126,12 +126,21 @@ test('dlaždica: hreje zo slnka, hreje so sieťou, čaká, nahriata, mlčí - me
         velky: '0 kW',
         meno: 'Bojler',
         odr: ['čaká na slnko', 'zapne pri 2,3 kW'],
-        mv: [{ zn: 'start', t: '2,3 kW' }],
+        // Pod menom dnešné kWh, nie prah v kW - vyzeral ako výkon bojlera.
+        mv: [{ zn: 'kwh', t: '3,9 kWh' }],
         podiel: 94,
     });
     // Keď plán vie, kedy zásuvka zapne, je pod menom čas.
     const plan = { zapne: 690, dohreje: null, nahriaty: false };
-    assert.deepEqual(bojlerDlazdica(info({ rele: false, w: 0, prebytokKw: -0.4 }), NOW, TZ, plan).mv, [{ zn: 'start', t: '11:30' }]);
+    assert.deepEqual(bojlerDlazdica(info({ rele: false, w: 0, prebytokKw: -0.4 }), NOW, TZ, plan).mv, [
+        { zn: 'kwh', t: '3,9 kWh' },
+        { zn: 'start', t: '11:30' },
+    ]);
+    // Kým dnes nehrial, nula kWh nič nepovie: len čas, bez plánu nič.
+    assert.deepEqual(bojlerDlazdica(info({ rele: false, w: 0, prebytokKw: -0.4, den: null }), NOW, TZ, plan).mv, [
+        { zn: 'start', t: '11:30' },
+    ]);
+    assert.deepEqual(bojlerDlazdica(info({ rele: false, w: 0, prebytokKw: -0.4, den: null }), NOW, TZ).mv, []);
     const hotovo = bojlerDlazdica(info({ w: 3, den: { ...DEN, hotovo: 835 } }), NOW, TZ);
     // Bez teplomera je veľké číslo kWh zo slnka a pod menom, kedy bola voda nahriata.
     assert.deepEqual(

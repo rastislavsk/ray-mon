@@ -334,7 +334,7 @@ function dlazdicaRucne(b, stav, den) {
  * S teplomerom (docs/navrhy/bojler-teplota.html, T1) je veľké číslo teplota vody, keď ju zásuvka hlási.
  * @param {BojlerInfo} b @param {Date} now @param {string} tz @param {import('./plan-dna.js').BojlerPlan | null} [plan]
  * Na dlaždici sú len čísla (docs/navrhy/teraz-dlazdice-cisla.html, B): pod menom malé čísla (`mv`) - dnešné kWh, pri čakaní
- * kedy či pri akom prebytku zapne, pri nahriatej vode bez teplomera (veľké číslo sú kWh zo slnka) kedy bola nahriata;
+ * aj kedy zapne (prah v kW nie), pri nahriatej vode bez teplomera (veľké číslo sú kWh zo slnka) kedy bola nahriata;
  * mlčiaca zásuvka má pri veľkom čísle značku ticha (`zn`). Slová (`odr`) číta čítačka.
  * Teplomer, ktorý neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, D2): jantárový rám (`tone` chyba)
  * a odznak „!“ pri ikone (`vykricnik`), slovom upozornenie medzi odrážkami.
@@ -376,7 +376,7 @@ function dlazdicaBezVarovania(b, now, tz, plan) {
     const s = den ? suctyDna(den) : null;
     const mv = s ? [male('kwh', `${fmt1(s.slnkoKwh + s.sietKwh)} kWh`)] : [];
     if (b.rucne) return { ...sVodou(dlazdicaRucne(b, stav, den)), meno, mv, podiel };
-    if (stav === 'caka') return { ...sVodou(dlazdicaCaka(b, plan)), meno, podiel };
+    if (stav === 'caka') return { ...sVodou(dlazdicaCaka(b, plan, s)), meno, podiel };
     if (stav === 'hotovo') {
         // Bez teplomera je veľké číslo kWh zo slnka - pod menom je potom, kedy bola voda nahriata.
         const kedy = den?.hotovo ?? null;
@@ -387,19 +387,23 @@ function dlazdicaBezVarovania(b, now, tz, plan) {
 }
 
 /**
- * Dlaždica bojlera, ktorý čaká na slnko: veľké číslo je odber ako v ostatných stavoch, kedy zapne (keď to plán vie,
- * `plan`), inak pri akom prebytku, je pod menom. @param {BojlerInfo} b @param {import('./plan-dna.js').BojlerPlan | null} plan
+ * Dlaždica bojlera, ktorý čaká na slnko: veľké číslo je odber ako v ostatných stavoch, pod menom dnešné kWh (kým dnes
+ * nehrial, nie - nula nič nepovie) a kedy zapne, keď to plán vie (`plan`); pri akom prebytku, povie len odrážka. Prah
+ * v kW na dlaždici nie je: je skoro rovnaký ako príkon bojlera a pôsobil ako jeho výkon (29. 11. 2026).
+ * @param {BojlerInfo} b @param {import('./plan-dna.js').BojlerPlan | null} plan
+ * @param {{ slnkoKwh: number, sietKwh: number } | null} s súčty dneška
  */
-function dlazdicaCaka(b, plan) {
+function dlazdicaCaka(b, plan, s) {
     const T = TERAZ_BOJLER_TEXTS;
     const zapne = plan?.zapne != null ? minutesToTimeStr(plan.zapne) : null;
     const prah = `${fmt1(b.prahy.zapKw)} kW`;
+    const kwh = s ? s.slnkoKwh + s.sietKwh : 0;
     return {
         tone: 'next',
         riadi: 'caka',
         velky: '0 kW',
         odr: [T.caka, zapne ? `${T.zapneOkolo} ${zapne}` : `${T.zapnePri} ${prah}`],
-        mv: [male('start', zapne ?? prah)],
+        mv: [...(kwh > 0 ? [male('kwh', `${fmt1(kwh)} kWh`)] : []), ...(zapne ? [male('start', zapne)] : [])],
     };
 }
 
