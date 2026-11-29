@@ -102,9 +102,17 @@ function hlasenie(sTeplotou) {
 /**
  * Krok s teplomerom: najprv teplota zo Shelly v domácej sieti, potom hlásenie - aj keď teplomer neodpovie. Bez teploty
  * pošle aj prečo (`te`): sieť (teplomer neodpovedá), heslo (401), iná odpoveď HTTP, snímač (bez `tC`) či nezmysel.
+ * Po zlom hesle a zablokovaní (401, 429) sa teplomera BOJLER.teplomerPauzaMin minút nepýta (`pauza`) - firmvér Shelly
+ * po opakovaných zlých heslách odmieta každého a dopyt každú minútu by ho zamykal stále. Medzitým hlási ten istý dôvod.
  */
 const KROK_S_TEPLOTOU = [
     'function krok() {',
+    '    if (pauza > 0) {',
+    '        pauza = pauza - 1;',
+    '        nad = false;',
+    '        posli(null, posledna);',
+    '        return;',
+    '    }',
     "    Shelly.call('HTTP.GET', { url: TEPLOMER, timeout: TEPLOMER_S }, function (res, chyba) {",
     '        var t = null;',
     "        var te = '';",
@@ -121,6 +129,8 @@ const KROK_S_TEPLOTOU = [
     '            }',
     '        }',
     // To isté pravidlo ako strazVodu v shared/bojler-voda.js: od hranice nahriata, kým neklesne na minC.
+    "        if (te === 'heslo' || te === 'http:429') pauza = PAUZA - 1;",
+    '        posledna = te;',
     '        if (t === null || maxC === null) nad = false;',
     '        else if (t >= maxC) nad = true;',
     '        else if (t <= minC) nad = false;',
@@ -159,6 +169,9 @@ export function skriptBojlera(v) {
             ? [
                   `var TEPLOMER = '${teplomer}';`,
                   `var TEPLOMER_S = ${BOJLER.teplomerS};`,
+                  `var PAUZA = ${BOJLER.teplomerPauzaMin};`,
+                  'var pauza = 0;',
+                  "var posledna = '';",
                   'var maxC = null;',
                   'var minC = null;',
                   'var nad = false;',

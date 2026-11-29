@@ -144,6 +144,21 @@
                     starší Worker pole <code>te</code> ignoruje a appka bez <code>vodaTicho</code> píše ako doteraz.
                 </p>
             </section>
+
+            <section>
+                <h2>Doplnené: zablokovanie po zlom hesle (29. 11. 2026)</h2>
+                <p>
+                    Po vložení skriptu so zlým heslom teplomer o chvíľu vracal <code>429 Too Many Requests</code> každému, aj počítaču bez
+                    hesla – firmvér Shelly 2.x po opakovaných zlých heslách prihlásenie na čas zablokuje. Skript sa pýtal každú minútu,
+                    takže zámok sa neuvoľnil. Skript so správnym heslom to vyriešil.
+                </p>
+                <p>
+                    Možnosti: <b>A</b> po 401 či 429 sa skript teplomera <code>BOJLER.teplomerPauzaMin</code> (15) minút nepýta a hlási ten
+                    istý dôvod, <b>B</b> len text pre 429 v appke, <b>C</b> po zlom hesle skript teplomer prestane čítať, kým ho niekto
+                    nespustí znova. <b>Zvolené A.</b> Appka pre 429 píše „teplomer po zlých heslách zablokoval prihlásenie, skopíruj skript
+                    so správnym heslom“.
+                </p>
+            </section>
         </main>
     </body>
 </html>

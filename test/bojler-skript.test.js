@@ -126,25 +126,49 @@ test('skript s teplomerom: prečíta teplotu v domácej sieti a pošle ju, bez n
     teplota = null;
     s.minuta();
     assert.equal(s.dopyty[1].telo.t, null, 'teplomer bez spojenia - hlásenie ide aj tak');
-    teplota = { code: 401, body: '' };
-    s.minuta();
     teplota = { code: 200, body: 'nie json' };
     s.minuta();
     teplota = { code: 200, body: '{"tC":null}' };
     s.minuta();
     teplota = { code: 500, body: '{"code":-105}' };
     s.minuta();
+    teplota = { code: 401, body: '' };
+    s.minuta();
     // Bez teploty pošle aj prečo (docs/navrhy/bojler-teplomer-dovod.html).
     assert.deepEqual(
         s.dopyty.slice(1).map((d) => [d.telo.t, d.telo.te]),
         [
             [null, 'siet'],
-            [null, 'heslo'],
             [null, 'odpoved'],
             [null, 'snimac'],
             [null, 'http:500'],
+            [null, 'heslo'],
         ],
     );
+});
+
+test('skript s teplomerom: po zlom hesle či zablokovaní (401, 429) sa teplomera BOJLER.teplomerPauzaMin minút nepýta', () => {
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2, teplomer: TEPLOMER }));
+    let dopytov = 0;
+    let teplota = { code: 429, body: '' };
+    const s = zasuvka(
+        kod,
+        () => ({ code: 200, body: '{"zapni":false}' }),
+        () => (dopytov++, teplota),
+    );
+    for (let i = 1; i < BOJLER.teplomerPauzaMin; i++) s.minuta();
+    assert.equal(dopytov, 1, 'počas odstupu nič');
+    assert.equal(s.dopyty.length, BOJLER.teplomerPauzaMin, 'hlási ďalej každú minútu');
+    assert.ok(
+        s.dopyty.every((d) => d.telo.t === null && d.telo.te === 'http:429'),
+        'medzitým ten istý dôvod',
+    );
+    teplota = { code: 200, body: '{"tC":55}' };
+    s.minuta();
+    assert.equal(dopytov, 2, `po ${BOJLER.teplomerPauzaMin} minútach skúsi znova`);
+    assert.deepEqual([s.dopyty.at(-1).telo.t, s.dopyty.at(-1).telo.te], [55, '']);
+    s.minuta();
+    assert.equal(dopytov, 3, 's teplotou zase každú minútu');
 });
 
 test('skript bez teplomera: hlásenie nemá teplotu ani dôvod - Worker spozná skript bez teplomera', () => {
