@@ -1,7 +1,8 @@
-// Nastavenie › Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A + L5b + P1 + P3, 27. 11. 2026): zoznam vecí
-// s prepínačom, pod zapnutou vecou riadky jej pripojení so stavom (zásuvka Shelly, riadenie bojlera, teplomer, Shelly
-// klimatizácie, oznámenia auta) a okno, ktoré riadok otvorí. Pripojenia sú len pri meraní Huawei Northbound - stav drží
-// Durable Object účtu. Čistá funkcia - stav dostane, texty vráti.
+// Nastavenie › Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A + L5b + P1 + P3, 27. 11. 2026; čistejšie
+// docs/navrhy/nastavenie-doma-cisto.html, P1 + R2, 29. 11. 2026): zoznam vecí s prepínačom, podnadpis počtom vecí a meno
+// zapnutej veci otvorí jej okno - oznámenia a všetky pripojenia (zásuvka Shelly, riadenie bojlera, teplomer, Shelly
+// klimatizácie, oznámenia auta) pod sebou. Pripojenia sú len pri meraní Huawei Northbound - stav drží Durable Object účtu.
+// Čistá funkcia - stav dostane, texty vráti.
 
 import { ZASUVKA } from './config.js';
 import { fmt1, minutesToTimeStr } from './format.js';
@@ -15,14 +16,16 @@ import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
 
-/** Okná vecí v Nastavení: časť bojlera (riadenie, teplomer), klimatizácia, oznámenia auta a zásuvka každého spotrebiča. */
-export const NS_OKNA = /** @type {const} */ (['bojler', 'teplomer', 'klima', 'auto', ...ZASUVKA.veci.map((v) => `zasuvka:${v}`)]);
+/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, auto a každý spotrebič so zásuvkou. */
+export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'auto', ...ZASUVKA.veci]);
 /** @typedef {(typeof NS_OKNA)[number]} NsOkno */
 
 export const DOMA_TEXTS = {
     /** V Čo máš doma sa auto volá celým menom, inde v appke ostáva „Auto“. @type {Record<string, string>} */
     nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia' },
     nic: 'zatiaľ nič',
+    /** Podnadpis (P1): počet zapnutých vecí, pri jednej jej meno - musí sa zmestiť na jeden riadok. */
+    pocet: (/** @type {number} */ n) => `${n} ${n < 5 ? 'veci' : 'vecí'}`,
     neozyva: (/** @type {string} */ co) => `${co} sa neozýva`,
     neozyvaju: (/** @type {number} */ n) => `${n} sa neozývajú`,
     note: 'Plán dňa a ranné oznámenie rátajú len so zapnutým.',
@@ -35,6 +38,8 @@ export const DOMA_TEXTS = {
         klima: 'Shelly, ktoré ju číta',
         auto: 'Oznámenia o nabíjaní',
     },
+    /** Nadpis prepínačov oznámení v okne veci. */
+    oznamenia: 'Oznámenia',
     nepripojena: 'nepripojená',
     nepripojene: 'nepripojené',
     nepripojeny: 'nepripojený',
@@ -45,7 +50,8 @@ export const DOMA_TEXTS = {
 };
 
 /** @typedef {{ tone: string, text: string }} Stav */
-/** @typedef {{ okno: NsOkno, label: string, stav: Stav }} Pripojenie */
+/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'auto'} Cast */
+/** @typedef {{ cast: Cast, label: string, stav: Stav }} Pripojenie */
 /** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
 /**
@@ -103,14 +109,14 @@ function pripojenia(s, id) {
     const P = DOMA_TEXTS.pripojenie;
     const tz = s.site.timezone;
     if (ZASUVKA.veci.includes(id)) {
-        return [{ okno: /** @type {NsOkno} */ (`zasuvka:${id}`), label: P.zasuvka, stav: riadokZasuvky(s, id) }];
+        return [{ cast: 'zasuvka', label: P.zasuvka, stav: riadokZasuvky(s, id) }];
     }
     if (id === 'bojler') {
         const b = s.bojler ?? null;
         return [
-            { okno: 'bojler', label: P.bojler, stav: b ? stavRiadenia(b, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojene } },
+            { cast: 'bojler', label: P.bojler, stav: b ? stavRiadenia(b, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojene } },
             {
-                okno: 'teplomer',
+                cast: 'teplomer',
                 label: P.teplomer,
                 stav: s.teplomer?.on ? teplomerRiadok(b, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojeny },
             },
@@ -118,9 +124,9 @@ function pripojenia(s, id) {
     }
     if (id === 'klima') {
         const k = s.klima ?? null;
-        return [{ okno: 'klima', label: P.klima, stav: k ? stavKlimy(k, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojena } }];
+        return [{ cast: 'klima', label: P.klima, stav: k ? stavKlimy(k, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojena } }];
     }
-    if (id === 'auto') return [{ okno: 'auto', label: P.auto, stav: stavAuta(s.autoOznam ?? { z: false, k: false }) }];
+    if (id === 'auto') return [{ cast: 'auto', label: P.auto, stav: stavAuta(s.autoOznam ?? { z: false, k: false }) }];
     return [];
 }
 
@@ -165,7 +171,7 @@ function oznamOkna(s, okno) {
             chyba: chyba(s.autoOznamStav, T),
         };
     }
-    if (okno.startsWith('zasuvka:')) {
+    if (ZASUVKA.veci.includes(okno)) {
         const T = TERAZ_BEZI.zasuvka;
         return {
             prepinace: [{ key: 'zasuvka', label: T.oznam, small: DOMA_TEXTS.zasuvkaOznamPozn, on: s.zasuvkaOznam ?? false }],
@@ -177,29 +183,60 @@ function oznamOkna(s, okno) {
 }
 
 /**
- * Otvorené okno veci: nadpis („Bojler › Teplomer“), ktorá časť sa ukáže, oznámenia a obsah časti. Okno, ktoré k žiadnej
- * zapnutej veci nepatrí (vec vypnutá, iný zdroj merania), je null.
- * @param {DomaState} s @param {Array<{ id: string, name: string, pripojenia: Pripojenie[] }>} veci
+ * Otvorené okno veci (R2): nadpis je meno veci, pod ním oznámenia a všetky jej pripojenia s nadpisom časti. Okno, ktoré
+ * k žiadnej zapnutej veci s pripojeniami nepatrí (vec vypnutá, iný zdroj merania), je null.
+ * @param {DomaState} s @param {Array<{ id: string, name: string, okno: NsOkno | null, pripojenia: Pripojenie[] }>} veci
  */
 function oknoModel(s, veci) {
     const id = NS_OKNA.find((o) => o === s.appSheet);
-    const vec = id && veci.find((v) => v.pripojenia.some((p) => p.okno === id));
+    const vec = id && veci.find((v) => v.okno === id);
     if (!id || !vec) return null;
-    const p = /** @type {Pripojenie} */ (vec.pripojenia.find((x) => x.okno === id));
     const ucinne = { ...s, doma: domaUcinne(s) };
+    const oznam = oznamOkna(s, id);
+    /** @type {Partial<Record<Cast, string>>} */
+    const casti = Object.fromEntries(vec.pripojenia.filter((p) => p.cast !== 'auto').map((p) => [p.cast, p.label]));
     return {
         id,
-        title: `${vec.name} › ${p.label}`,
-        cast: id.startsWith('zasuvka:') ? 'zasuvka' : id,
-        ...oznamOkna(s, id),
-        bojler: id === 'bojler' || id === 'teplomer' ? bojlerSekcia(ucinne) : null,
+        title: vec.name,
+        oznamNadpis: oznam.prepinace.length ? DOMA_TEXTS.oznamenia : '',
+        casti,
+        ...oznam,
+        bojler: id === 'bojler' ? bojlerSekcia(ucinne) : null,
         klima: id === 'klima' ? klimaSekcia(s) : null,
-        zasuvka: id.startsWith('zasuvka:') ? zasuvkaSekcia({ ...s, zasuvkaVec: id.slice('zasuvka:'.length) }) : null,
+        zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : null,
     };
 }
 
 /**
- * Sekcia Čo máš doma: nadpis s tým, čo je zapnuté a čo sa neozýva (L10), riadky vecí s pripojeniami a otvorené okno.
+ * Riadok pod menom veci v zozname (R2), len keď je čo povedať: pripojenie, ktoré sa neozýva (pri viacerých s menom
+ * pripojenia), prečo sa vec vypnúť nedá (L5b), alebo že spotrebič na zásuvke beží.
+ * @param {string} zamknute @param {Pripojenie[]} pp @param {boolean} bezi spotrebič na zásuvke práve beží
+ * @returns {Stav | null}
+ */
+function suhrnVeci(zamknute, pp, bezi) {
+    const ticho = pp.find((p) => p.stav.tone === 'stale');
+    if (ticho) return { tone: 'stale', text: pp.length > 1 ? `${ticho.label} · ${ticho.stav.text}` : ticho.stav.text };
+    if (zamknute) return { tone: '', text: zamknute };
+    const zasuvka = pp.find((p) => p.cast === 'zasuvka' && p.stav.tone === 'ok');
+    return bezi && zasuvka ? zasuvka.stav : null;
+}
+
+/**
+ * Podnadpis (P1) na jeden riadok: počet zapnutých vecí (pri jednej jej meno) a čo sa neozýva (L10). Jediná vec, ktorá
+ * mlčí, je len „Bojler sa neozýva“ - meno by tam bolo dvakrát.
+ * @param {Array<{ name: string }>} zapnute @param {Array<{ name: string }>} tiche
+ */
+function podnadpis(zapnute, tiche) {
+    const T = DOMA_TEXTS;
+    if (!zapnute.length) return T.nic;
+    if (zapnute.length === 1) return tiche.length ? T.neozyva(zapnute[0].name) : zapnute[0].name;
+    const pocet = T.pocet(zapnute.length);
+    if (tiche.length > 1) return `${pocet} · ${T.neozyvaju(tiche.length)}`;
+    return tiche.length ? `${pocet} · ${T.neozyva(tiche[0].name.toLowerCase())}` : pocet;
+}
+
+/**
+ * Sekcia Čo máš doma: podnadpis, riadky vecí (prepínač, okno veci, riadok pod menom) a otvorené okno.
  * @param {DomaState} s @param {string} title
  */
 export function domaSekcia(s, title) {
@@ -211,22 +248,20 @@ export function domaSekcia(s, title) {
     const ucinne = domaUcinne(s);
     const veci = DOMA_DEVICES.map((id) => {
         const on = ucinne.includes(id);
-        return { id, name: meno(id), on, zamknute: zamk[id] ?? '', pripojenia: on && huawei ? pripojenia(s, id) : [] };
+        const pp = on && huawei ? pripojenia(s, id) : [];
+        const zamknute = zamk[id] ?? '';
+        const okno = (pp.length && NS_OKNA.find((o) => o === id)) || null;
+        return { id, name: meno(id), on, zamknute, okno, suhrn: suhrnVeci(zamknute, pp, !!s.zasuvky?.[id]?.bezi), pripojenia: pp };
     });
-    const zapnute = veci.filter((v) => v.on).map((v, i) => (i ? v.name.toLowerCase() : v.name));
     const tiche = veci.filter((v) => v.pripojenia.some((p) => p.stav.tone === 'stale'));
-    const neozyva = tiche.length > 1 ? T.neozyvaju(tiche.length) : tiche.length ? T.neozyva(tiche[0].name) : '';
-    const zoznam = zapnute.length ? listText(zapnute) : T.nic;
     return {
         title,
-        hint: neozyva ? `${zoznam} · ${neozyva}` : zoznam,
+        hint: podnadpis(
+            veci.filter((v) => v.on),
+            tiche,
+        ),
         veci,
         note: T.note,
         okno: oknoModel(s, veci),
     };
-}
-
-/** Zoznam slovom: „juh“, „juh a východ“, „juh, východ a západ“. @param {string[]} items */
-export function listText(items) {
-    return items.length < 2 ? items.join('') : `${items.slice(0, -1).join(', ')} a ${items[items.length - 1]}`;
 }

@@ -481,6 +481,11 @@ function nastavenieSekcieDom() {
         nsOkno: /** @type {HTMLDialogElement} */ (byId('ns-okno')),
         nsOknoTitle: byId('ns-okno-title'),
         nsOknoOznam: byId('ns-okno-oznam'),
+        nsOknoOznamH: byId('ns-okno-oznam-h'),
+        nsBojlerRiadenieH: byId('ns-bojler-riadenie-h'),
+        nsBojlerTeplH: byId('ns-bojler-tepl-h'),
+        nsKlimaH: byId('ns-klima-h'),
+        nsZasuvkaH: byId('ns-zasuvka-h'),
         nsOknoOznamChyba: byId('ns-okno-oznam-chyba'),
     };
 }

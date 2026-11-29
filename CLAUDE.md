@@ -162,11 +162,15 @@ API zrušiť - potom ostáva cloud Onecta (200 volaní za deň) alebo ESP32 Faik
 
 Návrh a rozhodnutie: `docs/navrhy/nastavenie-co-mas-doma.html` (A + L5b + P1 + P3, 27. 11. 2026). Sekcia je zoznam vecí
 s prepínačom (`DOMA_DEVICES` v `shared/doma.js`, od verzie voľby 2 aj klimatizácia - stará voľba ju raz doplní, keď je zadaná
-adresa klimatizácie). Pod zapnutou vecou sú pri Huawei Northbound riadky jej pripojení so stavom (`domaSekcia`
-v `shared/nastavenie-doma.js`): zásuvka Shelly pri práčke, sušičke a umývačke, riadenie a teplomer pri bojleri, Shelly
-pri klimatizácii, oznámenia pri elektromobile. Riadok otvorí okno veci `#ns-okno` (`appSheet` z `NS_OKNA`, krok navigácie)
-s prepínačmi oznámení (P3, tie isté ako v paneloch karty Teraz) a obsahom - zásuvku teda vidno len pri zapnutom spotrebiči
-a každú zvlášť. Bojler, ktorý riadi zásuvka (`bojlerRiadeny`), a klimatizácia, ktorej Shelly sa ozval (`klimaUkaz`), sa vypnúť
+adresa klimatizácie). Pripojenia zapnutej veci pri Huawei Northbound (`domaSekcia` v `shared/nastavenie-doma.js`): zásuvka
+Shelly pri práčke, sušičke a umývačke, riadenie a teplomer pri bojleri, Shelly pri klimatizácii, oznámenia pri elektromobile.
+V zozname ich nevidno (`docs/navrhy/nastavenie-doma-cisto.html`, P1 + R2, 29. 11. 2026): zapnutá vec s pripojeniami má vľavo
+meno so šípkou a vpravo samostatný prepínač, pod menom riadok len keď je čo povedať (`suhrnVeci`: neozýva sa, prečo sa vypnúť
+nedá, beží). Meno otvorí okno veci `#ns-okno` (`appSheet` z `NS_OKNA` = id veci, krok navigácie): meno veci, prepínače
+oznámení (P3, tie isté ako v paneloch karty Teraz) a pod nimi všetky jej časti s nadpisom (`casti`, pri bojleri riadenie aj
+teplomer). Podnadpis sekcie je počet vecí (pri jednej jej meno) a čo sa neozýva - každý podnadpis karty Nastavenie sa pri
+bežnom písme zmestí na jeden riadok, aby boli všetky sekcie rovnako vysoké; stráži to e2e „všetky sekcie rovnako vysoké“.
+Trojbodkou sa neorezáva (pri písme 200 % by zmizol text, e2e „väčšie písmo v systéme“), nový podnadpis preto drž krátky. Bojler, ktorý riadi zásuvka (`bojlerRiadeny`), a klimatizácia, ktorej Shelly sa ozval (`klimaUkaz`), sa vypnúť
 nedajú (L5b, `zamknuteVeci`) - karta Teraz ich vtedy ukazuje tak či tak. Vypnutá vec vypne oznámenia tohto telefónu, ktoré
 k nej patria (P1, `vypniOznamyVeci` vo `web/nastavenie-interactions.js`); oznámenie o konci zo zásuvky platí pre všetky
 zásuvky, preto len keď žiadny zapnutý spotrebič zásuvku nemá. Učenie z histórie je vlastná sekcia za Čo máš doma.

@@ -494,8 +494,8 @@
                                 </button>
                             </h3>
                             <div id="ns-body-doma" class="ns-body hidden">
-                                <!-- Veci s prepínačom a pod zapnutou riadky jej pripojení (docs/navrhy/nastavenie-co-mas-doma.html, A).
-                                     Skladá ich render, riadok pripojenia otvorí okno #ns-okno. -->
+                                <!-- Veci s prepínačom (docs/navrhy/nastavenie-doma-cisto.html, R2). Skladá ich render, meno zapnutej
+                                     veci s pripojeniami otvorí okno #ns-okno. -->
                                 <div id="ns-doma" class="ns-doma" role="group" aria-labelledby="ns-doma-title"></div>
                                 <p id="ns-doma-note" class="oznam-note"></p>
                             </div>
@@ -1267,18 +1267,20 @@
         </dialog>
 
         <!-- Vymazať údaje: potvrdenie pred vymazaním všetkého uloženého. Nie je to krok, ktorý sa dá vrátiť. -->
-        <!-- Okno veci z Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A + P3): oznámenia a pripojenie jednej veci -
-             riadenie bojlera, teplomer, klimatizácia, zásuvka spotrebiča či oznámenia auta. Ktorú časť ukáže, rozhoduje render. -->
+        <!-- Okno veci z Čo máš doma (docs/navrhy/nastavenie-doma-cisto.html, R2): oznámenia a všetky pripojenia jednej veci
+             s nadpisom časti - riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča či oznámenia auta. Časti vyberá render. -->
         <dialog id="ns-okno" class="sheet ns-okno" aria-labelledby="ns-okno-title">
             <div class="sheet-in">
                 <h2 id="ns-okno-title"></h2>
                 <div class="set">
+                    <h3 id="ns-okno-oznam-h" class="ns-okno-h"></h3>
                     <div id="ns-okno-oznam"></div>
                     <p id="ns-okno-oznam-chyba" class="wz-msg err hidden" role="status"></p>
                     <!-- Bojler na prebytky (docs/navrhy/bojler-prebytky.html): riadenie (prahy, stav zásuvky Shelly) alebo teplomer
                      a skript do zásuvky. Len pri meraní Huawei Northbound a s bojlerom doma. -->
                     <div id="ns-bojler" class="ns-okno-cast hidden">
                         <div id="ns-bojler-riadenie" class="ns-okno-cast">
+                            <h3 id="ns-bojler-riadenie-h" class="ns-okno-h"></h3>
                             <p id="ns-bojler-intro" class="oznam-note"></p>
                             <div id="ns-bojler-prahy"></div>
                             <div class="it">
@@ -1290,6 +1292,7 @@
                             <p id="ns-termin-chyba" class="wz-msg err hidden" role="status"></p>
                         </div>
                         <div id="ns-bojler-tepl" class="ns-okno-cast">
+                            <h3 id="ns-bojler-tepl-h" class="ns-okno-h"></h3>
                             <!-- Teplomer v bojleri (docs/navrhy/bojler-teplota.html, N2): adresa a heslo len do skriptu zásuvky. -->
                             <button type="button" id="ns-teplomer" class="it" role="switch" aria-checked="false">
                                 <span><b id="ns-teplomer-label"></b><small id="ns-teplomer-small"></small></span>
@@ -1332,6 +1335,7 @@
                     <!-- Klimatizácia Daikin (docs/navrhy/klima-daikin.html): adresa v domácej sieti a skript na Shelly, ktorý
                      jej stav číta. Len pri meraní Huawei Northbound. -->
                     <div id="ns-klima" class="ns-okno-cast hidden">
+                        <h3 id="ns-klima-h" class="ns-okno-h"></h3>
                         <p id="ns-klima-intro" class="oznam-note"></p>
                         <div class="ns-teplomer">
                             <label class="ns-pole">
@@ -1356,6 +1360,7 @@
                     <!-- Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html, A + S2): kedy sa zásuvka ozvala a skript do nej.
                      Len pri meraní Huawei Northbound. -->
                     <div id="ns-zasuvka" class="ns-okno-cast hidden">
+                        <h3 id="ns-zasuvka-h" class="ns-okno-h"></h3>
                         <p id="ns-zasuvka-intro" class="oznam-note"></p>
                         <div class="it">
                             <span><b id="ns-zasuvka-stav-l"></b><small id="ns-zasuvka-stav"></small></span>

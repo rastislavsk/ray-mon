@@ -178,7 +178,9 @@
 .app-items .set {
     margin-top: 6px;
 }
-/* Podnadpis pod názvom sekcie: čo v nej je, alebo čo je nastavené. */
+/* Podnadpis pod názvom sekcie: čo v nej je, alebo čo je nastavené. Texty sú také krátke, aby sa pri bežnom písme zmestili
+   na jeden riadok a všetky sekcie mali rovnakú výšku (docs/navrhy/nastavenie-doma-cisto.html, stráži e2e). Neorezáva sa:
+   pri väčšom písme v systéme sa radšej zalomí, než by kus textu zmizol za trojbodkou. */
 .fold-hint {
     font-size: 0.7813rem;
     color: var(--dim);
@@ -525,28 +527,55 @@
     color: #fff;
 }
 
-/* ===== Nastavenie › Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A) ===== */
-/* Pripojenie veci (zásuvka, teplomer…) je odsadený riadok pod ňou s oblúčikom, ktorý ho k veci viaže. */
-.set .it.ns-pod {
-    position: relative;
-    padding-left: 20px;
-}
-.set .it.ns-pod::before {
-    content: '';
-    position: absolute;
-    left: 5px;
-    top: 0;
-    height: 50%;
-    width: 9px;
-    border-left: 1.5px solid rgba(255, 255, 255, 0.4);
-    border-bottom: 1.5px solid rgba(255, 255, 255, 0.4);
-    border-bottom-left-radius: 5px;
-}
-/* Vec, ktorú vypnúť nejde (riadi ju zásuvka, číta ju Shelly - L5b): prepínač tlmený, dôvod je pod menom. */
-.set .it[role='switch']:disabled {
+/* ===== Nastavenie › Čo máš doma (docs/navrhy/nastavenie-doma-cisto.html, R2) ===== */
+/* Zapnutá vec s pripojeniami: vľavo meno so šípkou (otvorí okno veci), vpravo samostatný prepínač cez celú výšku riadku. */
+.set .it.ns-vec {
+    padding: 0;
+    gap: 0;
     cursor: default;
 }
-.set .it[role='switch']:disabled > .tg {
+.ns-vec-l {
+    flex: 1;
+    min-width: 0;
+    display: grid;
+    padding: 10px 0;
+    border: 0;
+    background: none;
+    text-align: left;
+    cursor: pointer;
+}
+.ns-vec-l b {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.ns-sip {
+    font-weight: 400;
+    color: var(--dim);
+}
+.ns-vec-tg {
+    align-self: stretch;
+    display: flex;
+    align-items: center;
+    padding: 0 0 0 12px;
+    border: 0;
+    background: none;
+    cursor: pointer;
+}
+/* Nadpis časti v okne veci: Oznámenia, Riadenie zo zásuvky, Teplomer… */
+.ns-okno-h {
+    margin: 14px 0 2px;
+    font-size: 0.75rem;
+    font-weight: 700;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--dim);
+}
+/* Vec, ktorú vypnúť nejde (riadi ju zásuvka, číta ju Shelly - L5b): prepínač tlmený, dôvod je pod menom. */
+.set [role='switch']:disabled {
+    cursor: default;
+}
+.set [role='switch']:disabled > .tg {
     opacity: 0.55;
 }
 
