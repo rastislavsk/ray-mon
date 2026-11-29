@@ -17,6 +17,8 @@ export const TEPLOMER_TEXTS = {
         siet: 'teplomer v sieti neodpovedá, skontroluj adresu a či má prúd',
         snimac: 'teplomer nečíta snímač, skontroluj Add-on a kábel snímača',
         odpoved: 'teplomer poslal nezrozumiteľnú odpoveď',
+        // Shelly po opakovaných zlých heslách na čas odmieta každého; skript sa ho potom chvíľu nepýta (BOJLER.teplomerPauzaMin).
+        'http:429': 'teplomer po zlých heslách zablokoval prihlásenie, skopíruj skript so správnym heslom',
     },
     http: (/** @type {string} */ kod) => `teplomer vrátil chybu ${kod}`,
     /** Upozornenie na karte Teraz (D2 + V1). */
@@ -44,7 +46,7 @@ export function kedy(at, now, tz) {
 export function dovodTichaText(b) {
     const T = TEPLOMER_TEXTS;
     const d = b?.vodaTicho ?? '';
-    return d.startsWith('http:') ? T.http(d.slice('http:'.length)) : (T.dovody[d] ?? '');
+    return T.dovody[d] ?? (d.startsWith('http:') ? T.http(d.slice('http:'.length)) : '');
 }
 
 /**

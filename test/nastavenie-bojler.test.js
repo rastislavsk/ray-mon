@@ -165,6 +165,10 @@ test('teplomer: prepínač, adresa a riadok so stavom teploty', () => {
         tp({ ...on, bojler: info({ ...stara, vodaTicho: 'http:500' }) }).small,
         'bez teploty od 11:20 – teplomer vrátil chybu 500',
     );
+    assert.equal(
+        tp({ ...on, bojler: info({ ...stara, vodaTicho: 'http:429' }) }).small,
+        'bez teploty od 11:20 – teplomer po zlých heslách zablokoval prihlásenie, skopíruj skript so správnym heslom',
+    );
     assert.equal(tp({ ...on, bojler: info({ ...stara, vodaTicho: 'nevie' }) }).small, 'neodpovedá od 11:20 – skontroluj adresu a heslo');
     assert.equal(
         tp({ ...on, bojler: info({ vodaTicho: 'heslo' }) }).small,

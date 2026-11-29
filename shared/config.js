@@ -541,7 +541,9 @@ export const TRASY_STORAGE_KEY = 'trasy-v1';
  * po `krokKw` medzi `minKw` a `maxKw`; vypnutie musí byť aspoň o `medzeraKw` nižšie ako zapnutie.
  * Zásuvka, ktorá sa neozvala `riadenyHod` hodín, bojler už neriadi - appka s ním radí ako predtým.
  * Teplomer vo vode (docs/navrhy/bojler-teplota.html, B2): zásuvka si pri každom hlásení prečíta teplotu zo Shelly
- * s Add-onom v domácej sieti (snímač `teplomerId`, najviac `teplomerS` sekúnd) a pošle ju Workerovi. Ten si drží
+ * s Add-onom v domácej sieti (snímač `teplomerId`, najviac `teplomerS` sekúnd) a pošle ju Workerovi. Keď teplomer odmietne
+ * heslo (401) či pre zlé heslá zablokuje prihlásenie (429), skript sa ho ďalších `teplomerPauzaMin` minút nepýta - inak by
+ * ho každú minútu zamkol znova (docs/navrhy/bojler-teplomer-dovod.html, odstup A, 29. 11. 2026). Worker si drží
  * bod každých `vodaKrokMin` minút za `vodaDni` dní. Hranica teploty (docs/navrhy/bojler-hranica.html, možnosť 2 + H2 + D1):
  * kým ju človek nenastaví, nie je. Nastavuje sa po 1 °C od `vodaMinC` do `vodaMaxC`, prvé zapnutie ponúkne `vodaStartC`.
  * Pri hranici zásuvka bojler vypne a znova ho pustí až pod hranicou mínus `vodaHystC`.
@@ -563,6 +565,7 @@ export const BOJLER = {
     riadenyHod: 24,
     teplomerId: 100,
     teplomerS: 5,
+    teplomerPauzaMin: 15,
     vodaKrokMin: 5,
     vodaDni: 7,
     vodaMinC: 40,
