@@ -1,0 +1,149 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler po termíne</title>
+        <style>
+            /* Rozhodnutie (29. 11. 2026): po termíne nahriatia Ray-mon bojler v ten deň už nezapne. */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --yes: #b9f28c;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 28px;
+            }
+            h1 {
+                margin: 0;
+                font-size: 2rem;
+            }
+            h2 {
+                margin: 0 0 8px;
+                font-size: 1.2rem;
+            }
+            p,
+            li,
+            td {
+                color: var(--dim);
+            }
+            code {
+                background: rgba(255, 255, 255, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                color: #fff;
+            }
+            table {
+                width: 100%;
+                border-collapse: collapse;
+                font-size: 0.9rem;
+            }
+            th,
+            td {
+                text-align: left;
+                vertical-align: top;
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--line);
+            }
+            .odpor {
+                border: 1.5px solid var(--yes);
+                border-radius: 16px;
+                padding: 16px 18px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Bojler po termíne</h1>
+                <p>
+                    Pri „Čo riadi bojler? → Ray-mon“ sa bojler cez deň zapínal z prebytku vždy, keď voda vychladla o
+                    <code>BOJLER.vodaHystC</code> (5 °C) pod hranicu – aj večer po termíne „Nahriata do“ (predvolene 16:00). Zadanie od
+                    Rasta (29. 11. 2026): po termíne bojler už nezapínať bez ohľadu na teplotu vody, až do ďalšieho dňa. Výnimka: keď voda v
+                    termíne nahriata nie je, dohrieva sa až do nahriatia (to už robil <a href="bojler-termin.html">termín</a>). Kto
+                    potrebuje viac teplej vody, prepne na Shelly.
+                </p>
+            </header>
+
+            <section>
+                <h2>Pravidlo</h2>
+                <table>
+                    <tr>
+                        <th>Kedy</th>
+                        <th>Čo robí Ray-mon</th>
+                    </tr>
+                    <tr>
+                        <td>0:00 – termín</td>
+                        <td>
+                            ako doteraz: prebytok s hysterézou 5 °C, najlacnejšie štvrťhodiny (L3) a poistka L1, aby bola voda v termíne
+                            nahriata
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>v termíne voda nie je nahriata (ani v pásme 5 °C pod cieľom)</td>
+                        <td>
+                            hreje nasilu až po cieľ (hranica, bez nej <code>BOJLER_TERMIN.cielC</code> či termostat), raz oznámi „nestihla“
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>termín – 24:00</td>
+                        <td>
+                            prebytok <b>nič nové nezapne</b>, ani keď voda vychladne pod hranicu mínus 5 °C. Ohrev, ktorý práve beží (relé
+                            zapnuté a termostat hreje), dobehne – do hranice, vypnutia termostatom, alebo kým prebytok stačí. Keď sa vypne,
+                            do polnoci už nezapne.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>od polnoci</td>
+                        <td>nový deň, plánuje sa ako doteraz podľa predpovede výroby, tarify a termínu</td>
+                    </tr>
+                </table>
+            </section>
+
+            <section>
+                <h2>Kde to je</h2>
+                <ul>
+                    <li>
+                        <code>rozhodni</code> v <code>shared/bojler.js</code> dostane <code>poTermine</code> (<code>smieZPrebytku</code>);
+                        Worker ho počíta pri hlásení zásuvky (<code>terminBojlera</code> vo <code>worker/src/ucet.js</code>).
+                    </li>
+                    <li>
+                        Telefón v simulácii plánu (<code>simulujBojler</code>) ráta s tým istým, takže po termíne nekreslí ohrev zo slnka.
+                    </li>
+                    <li>Panel Bojler dnes po termíne píše „Po 16:00 už dnes nezapne, nahreje zajtra“.</li>
+                    <li>
+                        Skript v zásuvke sa nemení – rozhoduje Worker, zásuvka len poslúcha. Bez spojenia s Workerom zásuvka bojler po
+                        <code>BOJLER.tichoMin</code> vypne ako doteraz.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Zvážené a nezvolené</h2>
+                <ul>
+                    <li>
+                        <b>V termíne vypnúť aj bežiaci ohrev zo slnka.</b> Prísnejšie, ale zahodí ohrev zadarmo, ktorý už beží; zvolené je
+                        ho dobehnúť.
+                    </li>
+                    <li>
+                        <b>Brať za „nahriatu“ v termíne len vodu presne na hranici.</b> Pásmo 5 °C pod cieľom ostáva ako počas dňa (termín
+                        ho mal už predtým), inak by sa bojler v termíne zapínal nasilu zo siete kvôli pár stupňom.
+                    </li>
+                </ul>
+            </section>
+        </main>
+    </body>
+</html>

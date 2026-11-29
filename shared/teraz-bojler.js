@@ -82,6 +82,8 @@ export const TERAZ_BOJLER_TEXTS = {
         nestihne: (/** @type {string} */ t, /** @type {string} */ c) => `${t} nestihne, nahriata okolo ${c}`,
         zoSiete: (/** @type {string} */ od, /** @type {string} */ t) =>
             `keď slnko nepríde, od ${od} hreje aj zo siete. Do ${t} bude nahriata`,
+        /** Po termíne už nič nové nezapne (docs/navrhy/bojler-po-termine.html). */
+        poTermine: (/** @type {string} */ t) => `po ${t} už dnes nezapne, nahreje zajtra`,
     },
     /** Vypínač oznámení o zapnutí a vypnutí bojlera (docs/navrhy/spotrebic-koniec-opakovanie.html). */
     oznam: {
@@ -584,14 +586,16 @@ const terminTeraz = (b) => (b.termin && !b.rucne && !b.termin.hotova ? b.termin 
 
 /**
  * Veta pod teplotou s termínom (docs/navrhy/bojler-termin.html): hreje kvôli nemu - kedy bude nahriata, či ho stihne;
- * čaká - od kedy bude hriať aj zo siete. Bez termínu, ktorý platí, null - ostáva veta plánu.
- * @param {BojlerInfo} b @param {'hreje' | 'hotovo' | 'caka' | 'vypnuty' | 'mlci'} stav
+ * čaká - od kedy bude hriať aj zo siete; po termíne nehreje - dnes už nezapne (docs/navrhy/bojler-po-termine.html). Bez
+ * termínu, ktorý platí, null - ostáva veta plánu.
+ * @param {BojlerInfo} b @param {'hreje' | 'hotovo' | 'caka' | 'vypnuty' | 'mlci'} stav @param {number} teraz minúta dňa
  */
-function terminText(b, stav) {
+function terminText(b, stav, teraz) {
     const T = TERAZ_BOJLER_TEXTS.termin;
     const t = terminTeraz(b);
     if (!t) return null;
     const termin = minutesToTimeStr(t.min);
+    if (stav !== 'hreje' && stav !== 'mlci' && teraz >= t.min && !t.nasilu) return T.poTermine(termin);
     if (stav === 'hreje' && t.dohreje !== null) {
         const kedy = minutesToTimeStr(t.dohreje);
         return t.dohreje > t.min && !t.nestihla ? T.nestihne(termin, kedy) : T.nahriataOkolo(kedy);
@@ -659,9 +663,9 @@ function zoSieteKvoliTerminu(b, plan) {
 
 /**
  * Veta pod teplotou: s termínom, ktorý platí, čo z neho plynie (terminText), inak čo čaká plán.
- * @param {BojlerInfo} b @param {import('./plan-dna.js').BojlerPlan | null} plan @param {Date} now
+ * @param {BojlerInfo} b @param {import('./plan-dna.js').BojlerPlan | null} plan @param {Date} now @param {number} teraz minúta dňa
  */
-const vetaPanela = (b, plan, now) => velke(terminText(b, bojlerStav(b, now.getTime())) ?? planText(plan));
+const vetaPanela = (b, plan, now, teraz) => velke(terminText(b, bojlerStav(b, now.getTime()), teraz) ?? planText(plan));
 
 /**
  * Čiara termínu na osi panela (docs/navrhy/bojler-termin.html): kde (v % pásu), čas a či ho bojler nestihol (koralová).
@@ -696,7 +700,7 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
         pod: podDetail(b, den, now, tz) + prikon(b, now),
         varovanie: teplomerVarovanie(b, now, tz),
         velke: voda ? stupne(voda.t) : '',
-        veta: vetaPanela(b, plan, now),
+        veta: vetaPanela(b, plan, now, teraz),
         termin: terminOs(b),
         voda: krivkaVody(b.teploty ?? [], b.hranica ?? null),
         rezim: { rucne: b.rucne, popis: b.rucne ? T.rezim.popisRucne : T.rezim.popisAppka(fmt1(b.prahy.zapKw), fmt1(b.prahy.vypKw)) },

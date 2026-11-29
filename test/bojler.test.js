@@ -292,6 +292,23 @@ const termin = (o = {}) => ({
     ...o,
 });
 
+test('po termíne (docs/navrhy/bojler-po-termine.html): prebytok nič nové nezapne, bežiaci ohrev dobehne, nestihnutý dohreje', () => {
+    const v = { rele: false, w: 0, sietKw: 3, meranieAt: T0, now: T0, prahy: PRAHY, poTermine: true };
+    // Dve merania nad prahom by pred termínom zapli - po ňom nie, ani keď voda vychladla (nie je nahriata).
+    const p1 = rozhodni(PAMAT_ZACIATOK, v).pamat;
+    const nad = { ...v, meranieAt: T0 + 5 * MIN, now: T0 + 20 * MIN };
+    assert.equal(rozhodni(p1, { ...nad, poTermine: false }).zapni, true);
+    assert.equal(rozhodni(p1, nad).zapni, false);
+    // Ohrev, ktorý beží, prebytok nechá dobehnúť; termostat vypol (relé zapnuté, príkon ~0) - vypne a už nezapne.
+    const hreje = { ...v, rele: true, w: 2200 };
+    assert.equal(rozhodni(PAMAT_ZACIATOK, hreje).zapni, true);
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...hreje, w: 10 }).zapni, false);
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...hreje, nahriata: true }).zapni, false, 'na hranici');
+    // Nestihnutý termín dohrieva nasilu aj bez prebytku; ručný režim nič neprepína.
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, sietKw: -1, nasilu: true }).zapni, true);
+    assert.equal(rozhodni(PAMAT_ZACIATOK, { ...v, rucne: true, rele: true, w: 10 }).zapni, true);
+});
+
 test('termín (docs/navrhy/bojler-termin.html): nasilu zapne aj bez prebytku a merania, nie nahriatu vodu ani ručne', () => {
     const v = { rele: false, w: 0, sietKw: 0.1, meranieAt: T0, now: T0, prahy: PRAHY, nasilu: true };
     assert.equal(rozhodni(PAMAT_ZACIATOK, v).zapni, true);

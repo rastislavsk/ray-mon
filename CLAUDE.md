@@ -144,6 +144,9 @@ kým nie sú 3, z objemu bojlera `bv:`, inak 8 °C/h), bez teplomera z naučenej
 (`/bojler-termin-oznamenia`, `bto:`) príde hneď, keď to podľa odhadu nestihne, inak v termíne, najviac raz za deň (`tm:`); keď
 zásuvka v termíne mlčí, pošle ho alarm objektu (`budikTerminu`, `ta`). Telefón kreslí plán Workera (`b.termin`, `nasiluV`
 v `simulujBojler`) a v paneli čiaru termínu (`.bj-termin`, nestihnutý koralový).
+Po termíne (`docs/navrhy/bojler-po-termine.html`, 29. 11. 2026) Ray-mon v ten deň už nič nové nezapne, ani keď voda vychladne
+o `BOJLER.vodaHystC` pod hranicu (`poTermine` v `rozhodni`, `smieZPrebytku`) - dobehne len ohrev, ktorý práve beží, a nestihnutý
+termín (`nasilu`). Od polnoci platí nový deň. To isté ráta `simulujBojler` a panel píše „Po 16:00 už dnes nezapne, nahreje zajtra“.
 
 ## Klimatizácia Daikin
 
