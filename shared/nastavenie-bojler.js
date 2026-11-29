@@ -94,11 +94,11 @@ export const BOJLER_TEXTS = {
             'Hranicu sa nepodarilo uložiť, skúste znova.',
         ]),
     },
-    /** Termín nahriatia (docs/navrhy/bojler-termin.html). */
+    /** Termín nahriatia (docs/navrhy/bojler-termin.html); po ňom už v ten deň nezapne (docs/navrhy/bojler-po-termine.html). */
     termin: {
         label: 'Nahriata do',
-        small: 'keď slnko nestačí, aj zo siete',
-        bez: 'podľa naučenej spotreby, odhad',
+        small: 'aj zo siete, potom už dnes nehreje',
+        bez: 'odhad zo spotreby, potom už dnes nehreje',
         menej: 'Nahriata do: skôr',
         viac: 'Nahriata do: neskôr',
     },

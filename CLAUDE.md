@@ -146,7 +146,8 @@ zásuvka v termíne mlčí, pošle ho alarm objektu (`budikTerminu`, `ta`). Tele
 v `simulujBojler`) a v paneli čiaru termínu (`.bj-termin`, nestihnutý koralový).
 Po termíne (`docs/navrhy/bojler-po-termine.html`, 29. 11. 2026) Ray-mon v ten deň už nič nové nezapne, ani keď voda vychladne
 o `BOJLER.vodaHystC` pod hranicu (`poTermine` v `rozhodni`, `smieZPrebytku`) - dobehne len ohrev, ktorý práve beží, a nestihnutý
-termín (`nasilu`). Od polnoci platí nový deň. To isté ráta `simulujBojler` a panel píše „Po 16:00 už dnes nezapne, nahreje zajtra“.
+termín (`nasilu`). Od polnoci platí nový deň. To isté ráta `simulujBojler` a panel píše „Po 16:00 už dnes nezapne, nahreje zajtra“,
+Nastavenie pri Nahriata do „potom už dnes nehreje“.
 
 ## Klimatizácia Daikin
 
