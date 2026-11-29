@@ -374,15 +374,16 @@ function odberAuta(req) {
 }
 
 /**
- * POST /bojler: `{ pecat, id, rele, w, e, zapKw, vypKw, t? }` od skriptu zásuvky (ID zariadenia, stav relé, príkon vo W,
- * počítadlo energie vo Wh, prahy a s teplomerom teplota vody v °C, docs/navrhy/bojler-teplota.html) -> `{ zapni, rucne,
+ * POST /bojler: `{ pecat, id, rele, w, e, zapKw, vypKw, t?, te? }` od skriptu zásuvky (ID zariadenia, stav relé, príkon vo W,
+ * počítadlo energie vo Wh, prahy a s teplomerom teplota vody v °C, docs/navrhy/bojler-teplota.html, a prečo ju nemá,
+ * docs/navrhy/bojler-teplomer-dovod.html; `t` chýba úplne len skriptu bez teplomera) -> `{ zapni, rucne,
  * prebytokKw, maxC, minC }` (hranica teploty a návrat). V ručnom režime je `zapni` stav relé, takže ho nezmení ani starší
  * skript, ktorý `rucne` nepozná. Rozhoduje Durable Object účtu (shared/bojler.js). Hlásenie od iného zariadenia, než ktoré
  * bojler riadi, či bez merania príkonu -> 409 (zariadenieBojlera v shared/bojler.js).
  */
 export const handleBojler = cezUcet(
     '/bojler',
-    (req) => ({ id: req.id, rele: req.rele, w: req.w, e: req.e, prahy: { zapKw: req.zapKw, vypKw: req.vypKw }, t: req.t }),
+    (req) => ({ id: req.id, rele: req.rele, w: req.w, e: req.e, prahy: { zapKw: req.zapKw, vypKw: req.vypKw }, t: req.t, te: req.te }),
     (r) =>
         // Iné zariadenie než to, ktoré bojler riadi (docs/navrhy/bojler-jedno-zariadenie.html): skript to berie ako ticho.
         // Hranicu teploty (docs/navrhy/bojler-hranica.html) si skript zásuvky pamätá a stráži ju aj bez Workera.

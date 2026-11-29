@@ -239,11 +239,12 @@ function pripocitajQ(beh, min, wh, siet) {
  * (docs/navrhy/bojler-teplota.html) aj posledná teplota vody (`voda`, °C a kedy) a dnešné body [minúta dňa, °C]
  * (`teploty`, pridá ich Worker až do odpovede, v objekte ich niet). Bez teplomera, či od staršieho Workera, nič.
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
- *   voda?: { t: number, at: number } | null, teploty?: Array<[number, number]>, hranica?: number | null, nahriata?: boolean,
- *   dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo }} BojlerInfo
+ *   voda?: { t: number, at: number } | null, vodaTicho?: string, teploty?: Array<[number, number]>, hranica?: number | null,
+ *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
  * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
- * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba).
+ * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba). `vodaTicho`: prečo posledné hlásenie
+ * teplotu nemalo (dovodTicha v shared/bojler-voda.js), s teplotou chýba.
  */
 
 /**
@@ -352,6 +353,7 @@ export function bojlerInfoZ(raw) {
         rucne: o.rucne === true,
         // Teplota vody len s teplomerom (docs/navrhy/bojler-teplota.html) - bez neho tie polia nie sú vôbec.
         ...vodaZ(o.voda, o.teploty),
+        ...(typeof o.vodaTicho === 'string' ? { vodaTicho: o.vodaTicho } : {}),
         ...(typeof o.hranica === 'number' ? { hranica: o.hranica } : {}),
         ...(o.nahriata === true ? { nahriata: true } : {}),
         ...dniZ(o.dni),

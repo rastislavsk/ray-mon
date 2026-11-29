@@ -111,7 +111,8 @@ Stav bojlera chodí s meraním Huawei len raz za 5 minút, preto sa appka medzi 
 ohrevu (`OZNAMENIA.bojler`) pošle `sw.js` aj otvoreným oknám, ktoré si stav stiahnu hneď.
 Teplomer vo vode (`docs/navrhy/bojler-teplota.html`, B2 + T1 + P1 + N2, 23. 11. 2026): DS18B20 na Shelly 1 Gen3 s Add-onom
 v domácej sieti (snímač `temperature:100`, heslo zapnuté). Teplotu číta skript zásuvky (`HTTP.GET` s `admin:heslo@` v adrese)
-a posiela ju ako `t` s hlásením; bez teplomera je skript bajtovo ten istý ako predtým. Worker drží poslednú (`voda` v `b:`)
+a posiela ju ako `t` s hlásením, bez teploty aj prečo (`te`: sieť, heslo, snímač, kód HTTP; `docs/navrhy/bojler-teplomer-dovod.html`, 29. 11. 2026); bez teplomera je skript bajtovo ten istý ako predtým a `t` nepošle vôbec - Worker tak spozná aj skript bez
+teplomera (`dovodTicha` v `shared/bojler-voda.js`, `vodaTicho` v `b:`) a appka dôvod napíše v riadku teplomera. Worker drží poslednú (`voda` v `b:`)
 a bod každých 5 minút za 7 dní (`bt:`, `shared/bojler-voda.js`), appke dá dnešné body (`teploty`). Heslo teplomera appka
 neukladá, len adresu (`teplomer-v1`). Hranica teploty (`docs/navrhy/bojler-hranica.html`, možnosť 2 + H2 + D1): nastavuje sa
 v Nastavení („Hriať do“, kým nie je, hreje sa po termostat), drží ju Worker (`bh:`, `/bojler-hranica`) a posiela zásuvke

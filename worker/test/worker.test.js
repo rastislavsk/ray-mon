@@ -1192,6 +1192,17 @@ test('teplomer: zásuvka pošle teplotu vody, objekt drží bod každých 5 min�
         await handleBojlerRezim(post('/bojler-rezim', JSON.stringify({ pecat: telefon, rucne: true })), env, po(15))
     ).json();
     assert.equal(rezim.bojler.teploty.length, 3, 'aj po zmene režimu');
+    // Prečo teplota neprišla (docs/navrhy/bojler-teplomer-dovod.html): starší skript nevie, nový povie, skript bez teplomera
+    // ju neposiela vôbec; s teplotou dôvod zmizne.
+    const ticho = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler.vodaTicho;
+    assert.equal(await ticho(16), 'nevie');
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: null, te: 'heslo' }), env, po(17));
+    assert.equal(await ticho(17), 'heslo');
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1 }), env, po(18));
+    assert.equal(await ticho(18), 'bez');
+    await hlas(19, 52);
+    assert.equal(await ticho(19), undefined);
 });
 
 test('hranica teploty: telefón ju nastaví, Worker ju pošle zásuvke a pri nej bojler nepustí', async () => {

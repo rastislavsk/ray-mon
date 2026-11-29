@@ -154,6 +154,24 @@ test('teplomer: prepínač, adresa a riadok so stavom teploty', () => {
         tp({ ...on, bojler: info({ voda: { t: 60.5, at: NOW.getTime() - 40 * MIN } }) }).small,
         'neodpovedá od 11:20 – skontroluj adresu a heslo',
     );
+    // Zásuvka povie, prečo teplotu nemá (docs/navrhy/bojler-teplomer-dovod.html).
+    const stara = { voda: { t: 60.5, at: NOW.getTime() - 40 * MIN } };
+    assert.equal(
+        tp({ ...on, bojler: info({ ...stara, vodaTicho: 'bez' }) }).small,
+        'bez teploty od 11:20 – skript v zásuvke je bez teplomera, skopíruj nový so zapnutým teplomerom',
+    );
+    assert.equal(
+        tp({ ...on, bojler: info({ ...stara, vodaTicho: 'http:500' }) }).small,
+        'bez teploty od 11:20 – teplomer vrátil chybu 500',
+    );
+    assert.equal(tp({ ...on, bojler: info({ ...stara, vodaTicho: 'nevie' }) }).small, 'neodpovedá od 11:20 – skontroluj adresu a heslo');
+    assert.equal(
+        tp({ ...on, bojler: info({ vodaTicho: 'heslo' }) }).small,
+        'zatiaľ bez teploty – teplomer odmieta heslo, skopíruj skript so správnym heslom',
+    );
+    assert.equal(tp({ bojler: info({ vodaTicho: 'bez' }) }).small, 'zásuvka prečíta teplotu vody zo Shelly s Add-onom');
+    for (const d of ['siet', 'snimac', 'odpoved'])
+        assert.match(tp({ ...on, bojler: info({ vodaTicho: d }) }).small, /^zatiaľ bez teploty – teplomer /);
     const chyba = /** @type {any} */ (bojlerSekcia(stav({ ...on, bojlerSkript: { stav: 'teplomer', text: '', schranka: false } })));
     assert.deepEqual(chyba.sprava, { text: 'Doplň adresu a heslo teplomera.', chyba: true });
     assert.deepEqual(teplomerZ({ on: true, ip: '10.10.10.50', heslo: 'x' }), { on: true, ip: '10.10.10.50' });
@@ -161,6 +179,8 @@ test('teplomer: prepínač, adresa a riadok so stavom teploty', () => {
 });
 
 test('stav bojlera z Workera: teplota vody a dnešné body len s platným tvarom', () => {
+    assert.equal(bojlerInfoZ({ ...info(), vodaTicho: 'heslo' })?.vodaTicho, 'heslo');
+    assert.equal(bojlerInfoZ({ ...info(), vodaTicho: 5 })?.vodaTicho, undefined);
     const z = bojlerInfoZ({ ...info(), rucne: false, voda: { t: 60.5, at: 5 }, teploty: [[600, 44], [605, 'x'], [610]] });
     assert.deepEqual([z?.voda, z?.teploty], [{ t: 60.5, at: 5 }, [[600, 44]]]);
     const bez = bojlerInfoZ({ ...info(), voda: { t: '60' }, teploty: 'nie' });

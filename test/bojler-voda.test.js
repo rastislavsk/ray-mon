@@ -2,6 +2,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
+    dovodTicha,
     hranicaZ,
     krivkaVody,
     posunHranicu,
@@ -21,6 +22,21 @@ test('teplota od zásuvky: len rozumné číslo, na desatiny', () => {
     assert.equal(teplotaZ(60.53), 60.5);
     assert.equal(teplotaZ(-5), -5);
     assert.deepEqual([teplotaZ(null), teplotaZ('60'), teplotaZ(Number.NaN), teplotaZ(-85), teplotaZ(127)], [null, null, null, null, null]);
+});
+
+test('dôvod ticha teplomera z hlásenia zásuvky (docs/navrhy/bojler-teplomer-dovod.html)', () => {
+    assert.equal(dovodTicha({ t: 52.4, te: '' }), null);
+    assert.equal(dovodTicha({}), 'bez', 'skript bez teplomera teplotu vôbec neposiela');
+    assert.equal(dovodTicha({ t: -127 }), 'snimac', 'DS18B20 bez spojenia');
+    assert.deepEqual(
+        ['siet', 'heslo', 'snimac', 'odpoved', 'http:500'].map((te) => dovodTicha({ t: null, te })),
+        ['siet', 'heslo', 'snimac', 'odpoved', 'http:500'],
+    );
+    assert.deepEqual(
+        [dovodTicha({ t: null }), dovodTicha({ t: null, te: 'iné' }), dovodTicha({ t: null, te: 'http:5000' })],
+        ['nevie', 'nevie', 'nevie'],
+        'starší skript či nezmysel',
+    );
 });
 
 test('body: nový bod najskôr po BOJLER.vodaKrokMin minútach, staré po BOJLER.vodaDni dňoch odpadnú', () => {
