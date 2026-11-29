@@ -51,7 +51,7 @@ import { ZASUVKA_NAST_TEXTS } from '../../shared/nastavenie-zasuvka.js';
 import { TERAZ_BEZI } from '../../shared/messages-teraz.js';
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
 import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
-import { domaToStored } from '../../shared/doma.js';
+import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
 import { UCENIE_TEXTS } from '../../shared/nastavenie-ucenie.js';
 import { naucene } from '../../shared/ucenie.js';
@@ -1031,9 +1031,10 @@ test.describe('bojler na prebytky', () => {
         const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: BOJLER_INFO });
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
-        // Riadenie je okno pod bojlerom (docs/navrhy/nastavenie-co-mas-doma.html, A).
+        // Meno bojlera otvorí jeho okno - riadenie aj teplomer (docs/navrhy/nastavenie-doma-cisto.html, R2).
         await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
-        await expect(page.locator('#ns-okno-title')).toHaveText('Bojler › Riadenie zo zásuvky');
+        await expect(page.locator('#ns-okno-title')).toHaveText('Bojler');
+        await expect(page.locator('#ns-bojler-riadenie-h')).toHaveText(DOMA_TEXTS.pripojenie.bojler);
         return errors;
     }
 
@@ -1065,7 +1066,7 @@ test.describe('bojler na prebytky', () => {
         const skript = await page.evaluate(() => /** @type {any} */ (window).__schranka);
         expect(skript).toBe(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT_ZASUVKY, zapKw: 2.4, vypKw: 2 }));
         await expect(page.locator('#ns-bojler-text')).toBeHidden();
-        await expect(page.locator('#ns-bojler-tepl')).toBeHidden();
+        await expect(page.locator('#ns-bojler-tepl-h')).toHaveText(DOMA_TEXTS.pripojenie.teplomer);
         const axe = await new AxeBuilder({ page }).include('#ns-okno').analyze();
         expect(axe.violations).toEqual([]);
         // Zatvorenie vráti fokus na riadok, ktorý okno otvoril.
@@ -1109,8 +1110,8 @@ test.describe('bojler na prebytky', () => {
         // N2: prepínač ukáže adresu a heslo; bez hesla skript nebude, s heslom ponesie teplomer.
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
-        await page.locator('#ns-doma [data-ns-okno="teplomer"]').click();
-        await expect(page.locator('#ns-bojler-riadenie')).toBeHidden();
+        await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
+        await expect(page.locator('#ns-bojler-riadenie')).toBeVisible();
         const prepinac = page.locator('#ns-teplomer');
         await expect(page.locator('#ns-teplomer-small')).toHaveText(
             BOJLER_TEXTS.teplomer.voda('52 °C', minutesToTimeStr(localMinutes(new Date(info.voda.at), SITE.timezone))),
@@ -1166,6 +1167,47 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
+    test('Čo máš doma: všetky sekcie rovnako vysoké, pripojenia až v okne veci (docs/navrhy/nastavenie-doma-cisto.html)', async ({
+        page,
+    }) => {
+        // Všetko zapnuté a zásuvka práčky mlčí tri dni - najdlhší podnadpis.
+        await page.addInitScript(
+            ([k, v]) => localStorage.setItem(k, v),
+            [DOMA_STORAGE_KEY, JSON.stringify(domaToStored([...DOMA_DEVICES]))],
+        );
+        await page.route(WORKER_BEZI_URL, (route) =>
+            route.fulfill({
+                json: { bezi: [], zasuvky: { pracka: { at: FIXED_NOW.getTime() - 3 * 24 * 3600 * 1000, w: 0, bezi: false } } },
+            }),
+        );
+        await page.setViewportSize({ width: 360, height: 800 });
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await page.locator('#nav-nastavenie').click();
+        const hlavy = page.locator('#ns-home .fold-head');
+        await expect(hlavy).toHaveCount(5);
+        await expect(page.locator('#ns-doma-hint')).toHaveText(`${DOMA_TEXTS.pocet(6)} · ${DOMA_TEXTS.neozyva('práčka')}`);
+        const vysky = await hlavy.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
+        expect(new Set(vysky).size, `výšky ${vysky}`).toBe(1);
+        // P1: podnadpis je jeden riadok.
+        const hint = await page
+            .locator('#ns-doma-hint')
+            .evaluate((e) => [e.getBoundingClientRect().height, parseFloat(getComputedStyle(e).lineHeight)]);
+        expect(hint[0]).toBeLessThan(hint[1] * 1.5);
+        // R2: zoznam má len veci, pripojenia sú až v okne.
+        await page.locator('#ns-fold-doma').click();
+        await expect(page.locator('#ns-doma [data-device]')).toHaveCount(6);
+        await expect(page.locator('#ns-doma')).not.toContainText(DOMA_TEXTS.pripojenie.zasuvka);
+        await expect(page.locator('#ns-doma [data-ns-okno="pracka"]')).toContainText(ZASUVKA_NAST_TEXTS.mlci(''));
+        await page.locator('section.fold:has(#ns-fold-doma)').screenshot({ path: test.info().outputPath('co-mas-doma.png') });
+        expect((await new AxeBuilder({ page }).include('#ns-doma').analyze()).violations).toEqual([]);
+        // Prepínač vedľa mena vec vypne bez otvorenia okna.
+        await page.locator('#ns-doma [data-device="umyvacka"]').click();
+        await expect(page.locator('#ns-okno')).toBeHidden();
+        await expect(page.locator('#ns-doma [data-device="umyvacka"]')).toHaveAttribute('aria-checked', 'false');
+        await expect(page.locator('#ns-doma [data-ns-okno="umyvacka"]')).toHaveCount(0);
+        expect(errors).toEqual([]);
+    });
+
     test('Čo máš doma: bojler riadený zásuvkou sa vypnúť nedá (L5b), vypnutý elektromobil vypne oznámenia (P1)', async ({ page }) => {
         // V zozname bojler nie je, zásuvka ho však riadi - karta Teraz ho ukazuje, Nastavenie tiež.
         await page.addInitScript(
@@ -1182,12 +1224,12 @@ test.describe('bojler na prebytky', () => {
         const bojler = page.locator('#ns-doma [data-device="bojler"]');
         await expect(bojler).toHaveAttribute('aria-checked', 'true');
         await expect(bojler).toBeDisabled();
-        await expect(bojler).toContainText(DOMA_TEXTS.zamknute.bojler);
-        await expect(page.locator('#ns-doma [data-ns-okno="bojler"]')).toBeVisible();
-        // P3: oznámenia auta sú aj v okne pod elektromobilom.
-        await expect(page.locator('#ns-doma [data-ns-okno="auto"]')).toContainText('začiatok');
+        await expect(page.locator('#ns-doma [data-ns-okno="bojler"]')).toContainText(DOMA_TEXTS.zamknute.bojler);
+        // P3: oznámenia auta sú v okne elektromobilu, v zozname nie (R2).
+        await expect(page.locator('#ns-doma [data-ns-okno="auto"]')).not.toContainText('začiatok');
         await page.locator('#ns-doma [data-ns-okno="auto"]').click();
-        await expect(page.locator('#ns-okno-title')).toHaveText('Elektromobil › Oznámenia o nabíjaní');
+        await expect(page.locator('#ns-okno-title')).toHaveText('Elektromobil');
+        await expect(page.locator('#ns-okno-oznam-h')).toHaveText(DOMA_TEXTS.oznamenia);
         await expect(page.locator('#ns-okno-oznam [data-oznam="z"]')).toHaveAttribute('aria-checked', 'true');
         await page.keyboard.press('Escape');
         // P1: vypnutý elektromobil vypne aj oznámenia tohto telefónu.
@@ -1547,15 +1589,17 @@ test.describe('bojler na prebytky', () => {
         // Nastavenie: každá zásuvka pod svojím spotrebičom, umývačka (vypnutá) zásuvku nemá (L1).
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
-        await expect(page.locator('#ns-doma [data-ns-okno="zasuvka:pracka"]')).toContainText(DOMA_TEXTS.bezi(2100));
-        await expect(page.locator('#ns-doma [data-ns-okno="zasuvka:susicka"]')).toContainText(DOMA_TEXTS.nepripojena);
-        await expect(page.locator('#ns-doma [data-ns-okno="zasuvka:umyvacka"]')).toHaveCount(0);
-        await page.locator('#ns-doma [data-ns-okno="zasuvka:pracka"]').click();
+        // R2: pod menom len to, čo stojí za reč - práčka beží, nepripojená zásuvka sušičky až v okne.
+        await expect(page.locator('#ns-doma [data-ns-okno="pracka"]')).toContainText(DOMA_TEXTS.bezi(2100));
+        await expect(page.locator('#ns-doma [data-ns-okno="susicka"]')).not.toContainText(DOMA_TEXTS.nepripojena);
+        await expect(page.locator('#ns-doma [data-ns-okno="umyvacka"]')).toHaveCount(0);
+        await page.locator('#ns-doma [data-ns-okno="pracka"]').click();
         await expect(page.locator('#ns-zasuvka-stav')).toHaveText(/^ozvala sa o \d\d:\d\d$/);
         await expect(page.locator('#ns-okno-oznam [data-oznam="zasuvka"]')).toHaveAttribute('aria-checked', 'false');
         await page.keyboard.press('Escape');
-        await page.locator('#ns-doma [data-ns-okno="zasuvka:susicka"]').click();
-        await expect(page.locator('#ns-okno-title')).toHaveText('Sušička › Zásuvka Shelly');
+        await page.locator('#ns-doma [data-ns-okno="susicka"]').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Sušička');
+        await expect(page.locator('#ns-zasuvka-h')).toHaveText(DOMA_TEXTS.pripojenie.zasuvka);
         await expect(page.locator('#ns-zasuvka-stav')).toHaveText(ZASUVKA_NAST_TEXTS.nikdy);
         await page.locator('#ns-zasuvka-skript').click();
         await expect(page.locator('#ns-zasuvka-sprava')).toHaveText(ZASUVKA_NAST_TEXTS.hotovo[0]);
@@ -1568,7 +1612,7 @@ test.describe('bojler na prebytky', () => {
         // Vypnutá sušička svoje okno stratí (L1).
         await page.keyboard.press('Escape');
         await page.locator('#ns-doma [data-device="susicka"]').click();
-        await expect(page.locator('#ns-doma [data-ns-okno="zasuvka:susicka"]')).toHaveCount(0);
+        await expect(page.locator('#ns-doma [data-ns-okno="susicka"]')).toHaveCount(0);
         expect(errors).toEqual([]);
     });
 
@@ -1735,8 +1779,8 @@ test.describe('bojler na prebytky', () => {
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
         await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('nastavenie-termin.png') });
         await page.keyboard.press('Escape');
-        // Objem bojlera pri teplomeri: z nezadaného 150 l.
-        await page.locator('#ns-doma [data-ns-okno="teplomer"]').click();
+        // Objem bojlera pri teplomeri (v tom istom okne): z nezadaného 150 l.
+        await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
         await page.locator('#ns-objem [data-objem="1"]').click();
         await expect(page.locator('#ns-objem .prah-v')).toHaveText('150 l');
         expect(poslane).toEqual([
@@ -1852,7 +1896,8 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         await page.locator('#ns-doma [data-ns-okno="klima"]').click();
         const sekcia = page.locator('#ns-klima');
         await expect(sekcia).toBeVisible();
-        await expect(page.locator('#ns-okno-title')).toHaveText('Klimatizácia › Shelly, ktoré ju číta');
+        await expect(page.locator('#ns-okno-title')).toHaveText('Klimatizácia');
+        await expect(page.locator('#ns-klima-h')).toHaveText(DOMA_TEXTS.pripojenie.klima);
         await expect(page.locator('#ns-klima-stav')).toHaveText(/^ozvala sa o \d\d:\d\d$/);
         // Bez adresy skript nebude.
         await page.locator('#ns-klima-skript').click();

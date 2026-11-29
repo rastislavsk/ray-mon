@@ -95,26 +95,25 @@ function renderHome(state, m, dom) {
 }
 
 /**
- * Riadky Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A): vec s prepínačom a pod zapnutou jej pripojenia so stavom,
- * ktoré otvoria okno veci. Zamknutá vec (L5b) má prepínač vypnutý pre ťuknutie a pod menom prečo.
+ * Riadky Čo máš doma (docs/navrhy/nastavenie-doma-cisto.html, R2): vec s prepínačom. Zapnutá vec s pripojeniami má
+ * vľavo meno so šípkou, ktoré otvorí okno veci, a vpravo samostatný prepínač; pod menom je riadok, len keď je čo povedať.
+ * Vec bez okna je celá prepínač. Zamknutá vec (L5b) má prepínač vypnutý pre ťuknutie.
  * @param {Model['doma']['veci']} veci
  */
 const domaHtml = (veci) =>
     veci
         .map((v) => {
-            const zamk = v.zamknute ? `<small>${escapeHtml(v.zamknute)}</small>` : '';
-            const vec =
-                `<button type="button" class="it" role="switch" data-device="${v.id}" aria-checked="${v.on}"${v.zamknute ? ' disabled' : ''}>` +
-                `<span><b>${escapeHtml(v.name)}</b>${zamk}</span><i class="tg" aria-hidden="true"></i></button>`;
-            const pod = v.pripojenia
-                .map(
-                    (p) =>
-                        `<button type="button" class="it ns-pod" data-ns-okno="${p.okno}" aria-haspopup="dialog">` +
-                        `<span><b>${escapeHtml(p.label)}</b><small><span data-tone="${p.stav.tone}">${escapeHtml(p.stav.text)}</span></small></span>` +
-                        `<span aria-hidden="true">›</span></button>`,
-                )
-                .join('');
-            return vec + pod;
+            const pod = v.suhrn ? `<small><span data-tone="${v.suhrn.tone}">${escapeHtml(v.suhrn.text)}</span></small>` : '';
+            const prepinac = (/** @type {string} */ trieda, /** @type {string} */ obsah) =>
+                `<button type="button" class="${trieda}" role="switch" data-device="${v.id}" aria-checked="${v.on}"${v.zamknute ? ' disabled' : ''}>` +
+                `${obsah}<i class="tg" aria-hidden="true"></i></button>`;
+            if (!v.okno) return prepinac('it', `<span><b>${escapeHtml(v.name)}</b>${pod}</span>`);
+            return (
+                `<div class="it ns-vec"><button type="button" class="ns-vec-l" data-ns-okno="${v.okno}" aria-haspopup="dialog">` +
+                `<b>${escapeHtml(v.name)}<span class="ns-sip" aria-hidden="true">›</span></b>${pod}</button>` +
+                prepinac('ns-vec-tg', `<span class="sr">${escapeHtml(v.name)}</span>`) +
+                '</div>'
+            );
         })
         .join('');
 
@@ -128,12 +127,24 @@ function renderDoma(m, dom) {
 }
 
 /**
- * Okno veci (docs/navrhy/nastavenie-co-mas-doma.html, A + P3): nadpis, prepínače oznámení a časť - riadenie bojlera,
- * teplomer, klimatizácia, zásuvka spotrebiča; auto má len oznámenia. Otvára a zatvára ho renderAppSheets.
+ * Okno veci (docs/navrhy/nastavenie-doma-cisto.html, R2): meno veci, oznámenia a pod nimi všetky jej časti s nadpisom -
+ * riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča; auto má len oznámenia. Otvára a zatvára ho renderAppSheets.
  * @param {NonNullable<Model['doma']['okno']>} o @param {Dom} dom
  */
 function renderOkno(o, dom) {
     setText(dom.nsOknoTitle, o.title);
+    /** @type {Array<[HTMLElement, string]>} */
+    const nadpisy = [
+        [dom.nsOknoOznamH, o.oznamNadpis],
+        [dom.nsBojlerRiadenieH, o.casti.bojler ?? ''],
+        [dom.nsBojlerTeplH, o.casti.teplomer ?? ''],
+        [dom.nsKlimaH, o.casti.klima ?? ''],
+        [dom.nsZasuvkaH, o.casti.zasuvka ?? ''],
+    ];
+    for (const [el, text] of nadpisy) {
+        show(el, !!text);
+        setText(el, text);
+    }
     setHtml(
         dom.nsOknoOznam,
         o.prepinace
@@ -148,8 +159,8 @@ function renderOkno(o, dom) {
     show(dom.nsOknoOznamChyba, !!o.chyba);
     setText(dom.nsOknoOznamChyba, o.chyba);
     renderBojler(o.bojler, dom);
-    show(dom.nsBojlerRiadenie, o.cast === 'bojler');
-    show(dom.nsBojlerTepl, o.cast === 'teplomer');
+    show(dom.nsBojlerRiadenie, !!o.casti.bojler);
+    show(dom.nsBojlerTepl, !!o.casti.teplomer);
     renderKlima(o.klima, dom);
     renderZasuvka(o.zasuvka, dom);
 }

@@ -1,0 +1,391 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Čo máš doma – čistejšie</title>
+        <style>
+            /* Návrh (29. 11. 2026): karta Nastavenie › Čo máš doma. Náhľady sú snímky skutočnej appky pri šírke 360 px
+               (Playwright, písmo a štýly appky), obsah sekcie je do stránky vložený ručne. Stavy (beží 2,1 kW, 52 °C,
+               klimatizácia sa neozýva od 9:40) sú vymyslené na ukážku. */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --yes: #b9f28c;
+                --costly-text: #ffc4ba;
+                --amber-text: #ffd166;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family:
+                    'Archivo',
+                    -apple-system,
+                    'Segoe UI',
+                    Arial,
+                    sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1180px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 48px;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(1.8rem, 5vw, 2.6rem);
+                font-weight: 900;
+                line-height: 1.1;
+            }
+            h2 {
+                margin: 0 0 12px;
+                font-size: 1.35rem;
+                font-weight: 900;
+            }
+            h3 {
+                margin: 0 0 6px;
+                font-size: 1.05rem;
+                font-weight: 800;
+            }
+            p,
+            li {
+                color: var(--dim);
+                max-width: 74ch;
+            }
+            b {
+                color: #fff;
+            }
+            code {
+                font-size: 0.9em;
+                background: rgba(255, 255, 255, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                color: #fff;
+            }
+            .var {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 28px;
+                align-items: start;
+            }
+            .var + .var {
+                margin-top: 36px;
+                padding-top: 36px;
+                border-top: 1px solid var(--line);
+            }
+            @media (max-width: 820px) {
+                .var {
+                    grid-template-columns: 1fr;
+                }
+            }
+            .snimky {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+                align-items: start;
+            }
+            figure {
+                margin: 0;
+                display: grid;
+                gap: 6px;
+            }
+            figure img {
+                width: 300px;
+                max-width: 100%;
+                border-radius: 18px;
+                background: #2a5596;
+            }
+            figcaption {
+                font-size: 0.8rem;
+                color: var(--dim);
+            }
+            .pc {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px 18px;
+                margin: 10px 0;
+            }
+            .pc ul {
+                margin: 0;
+                padding-left: 1.1em;
+            }
+            .plus b {
+                color: var(--yes);
+            }
+            .minus b {
+                color: var(--costly-text);
+            }
+            .odpor {
+                border: 1.5px solid var(--yes);
+                border-radius: 16px;
+                padding: 16px 18px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Čo máš doma – čistejšie</h1>
+                <p class="odpor">
+                    <b>Rozhodnuté 29. 11. 2026: P1 + R2.</b> Podnadpis je počet vecí, zoznam má len veci s prepínačom a meno otvorí jedno
+                    okno veci so všetkými jej pripojeniami.
+                </p>
+                <p>
+                    29. 11. 2026. Dve veci: (1) so všetkými šiestimi vecami je podnadpis na dva riadky a pole Čo máš doma má 82 px, ostatné
+                    64 px; (2) po rozbalení sú pod každou vecou hneď aj jej pripojenia (zásuvka, riadenie, teplomer, oznámenia), 13 riadkov
+                    pod sebou. Snímky sú zo skutočnej appky pri 360 px, obsah som vložil ručne a stavy sú vymyslené.
+                </p>
+                <p>
+                    <b>Platí pri každej voľbe:</b> každý podnadpis karty Nastavenie bude mať jeden riadok. Stráži to e2e test: so všetkými
+                    vecami zapnutými a jednou, ktorá sa neozýva, musia mať všetky polia rovnakú výšku. (Doplnené pri kódovaní: trojbodkou
+                    „…“ sa nakoniec neorezáva – pri písme v systéme na 200 % by zmizla väčšina textu, test prístupnosti to nedovolí. Pri
+                    väčšom písme sa podnadpis zalomí.) Výšky namerané v náhľadoch: pred 64 / <b>82</b> / 64 / 64 / 64, po zmene všade 64
+                    (pri ikonách 63).
+                </p>
+                <figure>
+                    <img src="nastavenie-doma-cisto/pred.png" alt="Dnes: Čo máš doma je vyššie" />
+                    <figcaption>Dnes: podnadpis na dva riadky</figcaption>
+                </figure>
+            </header>
+
+            <section>
+                <h2>1. Podnadpis na jeden riadok</h2>
+
+                <div class="var">
+                    <figure>
+                        <img src="nastavenie-doma-cisto/p1.png" alt="P1" />
+                        <figcaption>P1 – počet</figcaption>
+                    </figure>
+                    <div>
+                        <h3>P1 – počet vecí</h3>
+                        <p>
+                            „6 vecí“, keď sa niečo neozýva, „6 vecí · klimatizácia sa neozýva“, pri viacerých „6 vecí · 2 sa neozývajú“. Pri
+                            jednej veci jej meno („Bojler“), bez vecí „zatiaľ nič“.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>vždy sa zmestí, aj s hláškou o tichu</li>
+                                    <li>najmenej kódu (len text v <code>shared/nastavenie-doma.js</code>)</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>nevidno, ktoré veci to sú</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <img src="nastavenie-doma-cisto/p2.png" alt="P2" />
+                        <figcaption>P2 – ikony</figcaption>
+                    </figure>
+                    <div>
+                        <h3>P2 – ikony zapnutých vecí</h3>
+                        <p>
+                            Rad tých istých čiarových ikon ako na karte Teraz, bez slov. Vec, ktorá sa neozýva, má ikonu jantárovú s bodkou.
+                            Čítačka prečíta zoznam slovom („Práčka, …, klimatizácia sa neozýva“). Šesť ikon zaberie asi polovicu šírky.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>obraz, nie veta – na prvý pohľad vidno, čo je zapnuté aj čo mlčí</li>
+                                    <li>zmestí sa aj pri šírke 320 px</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>17 px ikony – práčka, sušička a umývačka sú si podobné</li>
+                                    <li>jediný podnadpis bez textu, ostatné polia ho majú</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <img src="nastavenie-doma-cisto/p3.png" alt="P3" />
+                        <figcaption>P3 – zoznam s „…“</figcaption>
+                    </figure>
+                    <div>
+                        <h3>P3 – zoznam ako dnes, len orezaný</h3>
+                        <p>
+                            Text ostane, preteká do „…“. Aby hláška o tichu nezmizla za okrajom, ide na začiatok. Bez tichej veci: „Práčka,
+                            umývačka, sušička, elektromobil, bo…“.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>len jedno pravidlo v CSS, text sa nemení</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>useknuté slovo vyzerá nedorobene</li>
+                                    <li>čo je za „…“, nevidno vôbec</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>2. Pripojenia až po ďalšom ťuknutí</h2>
+                <figure>
+                    <img src="nastavenie-doma-cisto/pred-rozbalene.png" alt="Dnes rozbalené" />
+                    <figcaption>Dnes: 13 riadkov</figcaption>
+                </figure>
+
+                <div class="var">
+                    <div class="snimky">
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r1-zbalene.png" alt="R1 zbalené" />
+                            <figcaption>R1 – zoznam</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r1-bojler.png" alt="R1 bojler rozbalený" />
+                            <figcaption>R1 – ťuk na Bojler</figcaption>
+                        </figure>
+                    </div>
+                    <div>
+                        <h3>R1 – rozbalenie pod vecou</h3>
+                        <p>
+                            Riadok veci má dve miesta: meno so šípkou ˅ rozbalí pripojenia pod vecou (naraz najviac jedna vec), prepínač
+                            vpravo zapína a vypína ako dnes. Pod menom je riadok, len keď je čo povedať: beží (zelená), neozýva sa
+                            (jantárová), prečo sa vypnúť nedá. Pripojenie otvorí to isté okno ako dnes. Rozbalená vec je krok navigácie –
+                            Späť ju zbalí.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>zapnúť a vypnúť ostáva na jedno ťuknutie</li>
+                                    <li>okná, ich obsah a testy ostávajú</li>
+                                    <li>problém (neozýva sa) vidno aj bez rozbalenia</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>dva ciele v jednom riadku – treba trafiť meno alebo prepínač</li>
+                                    <li>k nastaveniu tri ťuknutia (sekcia, vec, pripojenie)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <div class="snimky">
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r2-zoznam.png" alt="R2 zoznam" />
+                            <figcaption>R2 – zoznam</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r2-okno.png" alt="R2 okno Bojler" />
+                            <figcaption>R2 – okno Bojler</figcaption>
+                        </figure>
+                    </div>
+                    <div>
+                        <h3>R2 – jedno okno za vec</h3>
+                        <p>
+                            Zoznam ako R1, ale meno so šípkou › otvorí okno celej veci: oznámenia a pod nimi všetky jej časti s nadpismi
+                            (pri bojleri Riadenie zo zásuvky aj Teplomer v jednom okne). Prepínač ostáva v zozname.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>zoznam je najkratší (6 riadkov) a nič sa v ňom nerozbaľuje</li>
+                                    <li>všetko o veci na jednom mieste, k nastaveniu dve ťuknutia</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>okno bojlera je dlhé (riadenie, termín, teplomer, skript)</li>
+                                    <li>stav pripojení pred otvorením nevidno, len súhrn pod menom</li>
+                                    <li>viac zmien v okne (dnes ukazuje jednu časť)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <div class="snimky">
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r3-zoznam.png" alt="R3 zoznam" />
+                            <figcaption>R3 – zoznam bez prepínačov</figcaption>
+                        </figure>
+                        <figure>
+                            <img src="nastavenie-doma-cisto/r3-okno.png" alt="R3 okno Bojler s Mám doma" />
+                            <figcaption>R3 – okno s „Mám doma“</figcaption>
+                        </figure>
+                    </div>
+                    <div>
+                        <h3>R3 – zoznam ako menu, prepínač až v okne</h3>
+                        <p>
+                            V zozname len meno, stav a ›. Celý riadok otvorí okno veci (ako R2), v ňom hore „Mám doma“. Pri inom meraní ako
+                            Huawei Northbound by okno malo len ten prepínač – tam by zoznam prepínače musel mať aj naďalej.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Plus</b>
+                                <ul>
+                                    <li>najčistejší pohľad, jeden cieľ v riadku</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Mínus</b>
+                                <ul>
+                                    <li>zapnúť či vypnúť vec sú dve ťuknutia a zavretie okna</li>
+                                    <li>dva rôzne zoznamy podľa spôsobu merania</li>
+                                    <li>najviac práce</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="odpor">
+                <h2>Odporúčam P1 + R1</h2>
+                <p>
+                    <b>P1</b>, lebo sa zmestí vždy a podnadpis ostane text ako v ostatných poliach. Ktoré veci sú zapnuté, povie zoznam hneď
+                    po rozbalení; podnadpis má hlavne povedať, či niečo nemlčí. P2 je pekná, ak chceš skôr obraz, no tri biele krabice
+                    práčky, sušičky a umývačky sa v 17 px ťažko rozlišujú.
+                </p>
+                <p>
+                    <b>R1</b>, lebo zoznam je po rozbalení sekcie len šesť vecí, zapnutie ostáva na jedno ťuknutie a okná sa nemenia –
+                    najmenšia zmena s najväčším efektom. R2 je dobrá, keby ti vadilo rozbaľovanie v rozbalenej sekcii.
+                </p>
+            </section>
+        </main>
+    </body>
+</html>

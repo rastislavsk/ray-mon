@@ -87,8 +87,8 @@ function initFolds(store, dom) {
 const APP = './';
 
 /**
- * Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html): prepínač vec pridá či uberie a uloží (doma-v1), riadok pripojenia
- * otvorí okno veci (krok navigácie). Vypnutá vec vypne aj oznámenia tohto telefónu, ktoré k nej patria (P1) - inak by
+ * Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html): prepínač vec pridá či uberie a uloží (doma-v1), meno veci
+ * otvorí jej okno (krok navigácie, docs/navrhy/nastavenie-doma-cisto.html, R2). Vypnutá vec vypne aj oznámenia tohto telefónu, ktoré k nej patria (P1) - inak by
  * chodili ďalej a vypínač by nebolo kde nájsť. Oznámenie o konci platí pre všetky zásuvky, preto sa vypne, len keď
  * zapnutý neostal žiadny spotrebič so zásuvkou.
  * @param {Store} store @param {Dom} dom
@@ -99,7 +99,7 @@ function initDoma(store, dom) {
         const okno = el?.closest('[data-ns-okno]');
         const sheet = okno instanceof HTMLElement && NS_OKNA.find((o) => o === okno.dataset.nsOkno);
         const nic = /** @type {const} */ ({ stav: 'nic', text: '', schranka: false });
-        if (sheet) return store.setState({ appSheet: sheet, ...(sheet.startsWith('zasuvka:') ? { zasuvkaSkript: nic } : {}) });
+        if (sheet) return store.setState({ appSheet: sheet, ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}) });
         const btn = el?.closest('[data-device]');
         if (!(btn instanceof HTMLButtonElement) || btn.disabled || !btn.dataset.device) return;
         const id = btn.dataset.device;
@@ -296,7 +296,7 @@ function initKlima(store, dom) {
 function initZasuvka(store, dom) {
     dom.nsZasuvkaSkript.addEventListener('click', async () => {
         const { zdroj, appSheet } = store.get();
-        const zasuvkaVec = appSheet?.startsWith('zasuvka:') ? appSheet.slice('zasuvka:'.length) : null;
+        const zasuvkaVec = appSheet && ZASUVKA.veci.includes(appSheet) ? appSheet : null;
         if (!zdroj || !zasuvkaVec) return;
         store.setState({ zasuvkaSkript: { stav: 'robim', text: '', schranka: false } });
         const pecat = await bojlerPecat(zdroj.pecat);

@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLANT, SITE, TARIFF, TARIFF_TEMPLATES } from '../shared/config.js';
 import { editTabs, nastavenieModel, nastavenieRows, setupCta } from '../shared/nastavenie.js';
-import { listText } from '../shared/nastavenie-doma.js';
 import { odmietnute } from '../shared/pristup.js';
 import { typicalSettings } from '../shared/settings.js';
 import { emptySettings, SETUP_STEPS } from '../shared/setup.js';
@@ -192,8 +191,6 @@ test('karta elektrárne a riadky zhrnutia', () => {
 });
 
 test('prehľad: výzva len bez panelov, riadky a karta elektrárne', () => {
-    assert.equal(listText(['juh']), 'juh');
-    assert.equal(listText(['juh', 'východ', 'západ']), 'juh, východ a západ');
     const cta = setupCta(state({ known: 'poloha' }));
     assert.equal(cta?.title, 'Ešte 6 krokov a appka bude tvoja');
     assert.deepEqual(cta?.steps, [true, false, false, false, false, false, false]);
@@ -255,7 +252,7 @@ test('prehľad: neplatný prístup k meraniu je navrchu, v podnadpise aj v riadk
 test('prehľad: Čo máš doma, Oznámenia, Vzhľad a Appka v oboch tónoch', () => {
     const m = nastavenieModel(state());
     assert.equal(m.doma.title, 'Čo máš doma');
-    assert.equal(m.doma.hint, 'Práčka a elektromobil');
+    assert.equal(m.doma.hint, '2 veci');
     assert.deepEqual(
         m.doma.veci.filter((d) => d.on).map((d) => [d.id, d.name]),
         [
