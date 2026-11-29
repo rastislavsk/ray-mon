@@ -245,7 +245,11 @@ v `shared/messages-teraz.js`, značky `znackaIcon` vo `web/render/icons.js`); ke
 Rozhodnuté 21. 11. 2026: dlaždice spotrebičov na karte Teraz sú všetky na skle s bielym textom - farba nehovorí,
 či slnko stačí, z akej siete ide prúd, ani že spotrebič beží (aj krémová bežiaceho zmizla). Riadok nad dlaždicami
 (bodka + „Teraz zo slnka“) aj jeho panel s vysvetlením sú preč. `data-tone` na dlaždici ostáva ako údaj, štýl ho
-nefarbí; výnimkou je jantárový rám zásuvky bez spojenia (`chyba`). Úsek na osi v detaile a pás dní sú graf, tie farby majú.
+nefarbí; výnimkou je jantárový rám zásuvky bez spojenia (`chyba`). Ten istý rám s odznakom „!“ pri ikone (`vykricnik`) má
+bojler, keď teplomer neposiela teplotu (`teplomerVarovanie` v `shared/teplomer.js`, `docs/navrhy/bojler-teplomer-varovanie.html`,
+D2 + V1 + S1, 29. 11. 2026): panel Bojler dnes má pred veľkým číslom jantárový rámček s dôvodom a tlačidlom „Opraviť
+v Nastavení“ (jeden krok: Nastavenie, rozbalené Čo máš doma, okno Bojler) a okno Bojler hlášku nad skriptom, keď je teplomer
+v telefóne vypnutý, hoci zásuvka teplotu posielala. Úsek na osi v detaile a pás dní sú graf, tie farby majú.
 
 Druhá výnimka (26. 11. 2026, `docs/navrhy/teraz-zapnuty-farba.html`, F1 so žiarou): zapnutý spotrebič - beží („Už beží“), bojleru
 zásuvka zapla relé alebo sa auto asi nabíja - má len kruh s ikonou plný biely (`--zapnuty`)

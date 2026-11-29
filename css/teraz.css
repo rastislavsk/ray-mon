@@ -350,6 +350,12 @@
     background: #14300c;
     color: #ffd166;
 }
+/* Niečo nie je v poriadku (teplomer bojlera, docs/navrhy/bojler-teplomer-varovanie.html, D2): jantárový „!“ ako rám. */
+.odz[data-varovanie] {
+    background: var(--amber-text);
+    color: #14300c;
+    font-weight: 800;
+}
 /* Ventilátor klimatizácie vpravo hore, na výške stredu ikony (docs/navrhy/teraz-klima-rezim.html, F1): päť stĺpcov ako
    na ovládači Daikin, plné do stupňa; automaticky „A“, tichý mesiac. */
 .dl-vent {
@@ -1889,6 +1895,45 @@
     display: grid;
     gap: 8px;
     margin-top: 4px;
+}
+/* Upozornenie pred veľkým číslom (teplomer bojlera, docs/navrhy/bojler-teplomer-varovanie.html, V1): jantárový rámček
+   s výkričníkom, čo sa deje, od kedy a prečo, a tlačidlo do Nastavenia. */
+.pn-var {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    gap: 4px 12px;
+    align-items: start;
+    margin: 4px 0 6px;
+    padding: 12px 14px;
+    border: 2px solid var(--amber-text);
+    border-radius: 16px;
+}
+.pn-var-i {
+    grid-row: span 2;
+    width: 26px;
+    height: 26px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: var(--amber-text);
+    color: #14300c;
+    font-size: 0.9375rem;
+    font-weight: 900;
+}
+.pn-var p {
+    margin: 0;
+    font-size: 0.875rem;
+    line-height: 1.35;
+}
+.pn-var-n {
+    font-weight: 700;
+}
+.pn-var-t {
+    color: var(--dim);
+}
+.pn-var .pbtn {
+    grid-column: 1 / -1;
+    margin-top: 8px;
 }
 .pn-en-n {
     display: flex;

@@ -6,9 +6,9 @@ import { BOJLER, BOJLER_TERMIN } from './config.js';
 import { bojlerStav } from './bojler.js';
 import { posunHranicu, stupne, vodaTeraz } from './bojler-voda.js';
 import { posunObjem, posunTermin } from './bojler-termin.js';
+import { dovodTichaText, kedy, TEPLOMER_TEXTS } from './teplomer.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
-import { localDateKey, localMinutes } from './solar.js';
 import { isObj } from './valid.js';
 
 /** @typedef {import('./bojler.js').Prahy} Prahy */
@@ -76,15 +76,6 @@ export const BOJLER_TEXTS = {
         /** Teplota neprišla a zásuvka povedala prečo (docs/navrhy/bojler-teplomer-dovod.html, dovodTicha). */
         bezOd: (/** @type {string} */ kedy, /** @type {string} */ dovod) => `bez teploty od ${kedy} – ${dovod}`,
         bezNikdy: (/** @type {string} */ dovod) => `zatiaľ bez teploty – ${dovod}`,
-        /** @type {Record<string, string>} */
-        dovody: {
-            bez: 'skript v zásuvke je bez teplomera, skopíruj nový so zapnutým teplomerom',
-            heslo: 'teplomer odmieta heslo, skopíruj skript so správnym heslom',
-            siet: 'teplomer v sieti neodpovedá, skontroluj adresu a či má prúd',
-            snimac: 'teplomer nečíta snímač, skontroluj Add-on a kábel snímača',
-            odpoved: 'teplomer poslal nezrozumiteľnú odpoveď',
-        },
-        http: (/** @type {string} */ kod) => `teplomer vrátil chybu ${kod}`,
         ip: 'Adresa teplomera v domácej sieti',
         heslo: 'Heslo teplomera (meno admin)',
         pozn: 'Heslo appka neuloží, ide len do skriptu zásuvky.',
@@ -137,15 +128,6 @@ export const BOJLER_TEXTS = {
     ]),
 };
 
-/** Čas kontaktu: „o 10:32“ dnes, inak aj s dátumom. @param {number} at @param {Date} now @param {string} tz */
-function kedy(at, now, tz) {
-    const d = new Date(at);
-    const cas = minutesToTimeStr(localMinutes(d, tz));
-    if (localDateKey(d, tz) === localDateKey(now, tz)) return cas;
-    const [, m, den] = localDateKey(d, tz).split('-');
-    return `${Number(den)}. ${Number(m)}. ${cas}`;
-}
-
 /**
  * Riadok o zásuvke: kedy sa ozvala a čo robí bojler; tón ako stav merania (`ok` beží, `stale`
  * mlčí, `wait` ešte sa neozvala - tlmené). Píše ho okno bojlera aj riadok Riadenie zo zásuvky v Čo máš doma.
@@ -162,13 +144,16 @@ export function stavRiadenia(b, now, tz) {
 }
 
 /**
- * Prečo zásuvka teplotu neposlala, slovom (docs/navrhy/bojler-teplomer-dovod.html), alebo '' - dôvod nie je či ho starší
- * skript nevie povedať. @param {BojlerInfo | null} b
+ * Čo sa stalo s „Skopíruj skript“: pripravuje, je v schránke (či na ručné skopírovanie), nevyšlo, chýba heslo teplomera.
+ * @param {BojlerSkript} sk @param {(t: string | [string, string]) => string} v text v tóne appky
+ * @returns {{ text: string, chyba: boolean } | null}
  */
-function dovodTichaText(b) {
-    const T = BOJLER_TEXTS.teplomer;
-    const d = b?.vodaTicho ?? '';
-    return d.startsWith('http:') ? T.http(d.slice('http:'.length)) : (T.dovody[d] ?? '');
+function spravaSkriptu(sk, v) {
+    const T = BOJLER_TEXTS;
+    const text = { nic: '', robim: T.robim, hotovo: v(sk.schranka ? T.hotovo : T.rucne), chyba: v(T.chyba), teplomer: v(T.teplomer.chyba) }[
+        sk.stav
+    ];
+    return text ? { text, chyba: sk.stav === 'chyba' || sk.stav === 'teplomer' } : null;
 }
 
 /**
@@ -342,13 +327,6 @@ export function bojlerSekcia(s) {
             ? v(T.ine).replace('{zap}', fmt1(b.prahy.zapKw)).replace('{vyp}', fmt1(b.prahy.vypKw))
             : '';
     const sk = s.bojlerSkript;
-    const sprava = {
-        nic: '',
-        robim: T.robim,
-        hotovo: v(sk.schranka ? T.hotovo : T.rucne),
-        chyba: v(T.chyba),
-        teplomer: v(T.teplomer.chyba),
-    }[sk.stav];
     // `?? `: starý web/state.js z cache po nasadení teplomer nemá (CLAUDE.md, Nasadenie a cache).
     const tp = s.teplomer ?? teplomerZ(null);
     return {
@@ -362,7 +340,9 @@ export function bojlerSekcia(s) {
         ine,
         tlacidlo: v(T.tlacidlo),
         robim: sk.stav === 'robim',
-        sprava: sprava ? { text: sprava, chyba: sk.stav === 'chyba' || sk.stav === 'teplomer' } : null,
+        sprava: spravaSkriptu(sk, v),
+        // S1: teplomer v telefóne vypnutý, hoci zásuvka teplotu posielala - skript bez neho by ju prestal posielať.
+        bezTeplomera: !tp.on && b?.voda ? TEPLOMER_TEXTS.skript : '',
         teplomer: teplomerSekcia(b, tp, s, v),
         termin: riadkyTerminu(b, tp.on, s.bojlerTermin, v),
         skript: sk.stav === 'hotovo' && !sk.schranka ? sk.text : '',

@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import { bojlerInfoZ, posunPrahy } from '../shared/bojler.js';
 import { BOJLER, SITE } from '../shared/config.js';
 import { BOJLER_TEXTS, bojlerSekcia, sTerminom, teplomerZ, terminObjem } from '../shared/nastavenie-bojler.js';
+import { TEPLOMER_TEXTS, teplomerVarovanie } from '../shared/teplomer.js';
 
 const NOW = new Date('2026-11-15T11:00:00Z'); // 12:00 SEČ
 const MIN = 60000;
@@ -250,4 +251,23 @@ test('termín a objem (docs/navrhy/bojler-termin.html): riadky, krajné hodnoty,
         sTerminom(/** @type {any} */ (info({ termin: tm({ zdroj: 'naucena' }) })), { termin: 900, objem: null })
     ).termin;
     assert.deepEqual([zmeneny.min, zmeneny.zdroj], [900, 'naucena']);
+});
+
+test('upozornenie: teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, D2 + V1 + S1)', () => {
+    const stara = { voda: { t: 52, at: NOW.getTime() - 40 * MIN } };
+    assert.equal(teplomerVarovanie(info(), NOW, SITE.timezone), null, 'bez teplomera nič');
+    assert.equal(teplomerVarovanie(info({ voda: { t: 52, at: NOW.getTime() - MIN } }), NOW, SITE.timezone), null, 'čerstvá teplota');
+    const mlci = info({ ...stara, kontaktAt: NOW.getTime() - 60 * MIN });
+    assert.equal(teplomerVarovanie(mlci, NOW, SITE.timezone), null, 'mlčiacu zásuvku hlási dlaždica sama');
+    assert.deepEqual(teplomerVarovanie(info({ ...stara, vodaTicho: 'bez' }), NOW, SITE.timezone), {
+        nadpis: 'Teplomer neposiela teplotu',
+        text: 'od 11:20 – skript v zásuvke je bez teplomera, skopíruj nový so zapnutým teplomerom',
+        tlacidlo: 'Opraviť v Nastavení',
+    });
+    assert.equal(teplomerVarovanie(info(stara), NOW, SITE.timezone)?.text, 'od 11:20 – skontroluj adresu a heslo teplomera');
+    // S1: teplomer v telefóne vypnutý, hoci zásuvka teplotu posielala.
+    const s = (/** @type {object} */ o) => /** @type {any} */ (bojlerSekcia(stav(o))).bezTeplomera;
+    assert.equal(s({ bojler: info(stara) }), TEPLOMER_TEXTS.skript);
+    assert.equal(s({ bojler: info(stara), teplomer: { on: true, ip: '10.10.10.50' } }), '');
+    assert.equal(s({ bojler: info() }), '', 'teplomer nikdy nebol');
 });

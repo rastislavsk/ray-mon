@@ -600,6 +600,15 @@
 .ns-okno-cast .pbtn {
     flex: 1;
 }
+/* Skript bez teplomera, hoci zásuvka teplotu posielala (docs/navrhy/bojler-teplomer-varovanie.html, S1). */
+.ns-bojler-bez {
+    margin: 4px 0 0;
+    padding: 10px 12px;
+    border: 1.5px solid var(--amber-text);
+    border-radius: 12px;
+    font-size: 0.8125rem;
+    line-height: 1.4;
+}
 /* Skript na ručné skopírovanie, keď schránka nie je dostupná. */
 .ns-bojler-text {
     width: 100%;

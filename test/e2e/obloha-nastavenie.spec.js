@@ -54,6 +54,7 @@ import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
 import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
 import { UCENIE_TEXTS } from '../../shared/nastavenie-ucenie.js';
+import { TEPLOMER_TEXTS, teplomerVarovanie } from '../../shared/teplomer.js';
 import { naucene } from '../../shared/ucenie.js';
 import { bojlerDetail, bojlerDlazdica, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { PANEL_TEXTS } from '../../shared/teraz-panel.js';
@@ -1073,6 +1074,43 @@ test.describe('bojler na prebytky', () => {
         await page.keyboard.press('Escape');
         await expect(page.locator('#ns-okno')).toBeHidden();
         await expect(page.locator('#ns-doma [data-ns-okno="bojler"]')).toBeFocused();
+        expect(errors).toEqual([]);
+    });
+
+    test('teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html): „!“ a rám, upozornenie v paneli, cesta do Nastavenia', async ({
+        page,
+    }) => {
+        // Teplotu naposledy pred 40 minútami, zásuvka hlási skript bez teplomera; v telefóne je teplomer vypnutý.
+        const info = { ...BOJLER_INFO, rucne: false, voda: { t: 52.4, at: FIXED_NOW.getTime() - 40 * 60000 }, vodaTicho: 'bez' };
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: info });
+        const v = /** @type {NonNullable<ReturnType<typeof teplomerVarovanie>>} */ (teplomerVarovanie(info, FIXED_NOW, SITE.timezone));
+        // D2: jantárový rám a „!“ pri ikone, slovom pre čítačku.
+        const dl = page.locator('#tz-dlazdice [data-vec="bojler"]');
+        await expect(dl).toHaveAttribute('data-tone', 'chyba');
+        await expect(dl.locator('.odz[data-varovanie]')).toHaveText('!');
+        await expect(dl.locator('.sr')).toContainText(v.text);
+        // V1: v paneli rámček s dôvodom a tlačidlom.
+        await dl.click();
+        await expect(page.locator('#tz-bojler-var')).toBeVisible();
+        await expect(page.locator('#tz-bojler-var-n')).toHaveText(v.nadpis);
+        await expect(page.locator('#tz-bojler-var-t')).toHaveText(v.text);
+        expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
+        await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-varovanie.png') });
+        // Tlačidlo: Nastavenie s rozbaleným Čo máš doma a otvoreným oknom Bojler.
+        await page.locator('#tz-bojler-var-btn').click();
+        await expect(page.locator('#tz-bojler-sheet')).toBeHidden();
+        await expect(page.locator('#page')).toHaveAttribute('data-panel', 'nastavenie');
+        await expect(page.locator('#ns-okno-title')).toHaveText('Bojler');
+        await expect(page.locator('#ns-fold-doma')).toHaveAttribute('aria-expanded', 'true');
+        // S1: teplomer v telefóne vypnutý, hoci zásuvka teplotu posielala.
+        await expect(page.locator('#ns-bojler-bez')).toHaveText(TEPLOMER_TEXTS.skript);
+        await expect(page.locator('#ns-teplomer-small')).toHaveText(`bez teploty ${v.text}`);
+        await page.locator('#ns-teplomer').click();
+        await expect(page.locator('#ns-bojler-bez')).toBeHidden();
+        // Späť zatvorí okno a vráti na Teraz (okno a sekcia boli jeden krok).
+        await page.goBack();
+        await expect(page.locator('#page')).toHaveAttribute('data-panel', 'terazky');
         expect(errors).toEqual([]);
     });
 

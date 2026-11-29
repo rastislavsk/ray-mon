@@ -1112,6 +1112,14 @@
                         <p id="tz-bojler-pod" class="bj-pod"></p>
                     </div>
                 </div>
+                <!-- Teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, V1): čo, od kedy a prečo, tlačidlo
+                     otvorí okno Bojler v Nastavení. -->
+                <div id="tz-bojler-var" class="pn-var hidden" role="status">
+                    <span class="pn-var-i" aria-hidden="true">!</span>
+                    <p id="tz-bojler-var-n" class="pn-var-n"></p>
+                    <p id="tz-bojler-var-t" class="pn-var-t"></p>
+                    <button type="button" id="tz-bojler-var-btn" class="pbtn"></button>
+                </div>
                 <div id="tz-bojler-velke-b" class="pn-velke">
                     <p id="tz-bojler-velke" class="vec-cas"></p>
                     <p id="tz-bojler-veta" class="vec-veta"></p>
@@ -1321,6 +1329,8 @@
                                 <p id="ns-teplomer-pozn" class="oznam-note"></p>
                             </div>
                         </div>
+                        <!-- Skript bez teplomera, hoci zásuvka teplotu posielala (docs/navrhy/bojler-teplomer-varovanie.html, S1). -->
+                        <p id="ns-bojler-bez" class="ns-bojler-bez hidden" role="status"></p>
                         <div class="btns"><button type="button" id="ns-bojler-skript" class="pbtn"></button></div>
                         <p id="ns-bojler-sprava" class="wz-msg hidden" role="status"></p>
                         <textarea

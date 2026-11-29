@@ -16,6 +16,7 @@ import { zmenOznamAuta } from './auto-nabija.js';
 import { objednajKoniec } from './koniec.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
+import { panelChange } from './state.js';
 import { loadRytmus, saveBezi, saveRytmus } from './storage.js';
 
 /** @typedef {import('./state.js').Store} Store */
@@ -51,6 +52,11 @@ export function initTeraz(store, dom, refresh) {
     });
     dom.tzBojlerOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerOznam));
     dom.tzBojlerTerminOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerTerminOznam, 'termin'));
+    // Teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, V1): Nastavenie s rozbaleným Čo máš doma
+    // a otvoreným oknom Bojler - jeden krok navigácie, Späť vráti na Teraz.
+    dom.tzBojlerVarBtn.addEventListener('click', () =>
+        store.setState({ ...panelChange(store.get().panel, 'nastavenie'), nsOpen: 'doma', appSheet: 'bojler' }),
+    );
     dom.tzVecOznam.addEventListener('click', () => zmenOznamZasuvky(store, !store.get().zasuvkaOznam));
     // Panel Auto (docs/navrhy/auto-nabija.html): ten istý krok ako detail spotrebiča, oznámenia o začiatku a konci zvlášť.
     initSheet(dom.tzAutoSheet, () => stepBack(store, { tzVec: null }));
