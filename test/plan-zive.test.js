@@ -162,6 +162,12 @@ test('simulujBojler s termínom: zapne v štvrťhodinách od Workera, od najnesk
     assert.equal(sim({ stvrte: [70] }).zapne, null, 'po termíne nič nové');
     assert.equal(sim({ hotova: true }).nahriaty, true);
     assert.equal(simulujBojler(bezSlnka, bojlerInfo({ termin: t({ nasilu: true }), rucne: true }), SIM).zapne, null, 'ručne nie');
+    // Po termíne (docs/navrhy/bojler-po-termine.html) prebytok nič nové nezapne; bežiaci ohrev dobehne.
+    const slnkoPo = prebytok(970, 3);
+    assert.equal(simulujBojler(slnkoPo, bojlerInfo(), SIM).zapne, 975, 'bez termínu by slnko po 16:00 zaplo');
+    assert.equal(simulujBojler(slnkoPo, bojlerInfo({ termin: t({}) }), SIM).zapne, null);
+    const bezi = simulujBojler(prebytok(540, 3), bojlerInfo({ rele: true, w: 2000, termin: t({ min: 540 }) }), SIM);
+    assert.equal(bezi.dohreje, 600, 'beží od 9:00, termín 9:00 - dohreje');
 });
 
 /** Predpoveď dneška zmenšená na zlomok - slnko na bojler aj práčku naraz nestačí. @param {number} k */

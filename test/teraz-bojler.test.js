@@ -439,6 +439,13 @@ test('termín (docs/navrhy/bojler-termin.html): čiara na osi, riadok stavu, vet
     assert.equal(detail({ rele: false, w: 0, termin: tm({ hotova: true }) }, { zapne: null, dohreje: null, nahriaty: true }).veta, '');
     assert.equal(detail({ rucne: true, termin: tm() }).termin, null);
     assert.equal(detail({ rele: false, w: 0 }).termin, null, 'starší Worker');
+    // Po termíne (docs/navrhy/bojler-po-termine.html, NOW je 14:00): vychladnutá voda sa dnes už nezapne.
+    const po = detail(
+        { rele: false, w: 0, termin: tm({ min: 840, najneskor: null, od: null }) },
+        { zapne: null, dohreje: null, nahriaty: false },
+    );
+    assert.equal(po.veta, 'Po 14:00 už dnes nezapne, nahreje zajtra');
+    assert.equal(detail({ termin: tm({ min: 840, nasilu: true, nestihla: true, dohreje: 900 }) }).veta, 'Nahriata okolo 15:00');
     const dl = bojlerDlazdica(/** @type {any} */ (info({ termin: tm({ nasilu: true }) })), NOW, TZ);
     assert.equal(dl.odr[0], TERAZ_BOJLER_TEXTS.termin.hreje('16:00'));
 });

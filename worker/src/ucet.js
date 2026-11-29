@@ -464,6 +464,7 @@ export class UcetHuawei {
             rucne,
             nahriata: v.nahriata,
             nasilu: tm.info.nasilu,
+            poTermine: tm.poTermine,
         });
         /** @type {BojlerInfo} */ const info = {
             kontaktAt: now.getTime(),
@@ -498,7 +499,8 @@ export class UcetHuawei {
      * Termín bojlera (docs/navrhy/bojler-termin.html) pri hlásení zásuvky: úseky ohrevu pre naučenú rýchlosť (`bk:`), termín
      * (`bc:`, inak BOJLER_TERMIN.predvolenyMin) a objem (`bv:`) z Nastavenia, vstupy dňa od telefónu (`bq:`) a deň termínu
      * (`tm:`). S teplomerom ráta z teploty k hranici (bez nej BOJLER_TERMIN.cielC), bez neho z toho, čo dnes chýba z naučenej
-     * potreby (zostavaBojlera). Vráti, čo appke ukázať, čo zapísať a aké oznámenie poslať.
+     * potreby (zostavaBojlera). Vráti, čo appke ukázať, čo zapísať, aké oznámenie poslať a či termín už bol (`poTermine`:
+     * prebytok potom nič nové nezapne, docs/navrhy/bojler-po-termine.html).
      * @param {string} plant
      * @param {{ now: Date, rele: boolean, w: number, rucne: boolean, v: { voda: { t: number, at: number } | null, hranica: number | null,
      *   nahriata: boolean }, den: import('../../shared/bojler.js').Den, sietKw: number | null }} x
@@ -527,7 +529,8 @@ export class UcetHuawei {
             ...(text(r.den) !== text(denT) ? { [`tm:${plant}`]: r.den } : {}),
         };
         const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: potrebaMin(voda, true) === 0 });
-        return { info, zapis, oznam: r.oznam ? { druh: r.oznam, info, t: x.v.voda?.t ?? null } : null };
+        const poTermine = localMinutes(x.now, NB.pasmo) >= terminMin;
+        return { info, zapis, poTermine, oznam: r.oznam ? { druh: r.oznam, info, t: x.v.voda?.t ?? null } : null };
     }
 
     /**
