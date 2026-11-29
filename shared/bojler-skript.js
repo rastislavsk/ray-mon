@@ -58,12 +58,13 @@ const HRANICA_ROZHODNUTIE = [
 ];
 
 /**
- * Funkcia, ktorá zásuvku nahlási Workerovi a poslúchne ho. S teplomerom dostane teplotu (`t`, null keď ju nemá).
+ * Funkcia, ktorá zásuvku nahlási Workerovi a poslúchne ho. S teplomerom dostane teplotu (`t`, null keď ju nemá) a prečo
+ * ju nemá (`te`, docs/navrhy/bojler-teplomer-dovod.html - dovodTicha v shared/bojler-voda.js).
  * @param {boolean} sTeplotou
  */
 function hlasenie(sTeplotou) {
     return [
-        sTeplotou ? 'function posli(t) {' : 'function krok() {',
+        sTeplotou ? 'function posli(t, te) {' : 'function krok() {',
         "    var sw = Shelly.getComponentStatus('switch', 0);",
         '    var telo = JSON.stringify({',
         '        pecat: PECAT,',
@@ -72,7 +73,7 @@ function hlasenie(sTeplotou) {
         '        w: sw.apower,',
         '        e: sw.aenergy ? sw.aenergy.total : 0,',
         '        zapKw: ZAP,',
-        ...(sTeplotou ? ['        vypKw: VYP,', '        t: t'] : ['        vypKw: VYP']),
+        ...(sTeplotou ? ['        vypKw: VYP,', '        t: t,', '        te: te'] : ['        vypKw: VYP']),
         '    });',
         "    Shelly.call('HTTP.POST', { url: ADRESA, body: telo, timeout: 25 }, function (res, chyba) {",
         '        var zapni = null;',
@@ -98,24 +99,32 @@ function hlasenie(sTeplotou) {
     ];
 }
 
-/** Krok s teplomerom: najprv teplota zo Shelly v domácej sieti, potom hlásenie - aj keď teplomer neodpovie. */
+/**
+ * Krok s teplomerom: najprv teplota zo Shelly v domácej sieti, potom hlásenie - aj keď teplomer neodpovie. Bez teploty
+ * pošle aj prečo (`te`): sieť (teplomer neodpovedá), heslo (401), iná odpoveď HTTP, snímač (bez `tC`) či nezmysel.
+ */
 const KROK_S_TEPLOTOU = [
     'function krok() {',
     "    Shelly.call('HTTP.GET', { url: TEPLOMER, timeout: TEPLOMER_S }, function (res, chyba) {",
     '        var t = null;',
-    '        if (!chyba && res && res.code === 200) {',
+    "        var te = '';",
+    "        if (chyba || !res) te = 'siet';",
+    "        else if (res.code === 401) te = 'heslo';",
+    "        else if (res.code !== 200) te = 'http:' + res.code;",
+    '        else {',
     '            try {',
     '                var o = JSON.parse(res.body);',
     "                if (typeof o.tC === 'number') t = o.tC;",
+    "                else te = 'snimac';",
     '            } catch (e) {',
-    '                t = null;',
+    "                te = 'odpoved';",
     '            }',
     '        }',
     // To isté pravidlo ako strazVodu v shared/bojler-voda.js: od hranice nahriata, kým neklesne na minC.
     '        if (t === null || maxC === null) nad = false;',
     '        else if (t >= maxC) nad = true;',
     '        else if (t <= minC) nad = false;',
-    '        posli(t);',
+    '        posli(t, te);',
     '    });',
     '}',
 ];

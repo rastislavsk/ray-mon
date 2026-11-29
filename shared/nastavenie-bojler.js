@@ -73,6 +73,18 @@ export const BOJLER_TEXTS = {
         voda: (/** @type {string} */ t, /** @type {string} */ kedy) => `voda ${t} o ${kedy}`,
         mlci: (/** @type {string} */ kedy) => `neodpovedá od ${kedy} – skontroluj adresu a heslo`,
         caka: 'zatiaľ bez teploty – vlož skript do zásuvky znova',
+        /** Teplota neprišla a zásuvka povedala prečo (docs/navrhy/bojler-teplomer-dovod.html, dovodTicha). */
+        bezOd: (/** @type {string} */ kedy, /** @type {string} */ dovod) => `bez teploty od ${kedy} – ${dovod}`,
+        bezNikdy: (/** @type {string} */ dovod) => `zatiaľ bez teploty – ${dovod}`,
+        /** @type {Record<string, string>} */
+        dovody: {
+            bez: 'skript v zásuvke je bez teplomera, skopíruj nový so zapnutým teplomerom',
+            heslo: 'teplomer odmieta heslo, skopíruj skript so správnym heslom',
+            siet: 'teplomer v sieti neodpovedá, skontroluj adresu a či má prúd',
+            snimac: 'teplomer nečíta snímač, skontroluj Add-on a kábel snímača',
+            odpoved: 'teplomer poslal nezrozumiteľnú odpoveď',
+        },
+        http: (/** @type {string} */ kod) => `teplomer vrátil chybu ${kod}`,
         ip: 'Adresa teplomera v domácej sieti',
         heslo: 'Heslo teplomera (meno admin)',
         pozn: 'Heslo appka neuloží, ide len do skriptu zásuvky.',
@@ -150,15 +162,27 @@ export function stavRiadenia(b, now, tz) {
 }
 
 /**
- * Riadok pod prepínačom teplomera: posledná teplota, alebo odkedy teplomer mlčí; bez teplomera čo robí.
+ * Prečo zásuvka teplotu neposlala, slovom (docs/navrhy/bojler-teplomer-dovod.html), alebo '' - dôvod nie je či ho starší
+ * skript nevie povedať. @param {BojlerInfo | null} b
+ */
+function dovodTichaText(b) {
+    const T = BOJLER_TEXTS.teplomer;
+    const d = b?.vodaTicho ?? '';
+    return d.startsWith('http:') ? T.http(d.slice('http:'.length)) : (T.dovody[d] ?? '');
+}
+
+/**
+ * Riadok pod prepínačom teplomera: posledná teplota, alebo odkedy je bez teploty a prečo; bez teplomera čo robí.
  * @param {BojlerInfo | null} b @param {boolean} on @param {Date} now @param {string} tz
  */
 function stavTeplomera(b, on, now, tz) {
     const T = BOJLER_TEXTS.teplomer;
     const voda = b ? vodaTeraz(b, now.getTime()) : null;
     if (voda) return T.voda(stupne(voda.t), kedy(voda.at, now, tz));
-    if (b?.voda) return T.mlci(kedy(b.voda.at, now, tz));
-    return on ? T.caka : T.small;
+    const dovod = dovodTichaText(b);
+    if (b?.voda) return dovod ? T.bezOd(kedy(b.voda.at, now, tz), dovod) : T.mlci(kedy(b.voda.at, now, tz));
+    if (!on) return T.small;
+    return dovod ? T.bezNikdy(dovod) : T.caka;
 }
 
 /**
@@ -168,7 +192,7 @@ function stavTeplomera(b, on, now, tz) {
 export function teplomerRiadok(b, now, tz) {
     const voda = b ? vodaTeraz(b, now.getTime()) : null;
     const text = stavTeplomera(b, true, now, tz);
-    if (!voda) return { tone: b?.voda ? 'stale' : 'wait', text };
+    if (!voda) return { tone: b?.voda || dovodTichaText(b) ? 'stale' : 'wait', text };
     const h = b?.hranica ?? null;
     return { tone: 'ok', text: h === null ? text : `${text} · ${BOJLER_TEXTS.hranica.label.toLowerCase()} ${stupne(h)}` };
 }

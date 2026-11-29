@@ -53,7 +53,7 @@ import {
     vstupyZ,
 } from '../../shared/bojler-termin.js';
 import { behyVeci, parseBezi, pocetBehov, zapisZmeny } from '../../shared/bezi.js';
-import { hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna, vodaTeraz } from '../../shared/bojler-voda.js';
+import { dovodTicha, hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna, vodaTeraz } from '../../shared/bojler-voda.js';
 import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
@@ -435,7 +435,7 @@ export class UcetHuawei {
      * Hranicu teploty (docs/navrhy/bojler-hranica.html) stráži rovnako ako zásuvka a pošle jej ju (`maxC`, `minC`).
      * Bojler riadi jedno zariadenie (`bd:`, docs/navrhy/bojler-jedno-zariadenie.html): hlásenie iného či bez merania
      * príkonu sa odmietne (`odmietnute`) skôr, než sa čokoľvek zmeria či zapíše.
-     * @param {{ pristup: Record<string, unknown>, id?: unknown, rele: unknown, w: unknown, e: unknown, prahy: unknown, t?: unknown }} req
+     * @param {{ pristup: Record<string, unknown>, id?: unknown, rele: unknown, w: unknown, e: unknown, prahy: unknown, t?: unknown, te?: unknown }} req
      * @param {Date} now
      */
     async bojler(req, now) {
@@ -450,6 +450,7 @@ export class UcetHuawei {
         const rucne = (await this.storage.get(`br:${plant}`)) === true;
         const stary = /** @type {BojlerInfo | undefined} */ (await this.storage.get(`b:${plant}`));
         const v = await this.voda(plant, req.t, stary, now);
+        const vodaTicho = dovodTicha(req);
         const energiaWh = cislo(req.e);
         const den = zaznamenaj(stary?.den ?? null, { now, tz: NB.pasmo, rele, w, energiaWh, sietKw });
         const tm = await this.terminBojlera(plant, { now, rele, w, rucne, v, den, sietKw });
@@ -473,6 +474,7 @@ export class UcetHuawei {
             den,
             rucne,
             voda: v.voda,
+            ...(vodaTicho ? { vodaTicho } : {}),
             hranica: v.hranica,
             nahriata: v.nahriata,
             termin: tm.info,

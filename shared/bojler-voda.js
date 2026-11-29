@@ -24,6 +24,20 @@ export function teplotaZ(t) {
 }
 
 /**
+ * Prečo zásuvka teplotu neposlala (docs/navrhy/bojler-teplomer-dovod.html), alebo null, keď ju má: `bez` skript je bez
+ * teplomera (hlásenie nemá `t` vôbec), dôvod od skriptu (`te`: siet, heslo, snimac, odpoved, http:kód), `snimac` aj pri
+ * čísle, ktoré voda mať nemôže (DS18B20 bez spojenia hlási -127), a `nevie` od staršieho skriptu bez `te`.
+ * @param {{ t?: unknown, te?: unknown }} hlasenie @returns {string | null}
+ */
+export function dovodTicha(hlasenie) {
+    if (teplotaZ(hlasenie.t) !== null) return null;
+    if (!('t' in hlasenie)) return 'bez';
+    if (typeof hlasenie.t === 'number') return 'snimac';
+    const te = hlasenie.te;
+    return typeof te === 'string' && /^(siet|heslo|snimac|odpoved|http:\d{3})$/.test(te) ? te : 'nevie';
+}
+
+/**
  * Body s novou teplotou: bod pribudne, len keď od posledného prešlo aspoň BOJLER.vodaKrokMin minút. Staršie ako
  * BOJLER.vodaDni dní odpadnú. Keď nepribudlo nič, vráti to isté pole - Worker potom nič nezapisuje.
  * @param {BodyVody} body @param {number | null} t @param {number} nowMs @returns {BodyVody}

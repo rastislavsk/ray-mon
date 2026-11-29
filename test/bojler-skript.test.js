@@ -121,6 +121,7 @@ test('skript s teplomerom: prečíta teplotu v domácej sieti a pošle ju, bez n
     );
     assert.equal(adresy[0], 'http://admin:tajn%27e%20%40heslo@10.10.10.50/rpc/Temperature.GetStatus?id=' + BOJLER.teplomerId);
     assert.equal(s.dopyty[0].telo.t, 60.5);
+    assert.equal(s.dopyty[0].telo.te, '', 's teplotou bez dôvodu');
     assert.equal(s.z.output, true, 'poslúchne ako bez teplomera');
     teplota = null;
     s.minuta();
@@ -131,10 +132,25 @@ test('skript s teplomerom: prečíta teplotu v domácej sieti a pošle ju, bez n
     s.minuta();
     teplota = { code: 200, body: '{"tC":null}' };
     s.minuta();
+    teplota = { code: 500, body: '{"code":-105}' };
+    s.minuta();
+    // Bez teploty pošle aj prečo (docs/navrhy/bojler-teplomer-dovod.html).
     assert.deepEqual(
-        s.dopyty.slice(2).map((d) => d.telo.t),
-        [null, null, null],
+        s.dopyty.slice(1).map((d) => [d.telo.t, d.telo.te]),
+        [
+            [null, 'siet'],
+            [null, 'heslo'],
+            [null, 'odpoved'],
+            [null, 'snimac'],
+            [null, 'http:500'],
+        ],
     );
+});
+
+test('skript bez teplomera: hlásenie nemá teplotu ani dôvod - Worker spozná skript bez teplomera', () => {
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+    const s = zasuvka(kod, () => ({ code: 200, body: '{"zapni":false}' }));
+    assert.deepEqual(['t' in s.dopyty[0].telo, 'te' in s.dopyty[0].telo], [false, false]);
 });
 
 test('adresa teplomera: len IP či meno a neprázdne heslo', () => {
