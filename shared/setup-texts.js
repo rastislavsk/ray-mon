@@ -378,6 +378,9 @@ export function udajeNote(sposob, udaje) {
 }
 
 /** Veta pod formulárom pripojenia: kde údaje skončia. */
+/** Popis oka v poli s heslom pre čítačku (web/heslo-oko.js): čo ťuknutie spraví. */
+export const HESLO_OKO = { ukaz: 'Ukázať heslo', skry: 'Skryť heslo' };
+
 export const PECAT_NOTE = 'Údaje sa uložia v tomto telefóne zapečatené – prečítať ich vie len server appky, a ten si ich nikam neukladá.';
 
 /** Pod správou na skopírovanie: appka počká, kým človek údaje dostane. */

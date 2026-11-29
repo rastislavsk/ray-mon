@@ -758,6 +758,12 @@ export const BOJLER_STORAGE_KEY = 'bojler-v1';
 export const TEPLOMER_STORAGE_KEY = 'teplomer-v1';
 
 /**
+ * Netajné polia posledného pripojenia merania, napr. server FusionSolar (`pamat` v shared/zdroje.js): sprievodca nimi
+ * vyplní formulár, keď sa pripája znova. Heslá ani kľúče nikdy. Formát: { [spôsob]: { [pole]: hodnota } }.
+ */
+export const PRIPOJ_PAMAT_STORAGE_KEY = 'pripoj-pamat-v1';
+
+/**
  * Klimatizácia Daikin (docs/navrhy/klima-daikin.html): adresa jej adaptéra v domácej sieti, do skriptu na Shelly. Patrí
  * telefónu. Formát: { ip }.
  */
@@ -887,6 +893,7 @@ export const STORAGE_KEYS = [
     AUTO_DEN_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
+    PRIPOJ_PAMAT_STORAGE_KEY,
 ];
 
 /** Prepočty do jednotiek, ktoré pozná každý: jedno nabitie mobilu (kWh) a dojazd auta na kWh. */

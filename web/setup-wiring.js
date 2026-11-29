@@ -12,7 +12,7 @@ import { checkSettings, typicalSettings } from '../shared/settings.js';
 import * as flow from '../shared/setup-flow.js';
 import { pripojZdroj, searchPlaces } from './data.js';
 import { dalsiRytmus, novePripojenie } from '../shared/zdroje.js';
-import { loadRytmus, saveRytmus, saveSettings, saveSite } from './storage.js';
+import { loadRytmus, savePripojPamat, saveRytmus, saveSettings, saveSite } from './storage.js';
 
 /** @typedef {import('../shared/setup-flow.js').SetupState} SetupState */
 /** @typedef {import('../shared/setup-flow.js').SetupPatch} SetupPatch */
@@ -150,7 +150,9 @@ async function pripoj(store) {
     // Pri obnove prístupu ide aj stará pečať, Worker z nej doplní, čo človek nezadáva znova.
     const res = await pripojZdroj(sposob, s.setupUdaje, undefined, s.setupObnova && s.zdroj ? s.zdroj.pecat : '');
     const patch = flow.pripojDone(store.get(), sposob, res);
-    if (patch) store.setState(patch);
+    if (!patch) return;
+    store.setState(patch);
+    if (patch.setupPamat && patch.setupPamat !== s.setupPamat) savePripojPamat(patch.setupPamat);
 }
 
 /** Správa pre inštalatéra či podporu do schránky; tlačidlo na chvíľu povie, že sa podarilo.

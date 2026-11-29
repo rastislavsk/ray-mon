@@ -64,7 +64,7 @@ import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
 import { buildForecast, localMinutes } from '../../shared/solar.js';
-import { LINK_ERRORS } from '../../shared/setup-texts.js';
+import { HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
 
 const { pv } = fixtureData();
@@ -461,6 +461,16 @@ test('Huawei API účet od inštalatéra: správa na skopírovanie, server len F
     await page.locator('[data-setup-pole="meno"]').fill('api-dvorany');
     await page.locator('[data-setup-pole="heslo"]').fill('tajne-heslo');
     await expect(page.locator('[data-setup-pole="heslo"]')).toHaveAttribute('type', 'password');
+    // Oko: ťuknutie heslo ukáže, ďalšie skryje; popis pre čítačku hovorí, čo spraví.
+    const oko = page.locator('[data-oko][aria-controls="wz-pole-heslo"]');
+    await expect(oko).toHaveAttribute('aria-label', HESLO_OKO.ukaz);
+    await oko.click();
+    await expect(page.locator('[data-setup-pole="heslo"]')).toHaveAttribute('type', 'text');
+    await expect(oko).toHaveAttribute('aria-label', HESLO_OKO.skry);
+    await page.locator('#wz-pola').screenshot({ path: test.info().outputPath('heslo-oko.png') });
+    await oko.click();
+    await expect(page.locator('[data-setup-pole="heslo"]')).toHaveAttribute('type', 'password');
+    expect((await new AxeBuilder({ page }).include('#wz-pola').analyze()).violations).toEqual([]);
     await page.locator('[data-setup-pole="server"]').fill('example.com');
     await expect(page.locator('#wz-pripoj-note')).toHaveClass(/err/);
     await expect(page.locator('#wz-pripojit')).toBeDisabled();
@@ -481,6 +491,17 @@ test('Huawei API účet od inštalatéra: správa na skopírovanie, server len F
     const stored = await ulozene(page);
     expect(stored.zdroj.sposob).toBe('huawei-northbound');
     expect(JSON.stringify(stored)).not.toContain('tajne-heslo');
+    // Server si telefón zapamätá (bez mena a hesla) a pri ďalšom pripájaní ním pole vyplní.
+    const vsetko = JSON.stringify(await page.evaluate(() => ({ ...localStorage })));
+    expect(vsetko).not.toContain('tajne-heslo');
+    expect(vsetko).not.toContain('api-dvorany');
+    await page.locator('#ns-rows [data-setup-edit="meranie"]').click();
+    await page.locator('[data-setup-zmen]').click();
+    await page.locator('[data-setup-znacka="huawei"]').click();
+    await page.locator('[data-setup-sposob="huawei-northbound"]').click();
+    await expect(page.locator('[data-setup-pole="server"]')).toHaveValue('eu5.fusionsolar.huawei.com');
+    await expect(page.locator('[data-setup-pole="meno"]')).toHaveValue('');
+    await expect(page.locator('[data-setup-pole="heslo"]')).toHaveValue('');
     expect(errors).toEqual([]);
 });
 
@@ -1178,6 +1199,13 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#ns-hranica-v')).toHaveText('61 °C');
         expect(hranice).toEqual([61]);
         await page.locator('#ns-teplomer-heslo').fill('Tajne-heslo1');
+        // Oko heslo ukáže a pole ostane vo fokuse; po odchode z poľa sa heslo skryje samo.
+        const oko = page.locator('[data-oko][aria-controls="ns-teplomer-heslo"]');
+        await oko.click();
+        await expect(page.locator('#ns-teplomer-heslo')).toHaveAttribute('type', 'text');
+        await expect(page.locator('#ns-teplomer-heslo')).toBeFocused();
+        await page.locator('#ns-teplomer-ip').focus();
+        await expect(page.locator('#ns-teplomer-heslo')).toHaveAttribute('type', 'password');
         await page.locator('#ns-bojler-skript').click();
         await expect(page.locator('#ns-bojler-sprava')).toHaveText(BOJLER_TEXTS.hotovo[0]);
         const skript = await page.evaluate(() => /** @type {any} */ (window).__schranka);

@@ -424,3 +424,21 @@ test('pripojenePv: meranie z pripojenia patrí len práve pripojenej elektrárni
     assert.equal(flow.pripojenePv(s, { ...ZDROJ, pecat: 'v1.ina-pecat-0123456789abc' }), null);
     assert.equal(flow.pripojenePv(s, null), null);
 });
+
+test('server Huawei: po pripojení sa zapamätá a ďalší formulár ním začína vyplnený', () => {
+    const SERVER = 'eu5.fusionsolar.huawei.com';
+    const huawei = state({ setupStep: 'sposob', setupZnacka: 'huawei' });
+    const form = apply(huawei, flow.pickSposob(huawei, 'huawei-northbound'));
+    assert.deepEqual(form.setupUdaje, {}, 'prvé pripájanie má polia prázdne');
+    const vyplnene = ['meno', 'heslo', 'server'].reduce((s, id) => apply(s, flow.setPole(s, id, id === 'server' ? SERVER : id)), form);
+    const bezi = apply(vyplnene, flow.pripojStart());
+    const st = { nazov: 'Dvorany', pecat: ZDROJ.pecat, pv: null };
+    const hotovo = apply(bezi, flow.pripojDone(bezi, 'huawei-northbound', { stanice: [st] }));
+    assert.deepEqual(hotovo.setupPamat, { 'huawei-northbound': { server: SERVER } }, 'heslo ani meno nie');
+    assert.deepEqual(hotovo.setupUdaje, {});
+    const znova = apply(hotovo, flow.pickSposob(apply(hotovo, { setupZnacka: 'huawei' }), 'huawei-northbound'));
+    assert.deepEqual(znova.setupUdaje, { server: SERVER });
+    // Neúspešné pripojenie nič nezapamätá; zapamätané prichádza aj zo štartu (setupInit).
+    assert.equal(flow.pripojDone(bezi, 'huawei-northbound', { chyba: 'udaje' })?.setupPamat, undefined);
+    assert.deepEqual(flow.setupInit(OWNER, 'elektraren', hotovo.setupPamat).setupPamat, hotovo.setupPamat);
+});

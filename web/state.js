@@ -239,7 +239,8 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
  *   oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[], bojlerPrahy?: import('../shared/bojler.js').Prahy,
  *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, bojlerTerminOznam?: boolean,
  *   teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
- *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean }} start
+ *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean,
+ *   pripojPamat?: import('../shared/zdroje.js').PripojPamat }} start
  *   uložené nastavenie, bez neho uložená poloha (appka počíta s typickou strechou v nej), denník výroby, internet, nastavenie
  *   z odkazu, ktoré appka ponúkne prevziať, vzhľad (tón hlášok, živá obloha), rozloženie a prístup
  *   k meraniu, ktorý výrobca odmietol (shared/pristup.js)
@@ -259,6 +260,7 @@ export function initialState(
         look = DEFAULT_LOOK,
         layout = 'narrow',
         pristup = null,
+        pripojPamat = {},
         ...phone
     },
 ) {
@@ -309,7 +311,7 @@ export function initialState(
         ...telefon(phone),
         // Sprievodca nastavením a rozpísané nastavenie. Bez polohy čaká na karte Nastavenie otázka
         // na ňu; appka sa aj tak otvára na svojej prvej karte, ktorá vedie do Nastavenia.
-        ...setupInit(start, known),
+        ...setupInit(start, known, pripojPamat),
     };
 }
 

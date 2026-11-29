@@ -21,6 +21,7 @@ import {
     loadLook,
     loadRadar,
     loadOdmietnutie,
+    loadPripojPamat,
     loadOznamenia,
     loadSettings,
     loadSite,
@@ -29,6 +30,7 @@ import {
 } from './web/storage.js';
 import { initOznamZosulad, initOznamZrkadlo, oznamStav } from './web/oznamenia.js';
 import { initOznamKlik } from './web/oznamenia-klik.js';
+import { initHesloOko } from './web/heslo-oko.js';
 import { obnovOznamBojlera } from './web/bojler-oznam.js';
 import { obnovOznamAuta } from './web/auto-nabija.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
@@ -83,6 +85,8 @@ const store = createStore(
         teplomer: loadTeplomer(),
         klimaNast: loadKlimaNast(),
         zasuvkaOznam: loadZasuvkaOznam(),
+        // Server Huawei z posledného pripojenia - sprievodca ním vyplní formulár.
+        pripojPamat: loadPripojPamat(),
     }),
 );
 
@@ -105,5 +109,7 @@ store.subscribe((state) => render(state, dom));
 render(store.get(), dom);
 // Až po prvom prekreslení: história už beží (Späť zbalí plán) a plán dňa sa dá hľadať na stránke.
 initOznamKlik(store, dom);
+// Oko v poliach s heslom (sprievodca pripojenia, teplomer bojlera).
+initHesloOko();
 refresh();
 preloadParts(store, dom, refresh);
