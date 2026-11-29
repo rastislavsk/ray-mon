@@ -7,6 +7,9 @@ import {
     isPecat,
     menoZnacky,
     novePripojenie,
+    pamatPo,
+    pamatSposobu,
+    pamatZ,
     parseZdroj,
     polaOf,
     SPOSOBY,
@@ -171,4 +174,32 @@ test('novePripojenie: prvé, iná elektráreň či obnovený prístup áno, to i
     assert.equal(novePripojenie(z, { ...z }), false);
     assert.equal(novePripojenie(z, null), false);
     assert.equal(novePripojenie(null, null), false);
+});
+
+test('pamat: telefón si pamätá len netajné polia s pamat (server Huawei), z úložiska číta len ich', () => {
+    const udaje = { meno: 'api', heslo: 'tajne', server: 'eu5.fusionsolar.huawei.com' };
+    const pamat = pamatPo({}, 'huawei-northbound', udaje);
+    assert.deepEqual(pamat, { 'huawei-northbound': { server: 'eu5.fusionsolar.huawei.com' } }, 'meno ani heslo nie');
+    assert.equal(pamatPo(pamat, 'huawei-northbound', udaje), pamat, 'bez zmeny to isté');
+    assert.equal(pamatPo(pamat, 'fox-ess', { kluc: 'k' }), pamat, 'spôsob bez pamat');
+    assert.equal(pamatPo(pamat, 'neznamy', udaje), pamat);
+    assert.deepEqual(pamatPo(pamat, 'huawei-northbound', { ...udaje, server: 'eu6.fusionsolar.huawei.com' })['huawei-northbound'], {
+        server: 'eu6.fusionsolar.huawei.com',
+    });
+    assert.deepEqual(pamatSposobu(pamat, 'huawei-northbound'), { server: 'eu5.fusionsolar.huawei.com' });
+    assert.deepEqual(pamatSposobu(pamat, 'huawei-kiosk'), {});
+    assert.deepEqual(pamatSposobu(pamat, 'neznamy'), {});
+    // Z úložiska: heslo, neznámy spôsob, nie reťazec či priveľa znakov sa zahodí.
+    assert.deepEqual(
+        pamatZ({
+            'huawei-northbound': { server: 'eu5.fusionsolar.huawei.com', heslo: 'x' },
+            neznamy: { server: 'a' },
+            'huawei-kiosk': { odkaz: 'b' },
+            'fox-ess': 5,
+        }),
+        pamat,
+    );
+    assert.deepEqual(pamatZ({ 'huawei-northbound': { server: 'x'.repeat(201) } }), {});
+    assert.deepEqual(pamatZ({ 'huawei-northbound': { server: 7 } }), {});
+    assert.deepEqual(pamatZ(null), {});
 });

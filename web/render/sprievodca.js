@@ -33,6 +33,7 @@ import {
 } from '../../shared/tariff.js';
 import { jeBeta, polaOf, sposobOf, sposobyOf, ZNACKY, znackaOf } from '../../shared/zdroje.js';
 import { compassSvg, miniCompassSvg, panelGridSvg, panelLabelSvg, plantRoseSvg, tariffMiniSvg, tariffRingSvg, tiltSvg } from '../svg.js';
+import { okoHtml } from '../heslo-oko.js';
 import { setHtml, setText, show } from './write.js';
 
 /** @typedef {import('../state.js').AppState} AppState */
@@ -289,15 +290,20 @@ function renderSposob(state, dom) {
     show(dom.wzNie, !!z && 'nie' in z);
 }
 
-/** Pole formulára spôsobu. Telefón ho nemá čím vyplniť sám (autocomplete off), heslá skryje.
- * @param {import('../../shared/zdroje.js').Pole} p */
-function poleHtml(p) {
+/** Pole formulára spôsobu. Telefón ho nemá čím vyplniť sám (autocomplete off), heslá skryje a oko ich ukáže
+ * (web/heslo-oko.js). Zapamätané pole (server Huawei, `pamat`) prichádza vyplnené.
+ * @param {import('../../shared/zdroje.js').Pole} p @param {string} [hodnota] */
+function poleHtml(p, hodnota = '') {
     const type = p.tajne ? 'password' : p.typ === 'url' ? 'url' : p.typ === 'email' ? 'email' : 'text';
     const mode = p.typ === 'url' ? ' inputmode="url"' : p.typ === 'email' ? ' inputmode="email"' : '';
+    const id = `wz-pole-${p.id}`;
+    const value = hodnota ? ` value="${escapeHtml(hodnota)}"` : '';
+    const input =
+        `<input id="${id}" class="fld" type="${type}"${mode} autocomplete="off" autocapitalize="off" spellcheck="false" ` +
+        `data-setup-pole="${p.id}" placeholder="${escapeHtml(p.ph)}"${value} />`;
     return (
-        `<label class="flbl" for="wz-pole-${p.id}">${escapeHtml(p.lbl)}</label>` +
-        `<input id="wz-pole-${p.id}" class="fld" type="${type}"${mode} autocomplete="off" autocapitalize="off" spellcheck="false" ` +
-        `data-setup-pole="${p.id}" placeholder="${escapeHtml(p.ph)}" />`
+        `<label class="flbl" for="${id}">${escapeHtml(p.lbl)}</label>` +
+        (p.tajne ? `<span class="heslo">${input}${okoHtml(id)}</span>` : input)
     );
 }
 
@@ -317,7 +323,9 @@ function renderPripoj(state, dom) {
     // Polia sa kreslia nanovo len pri otvorení formulára (settingsRev) - inak by zmizlo, čo človek píše.
     setHtml(
         dom.wzPola,
-        `<div class="wz-stack" data-rev="${state.settingsRev}">${polaOf(sposob, state.setupObnova).map(poleHtml).join('')}</div>`,
+        `<div class="wz-stack" data-rev="${state.settingsRev}">${polaOf(sposob, state.setupObnova)
+            .map((x) => poleHtml(x, x.tajne ? '' : state.setupUdaje[x.id]))
+            .join('')}</div>`,
     );
     const note = T.pripojNote(p, sposob.id) ?? T.udajeNote(sposob.id, state.setupUdaje);
     show(dom.wzPripojNote, !!note);

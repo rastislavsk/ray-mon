@@ -266,6 +266,49 @@
     font: inherit;
     font-size: 1rem;
 }
+/* Pole s heslom a okom vpravo (web/heslo-oko.js): jeden biely rámček, pole a oko vedľa seba, oko 48 px na prst. */
+.heslo {
+    display: flex;
+    align-items: stretch;
+    border-radius: 14px;
+    background: #fff;
+}
+.heslo .fld {
+    flex: 1;
+    background: transparent;
+}
+.oko {
+    flex: none;
+    width: 48px;
+    min-height: 48px;
+    display: grid;
+    place-items: center;
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: transparent;
+    color: var(--ink);
+    cursor: pointer;
+}
+.oko svg {
+    width: 22px;
+    height: 22px;
+    fill: none;
+    stroke: currentColor;
+    stroke-width: 1.8;
+    stroke-linecap: round;
+    stroke-linejoin: round;
+}
+.oko .oko-ciara {
+    display: none;
+}
+.oko[data-vidno='true'] .oko-ciara {
+    display: inline;
+}
+.oko:focus-visible {
+    outline: 3px solid var(--cheap);
+    outline-offset: -3px;
+}
 .fld:focus-visible {
     outline: 3px solid var(--cheap);
     outline-offset: 1px;

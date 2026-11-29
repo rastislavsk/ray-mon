@@ -13,8 +13,9 @@ import { solaxUrl } from './solax.js';
 import { isObj } from './valid.js';
 
 /**
- * Pole formulára spôsobu. `tajne` je heslo či kľúč (pole skryje písanie), `typ` druh klávesnice.
- * @typedef {{ id: string, lbl: string, ph: string, tajne?: boolean, typ?: 'url' | 'text' | 'email' }} Pole
+ * Pole formulára spôsobu. `tajne` je heslo či kľúč (pole skryje písanie), `typ` druh klávesnice, `pamat` hodnotu
+ * si telefón po pripojení zapamätá a pri ďalšom pripájaní ňou pole vyplní (len to, čo tajné nie je, PRIPOJ_PAMAT_STORAGE_KEY).
+ * @typedef {{ id: string, lbl: string, ph: string, tajne?: boolean, typ?: 'url' | 'text' | 'email', pamat?: true }} Pole
  */
 /**
  * Spôsob pripojenia. `tagy` sú štítky pri jeho voľbe (kto ho urobí, ako dlho, prípadne prečo
@@ -60,7 +61,7 @@ export const SPOSOBY = [
         pola: [
             { id: 'meno', lbl: 'Meno API účtu', ph: 'meno' },
             { id: 'heslo', lbl: 'Heslo API účtu', ph: 'heslo', tajne: true },
-            { id: 'server', lbl: 'Server FusionSolar', ph: 'eu5.fusionsolar.huawei.com', typ: 'url' },
+            { id: 'server', lbl: 'Server FusionSolar', ph: 'eu5.fusionsolar.huawei.com', typ: 'url', pamat: true },
         ],
         pozn: 'Huawei dovolí meranie len raz za 5 minút, appka sa pýta rovnako často.',
         zrusenie: 'Účet zruší inštalatér vo FusionSolar (Northbound Management).',
@@ -277,6 +278,54 @@ export const isIso = (v) => typeof v === 'string' && v.length <= 30 && /^\d{4}-\
  * @param {Sposob} s @param {boolean} [obnova]
  */
 export const polaOf = (s, obnova = false) => (obnova && s.obnova ? s.pola.filter((p) => s.obnova?.pola.includes(p.id)) : s.pola);
+
+/**
+ * Zapamätané polia pripojenia: spôsob → pole → hodnota. Len polia s `pamat`, nikdy tajné.
+ * @typedef {Record<string, Record<string, string>>} PripojPamat
+ */
+
+/** Polia spôsobu, ktoré si telefón pamätá. @param {Sposob} s */
+const pamatPola = (s) => s.pola.filter((p) => p.pamat && !p.tajne);
+
+/** Zapamätané polia z úložiska; čo nie je pole s `pamat`, zahodí. @param {unknown} raw @returns {PripojPamat} */
+export function pamatZ(raw) {
+    /** @type {PripojPamat} */ const out = {};
+    if (!isObj(raw)) return out;
+    for (const [id, pola] of Object.entries(raw)) {
+        const s = sposobOf(id);
+        if (!s || !isObj(pola)) continue;
+        const z = pamatSposobu({ [id]: /** @type {Record<string, string>} */ (pola) }, id);
+        if (Object.keys(z).length) out[id] = z;
+    }
+    return out;
+}
+
+/** Hodnoty, ktorými sa vyplní formulár spôsobu. @param {PripojPamat} pamat @param {string} sposob @returns {Record<string, string>} */
+export function pamatSposobu(pamat, sposob) {
+    const s = sposobOf(sposob);
+    const ulozene = pamat[sposob];
+    /** @type {Record<string, string>} */ const out = {};
+    if (!s || !ulozene) return out;
+    for (const p of pamatPola(s)) {
+        const v = ulozene[p.id];
+        if (typeof v === 'string' && v && v.length <= 200) out[p.id] = v;
+    }
+    return out;
+}
+
+/**
+ * Po úspešnom pripojení: zapamätá polia s `pamat` z toho, čo človek zadal. Bez zmeny vráti to isté pole.
+ * @param {PripojPamat} pamat @param {string} sposob @param {Record<string, string>} udaje @returns {PripojPamat}
+ */
+export function pamatPo(pamat, sposob, udaje) {
+    const s = sposobOf(sposob);
+    if (!s) return pamat;
+    /** @type {Record<string, string>} */ const nove = {};
+    for (const p of pamatPola(s)) if (udaje[p.id]) nove[p.id] = udaje[p.id];
+    if (!Object.keys(nove).length) return pamat;
+    const spolu = { ...pamat[sposob], ...nove };
+    return JSON.stringify(spolu) === JSON.stringify(pamat[sposob]) ? pamat : { ...pamat, [sposob]: spolu };
+}
 
 /**
  * Sú údaje z formulára úplné a na pohľad v poriadku? Všetky polia vyplnené, odkaz na kiosk

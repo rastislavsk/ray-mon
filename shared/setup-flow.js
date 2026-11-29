@@ -28,7 +28,7 @@ import {
     tariffKind,
 } from './tariff.js';
 import { pristupModel } from './pristup.js';
-import { sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
+import { pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
 
 /** @typedef {import('./settings.js').Settings} Settings */
 /** @typedef {import('./config.js').PlantString} PlantString */
@@ -74,6 +74,7 @@ import { sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
  *   setupZnacka: string,
  *   setupSposob: string,
  *   setupUdaje: Record<string, string>,
+ *   setupPamat: import('./zdroje.js').PripojPamat,
  *   setupPripoj: Pripoj,
  *   setupObnova: boolean,
  *   setupLink: string,
@@ -97,8 +98,9 @@ import { sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
  * Sprievodca na začiatku: rozpísané je to, s čím appka počíta. Bez polohy začína otázkou na ňu.
  * @param {Settings} start uložené nastavenie, typická strecha v uloženej polohe, alebo prázdne
  * @param {import('./settings.js').Known} known
+ * @param {import('./zdroje.js').PripojPamat} [pamat] zapamätané polia pripojenia (adresa servera), PRIPOJ_PAMAT_STORAGE_KEY
  */
-export function setupInit(start, known) {
+export function setupInit(start, known, pamat = {}) {
     return {
         // Rozpísaný formulár. Hodnoty polí píše render len pri zmene settingsRev (načítanie, výber
         // lokality, pridanie plochy, zahodenie zmien), inak by počas písania prepisoval to, čo
@@ -127,6 +129,8 @@ export function setupInit(start, known) {
         setupZnacka: '',
         setupSposob: '',
         setupUdaje: /** @type {Record<string, string>} */ ({}),
+        // Čo si telefón pamätá z posledného pripojenia (nie tajné, napr. server Huawei) - vyplní tým formulár.
+        setupPamat: pamat,
         setupPripoj: /** @type {Pripoj} */ ({ status: 'idle', chyba: '', stanice: [] }),
         // Obnova prístupu na čas (Deye): formulár pýta len to, čo treba zadať znova, zvyšok
         // doplní Worker zo starej pečate (Sposob.obnova v shared/zdroje.js).
@@ -312,14 +316,14 @@ export function deleteRoof(s, i) {
 const PRIPOJ_IDLE = /** @type {Pripoj} */ ({ status: 'idle', chyba: '', stanice: [] });
 
 /**
- * Formulár spôsobu s prázdnymi poľami. Doteraz pripojené meranie z rozpísaného nastavenia
+ * Formulár spôsobu s prázdnymi poľami, len zapamätané (server) sú vyplnené. Doteraz pripojené meranie z rozpísaného nastavenia
  * zmizne - „Ďalej“ sa tak nedá, kým sa nepripojí nové.
  * @param {SetupState} s @param {string} sposob @returns {SetupPatch}
  */
 function openForm(s, sposob) {
     return draftPatch(s, { ...s.settingsDraft, zdroj: null }, true, {
         setupSposob: sposob,
-        setupUdaje: {},
+        setupUdaje: pamatSposobu(s.setupPamat, sposob),
         setupPripoj: PRIPOJ_IDLE,
         setupObnova: false,
         setupStep: 'pripoj',
@@ -426,7 +430,9 @@ export function pripojDone(s, sposob, res) {
     return {
         setupPripoj,
         // Polia s heslom či kľúčom už netreba - zapečatený prístup je v nájdených elektrárňach.
+        // Netajné polia s `pamat` (server) si telefón zapamätá na ďalšie pripájanie.
         setupUdaje: {},
+        setupPamat: pamatPo(s.setupPamat, sposob, s.setupUdaje),
         ...(res.stanice.length === 1 ? pickStanica({ ...s, setupPripoj }, 0) : {}),
     };
 }

@@ -21,6 +21,7 @@ import {
     LOOK_STORAGE_KEY,
     MERANIE_STORAGE_KEY,
     OLD_STORAGE_KEYS,
+    PRIPOJ_PAMAT_STORAGE_KEY,
     ODBER_STORAGE_KEY,
     OZNAMENIA_STORAGE_KEY,
     PREDPOVED_HIST_STORAGE_KEY,
@@ -54,7 +55,7 @@ import { parseRanna } from '../shared/den-trieda.js';
 import { parseOznamenia } from '../shared/oznamenia.js';
 import { parseUlozenyModel } from '../shared/radar-data.js';
 import { parseOdmietnutie } from '../shared/pristup.js';
-import { parseRytmus } from '../shared/zdroje.js';
+import { pamatZ, parseRytmus } from '../shared/zdroje.js';
 import { parseStoredWeather } from '../shared/schema.js';
 import { parseSucty } from '../shared/sucty.js';
 import { parseTrasy } from '../shared/trasy.js';
@@ -495,6 +496,16 @@ export function loadTeplomer() {
 /** @param {import('../shared/nastavenie-bojler.js').Teplomer} t @returns {boolean} podarilo sa? */
 export function saveTeplomer(t) {
     return write(TEPLOMER_STORAGE_KEY, JSON.stringify(t));
+}
+
+/** Zapamätané netajné polia pripojenia merania (PRIPOJ_PAMAT_STORAGE_KEY); bez úložiska nič. */
+export function loadPripojPamat() {
+    return readJson(PRIPOJ_PAMAT_STORAGE_KEY, pamatZ, {});
+}
+
+/** @param {import('../shared/zdroje.js').PripojPamat} pamat @returns {boolean} podarilo sa? */
+export function savePripojPamat(pamat) {
+    return write(PRIPOJ_PAMAT_STORAGE_KEY, JSON.stringify(pamat));
 }
 
 /** Adresa klimatizácie v domácej sieti (KLIMA_STORAGE_KEY, docs/navrhy/klima-daikin.html); bez úložiska prázdna. */
