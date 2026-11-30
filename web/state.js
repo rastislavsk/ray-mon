@@ -62,6 +62,7 @@ import { setupInit } from '../shared/setup-flow.js';
  *   radarStav: RadarStav,
  *   radarHotovo: boolean,
  *   radarBezModelu: boolean,
+ *   radarMeska: string | null,
  *   radarObnovuje: boolean,
  *   online: boolean,
  *   incoming: import('../shared/settings.js').Settings | null,
@@ -212,7 +213,7 @@ const telefon = ({
 /**
  * Karta Radar: čo si človek zvolil. Poloha na osi nie je v stave, patrí prehrávaču (web/radar-hrac.js).
  * `radarHotovo`: načítané je všetko a dá sa prehrávať, `radarBezModelu`: model sa pritom nenačítal,
- * `radarObnovuje`: ťuknutím spustená obnova ešte sťahuje.
+ * `radarObnovuje`: ťuknutím spustená obnova ešte sťahuje, `radarMeska`: text bubliny o zastaranej snímke.
  * `rychlost` prehrávania je spoločná s posuvníkom dňa karty Dnes (docs/navrhy/dnes-prehravanie.html, R1).
  * @param {{ radarOblaky?: boolean, rychlost?: import('../shared/prehravanie.js').Rychlost }} ulozene
  */
@@ -225,6 +226,7 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
     radarHotovo: false,
     radarBezModelu: false,
     radarObnovuje: false,
+    radarMeska: /** @type {string | null} */ (null),
 });
 
 /**

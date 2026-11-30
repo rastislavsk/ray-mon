@@ -22,6 +22,17 @@ function farbyLegendy(el) {
     }
 }
 
+/** Hláška v strede, poznámka bez modelu a bublina o zastaranej snímke. @param {import('../state.js').AppState} state @param {import('../dom.js').Dom} dom */
+function hlaskyRadaru(state, dom) {
+    show(dom.rdBezModelu, state.radarStav === 'ok' && state.radarHotovo && state.radarBezModelu);
+    const hlaska = HLASKY[state.radarStav] ?? '';
+    show(dom.rdHlaska, !!hlaska);
+    dom.rdHlaskaText.textContent = hlaska;
+    show(dom.rdZnova, state.radarStav === 'chyba' || state.radarStav === 'ticho');
+    show(dom.rdBublina, !!state.radarMeska && state.radarStav === 'ok');
+    dom.rdBublinaText.textContent = state.radarMeska ?? '';
+}
+
 /** @param {import('../state.js').AppState} state @param {import('../dom.js').Dom} dom */
 export function renderRadar(state, dom) {
     if (state.panel !== 'radar') return;
@@ -43,11 +54,7 @@ export function renderRadar(state, dom) {
     dom.rdOs.setAttribute('aria-disabled', String(caka));
     dom.rdDok.classList.toggle('caka', caka);
     for (const b of dom.rdRozsahy.querySelectorAll('button')) b.disabled = caka;
-    show(dom.rdBezModelu, state.radarStav === 'ok' && state.radarHotovo && state.radarBezModelu);
-    const hlaska = HLASKY[state.radarStav] ?? '';
-    show(dom.rdHlaska, !!hlaska);
-    dom.rdHlaskaText.textContent = hlaska;
-    show(dom.rdZnova, state.radarStav === 'chyba' || state.radarStav === 'ticho');
+    hlaskyRadaru(state, dom);
     // Bez radaru niet čo prehrať ani čím merať, rozsah a intenzita hore zmiznú spolu s osou.
     const sRadarom = state.radarStav !== 'mimo' && state.radarStav !== 'bezpolohy';
     show(dom.rdDok, sRadarom);

@@ -44,6 +44,7 @@ import {
     pasOsi,
     typZrazok,
     popisChvile,
+    textMeskania,
     radarKrok,
     radarTag,
     upravStyl,
@@ -325,7 +326,9 @@ test('popisChvile: vek od chvíle teraz, predpoveď, model a meškanie', () => {
     assert.equal(p('2h', 26, o(10)).druh, 'Teraz · predpoveď');
     // Meškanie len pri najnovšej snímke.
     assert.equal(p('2h', 24, o(RADAR.meskaMin)).meska, false);
+    assert.equal(p('2h', 24, o(RADAR.meskaMin)).druh, `Pred ${RADAR.meskaMin} min · meranie`);
     assert.equal(p('2h', 24, o(RADAR.meskaMin + 1)).meska, true);
+    assert.equal(p('2h', 24, o(91)).druh, 'Pred 1 h 31 min · zastarané meranie');
     assert.equal(p('2h', 23, o(40)).meska, false);
     assert.deepEqual(p('dnes', 12, o(10)), { cas: '12:00', druh: 'Dnes · predpoveď modelu', predpoved: true, meska: false });
     assert.deepEqual(p('zajtra', 6, o(10)), { cas: '06:00', druh: 'Zajtra · predpoveď modelu', predpoved: true, meska: false });
@@ -452,4 +455,8 @@ test('oblakySatelitu: satelit drží do teraz, potom a pred prvou snímkou sa pr
     assert.equal(oblakySatelitu(casy, teraz + p, teraz), null);
     assert.deepEqual(oblakySatelitu(casy, -p / 4, teraz), { a: 0, b: 0, f: 0, vaha: 0.75 });
     assert.equal(oblakySatelitu(casy, -p, teraz), null);
+});
+
+test('textMeskania: čas poslednej snímky v miestnom čase', () => {
+    assert.equal(textMeskania(CAS, 60), 'Radar OPERA mešká. Posledné meranie je z 08:30.');
 });
