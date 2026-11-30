@@ -305,7 +305,10 @@ Hodina, v ktorej je medián domu nad `PLAN_ZIVE.domMax` (nabíjanie auta, niečo
 (`hodinaDomu` v `shared/ucenie.js`, to isté pravidlo má `domDnes` večerného prepisu auta), 24. 11. 2026.
 „Začať odznova“ v Nastavení len posunie deň, od ktorého sa učí (`ucenie-od-v1`), a najprv sa pýta v okne `#ns-odznova-sheet`
 (`appSheet: 'odznova'`). Sekcia vysvetľuje, čo sa appka naučila (`docs/navrhy/nastavenie-ucenie-vysvetlenie.html`, P1 + V2 + D, 30. 11. 2026): grafy s osami, percentom najväčšej odchýlky a prerušovanou čiarou bez učenia, veta pod každým, zbalené „Ako sa
-appka učí“ (`UCENIE_TEXTS.ako`) a kým nemá `UCENIE.minDni` dní, dieliky dní a „3 z 5 dní“. Ranné oznámenie (service worker)
+appka učí“ (`UCENIE_TEXTS.ako`) a kým nemá `UCENIE.minDni` dní, dieliky dní a „3 z 5 dní“. Nad grafmi je súhrn
+(`docs/navrhy/nastavenie-ucenie-suhrn.html`, S2 + S3 + B1): veta a tabuľka „bez učenia → naučené“ - strecha po triedach
+oblačnosti za deň (oprava vážená typickým jasným dňom, `VAHA_HODINY`), dom za deň, bojler po pásmach priemernej teploty
+vonku. Bojler sa hreje do hranice Hriať do (`bojler.hranica`), bez nej „po termostat“; čiary oddeľujú súhrn, grafy a Ako. Ranné oznámenie (service worker)
 ráta s tým istým: appka mu do zrkadla odloží aj `ucenie` a posledný stav bojlera a vstup skladá `swInput`
 (`shared/oznamenia.js`, `docs/navrhy/plan-dna-oznamenie-vt.html`, O2, 24. 11. 2026) - živé meranie nemá.
 

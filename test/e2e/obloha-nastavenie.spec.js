@@ -1716,6 +1716,11 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#ns-ucenie-dni'), 'model od Workera, nie z telefónu').toHaveText(UCENIE_TEXTS.dni(12));
         // Grafy s osami a vetou, zbalené Ako sa appka učí (V2); dieliky dní len kým sa neučí (D).
         await expect(page.locator('#ns-ucenie-postup')).toBeHidden();
+        // Súhrn nad grafmi (docs/navrhy/nastavenie-ucenie-suhrn.html): veta a riadky tabuľky z toho istého modelu.
+        const suhrn = ucenieSekcia({ ucenie: model, doma: ['pracka'], spolocne: true, hranica: null }).suhrn;
+        await expect(page.locator('#ns-ucenie-suhrn .ns-ucenie-veta')).toHaveText(suhrn?.veta ?? '');
+        await expect(page.locator('#ns-ucenie-suhrn tbody th')).toHaveText(suhrn?.riadky.map((r) => r.nazov) ?? []);
+        await expect(page.locator('#ns-ucenie-suhrn tbody td:last-child')).toHaveText(suhrn?.riadky.map((r) => r.naucene) ?? []);
         await expect(page.locator('#ns-ucenie-grafy .ns-ucenie-veta')).toHaveText([UCENIE_TEXTS.strechaVeta, UCENIE_TEXTS.domVeta]);
         await expect(page.locator('#ns-ucenie-grafy svg').first().locator('text')).toContainText(['7', '12', '17 h']);
         await expect(page.locator('#ns-ucenie-kroky li')).toHaveText(UCENIE_TEXTS.ako.kroky);
@@ -1729,7 +1734,7 @@ test.describe('bojler na prebytky', () => {
         await page.locator('#ns-ucenie-odznova').click();
         await expect(okno).toBeVisible();
         await expect(page.locator('#ns-odznova-text')).toHaveText(
-            ucenieSekcia({ ucenie: { ...model, dni: 12 }, doma: [], spolocne: true }).okno.text,
+            ucenieSekcia({ ucenie: model, doma: [], spolocne: true, hranica: null }).okno.text,
         );
         await page.locator('#ns-odznova-cancel').click();
         await expect(okno).toBeHidden();
