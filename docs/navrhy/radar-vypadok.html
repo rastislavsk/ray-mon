@@ -1,0 +1,631 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Radar pri výpadku</title>
+        <meta name="claude:viewport-fit-sides" content="cover" />
+        <style>
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            /* Stránka: svetlé pozadie s náhľadmi telefónov v skutočnej šírke 375 px. Telefóny sú vždy tmavé ako karta Radar. */
+            :root {
+                --bg: #eef1f6;
+                --fg: #14203a;
+                --muted: #4f5b73;
+                --card: #ffffff;
+                --line: #d5dbe6;
+                --accent: #3f7fe0;
+                --warn: #b5402a;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme='light']) {
+                    --bg: #0d1424;
+                    --fg: #e8edf6;
+                    --muted: #9aa6bd;
+                    --card: #151e33;
+                    --line: #26324d;
+                    --accent: #6fa2f0;
+                    --warn: #ff9b85;
+                    color-scheme: dark;
+                }
+            }
+            :root[data-theme='dark'] {
+                --bg: #0d1424;
+                --fg: #e8edf6;
+                --muted: #9aa6bd;
+                --card: #151e33;
+                --line: #26324d;
+                --accent: #6fa2f0;
+                --warn: #ff9b85;
+                color-scheme: dark;
+            }
+            body {
+                background: var(--bg);
+                color: var(--fg);
+                font-family: 'Archivo', system-ui, sans-serif;
+                line-height: 1.45;
+            }
+            .wrap {
+                max-width: 1240px;
+                margin: 0 auto;
+                padding-block: 24px 48px;
+                padding-left: max(16px, env(safe-area-inset-left, 0px));
+                padding-right: max(16px, env(safe-area-inset-right, 0px));
+            }
+            h1 {
+                font-size: 1.6rem;
+                margin: 0 0 6px;
+                text-wrap: balance;
+            }
+            h2 {
+                font-size: 1.15rem;
+                margin: 0;
+            }
+            .uvod {
+                color: var(--muted);
+                max-width: 70ch;
+                margin: 0 0 20px;
+            }
+            .blok {
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                padding: 16px;
+                margin-bottom: 18px;
+            }
+            .blok > p {
+                margin: 6px 0 0;
+                color: var(--muted);
+                max-width: 70ch;
+            }
+            .rad {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 20px;
+                margin-top: 14px;
+            }
+            .moznost {
+                flex: 0 1 375px;
+                min-width: 0;
+                display: grid;
+                gap: 8px;
+                align-content: start;
+            }
+            .moznost h3 {
+                margin: 0;
+                font-size: 1rem;
+            }
+            .moznost p {
+                margin: 0;
+                font-size: 0.875rem;
+                color: var(--muted);
+            }
+            .plus,
+            .minus {
+                font-size: 0.875rem;
+                margin: 0;
+                padding-left: 18px;
+            }
+            .plus li::marker {
+                content: '+  ';
+                color: var(--accent);
+                font-weight: 800;
+            }
+            .minus li::marker {
+                content: '−  ';
+                color: var(--warn);
+                font-weight: 800;
+            }
+            .odp {
+                display: inline-block;
+                font-size: 0.75rem;
+                font-weight: 800;
+                letter-spacing: 0.04em;
+                text-transform: uppercase;
+                color: var(--accent);
+            }
+            .varovanie {
+                color: var(--warn);
+                font-weight: 700;
+                font-size: 0.875rem;
+                margin: 0;
+            }
+
+            /* Telefón: výrez karty Radar 375 px, písmo a rozmery z css/radar.css. */
+            .tel {
+                position: relative;
+                width: 375px;
+                max-width: 100%;
+                height: 600px;
+                overflow: hidden;
+                border-radius: 22px;
+                background:
+                    radial-gradient(ellipse 60% 40% at 70% 55%, rgba(90, 100, 120, 0.85), transparent 70%),
+                    radial-gradient(ellipse 50% 35% at 25% 35%, rgba(120, 130, 150, 0.6), transparent 70%),
+                    linear-gradient(160deg, #6b7384, #4d5566);
+                color: #fff;
+                font-family: 'Archivo', system-ui, sans-serif;
+                font-size: 16px;
+            }
+            .tel .hore {
+                position: absolute;
+                top: 0;
+                left: 0;
+                right: 0;
+                display: flex;
+                justify-content: space-between;
+                align-items: flex-start;
+                gap: 8px;
+                padding: 10px 10px 44px;
+                background: linear-gradient(to bottom, rgba(9, 14, 27, 0.9), rgba(9, 14, 27, 0));
+                text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+            }
+            .tel .stlpec {
+                display: grid;
+                justify-items: start;
+                gap: 6px;
+                min-width: 0;
+            }
+            .tel .stlpec.vpravo {
+                justify-items: end;
+                flex: none;
+            }
+            .tel .chvila {
+                padding: 0 4px;
+                min-height: 44px;
+                display: grid;
+            }
+            .tel .cas {
+                font-size: 1.75rem;
+                line-height: 28px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .tel .druh {
+                font-size: 0.8125rem;
+                line-height: 16px;
+                font-weight: 600;
+                color: #ff9b85;
+                white-space: nowrap;
+            }
+            .tel .seg {
+                display: flex;
+                border-radius: 22px;
+                background: rgba(255, 255, 255, 0.12);
+            }
+            .tel .seg span {
+                min-width: 52px;
+                min-height: 44px;
+                padding: 0 11px;
+                display: grid;
+                place-items: center;
+                font-size: 0.875rem;
+                font-weight: 600;
+                color: #dfe6f1;
+                border-radius: 22px;
+            }
+            .tel .seg span.on {
+                background: #fff;
+                color: #0b1430;
+                text-shadow: none;
+            }
+            .tel .prep {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-height: 44px;
+                padding: 0 4px 0 12px;
+                font-size: 0.875rem;
+                font-weight: 600;
+            }
+            .tel .prep i {
+                position: relative;
+                width: 32px;
+                height: 18px;
+                border-radius: 9px;
+                background: #3f7fe0;
+            }
+            .tel .prep i::after {
+                content: '';
+                position: absolute;
+                left: 16px;
+                top: 2px;
+                width: 14px;
+                height: 14px;
+                border-radius: 50%;
+                background: #fff;
+            }
+            .tel .leg {
+                width: 130px;
+                display: grid;
+                gap: 5px;
+                padding: 4px;
+            }
+            .tel .leg b {
+                height: 6px;
+                border-radius: 3px;
+                background: linear-gradient(90deg, #3f7fe0, #47c7a5, #f5e34d, #f08a3c, #e0453a);
+            }
+            .tel .leg b:nth-child(2) {
+                background: linear-gradient(90deg, #c58ae0, #f07fb0);
+            }
+            .tel .leg b:nth-child(3) {
+                background: linear-gradient(90deg, #e9f1ff, #9a8af5);
+            }
+            .tel .bod {
+                position: absolute;
+                left: 50%;
+                top: 52%;
+                width: 18px;
+                height: 18px;
+                margin: -9px;
+                border-radius: 50%;
+                background: #fff;
+                box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.25);
+            }
+            .tel .dok {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                padding: 22px 18px 18px;
+                background: linear-gradient(to top, rgba(9, 14, 27, 0.9) 60%, rgba(9, 14, 27, 0));
+            }
+            .tel .riadok {
+                display: flex;
+                align-items: center;
+                gap: 9px;
+            }
+            .tel .kruh {
+                width: 44px;
+                height: 44px;
+                display: grid;
+                place-items: center;
+                filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+                font-weight: 800;
+                font-size: 0.9375rem;
+            }
+            .tel .kruh svg {
+                width: 22px;
+                height: 22px;
+                fill: #fff;
+            }
+            .tel .os {
+                flex: 1;
+                height: 52px;
+                position: relative;
+            }
+            .tel .os::before {
+                content: '';
+                position: absolute;
+                left: 0;
+                right: 50%;
+                top: 20px;
+                height: 2px;
+                background: #fff;
+            }
+            .tel .os::after {
+                content: '';
+                position: absolute;
+                left: 50%;
+                right: 0;
+                top: 20px;
+                border-top: 2px dashed rgba(255, 255, 255, 0.5);
+            }
+            .tel .os i {
+                position: absolute;
+                left: 50%;
+                top: 13px;
+                width: 16px;
+                height: 16px;
+                margin-left: -8px;
+                border-radius: 50%;
+                background: #fff;
+                z-index: 1;
+            }
+            .tel .os span {
+                position: absolute;
+                top: 32px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                color: #dfe6f1;
+                transform: translateX(-50%);
+            }
+
+            /* P1: bublina nad osou ako #vec-bublina (css/rozlozenie.css), s výkričníkom namiesto fajky. */
+            .bublina {
+                position: absolute;
+                left: 12px;
+                right: 12px;
+                bottom: 112px;
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 8px 8px 8px 12px;
+                border-radius: 18px;
+                background: rgba(10, 16, 38, 0.94);
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+                font-size: 0.9rem;
+                font-weight: 700;
+                line-height: 1.35;
+            }
+            .bublina .vyk {
+                flex: none;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                background: #ff9b85;
+                color: #0b1430;
+                display: grid;
+                place-items: center;
+                font-weight: 900;
+                font-size: 0.95rem;
+            }
+            .bublina span {
+                flex: 1;
+                min-width: 0;
+            }
+            .bublina .ok {
+                flex: none;
+                min-height: 40px;
+                padding: 0 12px;
+                display: grid;
+                place-items: center;
+                color: #ff9b85;
+                font-weight: 800;
+            }
+            /* P2: okno v strede ako #rd-hlaska, s nadpisom a OK. */
+            .okno {
+                position: absolute;
+                left: 24px;
+                right: 24px;
+                top: 32%;
+                padding: 16px;
+                border-radius: 16px;
+                background: rgba(9, 14, 27, 0.82);
+                backdrop-filter: blur(14px);
+                text-align: center;
+            }
+            .okno strong {
+                display: block;
+                font-size: 1.0625rem;
+                margin-bottom: 6px;
+                color: #ff9b85;
+            }
+            .okno p {
+                margin: 0 0 12px;
+                font-size: 0.9375rem;
+                line-height: 1.4;
+                color: #dfe6f1;
+            }
+            .okno .pbtn {
+                display: inline-grid;
+                place-items: center;
+                min-height: 44px;
+                min-width: 110px;
+                padding: 0 20px;
+                border-radius: 22px;
+                background: #fff;
+                color: #0b1430;
+                font-weight: 800;
+            }
+            /* P3: krátka bublina ako #spat-bublina, sama zmizne. */
+            .kratka {
+                position: absolute;
+                left: 50%;
+                bottom: 112px;
+                transform: translateX(-50%);
+                width: max-content;
+                max-width: calc(100% - 32px);
+                padding: 10px 18px;
+                border-radius: 999px;
+                background: rgba(10, 16, 38, 0.94);
+                box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+                font-size: 0.9rem;
+                text-align: center;
+            }
+            .kratka b {
+                color: #ff9b85;
+            }
+            .cas-zmizne {
+                position: absolute;
+                right: 8px;
+                bottom: 8px;
+                font-size: 0.6875rem;
+                color: rgba(255, 255, 255, 0.7);
+            }
+
+            /* Výber textu hlavičky */
+            .text-volba {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+                margin-top: 10px;
+            }
+            .text-volba button {
+                font: inherit;
+                font-size: 0.875rem;
+                font-weight: 600;
+                padding: 8px 12px;
+                border-radius: 10px;
+                border: 1px solid var(--line);
+                background: var(--bg);
+                color: var(--fg);
+                cursor: pointer;
+            }
+            .text-volba button[aria-pressed='true'] {
+                border-color: var(--accent);
+                box-shadow: inset 0 0 0 1px var(--accent);
+            }
+            button:focus-visible {
+                outline: 3px solid var(--accent);
+                outline-offset: 2px;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <h1>Karta Radar pri výpadku OPERA</h1>
+            <p class="uvod">
+                <strong>Rozhodnuté 30. 11. 2026: text „zastarané meranie“ a P1 (bublina s OK).</strong> Náhľad v šírke 375 px a v písme
+                appky. Situácia: OPERA od 11:25 neposlala snímku, appka ukazuje poslednú. Čas je stará snímka, nie skutočný stav.
+            </p>
+
+            <section class="blok">
+                <h2>1. Text pod časom</h2>
+                <p>
+                    Pri staršej snímke (viac ako 15 min, koralová farba) namiesto „meranie“ napíše „zastarané meranie“, napr. „Pred 1 h 31
+                    min · zastarané meranie“.
+                </p>
+                <p>
+                    Zmerané v appke pri šírke 360 px (S22): najdlhší text „Pred 1 h 55 min · zastarané meranie“ má 210 px a do prepínača
+                    Oblaky ostane 25 px. Dnes sa riadok zalomí, lebo stĺpec je široký ako tlačidlá 2 h / Dnes / Zajtra. Preto dostane zákaz
+                    zalomenia a stĺpec sa rozšíri.
+                </p>
+            </section>
+
+            <section class="blok">
+                <h2>2. Upozornenie po načítaní</h2>
+                <p>
+                    Ukáže sa raz, keď sa dokončí načítanie (zmiznú slnko a mesiac) a najnovšia snímka je zastaraná. Pri obnove každú minútu
+                    sa neopakuje, znova až pri ďalšom otvorení appky, ak výpadok trvá. Keď za 2 h nie je nič, ostáva doterajšia hláška v
+                    strede (D) s tlačidlom Skúsiť znova.
+                </p>
+                <div class="rad">
+                    <div class="moznost">
+                        <span class="odp">Odporúčam</span>
+                        <h3>P1 · Bublina nad osou s OK</h3>
+                        <div class="tel">
+                            <div class="hore">
+                                <div class="stlpec">
+                                    <div class="chvila">
+                                        <span class="cas">11:25</span><span class="druh">Pred 1 h 31 min · zastarané meranie</span>
+                                    </div>
+                                    <div class="seg"><span class="on">2 h</span><span>Dnes</span><span>Zajtra</span></div>
+                                </div>
+                                <div class="stlpec vpravo">
+                                    <div class="prep">Oblaky <i></i></div>
+                                    <div class="leg"><b></b><b></b><b></b></div>
+                                </div>
+                            </div>
+                            <i class="bod"></i>
+                            <div class="dok">
+                                <div class="riadok">
+                                    <span class="kruh"
+                                        ><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" /></svg
+                                    ></span>
+                                    <div class="os">
+                                        <i></i><span style="left: 0%">09:25</span><span style="left: 25%">10:25</span
+                                        ><span style="left: 50%">Teraz</span><span style="left: 75%">12:25</span
+                                        ><span style="left: 100%">13:25</span>
+                                    </div>
+                                    <span class="kruh">1×</span>
+                                </div>
+                            </div>
+                            <div class="bublina" role="status">
+                                <b class="vyk">!</b><span>Radar OPERA mešká. Posledné meranie je z 11:25.</span><b class="ok">OK</b>
+                            </div>
+                        </div>
+                        <ul class="plus">
+                            <li>Mapa je celá vidno, os aj Play fungujú hneď.</li>
+                            <li>Rovnaký tvar ako bublina „Nastavené“ s Vrátiť, ktorú appka už má.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Prekrýva hornú časť prechodu nad osou, kým ju nezavrieš.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost">
+                        <h3>P2 · Okno v strede s OK (D vždy)</h3>
+                        <div class="tel">
+                            <div class="hore">
+                                <div class="stlpec">
+                                    <div class="chvila">
+                                        <span class="cas">11:25</span><span class="druh">Pred 1 h 31 min · zastarané meranie</span>
+                                    </div>
+                                    <div class="seg"><span class="on">2 h</span><span>Dnes</span><span>Zajtra</span></div>
+                                </div>
+                                <div class="stlpec vpravo">
+                                    <div class="prep">Oblaky <i></i></div>
+                                    <div class="leg"><b></b><b></b><b></b></div>
+                                </div>
+                            </div>
+                            <i class="bod"></i>
+                            <div class="dok">
+                                <div class="riadok">
+                                    <span class="kruh"
+                                        ><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" /></svg
+                                    ></span>
+                                    <div class="os">
+                                        <i></i><span style="left: 0%">09:25</span><span style="left: 25%">10:25</span
+                                        ><span style="left: 50%">Teraz</span><span style="left: 75%">12:25</span
+                                        ><span style="left: 100%">13:25</span>
+                                    </div>
+                                    <span class="kruh">1×</span>
+                                </div>
+                            </div>
+                            <div class="okno" role="alertdialog">
+                                <strong>Radar OPERA mešká</strong>
+                                <p>Posledné meranie je z 11:25, pred 1 h 31 min. Mapa ukazuje to, nie dážď teraz.</p>
+                                <span class="pbtn">OK</span>
+                            </div>
+                        </div>
+                        <ul class="plus">
+                            <li>Najdôraznejšie, nedá sa prehliadnuť.</li>
+                            <li>Rovnaký rámček ako hláška D, takže výpadok vyzerá vždy rovnako.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Zakryje mapu okolo domu, kým neťukneš OK.</li>
+                            <li>Pri krátkom meškaní (20 min) môže pôsobiť prehnane.</li>
+                        </ul>
+                    </div>
+                    <div class="moznost">
+                        <h3>P3 · Krátka bublina, sama zmizne</h3>
+                        <div class="tel">
+                            <div class="hore">
+                                <div class="stlpec">
+                                    <div class="chvila">
+                                        <span class="cas">11:25</span><span class="druh">Pred 1 h 31 min · zastarané meranie</span>
+                                    </div>
+                                    <div class="seg"><span class="on">2 h</span><span>Dnes</span><span>Zajtra</span></div>
+                                </div>
+                                <div class="stlpec vpravo">
+                                    <div class="prep">Oblaky <i></i></div>
+                                    <div class="leg"><b></b><b></b><b></b></div>
+                                </div>
+                            </div>
+                            <i class="bod"></i>
+                            <div class="dok">
+                                <div class="riadok">
+                                    <span class="kruh"
+                                        ><svg viewBox="0 0 24 24"><path d="M7 4.5v15l13-7.5z" /></svg
+                                    ></span>
+                                    <div class="os">
+                                        <i></i><span style="left: 0%">09:25</span><span style="left: 25%">10:25</span
+                                        ><span style="left: 50%">Teraz</span><span style="left: 75%">12:25</span
+                                        ><span style="left: 100%">13:25</span>
+                                    </div>
+                                    <span class="kruh">1×</span>
+                                </div>
+                            </div>
+                            <div class="kratka" role="status"><b>Radar mešká</b> · posledné meranie 11:25</div>
+                            <span class="cas-zmizne">zmizne o 5 s</span>
+                        </div>
+                        <ul class="plus">
+                            <li>Nič netreba zatvárať.</li>
+                            <li>Najmenej ruší.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Kto sa práve nepozerá, prehliadne ju.</li>
+                            <li>Bez tlačidla, takže nesmie byť dlhšia.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+        </div>
+    </body>
+</html>

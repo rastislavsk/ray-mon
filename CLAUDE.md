@@ -43,6 +43,9 @@ D1 + D3, 27. 11. 2026); najnovšia staršia ako `RADAR.meskaMin` má koralovú f
 Pri výpadku OPERA (30. 11. 2026 neprišla DBZH vyše hodiny, RATE išla ďalej) hľadá `najnovsia` vo `web/radar-data.js` po prvých
 `RADAR.pokusov` krokoch ďalej dozadu po `subezne` naraz, až po celú minulosť osi; keď nenájde nič, karta povie, že OPERA mlčí
 (`radarStav` 'ticho', nie 'chyba'). Hlavný zdroj `RADAR.s3` (cloudferro) bol vtedy za november prázdny, ide sa zo zálohy.
+Najnovšia snímka staršia ako `RADAR.meskaMin` má „zastarané meranie“ (`radarMeska`) a po načítaní raz za spustenie appky bublinu
+`#rd-bublina` s OK (`textMeskania`, `docs/navrhy/radar-vypadok.html`, P1, 30. 11. 2026); obnovy ju neopakujú. Riadok veku sa
+nezalamuje a ľavý stĺpec hlavičky ho nerozširuje, prečnieva vedľa Oblakov (pri 360 px ostane 25 px).
 
 Sneh (`docs/navrhy/radar-sneh.html`, D1 + V1 + legenda C, 26. 11. 2026): radar typ zrážok nevie (OPERA ani kompozity SHMÚ ho
 nemajú), podiel snehu dáva model z toho istého dopytu (`snowfall`, `temperature_2m`, `podielSnehu` v `shared/radar-data.js`).

@@ -240,8 +240,10 @@ test('Radar: keď najnovšia snímka mešká, vek pri nej má inú farbu', async
     await page.route(`${WORKER_RADAR_URL}*`, (r) => r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } }));
     await page.clock.setFixedTime(new Date(FIXED_NOW).getTime() + 40 * 60000);
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
-    await expect(page.locator('#rd-druh')).toHaveText('Pred 40 min · meranie');
+    await expect(page.locator('#rd-druh')).toHaveText('Pred 40 min · zastarané meranie');
     await expect(page.locator('#rd-druh')).toHaveClass(/meska/);
+    // Bublina je len po načítaní, obnova ju neukáže.
+    await expect(page.locator('#rd-bublina')).toBeHidden();
     expect(errors).toEqual([]);
 });
 
@@ -251,7 +253,24 @@ test('Radar: pri výpadku OPERA nájde aj snímku staršiu ako hodinu a vek pri 
     const errors = await otvor(page, { bezSnimky: (ms) => ms > posledna });
     await pripraveny(page);
     await expect(page.locator('#rd-druh')).toHaveClass(/meska/);
-    await expect(page.locator('#rd-druh')).toHaveText(/ h .*· meranie$|Pred 1 h/);
+    await expect(page.locator('#rd-druh')).toHaveText(/^Pred 1 h \d+ min · zastarané meranie$/);
+    // Po načítaní bublina s časom poslednej snímky, OK ju zavrie (docs/navrhy/radar-vypadok.html, P1).
+    const cas = /** @type {string} */ (await page.locator('#rd-cas').textContent());
+    await expect(page.locator('#rd-bublina-text')).toHaveText(`Radar OPERA mešká. Posledné meranie je z ${cas}.`);
+    await page.locator('#rd-bublina-ok').click();
+    await expect(page.locator('#rd-bublina')).toBeHidden();
+    // Najdlhší vek sa pri 360 px (S22) zmestí na riadok vedľa Oblakov a nič nevytlačí za okraj.
+    await page.setViewportSize({ width: 360, height: 780 });
+    await page.locator('#rd-druh').evaluate((el) => (el.textContent = 'Pred 1 h 55 min · zastarané meranie'));
+    const druh = /** @type {{ x: number, y: number, width: number, height: number }} */ (await page.locator('#rd-druh').boundingBox());
+    const oblaky = /** @type {{ x: number, y: number, width: number, height: number }} */ (await page.locator('#rd-oblaky').boundingBox());
+    const legenda = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+        await page.locator('#rd-intenzita').boundingBox()
+    );
+    expect(druh.height).toBeLessThan(20);
+    expect(druh.x + druh.width).toBeLessThan(oblaky.x);
+    expect(oblaky.x + oblaky.width).toBeLessThanOrEqual(360);
+    expect(legenda.x + legenda.width).toBeLessThanOrEqual(360);
     expect(errors).toEqual([]);
 });
 

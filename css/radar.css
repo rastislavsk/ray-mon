@@ -52,8 +52,12 @@ body:has(.radar:not(.hidden)) .st {
     display: grid;
     justify-items: start;
     gap: 6px;
+    /* Dlhý vek („Pred 1 h 55 min · zastarané meranie“) stĺpec nerozširuje, len prečnieva do voľného miesta
+       naľavo od prepínača Oblaky - pri 360 px ostane 25 px. Pravý stĺpec sa nezmenší nikdy. */
+    min-width: 0;
 }
 .rd-stlpec.vpravo {
+    flex: none;
     justify-items: end;
 }
 .rd-hlaska {
@@ -104,6 +108,8 @@ body:has(.radar:not(.hidden)) .st {
 }
 .rd-druh {
     display: block;
+    /* „Pred 1 h 55 min · zastarané meranie“ má pri 360 px 210 px, na jeden riadok sa zmestí vedľa Oblakov. */
+    white-space: nowrap;
     min-height: 16px;
     font-size: 0.8125rem;
     line-height: 16px;
@@ -364,6 +370,60 @@ body:has(.radar:not(.hidden)) .st {
     background: #fff;
     box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
 }
+/* Bublina o zastaranej snímke nad osou (docs/navrhy/radar-vypadok.html, P1): tvar ako #vec-bublina, výkričník
+   v koralovej farbe veku, ktorý mešká. */
+.rd-bublina {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: calc(156px + env(safe-area-inset-bottom));
+    z-index: 2;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+    border-radius: 18px;
+    background: rgba(10, 16, 38, 0.94);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.35;
+    animation: pripojene-in 0.3s ease-out;
+}
+.rd-vykricnik {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #ff9b85;
+    color: var(--ink);
+    font-weight: 900;
+}
+.rd-bublina span {
+    flex: 1;
+    min-width: 0;
+}
+.rd-bublina-ok {
+    flex: none;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: #ff9b85;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.rd-bublina-ok:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
+}
 /* Popis zdrojov mapy nesmie zmiznúť pod ovládaním. */
 .radar .maplibregl-ctrl-bottom-right {
     bottom: calc(156px + env(safe-area-inset-bottom));
@@ -373,6 +433,9 @@ body:has(.radar:not(.hidden)) .st {
 }
 :root:is([data-layout='medium'], [data-layout='wide']) .rd-dok {
     padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+:root:is([data-layout='medium'], [data-layout='wide']) .rd-bublina {
+    bottom: calc(100px + env(safe-area-inset-bottom));
 }
 :root:is([data-layout='medium'], [data-layout='wide']) .radar .maplibregl-ctrl-bottom-right {
     bottom: calc(100px + env(safe-area-inset-bottom));

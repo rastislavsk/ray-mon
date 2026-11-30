@@ -77,6 +77,15 @@ function trvanie(min) {
     return `${Math.floor(min / 60)} h${zvysok ? ` ${zvysok} min` : ''}`;
 }
 
+/** Najnovšia snímka je staršia ako `RADAR.meskaMin` (D3). @param {number} terazMs @param {number} nowMs */
+export const radarMeska = (terazMs, nowMs) => nowMs - terazMs > RADAR.meskaMin * 60000;
+
+/**
+ * Bublina po načítaní, keď najnovšia snímka mešká (docs/navrhy/radar-vypadok.html, P1, 30. 11. 2026).
+ * @param {number} terazMs najnovšia snímka @param {number} posunMin posun miestneho času
+ */
+export const textMeskania = (terazMs, posunMin) => `Radar OPERA mešká. Posledné meranie je z ${hhmm(terazMs, posunMin)}.`;
+
 /**
  * Čo karta píše k zobrazenej chvíli. V rozsahu 2 h je vek každej snímky aj predpovede od chvíle `nowMs`, nie od
  * najnovšej snímky - tá je stará aspoň čas zverejnenia (docs/navrhy/radar-obnova.html, D1). `meska`: najnovšia
@@ -91,8 +100,9 @@ export function popisChvile(rozsah, poz, { terazMs, polnocMs, posunMin, nowMs })
         const cas = hhmm(ms, posunMin);
         const min = Math.round((ms - nowMs) / 60000);
         if (krokov <= 0) {
-            const meska = krokov === 0 && nowMs - terazMs > RADAR.meskaMin * 60000;
-            return { cas, druh: `Pred ${trvanie(Math.max(1, -min))} · meranie`, predpoved: false, meska };
+            const meska = krokov === 0 && radarMeska(terazMs, nowMs);
+            const meranie = meska ? 'zastarané meranie' : 'meranie';
+            return { cas, druh: `Pred ${trvanie(Math.max(1, -min))} · ${meranie}`, predpoved: false, meska };
         }
         const druh = min > 0 ? `O ${trvanie(min)}` : min < 0 ? `Pred ${trvanie(-min)}` : 'Teraz';
         return { cas, druh: `${druh} · predpoveď`, predpoved: true, meska: false };

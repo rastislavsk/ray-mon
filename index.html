@@ -293,6 +293,13 @@
                     <p id="rd-hlaska-text"></p>
                     <button type="button" id="rd-znova" class="pbtn hidden">Skúsiť znova</button>
                 </div>
+                <!-- Po načítaní, keď najnovšia snímka mešká: raz za spustenie appky, zatvára ju OK
+                     (docs/navrhy/radar-vypadok.html, P1). Text píše render/radar.js. -->
+                <div id="rd-bublina" class="rd-bublina hidden" role="status">
+                    <b class="rd-vykricnik" aria-hidden="true">!</b>
+                    <span id="rd-bublina-text"></span>
+                    <button type="button" id="rd-bublina-ok" class="rd-bublina-ok">OK</button>
+                </div>
                 <div id="rd-dok" class="rd-dok caka">
                     <div class="rd-riadok">
                         <button type="button" id="rd-hraj" class="rd-kruh" aria-label="Pustiť" disabled>

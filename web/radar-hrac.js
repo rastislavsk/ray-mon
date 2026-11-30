@@ -3,7 +3,17 @@
 
 import { PREHRAVANIE, RADAR } from '../shared/config.js';
 import { dazdVBode, detailBody, mercX, mercY, oblakySatelitu, oblastBlokov, radarBloky } from '../shared/radar-data.js';
-import { farbaBajtu, krokovMinulost, obnovitRadar, osRadaru, pasOsi, popisChvile, typZrazok } from '../shared/radar.js';
+import {
+    farbaBajtu,
+    krokovMinulost,
+    obnovitRadar,
+    osRadaru,
+    pasOsi,
+    popisChvile,
+    radarMeska,
+    textMeskania,
+    typZrazok,
+} from '../shared/radar.js';
 import { indexKroku, RadarData } from './radar-data.js';
 import { RadarVrstva } from './radar-gl.js';
 import { vytvorMapu } from './radar-mapa.js';
@@ -59,6 +69,8 @@ export class RadarHrac {
     /** @type {[number, number]} poloha domu v bodoch obrázka */
     bod = [0, 0];
     terazMs = 0;
+    /** Bublina o zastaranej snímke už bola (raz za spustenie appky). */
+    meskaHlasena = false;
     poz = krokovMinulost;
     pocet = 2 * krokovMinulost;
     posledny = 0;
@@ -446,7 +458,14 @@ export class RadarHrac {
         }
         if (!nove) {
             this.odTeraz = true;
-            return this.store.setState({ radarHotovo: true, radarBezModelu: !this.model });
+            // Zastaraná snímka po načítaní: bublina raz za spustenie appky, obnovy ju neopakujú.
+            const meska = !this.meskaHlasena && radarMeska(this.terazMs, Date.now());
+            if (meska) this.meskaHlasena = true;
+            return this.store.setState({
+                radarHotovo: true,
+                radarBezModelu: !this.model,
+                ...(meska && { radarMeska: textMeskania(this.terazMs, posunCasu(this.terazMs)) }),
+            });
         }
         nove.hotove = true;
         this.prevezmi();
