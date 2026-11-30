@@ -229,6 +229,18 @@ function shareSekcia(state) {
 }
 
 /**
+ * Sekcia Učenie z histórie: spoločné učenie pri Huawei Northbound a hranica Hriať do pre text bojlera v súhrne.
+ * @param {NastavenieState} state @param {import('./messages-zaklad.js').Voice} voice
+ */
+const ucenieModel = (state, voice) =>
+    ucenieSekcia({
+        ...state,
+        doma: domaUcinne({ ...state, voice }),
+        spolocne: state.zdroj?.sposob === 'huawei-northbound',
+        hranica: state.bojler?.hranica ?? null,
+    });
+
+/**
  * Karta Nastavenie. `cta` výzva dokončiť nastavenie (len poloha), `pristup` hlásenie, že prístup
  * k meraniu neplatí alebo čoskoro vyprší (`druh`), `hero` karta elektrárne (len pri zadaných
  * paneloch), `note` hlásenie po uložení a ďalej sekcie v poradí NASTAVENIE_SEKCIE.
@@ -258,11 +270,7 @@ export function nastavenieModel(state) {
             sprievodca: done ? { label: T.sprievodca.label, small: inVoice(T.sprievodca.small, voice) } : null,
         },
         doma: domaSekcia({ ...state, voice }, inVoice(T.doma, voice)),
-        ucenie: ucenieSekcia({
-            ...state,
-            doma: domaUcinne({ ...state, voice }),
-            spolocne: state.zdroj?.sposob === 'huawei-northbound',
-        }),
+        ucenie: ucenieModel(state, voice),
         oznamenia: oznameniaSekcia(state),
         vzhlad: {
             title: T.vzhlad,

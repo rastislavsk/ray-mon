@@ -641,12 +641,60 @@
 }
 .ns-ucenie-grafy {
     display: grid;
-    gap: 10px;
 }
+/* Súhrn, strecha, dom a Ako sa appka učí oddeľuje tenká čiara (docs/navrhy/nastavenie-ucenie-suhrn.html). */
 .ns-ucenie-grafy figure {
-    margin: 0;
+    margin: 10px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
     display: grid;
     gap: 4px;
+}
+.ns-ucenie-suhrn {
+    display: grid;
+    gap: 6px;
+    padding-top: 4px;
+}
+.ns-ucenie-suhrn table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.8125rem;
+    font-variant-numeric: tabular-nums;
+}
+.ns-ucenie-suhrn thead th {
+    padding: 0 0 4px 6px;
+    font-size: 0.75rem;
+    font-weight: 400;
+    text-align: right;
+    color: var(--dim);
+}
+.ns-ucenie-suhrn tbody th,
+.ns-ucenie-suhrn tbody td {
+    padding: 4px 0 4px 6px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.ns-ucenie-suhrn tbody th {
+    padding-left: 0;
+    font-weight: 400;
+    text-align: left;
+    color: var(--dim);
+}
+.ns-ucenie-suhrn tbody td {
+    text-align: right;
+    white-space: nowrap;
+}
+.ns-ucenie-suhrn tbody td:last-child {
+    font-weight: 700;
+}
+.ns-ucenie-suhrn td[data-tone='viac'] {
+    color: var(--yes);
+}
+.ns-ucenie-suhrn td[data-tone='menej'] {
+    color: var(--costly-text);
+}
+.ns-ucenie-suhrn .oznam-note {
+    padding: 0;
+    font-size: 0.75rem;
 }
 .ns-ucenie-grafy figcaption {
     font-size: 12.5px;
@@ -693,9 +741,6 @@
     font-size: 0.8125rem;
     color: #fff;
 }
-p.ns-ucenie-veta.oznam-note {
-    padding: 8px 0 0;
-}
 .ns-ucenie-postup {
     display: flex;
     align-items: center;
@@ -719,7 +764,7 @@ p.ns-ucenie-veta.oznam-note {
 }
 /* Ako sa appka učí: zbalené ako časti panelov karty Teraz (.bj-behy-d), šípka sa pri rozbalení otočí. */
 .ns-ucenie-ako {
-    margin-top: 8px;
+    margin-top: 10px;
     border-top: 1px solid rgba(255, 255, 255, 0.16);
 }
 .ns-ucenie-ako summary {

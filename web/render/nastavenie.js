@@ -456,8 +456,8 @@ const popisky = (p, y, cls = '') =>
 
 /**
  * Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D),
- * vlastná sekcia: dieliky dní, kým sa neučí, strecha oproti predpovedi a dom ako malé grafy s osami a porovnaním, potreba
- * bojlera, zbalené „Ako sa appka učí“ a „Začať odznova“.
+ * vlastná sekcia: dieliky dní, kým sa neučí, súhrn (veta a tabuľka, docs/navrhy/nastavenie-ucenie-suhrn.html), strecha
+ * oproti predpovedi a dom ako malé grafy s osami a porovnaním, zbalené „Ako sa appka učí“ a „Začať odznova“.
  * @param {Model['ucenie']} u @param {Dom} dom
  */
 function renderUcenie(u, dom) {
@@ -472,6 +472,22 @@ function renderUcenie(u, dom) {
         );
     show(dom.nsUcenieZatial, !!u.zatial);
     setText(dom.nsUcenieZatial, u.zatial);
+    const sh = u.suhrn;
+    show(dom.nsUcenieSuhrn, !!sh);
+    if (sh)
+        setHtml(
+            dom.nsUcenieSuhrn,
+            `<p class="ns-ucenie-veta">${escapeHtml(sh.veta)}</p><table>` +
+                `<thead><tr><td></td>${sh.hlavicka.map((h) => `<th scope="col">${escapeHtml(h)}</th>`).join('')}</tr></thead><tbody>` +
+                sh.riadky
+                    .map(
+                        (r) =>
+                            `<tr><th scope="row">${escapeHtml(r.nazov)}</th><td>${escapeHtml(r.bez)}</td>` +
+                            `<td${r.tone ? ` data-tone="${r.tone}"` : ''}>${escapeHtml(r.naucene)}</td></tr>`,
+                    )
+                    .join('') +
+                `</tbody></table><p class="oznam-note">${escapeHtml(sh.pozn)}</p>`,
+        );
     const g = u.grafy;
     show(dom.nsUcenieGrafy, !!g);
     if (g) {
@@ -495,8 +511,6 @@ function renderUcenie(u, dom) {
                 `<p class="ns-ucenie-veta">${escapeHtml(d.veta)}</p></figure>`,
         );
     }
-    show(dom.nsUcenieBojler, !!u.bojler);
-    setText(dom.nsUcenieBojler, u.bojler);
     setText(dom.nsUcenieAkoH, u.ako.nadpis);
     setHtml(dom.nsUcenieKroky, u.ako.kroky.map((k) => `<li>${escapeHtml(k)}</li>`).join(''));
     setText(dom.nsUceniePouzitie, u.ako.pouzitie);

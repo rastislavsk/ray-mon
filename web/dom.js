@@ -356,7 +356,7 @@ function ucenieDom() {
         nsUceniePostup: byId('ns-ucenie-postup'),
         nsUcenieZatial: byId('ns-ucenie-zatial'),
         nsUcenieGrafy: byId('ns-ucenie-grafy'),
-        nsUcenieBojler: byId('ns-ucenie-bojler'),
+        nsUcenieSuhrn: byId('ns-ucenie-suhrn'),
         nsUcenieAkoH: byId('ns-ucenie-ako-h'),
         nsUcenieKroky: byId('ns-ucenie-kroky'),
         nsUceniePouzitie: byId('ns-ucenie-pouzitie'),

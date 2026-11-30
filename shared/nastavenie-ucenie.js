@@ -1,8 +1,10 @@
 // Nastavenie › Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; vysvetlenie a potvrdenie
 // docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D, 30. 11. 2026): z koľkých dní sa appka učí, čo sa naučila -
 // strecha oproti predpovedi za jasna a spotreba domu v pracovný deň ako malé grafy s osami a porovnaním s tým, s čím appka
-// ráta bez učenia, potreba bojlera -, zbalené „Ako sa appka učí“ a „Začať odznova“ s potvrdením. Čistá funkcia nad modelom
-// učenia (shared/ucenie.js); kreslí web/render/nastavenie.js.
+// ráta bez učenia -, zbalené „Ako sa appka učí“ a „Začať odznova“ s potvrdením. Nad grafmi je súhrn
+// (docs/navrhy/nastavenie-ucenie-suhrn.html, S2 + S3 + B1, 30. 11. 2026): veta a tabuľka „bez učenia → naučené“ - strecha
+// po triedach oblačnosti, dom za deň, bojler po pásmach teploty vonku. Čistá funkcia nad modelom učenia (shared/ucenie.js);
+// kreslí web/render/nastavenie.js.
 
 import { HISTORIA, HOUSE_BASE_KW, UCENIE } from './config.js';
 import { fmt1 } from './format.js';
@@ -35,11 +37,28 @@ export const UCENIE_TEXTS = {
     domMax: (/** @type {string} */ kw, /** @type {number} */ hod) => `${kw} kW o ${hod}:00`,
     hodiny: (/** @type {number} */ h) => `${h}`,
     hodinyKoniec: (/** @type {number} */ h) => `${h} h`,
-    bojlerNic: `Bojler: zatiaľ ráta s ${fmt1(potrebaBojlera(null, null) / 1000)} kWh za deň.`,
-    bojler: (/** @type {string[]} */ casti) =>
-        `Bojler za deň: ${casti.join(' · ')} (pred učením ${fmt1(potrebaBojlera(null, null) / 1000)})`,
-    pasma: ['pod 5 °C', '5 – 15 °C', 'nad 15 °C'],
-    kwh: (/** @type {number} */ wh) => `~${fmt1(wh / 1000)} kWh`,
+    suhrn: {
+        veta: (/** @type {number} */ n, /** @type {boolean} */ bojler) =>
+            `Za ${dni(n)} sa appka naučila, o koľko sa strecha líši od predpovede` +
+            (bojler ? ', koľko berie dom sám a koľko energie za deň potrebuje bojler.' : ' a koľko berie dom sám.') +
+            ' S týmito číslami ráta predpoveď aj Plán dňa.',
+        bez: 'bez učenia',
+        naucene: 'naučené',
+        triedy: ['Strecha, jasno', 'Strecha, polojasno', 'Strecha, zamračené'],
+        domPrac: 'Dom, pracovný deň',
+        domVik: 'Dom, víkend',
+        bojler: 'Bojler',
+        pasmo: (/** @type {string} */ p) => `Bojler, vonku ${p}`,
+        pasma: ['pod 5 °C', '5 – 15 °C', 'nad 15 °C'],
+        maloDni: 'málo dní',
+        nula: '0 %',
+        kwh: (/** @type {number} */ kwh) => `${fmt1(kwh)} kWh`,
+        poznStrecha: 'Strecha: o koľko dá za deň viac či menej, ako sľúbila predpoveď.',
+        // B1: kam bojler hreje, berie sa z Nastavenia (Hriať do); bez hranice po termostat.
+        poznBojler: (/** @type {number | null} */ hranica) =>
+            `Bojler: koľko energie za deň spotrebuje, aby bola voda nahriata ${hranica === null ? 'po termostat' : `do ${hranica} °C`}, ` +
+            'podľa priemernej teploty vonku v ten deň.',
+    },
     ako: {
         nadpis: 'Ako sa appka učí',
         kroky: [
@@ -65,6 +84,12 @@ export const UCENIE_TEXTS = {
     },
 };
 
+/**
+ * Váha hodiny pri priemere opravy strechy za deň: koľko hodina vyrobí v typický jasný deň (sínus od 5:00 do 20:00),
+ * poludnie váži viac ako ráno. Ten istý pre každý deň - súhrn nemá závisieť od dátumu.
+ */
+const VAHA_HODINY = Array.from({ length: 24 }, (_, h) => Math.max(0, Math.sin((Math.PI * (h + 0.5 - 5)) / 15)));
+
 /** Hodiny grafu strechy (od 7:00 do 17:00). */
 const HODINY = Array.from({ length: 11 }, (_, i) => 7 + i);
 /** Rozmery malých grafov vo viewBoxe: kresba po `spodok`, pod ňou hodiny na riadku `os`. */
@@ -74,10 +99,10 @@ const G = UCENIE_GRAF;
 /**
  * Sekcia Učenie z histórie (vlastná sekcia karty Nastavenie, docs/navrhy/nastavenie-co-mas-doma.html). Kým sa appka neučí
  * (menej ako UCENIE.minDni dní), sú tam dieliky dní a vysvetlenie. Grafy sú, až keď sa appka z UCENIE.minDni dní naučila.
- * `spolocne`: učenie počíta Worker pre celú domácnosť (Huawei Northbound).
- * @param {{ ucenie: Naucene | null, doma: readonly string[], spolocne: boolean }} state
+ * `spolocne`: učenie počíta Worker pre celú domácnosť (Huawei Northbound), `hranica`: Hriať do z Nastavenia (°C), bez nej null.
+ * @param {{ ucenie: Naucene | null, doma: readonly string[], spolocne: boolean, hranica: number | null }} state
  */
-export function ucenieSekcia({ ucenie, doma, spolocne }) {
+export function ucenieSekcia({ ucenie, doma, spolocne, hranica }) {
     const T = UCENIE_TEXTS;
     const n = ucenie?.dni ?? 0;
     const naucene = n >= UCENIE.minDni;
@@ -87,6 +112,7 @@ export function ucenieSekcia({ ucenie, doma, spolocne }) {
         // Dieliky dní, kým sa neučí (D).
         postup: naucene ? null : { dieliky: Array.from({ length: UCENIE.minDni }, (_, i) => i < n), text: T.zostava(UCENIE.minDni - n) },
         zatial: naucene ? '' : T.zatial,
+        suhrn: ucenie && naucene ? suhrnUcenia(ucenie, doma.includes('bojler'), hranica) : null,
         // Grafy až keď je čo ukázať - dovtedy by boli ploché.
         grafy:
             ucenie && naucene
@@ -95,7 +121,6 @@ export function ucenieSekcia({ ucenie, doma, spolocne }) {
                       dom: { nazov: T.dom, popis: T.domPopis, veta: T.domVeta, ...grafDomu(ucenie.dom.prac) },
                   }
                 : null,
-        bojler: doma.includes('bojler') ? bojlerText(ucenie) : '',
         ako: { ...T.ako, pouzitie: spolocne ? `${T.ako.pouzitie} ${T.ako.spolocne}` : T.ako.pouzitie },
         odznova: T.odznova,
         okno: { ask: T.okno.ask, text: T.okno.text(n, spolocne), ok: T.okno.ok, cancel: T.okno.cancel },
@@ -162,11 +187,49 @@ function grafDomu(dom) {
     };
 }
 
-/** Potreba bojlera, ktorú sa appka naučila, po pásmach teploty, inak za všetky dni. @param {Naucene | null} n */
-function bojlerText(n) {
-    const T = UCENIE_TEXTS;
-    if (!n) return T.bojlerNic;
-    const casti = n.bojler.pasma.flatMap((wh, i) => (wh === null ? [] : [`${T.pasma[i]} ${T.kwh(wh)}`]));
-    if (casti.length) return T.bojler(casti);
-    return n.bojler.vsetky === null ? T.bojlerNic : T.bojler([T.kwh(n.bojler.vsetky)]);
+/**
+ * Súhrn nad grafmi (S2 + S3 + B1): veta, riadky „bez učenia → naučené“ a poznámka. `tone` je smer rozdielu strechy
+ * (viac / menej, farbu má ako stĺpce grafu), inak null.
+ * @param {Naucene} n @param {boolean} bojler je bojler doma @param {number | null} hranica
+ */
+function suhrnUcenia(n, bojler, hranica) {
+    const T = UCENIE_TEXTS.suhrn;
+    /** @typedef {{ nazov: string, bez: string, naucene: string, tone: 'viac' | 'menej' | null }} Riadok */
+    /** @type {Riadok[]} */
+    const strecha = n.oprava.map((/** @type {number[]} */ o, i) => {
+        // Trieda, v ktorej nie je ani jedna naučená hodina (všade 1 - bez opravy), má málo dní.
+        if (o.every((x) => x === 1)) return { nazov: T.triedy[i], bez: T.nula, naucene: T.maloDni, tone: null };
+        const vaha = VAHA_HODINY.reduce((a, w) => a + w, 0);
+        const d = VAHA_HODINY.reduce((a, w, h) => a + w * o[h], 0) / vaha - 1;
+        const nula = Math.round(d * 100) === 0;
+        return {
+            nazov: T.triedy[i],
+            bez: T.nula,
+            naucene: nula ? T.nula : percento(d),
+            tone: nula ? null : d > 0 ? /** @type {const} */ ('viac') : /** @type {const} */ ('menej'),
+        };
+    });
+    const bezDom = T.kwh(HOUSE_BASE_KW * 24);
+    const sucet = (/** @type {number[]} */ kw) => T.kwh(kw.reduce((a, x) => a + x, 0));
+    const bezBojler = T.kwh(potrebaBojlera(null, null) / 1000);
+    const pasma = n.bojler.pasma.flatMap((wh, i) =>
+        wh === null ? [] : [{ nazov: T.pasmo(T.pasma[i]), bez: bezBojler, naucene: T.kwh(wh / 1000), tone: null }],
+    );
+    const vsetky = n.bojler.vsetky;
+    const bojlerRiadky = pasma.length
+        ? pasma
+        : [{ nazov: T.bojler, bez: bezBojler, naucene: vsetky === null ? T.maloDni : T.kwh(vsetky / 1000), tone: null }];
+    /** @type {Riadok[]} */
+    const riadky = [
+        ...strecha,
+        { nazov: T.domPrac, bez: bezDom, naucene: sucet(n.dom.prac), tone: null },
+        { nazov: T.domVik, bez: bezDom, naucene: sucet(n.dom.vik), tone: null },
+        ...(bojler ? bojlerRiadky : []),
+    ];
+    return {
+        veta: T.veta(n.dni, bojler),
+        hlavicka: [T.bez, T.naucene],
+        riadky,
+        pozn: bojler ? `${T.poznStrecha} ${T.poznBojler(hranica)}` : T.poznStrecha,
+    };
 }
