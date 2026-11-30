@@ -424,7 +424,8 @@ export class RadarHrac {
         this.nove = nove;
         try {
             const t = await data.najnovsia(now);
-            if (t === null) throw new Error('radar: žiadna snímka');
+            // OPERA za celú minulosť osi nič nezverejnila: to nie je chyba siete, karta to povie inak ('ticho').
+            if (t === null) throw Object.assign(new Error('radar: žiadna snímka'), { ticho: true });
             if (nove) nove.terazMs = t;
             else {
                 this.terazMs = t;
@@ -504,7 +505,7 @@ export class RadarHrac {
             this.data = null;
             this.nove = null;
             this.terazMs = 0;
-            this.store.setState({ radarStav: 'chyba', radarHra: false, radarHotovo: false });
+            this.store.setState({ radarStav: err?.ticho ? 'ticho' : 'chyba', radarHra: false, radarHotovo: false });
         });
     }
 

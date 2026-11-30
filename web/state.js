@@ -33,7 +33,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * „Ďalším stlačením sa appka zatvorí“ po tlačidle Späť na karte Teraz (web/nav-history.js).
  * @typedef {(typeof PANELS)[number]} Panel
  * @typedef {'narrow' | 'medium' | 'wide'} Layout
- * @typedef {'nacitavam' | 'ok' | 'chyba' | 'mimo' | 'bezpolohy'} RadarStav
+ * @typedef {'nacitavam' | 'ok' | 'chyba' | 'ticho' | 'mimo' | 'bezpolohy'} RadarStav
  * @typedef {'day' | 'week'} WeekDetail
  * @typedef {'share' | 'reset' | 'odznova' | import('../shared/nastavenie-doma.js').NsOkno} AppSheet
  * @typedef {'tok'} TzChip

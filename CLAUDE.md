@@ -40,6 +40,9 @@ stojí a nik ju neťahá; zastavená os v rozsahu 2 h ostane na tej istej chvíl
 Hlavička nepíše „Teraz“, ale vek snímky od chvíle teraz, aj pri predpovedi (`popisChvile`, `docs/navrhy/radar-obnova.html`,
 D1 + D3, 27. 11. 2026); najnovšia staršia ako `RADAR.meskaMin` má koralovú farbu (jantárová je predpoveď). Ťuknutie na čas
 (`#rd-chvila`) obnoví hneď a kým sťahuje, točí sa krúžok (`radarObnovuje`). Os ostáva s „Teraz“.
+Pri výpadku OPERA (30. 11. 2026 neprišla DBZH vyše hodiny, RATE išla ďalej) hľadá `najnovsia` vo `web/radar-data.js` po prvých
+`RADAR.pokusov` krokoch ďalej dozadu po `subezne` naraz, až po celú minulosť osi; keď nenájde nič, karta povie, že OPERA mlčí
+(`radarStav` 'ticho', nie 'chyba'). Hlavný zdroj `RADAR.s3` (cloudferro) bol vtedy za november prázdny, ide sa zo zálohy.
 
 Sneh (`docs/navrhy/radar-sneh.html`, D1 + V1 + legenda C, 26. 11. 2026): radar typ zrážok nevie (OPERA ani kompozity SHMÚ ho
 nemajú), podiel snehu dáva model z toho istého dopytu (`snowfall`, `temperature_2m`, `podielSnehu` v `shared/radar-data.js`).
