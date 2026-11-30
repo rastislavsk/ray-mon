@@ -630,7 +630,8 @@
     gap: 4px;
 }
 
-/* Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B), vlastná sekcia: dva malé grafy a Začať odznova. */
+/* Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D),
+   vlastná sekcia: dieliky dní, dva malé grafy s osami, zbalené Ako sa appka učí a Začať odznova. */
 .ns-ucenie-btns {
     display: flex;
     padding: 6px 0;
@@ -671,6 +672,91 @@
     fill: none;
     stroke: #fff;
     stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+/* Prerušovaná čiara domu: s čím appka ráta bez učenia. */
+.ns-ucenie-grafy line.zaklad {
+    stroke: rgba(255, 255, 255, 0.55);
+    stroke-dasharray: 4 4;
+}
+.ns-ucenie-grafy text {
+    fill: var(--dim);
+    font-family: var(--font);
+    font-size: 10px;
+}
+.ns-ucenie-grafy text.hodn {
+    fill: #fff;
+    font-weight: 700;
+}
+.ns-ucenie-veta {
+    margin: 0;
+    font-size: 0.8125rem;
+    color: #fff;
+}
+p.ns-ucenie-veta.oznam-note {
+    padding: 8px 0 0;
+}
+.ns-ucenie-postup {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 8px 0 0;
+    font-size: 0.8125rem;
+    color: var(--dim);
+}
+.ns-ucenie-dieliky {
+    display: flex;
+    gap: 4px;
+}
+.ns-ucenie-dieliky i {
+    width: 18px;
+    height: 8px;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.22);
+}
+.ns-ucenie-dieliky i[data-ok] {
+    background: #fff;
+}
+/* Ako sa appka učí: zbalené ako časti panelov karty Teraz (.bj-behy-d), šípka sa pri rozbalení otočí. */
+.ns-ucenie-ako {
+    margin-top: 8px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.ns-ucenie-ako summary {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    min-height: 48px;
+    font-size: 0.875rem;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+.ns-ucenie-ako summary::-webkit-details-marker {
+    display: none;
+}
+.ns-ucenie-ako summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 3px 2px;
+    border-right: 2px solid var(--dim);
+    border-bottom: 2px solid var(--dim);
+    transform: rotate(45deg);
+    transition: transform 0.2s ease;
+}
+.ns-ucenie-ako[open] summary::after {
+    margin-bottom: -3px;
+    transform: rotate(-135deg);
+}
+.ns-ucenie-ako ol {
+    margin: 0;
+    padding-left: 1.3em;
+    font-size: 0.8125rem;
+    color: var(--dim);
+    display: grid;
+    gap: 4px;
 }
 /* Teplomer v bojleri (docs/navrhy/bojler-teplota.html, N2): adresa a heslo pod prepínačom. */
 .ns-teplomer {

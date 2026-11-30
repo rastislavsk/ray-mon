@@ -9,6 +9,7 @@ import { shareUrl } from '../../shared/settings.js';
 import { savedSettings } from '../../shared/setup-flow.js';
 import { escapeHtml } from '../../shared/format.js';
 import { nastavenieModel } from '../../shared/nastavenie.js';
+import { UCENIE_GRAF } from '../../shared/nastavenie-ucenie.js';
 import { IMPORT_OFFER, importOfferText, LINK_ERRORS } from '../../shared/setup-texts.js';
 import { qrPainter } from '../qr.js';
 import { plantGrid, renderWizard } from './sprievodca.js';
@@ -410,7 +411,7 @@ function prepniDialog(d, on, from, naKarte) {
 }
 
 /**
- * Okná karty Nastavenie podľa stavu: Zdieľať appku, Vymazať údaje a okno veci z Čo máš doma. Otvorí, prekreslí a zavrie.
+ * Okná karty Nastavenie podľa stavu: Zdieľať appku, Vymazať údaje, Začať učenie odznova a okno veci z Čo máš doma. Otvorí, prekreslí a zavrie.
  * @param {AppState} state @param {Model} m @param {Dom} dom
  */
 function renderAppSheets(state, m, dom) {
@@ -427,9 +428,16 @@ function renderAppSheets(state, m, dom) {
         setText(dom.nsResetOk, m.clear.ok);
         setText(dom.nsResetCancel, m.clear.cancel);
     }
+    if (sheet === 'odznova') {
+        setText(dom.nsOdznovaTitle, m.ucenie.okno.ask);
+        setText(dom.nsOdznovaText, m.ucenie.okno.text);
+        setText(dom.nsOdznovaOk, m.ucenie.okno.ok);
+        setText(dom.nsOdznovaCancel, m.ucenie.okno.cancel);
+    }
     const naKarte = state.panel === 'nastavenie';
     prepniDialog(dom.nsShareSheet, sheet === 'share', () => dom.nsShare, naKarte);
     prepniDialog(dom.nsResetSheet, sheet === 'reset', () => dom.nsReset, naKarte);
+    prepniDialog(dom.nsOdznovaSheet, sheet === 'odznova', () => dom.nsUcenieOdznova, naKarte);
     prepniDialog(dom.nsOkno, !!okno, () => dom.nsDoma.querySelector(`[data-ns-okno="${oknoOd}"]`), naKarte);
 }
 
@@ -442,32 +450,57 @@ function renderFolds(state, dom) {
     }
 }
 
+/** Popisky grafu (SVG text) zo súradníc modelu. @param {Array<{ x: number, y?: number, t: string }>} p @param {number} y @param {string} [cls] */
+const popisky = (p, y, cls = '') =>
+    p.map((t) => `<text x="${t.x}" y="${t.y ?? y}" text-anchor="middle"${cls ? ` class="${cls}"` : ''}>${escapeHtml(t.t)}</text>`).join('');
+
 /**
- * Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B), vlastná sekcia: z koľkých dní, strecha oproti predpovedi
- * a dom ako malé grafy, potreba bojlera a „Začať odznova“.
+ * Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D),
+ * vlastná sekcia: dieliky dní, kým sa neučí, strecha oproti predpovedi a dom ako malé grafy s osami a porovnaním, potreba
+ * bojlera, zbalené „Ako sa appka učí“ a „Začať odznova“.
  * @param {Model['ucenie']} u @param {Dom} dom
  */
 function renderUcenie(u, dom) {
     setText(dom.nsUcenieTitle, u.nazov);
     setText(dom.nsUcenieDni, u.dni);
+    show(dom.nsUceniePostup, !!u.postup);
+    if (u.postup)
+        setHtml(
+            dom.nsUceniePostup,
+            `<span class="ns-ucenie-dieliky" aria-hidden="true">${u.postup.dieliky.map((ok) => `<i${ok ? ' data-ok' : ''}></i>`).join('')}</span>` +
+                `<span>${escapeHtml(u.postup.text)}</span>`,
+        );
     show(dom.nsUcenieZatial, !!u.zatial);
     setText(dom.nsUcenieZatial, u.zatial);
     const g = u.grafy;
     show(dom.nsUcenieGrafy, !!g);
     if (g) {
-        const stlpce = g.strecha.stlpce
+        const G = UCENIE_GRAF;
+        const box = `viewBox="0 0 ${G.w} ${G.h}"`;
+        const s = g.strecha;
+        const d = g.dom;
+        const stlpce = s.stlpce
             .map((c) => `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" data-tone="${c.viac ? 'viac' : 'menej'}"></rect>`)
             .join('');
         setHtml(
             dom.nsUcenieGrafy,
-            `<figure><figcaption>${escapeHtml(g.strecha.nazov)}</figcaption>` +
-                `<svg viewBox="0 0 260 70" role="img" aria-label="${escapeHtml(g.strecha.popis)}"><line x1="0" y1="35" x2="260" y2="35"></line>${stlpce}</svg></figure>` +
-                `<figure><figcaption>${escapeHtml(g.dom.nazov)} · ${escapeHtml(g.dom.popisMax)}</figcaption>` +
-                `<svg viewBox="0 0 260 70" role="img" aria-label="${escapeHtml(g.dom.popis)}"><polyline points="${g.dom.body}"></polyline></svg></figure>`,
+            `<figure><figcaption>${escapeHtml(s.nazov)}</figcaption>` +
+                `<svg ${box} role="img" aria-label="${escapeHtml(s.popis)}"><line x1="0" y1="${G.stred}" x2="${G.w}" y2="${G.stred}"></line>${stlpce}` +
+                `${popisky(s.popisky, 0, 'hodn')}${popisky(s.os, G.os)}</svg>` +
+                `<p class="ns-ucenie-veta">${escapeHtml(s.veta)}</p></figure>` +
+                `<figure><figcaption>${escapeHtml(d.nazov)}</figcaption>` +
+                `<svg ${box} role="img" aria-label="${escapeHtml(d.popis)}">` +
+                `<line class="zaklad" x1="0" y1="${d.zakladY}" x2="${G.w}" y2="${d.zakladY}"></line>` +
+                `<polyline points="${d.body}"></polyline>${popisky([d.max], 0, 'hodn')}${popisky(d.os, G.os)}</svg>` +
+                `<p class="ns-ucenie-veta">${escapeHtml(d.veta)}</p></figure>`,
         );
     }
     show(dom.nsUcenieBojler, !!u.bojler);
     setText(dom.nsUcenieBojler, u.bojler);
+    setText(dom.nsUcenieAkoH, u.ako.nadpis);
+    setHtml(dom.nsUcenieKroky, u.ako.kroky.map((k) => `<li>${escapeHtml(k)}</li>`).join(''));
+    setText(dom.nsUceniePouzitie, u.ako.pouzitie);
+    setText(dom.nsUcenieKedy, u.ako.kedy);
     setText(dom.nsUcenieOdznova, u.odznova);
 }
 

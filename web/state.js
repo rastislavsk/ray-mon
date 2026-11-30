@@ -24,7 +24,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * null = prehľad dní) a `weekDay` deň v ňom (index v predpovedi), `statsPeriod` obdobie karty Štatistika,
  * `online`, či má telefón internet - podľa toho karta bez dát povie prečo, a `incoming` nastavenie
  * z otvoreného odkazu, ktoré čaká na potvrdenie. `voice` je tón hlášok a `liveSky` živá obloha (Nastavenie › Vzhľad), `appSheet`
- * otvorené okno karty Nastavenie (Zdieľať appku, potvrdenie Vymazať údaje, okno veci z Čo máš doma - NS_OKNA), `nsOpen` rozbalená sekcia
+ * otvorené okno karty Nastavenie (Zdieľať appku, potvrdenie Vymazať údaje či Začať učenie odznova, okno veci z Čo máš doma - NS_OKNA), `nsOpen` rozbalená sekcia
  * karty Nastavenie (NS_FOLDS; pri štarte sú všetky zbalené) a `shareSettings`,
  * `shareKiosk` voľby zdieľania - pribaliť nastavenie elektrárne, k nemu aj prístup k živému meraniu (`sharePecat` pečať na čas, ktorú naň vydal Worker; `shareKioskFail` nevydal ju). Polia sprievodcu nastavením (setup…, settings…, geo) sú tie isté
  * a mení ich ten istý kód (shared/setup-flow.js). `layout` je rozloženie podľa šírky okna (layoutOf).
@@ -35,7 +35,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * @typedef {'narrow' | 'medium' | 'wide'} Layout
  * @typedef {'nacitavam' | 'ok' | 'chyba' | 'mimo' | 'bezpolohy'} RadarStav
  * @typedef {'day' | 'week'} WeekDetail
- * @typedef {'share' | 'reset' | import('../shared/nastavenie-doma.js').NsOkno} AppSheet
+ * @typedef {'share' | 'reset' | 'odznova' | import('../shared/nastavenie-doma.js').NsOkno} AppSheet
  * @typedef {'tok'} TzChip
  * @typedef {{ id: string, d: string, behy: import('../shared/bezi.js').Zapis[], k: number | null }} VecBublina
  * @typedef {'dnes' | 'zajtra' | import('../shared/dnes-bubliny.js').Bublina} MzChip
@@ -448,7 +448,9 @@ const weekDetailOf = (panel, dash, detail) => ((panel === '7dni' || dash) && (de
  * @param {Panel} panel @param {unknown} sheet @returns {AppSheet | null}
  */
 const appSheetOf = (panel, sheet) =>
-    (panel === 'nastavenie' && (sheet === 'share' || sheet === 'reset' ? sheet : NS_OKNA.find((o) => o === sheet))) || null;
+    (panel === 'nastavenie' &&
+        (sheet === 'share' || sheet === 'reset' || sheet === 'odznova' ? sheet : NS_OKNA.find((o) => o === sheet))) ||
+    null;
 
 /**
  * Rozbalená sekcia karty Nastavenie z položky histórie. Patrí len tej karte; položka zo skoršej

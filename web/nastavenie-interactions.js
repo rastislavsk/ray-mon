@@ -58,6 +58,7 @@ export function initNastavenie(store, dom, refresh) {
     initFolds(store, dom);
     initDoma(store, dom);
     initBojler(store, dom);
+    initUcenie(store, dom);
     initTermin(store, dom);
     initKlima(store, dom);
     initZasuvka(store, dom);
@@ -177,6 +178,22 @@ function initTermin(store, dom) {
 }
 
 /**
+ * Učenie z histórie: „Začať odznova“ najprv otvorí potvrdenie (docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1) - okno je
+ * krok navigácie, zatvorenie ten istý krok ako Späť. Až potom sa appka učí len z nových dní (web/ucenie.js).
+ * @param {Store} store @param {Dom} dom
+ */
+function initUcenie(store, dom) {
+    const zavri = () => stepBack(store, { appSheet: null });
+    dom.nsUcenieOdznova.addEventListener('click', () => store.setState({ appSheet: 'odznova' }));
+    initSheet(dom.nsOdznovaSheet, zavri);
+    dom.nsOdznovaCancel.addEventListener('click', zavri);
+    dom.nsOdznovaOk.addEventListener('click', () => {
+        zavri();
+        void zacniOdznova(store);
+    });
+}
+
+/**
  * Bojler na prebytky: prahy (uložia sa, bojler-v1), teplomer (prepínač a adresa, teplomer-v1; heslo sa len prečíta
  * z poľa) a „Skopíruj skript“ - appka si od Workera vypýta pečať pre zásuvku, poskladá skript a dá ho do schránky.
  * Kde schránka nie je, skript ukáže v poli na ručné skopírovanie.
@@ -220,8 +237,6 @@ function initBojler(store, dom) {
                 : { bojler: teraz && { ...teraz, hranica: bojler.hranica ?? null }, bojlerHranica: 'chyba' },
         );
     });
-    // Učenie z histórie: odteraz sa appka učí len z nových dní (web/ucenie.js).
-    dom.nsUcenieOdznova.addEventListener('click', () => void zacniOdznova(store));
     dom.nsBojlerSkript.addEventListener('click', async () => {
         const { zdroj, bojlerPrahy, teplomer } = store.get();
         if (!zdroj) return;

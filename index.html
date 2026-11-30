@@ -500,8 +500,8 @@
                                 <p id="ns-doma-note" class="oznam-note"></p>
                             </div>
                         </section>
-                        <!-- Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B): z koľkých dní, čo sa appka naučila
-                             a začať odznova. -->
+                        <!-- Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; docs/navrhy/nastavenie-ucenie-vysvetlenie.html,
+                             P1 + V2 + D): z koľkých dní, čo sa appka naučila, ako sa učí a začať odznova s potvrdením. -->
                         <section class="glass set fold" aria-labelledby="ns-ucenie-title">
                             <h3 class="fold-h">
                                 <button
@@ -519,10 +519,19 @@
                                 </button>
                             </h3>
                             <div id="ns-body-ucenie" class="ns-body hidden">
+                                <div id="ns-ucenie-postup" class="ns-ucenie-postup hidden"></div>
                                 <p id="ns-ucenie-zatial" class="oznam-note hidden"></p>
                                 <div id="ns-ucenie-grafy" class="ns-ucenie-grafy"></div>
-                                <p id="ns-ucenie-bojler" class="oznam-note hidden"></p>
-                                <div class="btns ns-ucenie-btns"><button type="button" id="ns-ucenie-odznova" class="pbtn"></button></div>
+                                <p id="ns-ucenie-bojler" class="oznam-note ns-ucenie-veta hidden"></p>
+                                <details id="ns-ucenie-ako" class="ns-ucenie-ako">
+                                    <summary id="ns-ucenie-ako-h"></summary>
+                                    <ol id="ns-ucenie-kroky"></ol>
+                                    <p id="ns-ucenie-pouzitie" class="oznam-note"></p>
+                                    <p id="ns-ucenie-kedy" class="oznam-note"></p>
+                                </details>
+                                <div class="btns ns-ucenie-btns">
+                                    <button type="button" id="ns-ucenie-odznova" class="pbtn" aria-haspopup="dialog"></button>
+                                </div>
                             </div>
                         </section>
                         <!-- Oznámenia: ranný plán dňa - voľba telefónu (oznamenia-v1). -->
@@ -1402,6 +1411,15 @@
                 <p id="ns-reset-text"></p>
                 <button type="button" id="ns-reset-ok" class="pbtn"></button>
                 <button type="button" id="ns-reset-cancel" class="pbtn ghost"></button>
+            </div>
+        </dialog>
+        <!-- Začať učenie odznova: potvrdenie (docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1). -->
+        <dialog id="ns-odznova-sheet" class="sheet" aria-labelledby="ns-odznova-title" aria-describedby="ns-odznova-text">
+            <div class="sheet-in">
+                <h2 id="ns-odznova-title"></h2>
+                <p id="ns-odznova-text"></p>
+                <button type="button" id="ns-odznova-ok" class="pbtn"></button>
+                <button type="button" id="ns-odznova-cancel" class="pbtn ghost"></button>
             </div>
         </dialog>
     </body>

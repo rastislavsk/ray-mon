@@ -303,7 +303,9 @@ mieste - `sNaucenim` vo `web/render/index.js` pred kreslením; v stave ostáva p
 učí. Spotreba domu po hodinách (`ctx.dom`) a potreba bojlera (`potrebaBojlera`) idú do Plánu dňa cez `input.ucenie`.
 Hodina, v ktorej je medián domu nad `PLAN_ZIVE.domMax` (nabíjanie auta, niečo veľké), sa do profilu domu nezaráta
 (`hodinaDomu` v `shared/ucenie.js`, to isté pravidlo má `domDnes` večerného prepisu auta), 24. 11. 2026.
-„Začať odznova“ v Nastavení len posunie deň, od ktorého sa učí (`ucenie-od-v1`). Ranné oznámenie (service worker)
+„Začať odznova“ v Nastavení len posunie deň, od ktorého sa učí (`ucenie-od-v1`), a najprv sa pýta v okne `#ns-odznova-sheet`
+(`appSheet: 'odznova'`). Sekcia vysvetľuje, čo sa appka naučila (`docs/navrhy/nastavenie-ucenie-vysvetlenie.html`, P1 + V2 + D, 30. 11. 2026): grafy s osami, percentom najväčšej odchýlky a prerušovanou čiarou bez učenia, veta pod každým, zbalené „Ako sa
+appka učí“ (`UCENIE_TEXTS.ako`) a kým nemá `UCENIE.minDni` dní, dieliky dní a „3 z 5 dní“. Ranné oznámenie (service worker)
 ráta s tým istým: appka mu do zrkadla odloží aj `ucenie` a posledný stav bojlera a vstup skladá `swInput`
 (`shared/oznamenia.js`, `docs/navrhy/plan-dna-oznamenie-vt.html`, O2, 24. 11. 2026) - živé meranie nemá.
 
