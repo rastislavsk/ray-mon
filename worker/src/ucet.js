@@ -528,7 +528,7 @@ export class UcetHuawei {
             ...(text(rychlosti) !== text(stare) ? { [`bk:${plant}`]: rychlosti } : {}),
             ...(text(r.den) !== text(denT) ? { [`tm:${plant}`]: r.den } : {}),
         };
-        const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: potrebaMin(voda, true) === 0 });
+        const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: potrebaMin(voda) === 0 });
         const poTermine = localMinutes(x.now, NB.pasmo) >= terminMin;
         return { info, zapis, poTermine, oznam: r.oznam ? { druh: r.oznam, info, t: x.v.voda?.t ?? null } : null };
     }
