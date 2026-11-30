@@ -86,6 +86,18 @@ const cislo = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const bez = (o, kluce) => Object.fromEntries(Object.entries(o).filter(([k]) => !kluce.includes(k)));
 
 /**
+ * Hrial bojler dnes (záznam dňa `d` má beh)? Len vtedy si termín zapamätá nahriatu vodu (DenTerminu `nahriata`).
+ * @param {import('../../shared/bojler.js').Den} den @param {string} d
+ */
+const hrialDnes = (den, d) => den.den === d && den.behy.length > 0;
+
+/**
+ * Je voda pre termín nahriata? Dnes už po ohreve nahriata, alebo na cieli.
+ * @param {import('../../shared/bojler-termin.js').DenTerminu} den @param {Parameters<typeof potrebaMin>[0]} voda
+ */
+const vodaHotova = (den, voda) => den.nahriata === true || potrebaMin(voda) === 0;
+
+/**
  * Termín pre appku (TerminInfo) z rozhodnutia Workera: termín a objem z Nastavenia, rýchlosť ohrevu a plán.
  * @param {{ min: number, objem: number | null, rychlost: ReturnType<typeof rychlostOhrevu>,
  *   r: ReturnType<typeof rozhodniTermin>, hotova: boolean }} o
@@ -522,13 +534,14 @@ export class UcetHuawei {
             vstupy: bq?.d === d ? bq : null,
             prebytokKw: x.sietKw === null ? null : prebytokBezBojlera(x.sietKw, x.rele, x.w),
             hreje,
+            hrialDnes: hrialDnes(x.den, d),
         });
         const text = (/** @type {unknown} */ o) => JSON.stringify(o ?? null);
         /** @type {Record<string, unknown>} */ const zapis = {
             ...(text(rychlosti) !== text(stare) ? { [`bk:${plant}`]: rychlosti } : {}),
             ...(text(r.den) !== text(denT) ? { [`tm:${plant}`]: r.den } : {}),
         };
-        const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: potrebaMin(voda) === 0 });
+        const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: vodaHotova(r.den, voda) });
         const poTermine = localMinutes(x.now, NB.pasmo) >= terminMin;
         return { info, zapis, poTermine, oznam: r.oznam ? { druh: r.oznam, info, t: x.v.voda?.t ?? null } : null };
     }

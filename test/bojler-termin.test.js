@@ -166,6 +166,7 @@ const zaklad = {
     vstupy: null,
     prebytokKw: 0,
     hreje: false,
+    hrialDnes: false,
 };
 
 test('termín L1: do najneskoršej chvíle čaká, potom nasilu až do nahriatia', () => {
@@ -182,6 +183,23 @@ test('termín L1: do najneskoršej chvíle čaká, potom nasilu až do nahriatia
     assert.deepEqual([hotovo.nasilu, hotovo.den.nasilu, hotovo.najneskor], [false, false, null]);
     // Iný deň začína nanovo.
     assert.equal(rozhodniTermin({ ...zaklad, den: { ...l.den, d: '2026-11-27' } }).den.nasilu, false);
+});
+
+test('termín: voda dnes po ohreve nahriata - do polnoci nič zo siete, ani keď vychladne; bez ohrevu dnes sa nepamätá', () => {
+    // Termostat vypol pod hranicou (relé zapnuté, bojler nehreje): nahriata.
+    const vypol = rozhodniTermin({ ...zaklad, nowMin: 900, hrialDnes: true, voda: { ...VODA, t: 57, nahriata: true } });
+    assert.deepEqual([vypol.nasilu, vypol.den.nahriata, vypol.najneskor], [false, true, null]);
+    // Relé vypnuté, voda pod cieľom: predtým nasilu znova (každú minútu dokola), teraz nič - ani v termíne.
+    const potom = rozhodniTermin({ ...zaklad, nowMin: 901, den: vypol.den, voda: { ...VODA, t: 57 } });
+    assert.deepEqual([potom.nasilu, potom.najneskor, potom.dohreje], [false, null, null]);
+    const vTermine = rozhodniTermin({ ...zaklad, nowMin: 960, den: potom.den, voda: { ...VODA, t: 40 } });
+    assert.deepEqual([vTermine.nasilu, vTermine.nestihla, vTermine.oznam, vTermine.den.hotovo], [false, false, null, true]);
+    // Nový deň začína nanovo.
+    assert.equal(rozhodniTermin({ ...zaklad, d: '2026-11-29', nowMin: 900, den: vTermine.den, voda: { ...VODA, t: 40 } }).nasilu, true);
+    // Nahriata bez dnešného ohrevu (z včerajška v pásme hranice) sa nepamätá: keď vychladne, termín ju dohreje.
+    const zVcera = rozhodniTermin({ ...zaklad, nowMin: 900, voda: { ...VODA, t: 57, nahriata: true } });
+    assert.equal(zVcera.den.nahriata, undefined);
+    assert.equal(rozhodniTermin({ ...zaklad, nowMin: 901, den: zVcera.den, voda: { ...VODA, t: 40 } }).nasilu, true);
 });
 
 test('termín L3: zapne v najlacnejšej štvrťhodine podľa vstupov, inak čaká', () => {

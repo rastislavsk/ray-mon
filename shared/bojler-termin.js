@@ -204,8 +204,9 @@ export function vyberStvrte(o) {
 
 /**
  * Termín dňa vo Workeri: dátum, či bojler hreje nasilu, kým nebude nahriata (`nasilu` - od najneskoršej chvíle či po
- * nestihnutom termíne), či sa termín už vyhodnotil (`hotovo`) a či už odišlo oznámenie (`oznam`, najviac jedno za deň).
- * @typedef {{ d: string, nasilu: boolean, hotovo: boolean, oznam: boolean }} DenTerminu
+ * nestihnutom termíne), či sa termín už vyhodnotil (`hotovo`), či už odišlo oznámenie (`oznam`, najviac jedno za deň) a či
+ * bojler vodu dnes už nahrial (`nahriata`, 30. 11. 2026) - potom je termín do polnoci splnený, nech voda vychladne akokoľvek.
+ * @typedef {{ d: string, nasilu: boolean, hotovo: boolean, oznam: boolean, nahriata?: boolean }} DenTerminu
  */
 
 /**
@@ -213,9 +214,11 @@ export function vyberStvrte(o) {
  * L1) a `stvrte` (L3) je plán, `od` prvá minúta, od ktorej by hrial aj zo siete, `dohreje` odhad nahriatia (bez rezervy;
  * null, keď nie je čo hriať). `oznam`: oznámenie, ktoré poslať teraz - `nestihne` (hreje kvôli termínu, ale podľa odhadu
  * dohreje viac než `nestihneMin` po ňom, N2) či `nestihla` (v termíne nahriata nie je). Po termíne už nič nové nezapne, len
- * dobehne ohrev, ktorý nestihol. V ručnom režime nič.
+ * dobehne ohrev, ktorý nestihol. Keď voda dnes po ohreve (`hrialDnes`) bola nahriata, termín je splnený do polnoci a zo siete
+ * už nič nehreje, ani keď vychladne (možnosť 1, 30. 11. 2026) - inak by termostat, ktorý vypne pod hranicou, zapínal a vypínal
+ * relé každú minútu. V ručnom režime nič.
  * @param {{ d: string, nowMin: number, terminMin: number, den: DenTerminu | null, rucne: boolean, voda: Parameters<typeof potrebaMin>[0],
- *   vstupy: Vstupy | null, prebytokKw: number | null, hreje: boolean }} o
+ *   vstupy: Vstupy | null, prebytokKw: number | null, hreje: boolean, hrialDnes: boolean }} o
  * @returns {{ nasilu: boolean, najneskor: number | null, stvrte: number[], od: number | null, dohreje: number | null,
  *   nestihla: boolean, oznam: 'nestihne' | 'nestihla' | null, den: DenTerminu }}
  */
@@ -224,7 +227,10 @@ export function rozhodniTermin(o) {
     if (o.rucne) return { ...NIC, den: { ...dn, nasilu: false } };
     const potreba = potrebaMin(o.voda);
     const poTermine = o.nowMin >= o.terminMin;
-    if (potreba <= 0) return { ...NIC, den: { ...dn, nasilu: false, hotovo: dn.hotovo || poTermine } };
+    if (dn.nahriata || potreba <= 0) {
+        const nahriata = dn.nahriata || o.hrialDnes ? { nahriata: true } : {};
+        return { ...NIC, den: { ...dn, nasilu: false, hotovo: dn.hotovo || poTermine, ...nahriata } };
+    }
     return poTermine ? vTermine(o, dn, potreba) : predTerminom(o, dn, potreba);
 }
 

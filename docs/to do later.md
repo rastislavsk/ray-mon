@@ -55,6 +55,13 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 - **Presnejšia predpoveď výroby pre bojler s termínom** (28. 11. 2026): bojler musí byť nahriaty do času z Nastavenia
   a hreje podľa predpovede, tarify a skutočného prebytku (`docs/navrhy/bojler-termin.html`, L3). Čím presnejšia
   predpoveď, tým menej zbytočného ohrevu zo siete. Vlastná session, po zavedení termínu.
+- **Cieľ termínu bojlera podľa termostatu** (30. 11. 2026, možnosť 3): cieľ termínu = nižšia z hodnôt hranica „Hriať do“
+  a naučená teplota, pri ktorej vypína termostat (z úsekov ohrevu, kde relé ostalo zapnuté a príkon klesol). Termostat
+  vypínajúci pod hranicou potom nespôsobí cyklovanie relé, a termín by mohol znova dohriať vodu, ktorá cez deň vychladla.
+  Teraz platí možnosť 1 (`nahriata` v `DenTerminu`): po dnešnom nahriatí už do polnoci nič zo siete. Riziko hlavne v zime:
+  po poobednom sprchovaní nemusí byť večer dosť teplej vody, slnko ju nedohreje (v lete prebytkov stačí). Nevýhody: učí
+  sa až z viacerých dní, zložitejšie; treba vyriešiť, kedy po nahriatí znova dohrievať (napr. pod hranicou o viac než
+  `BOJLER.vodaHystC` pred termínom či večer).
 - **Učenie aj bez Huawei Northbound** (19. 11. 2026): návrh `docs/navrhy/plan-dna-ucenie.html` počítal s tým, že pri
   kiosku FusionSolar sa appka naučí aspoň opravu predpovede z krivky dňa v telefóne. Zatiaľ sa učí len z histórie
   z Workera, ktorú má iba Northbound. Doplniť: telefón si k snímke predpovede pripíše výrobu po hodinách z krivky dňa.
