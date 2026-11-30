@@ -591,6 +591,17 @@ const terminTeraz = (b) => (b.termin && !b.rucne && !b.termin.hotova ? b.termin 
  * @param {BojlerInfo} b @param {'hreje' | 'hotovo' | 'caka' | 'vypnuty' | 'mlci'} stav @param {number} teraz minúta dňa
  */
 function terminText(b, stav, teraz) {
+    const splneny = b.termin && !b.rucne && b.termin.hotova && stav === 'caka' && teraz >= b.termin.min;
+    return splneny
+        ? TERAZ_BOJLER_TEXTS.termin.poTermine(minutesToTimeStr(/** @type {number} */ (b.termin?.min)))
+        : terminVeta(b, stav, teraz);
+}
+
+/**
+ * Veta termínu, ktorý ešte platí (nie je splnený), alebo null.
+ * @param {BojlerInfo} b @param {'hreje' | 'hotovo' | 'caka' | 'vypnuty' | 'mlci'} stav @param {number} teraz minúta dňa
+ */
+function terminVeta(b, stav, teraz) {
     const T = TERAZ_BOJLER_TEXTS.termin;
     const t = terminTeraz(b);
     if (!t) return null;

@@ -148,7 +148,10 @@ Worker každú minútu vyberie najlacnejšie štvrťhodiny do termínu (`vyberSt
 nasilu až po cieľ (hranica, bez nej `cielC`, či termostat). Potrebný čas z teploty a rýchlosti ohrevu (naučená z úsekov `bk:`,
 kým nie sú 3, z objemu bojlera `bv:`, inak 8 °C/h), bez teplomera z naučenej potreby (`um:`). Do termínu má byť voda
 na cieli - pásmo `BOJLER.vodaHystC` pod hranicou termín nesplní (30. 11. 2026: voda 5 °C pod hranicou bola pre termín
-nahriata, panel písal „čaká na prebytok“ a plán na osi chýbal); nahriata je až tá, ktorá hranicu dosiahla (`strazVodu`). Oznámenie o nestihnutom termíne
+nahriata, panel písal „čaká na prebytok“ a plán na osi chýbal); nahriata je až tá, ktorá hranicu dosiahla (`strazVodu`).
+Keď bojler dnes hrial a voda bola nahriata (hranica, termostat vypol), termín je do polnoci splnený (`nahriata` v `tm:`,
+`hrialDnes`) a zo siete už nič nehreje, ani keď voda vychladne - bez toho termostat, ktorý vypne pod hranicou, prepínal
+relé každú minútu (30. 11. 2026, možnosť 1). Prebytok smie pred termínom dohriať, po termíne nič. Oznámenie o nestihnutom termíne
 (`/bojler-termin-oznamenia`, `bto:`) príde hneď, keď to podľa odhadu nestihne, inak v termíne, najviac raz za deň (`tm:`); keď
 zásuvka v termíne mlčí, pošle ho alarm objektu (`budikTerminu`, `ta`). Telefón kreslí plán Workera (`b.termin`, `nasiluV`
 v `simulujBojler`) a v paneli čiaru termínu (`.bj-termin`, nestihnutý koralový).
