@@ -144,18 +144,16 @@ export function korekciaPrebytku(skutocnyKw, cakanyKw) {
 }
 
 /**
- * Koľko minút ešte bojler potrebuje hriať (bez rezervy). S teplotou (R1, R2): rozdiel k cieľu / rýchlosť; s `hystereziou`
- * stačí byť v pásme BOJLER.vodaHystC pod cieľom. Bez teploty (R3): čo dnes ešte chýba z naučenej potreby / príkon. Nahriata
- * voda (termostat vypol či hranica) nepotrebuje nič.
+ * Koľko minút ešte bojler potrebuje hriať (bez rezervy). S teplotou (R1, R2): rozdiel k cieľu / rýchlosť - do termínu má byť
+ * voda na cieli, pásmo BOJLER.vodaHystC pod ním nestačí (30. 11. 2026). Bez teploty (R3): čo dnes ešte chýba z naučenej
+ * potreby / príkon. Nahriata voda (termostat vypol či hranica, ktorú voda dosiahla a z jej pásma ešte nevychladla) nepotrebuje nič.
  * @param {{ t: number | null, ciel: number, rychlost: number, nahriata: boolean, zostavaWh: number, prikonW: number }} v
- * @param {boolean} hysterezia
  */
-export function potrebaMin(v, hysterezia) {
+export function potrebaMin(v) {
     if (v.nahriata) return 0;
     if (v.t === null) return Math.max(0, Math.round((v.zostavaWh / v.prikonW) * 60));
     const chyba = v.ciel - v.t;
-    if (chyba <= (hysterezia ? BOJLER.vodaHystC : 0)) return 0;
-    return Math.round((chyba / v.rychlost) * 60);
+    return chyba <= 0 ? 0 : Math.round((chyba / v.rychlost) * 60);
 }
 
 /**
@@ -224,8 +222,7 @@ export function vyberStvrte(o) {
 export function rozhodniTermin(o) {
     const dn = o.den && o.den.d === o.d ? o.den : { d: o.d, nasilu: false, hotovo: false, oznam: false };
     if (o.rucne) return { ...NIC, den: { ...dn, nasilu: false } };
-    // Kým hreje nasilu, až po cieľ; inak stačí byť v pásme hysterézy.
-    const potreba = potrebaMin(o.voda, !dn.nasilu);
+    const potreba = potrebaMin(o.voda);
     const poTermine = o.nowMin >= o.terminMin;
     if (potreba <= 0) return { ...NIC, den: { ...dn, nasilu: false, hotovo: dn.hotovo || poTermine } };
     return poTermine ? vTermine(o, dn, potreba) : predTerminom(o, dn, potreba);
