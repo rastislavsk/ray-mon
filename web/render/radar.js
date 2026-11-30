@@ -1,12 +1,15 @@
 // Karta Radar: texty a prepínače zo stavu. Mapu, snímky a polohu na osi kreslí prehrávač (web/radar-hrac.js).
 
 import { DNES_TEXTS } from '../../shared/messages-core.js';
+import { RADAR } from '../../shared/config.js';
 import { legendaPrechod } from '../../shared/radar.js';
 import { show } from './write.js';
 
 /** @type {Record<string, string>} */
 const HLASKY = {
     chyba: 'Radar sa nepodarilo načítať.',
+    // Výpadok OPERA: za celú minulosť osi niet snímky (web/radar-data.js, najnovsia).
+    ticho: `Radar OPERA neposiela snímky už viac ako ${RADAR.minulostMin / 60} hodiny. Skús to neskôr.`,
     mimo: 'Pre toto miesto radar nemáme. Pokrýva len Európu.',
     bezpolohy: 'Radar ukáže tvoje okolie, keď v Nastavení zadáš polohu.',
 };
@@ -44,7 +47,7 @@ export function renderRadar(state, dom) {
     const hlaska = HLASKY[state.radarStav] ?? '';
     show(dom.rdHlaska, !!hlaska);
     dom.rdHlaskaText.textContent = hlaska;
-    show(dom.rdZnova, state.radarStav === 'chyba');
+    show(dom.rdZnova, state.radarStav === 'chyba' || state.radarStav === 'ticho');
     // Bez radaru niet čo prehrať ani čím merať, rozsah a intenzita hore zmiznú spolu s osou.
     const sRadarom = state.radarStav !== 'mimo' && state.radarStav !== 'bezpolohy';
     show(dom.rdDok, sRadarom);

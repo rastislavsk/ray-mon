@@ -83,19 +83,35 @@ export class RadarData {
     }
 
     /**
-     * Najnovšia snímka: vráti jej čas, alebo null, keď žiadna z posledných nie je.
+     * Snímka, ak je: už stiahnutú len potvrdí, novú pošle do vlákna. @param {number} t
+     * @returns {Promise<boolean>}
+     */
+    async mas(t) {
+        if (this.hotove.has(indexKroku(t))) return true;
+        const buf = await this.stiahni(t);
+        if (!buf) return false;
+        this.bezia.add(indexKroku(t));
+        this.posli(t, buf);
+        return true;
+    }
+
+    /**
+     * Najnovšia snímka: vráti jej čas, alebo null, keď žiadna za celú minulosť osi nie je (OPERA mlčí).
+     * Prvých `pokusov` krokov ide po jednom - najnovšia býva medzi nimi. Pri výpadku OPERA (30. 11. 2026
+     * neprišla DBZH vyše hodiny) hľadá ďalej dozadu po `subezne` naraz a vezme najnovšiu, ktorú nájde.
      * @param {number} nowMs
      */
     async najnovsia(nowMs) {
-        let t = radarKrok(nowMs);
-        for (let i = 0; i < RADAR.pokusov; i++, t -= KROK_MS) {
-            if (this.hotove.has(indexKroku(t))) return t;
-            const buf = await this.stiahni(t);
-            if (buf) {
-                this.bezia.add(indexKroku(t));
-                this.posli(t, buf);
-                return t;
-            }
+        const prvy = radarKrok(nowMs);
+        for (let i = 0; i < RADAR.pokusov; i++) {
+            const t = prvy - i * KROK_MS;
+            if (await this.mas(t)) return t;
+        }
+        for (let i = RADAR.pokusov; i <= krokovMinulost; i += RADAR.subezne) {
+            const casy = Array.from({ length: Math.min(RADAR.subezne, krokovMinulost + 1 - i) }, (_, j) => prvy - (i + j) * KROK_MS);
+            const su = await Promise.all(casy.map((t) => this.mas(t)));
+            const k = su.indexOf(true);
+            if (k >= 0) return casy[k];
         }
         return null;
     }

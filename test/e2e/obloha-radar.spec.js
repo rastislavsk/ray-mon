@@ -47,12 +47,21 @@ const FALOSNA_MAPA = `window.maplibregl = {
     Marker: class { constructor() {} setLngLat() { return this; } addTo() { return this; } },
 };`;
 
+/** Čas snímky z adresy Workera (…/radar/20261130T1025?b=…). @param {string} url */
+function casSnimky(url) {
+    const m = /\/(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})\?/.exec(url);
+    if (!m) throw new Error(`zlá adresa snímky ${url}`);
+    const [r, me, d, h, mi] = m.slice(1).map(Number);
+    return Date.UTC(r, me - 1, d, h, mi);
+}
+
 /**
  * @param {import('@playwright/test').Page} page
- * @param {{ mapa?: boolean, site?: typeof SITE | null, model?: (r: import('@playwright/test').Route) => Promise<void> }} [opts]
- * `model` odpovie namiesto predpovede na dopyt modelu karty Radar.
+ * @param {{ mapa?: boolean, site?: typeof SITE | null, model?: (r: import('@playwright/test').Route) => Promise<void>,
+ *   bezSnimky?: (ms: number) => boolean }} [opts]
+ * `model` odpovie namiesto predpovede na dopyt modelu karty Radar, snímky, pri ktorých `bezSnimky` vráti true, sú 404.
  */
-async function otvor(page, { mapa = true, site = SITE, model } = {}) {
+async function otvor(page, { mapa = true, site = SITE, model, bezSnimky = () => false } = {}) {
     /** @type {string[]} */ const errors = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const telo = teloRadaru();
@@ -63,7 +72,11 @@ async function otvor(page, { mapa = true, site = SITE, model } = {}) {
     await page.route(WORKER_PV_URL, (r) => r.fulfill({ json: { pv } }));
     await page.route(/api\.open-meteo\.com/, (r) => r.fulfill({ json: weather }));
     if (model) await page.route(/models=icon_eu/, model);
-    await page.route(`${WORKER_RADAR_URL}*`, (r) => r.fulfill({ body: telo, headers: { 'access-control-allow-origin': '*' } }));
+    await page.route(`${WORKER_RADAR_URL}*`, (r) =>
+        bezSnimky(casSnimky(r.request().url()))
+            ? r.fulfill({ status: 404, headers: { 'access-control-allow-origin': '*' } })
+            : r.fulfill({ body: telo, headers: { 'access-control-allow-origin': '*' } }),
+    );
     if (site)
         await page.addInitScript(
             ([k, v]) => localStorage.setItem(k, v),
@@ -229,6 +242,26 @@ test('Radar: keď najnovšia snímka mešká, vek pri nej má inú farbu', async
     await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
     await expect(page.locator('#rd-druh')).toHaveText('Pred 40 min · meranie');
     await expect(page.locator('#rd-druh')).toHaveClass(/meska/);
+    expect(errors).toEqual([]);
+});
+
+test('Radar: pri výpadku OPERA nájde aj snímku staršiu ako hodinu a vek pri nej má inú farbu', async ({ page }) => {
+    // 30. 11. 2026 neprišla DBZH vyše hodiny a appka hľadala len 25 minút dozadu.
+    const posledna = new Date(FIXED_NOW).getTime() - 70 * 60000;
+    const errors = await otvor(page, { bezSnimky: (ms) => ms > posledna });
+    await pripraveny(page);
+    await expect(page.locator('#rd-druh')).toHaveClass(/meska/);
+    await expect(page.locator('#rd-druh')).toHaveText(/ h .*· meranie$|Pred 1 h/);
+    expect(errors).toEqual([]);
+});
+
+test('Radar: keď OPERA nič neposiela celú minulosť osi, povie to a dá sa skúsiť znova', async ({ page }) => {
+    const errors = await otvor(page, { bezSnimky: () => true });
+    await expect(page.locator('#rd-hlaska-text')).toHaveText(
+        `Radar OPERA neposiela snímky už viac ako ${RADAR.minulostMin / 60} hodiny. Skús to neskôr.`,
+        { timeout: 30000 },
+    );
+    await expect(page.locator('#rd-znova')).toBeVisible();
     expect(errors).toEqual([]);
 });
 
