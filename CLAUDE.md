@@ -114,7 +114,9 @@ Kým sa zásuvka ozýva (`BOJLER.riadenyHod`), karta Teraz bojler neradí: má d
 (`shared/teraz-bojler.js`), otvorený tým istým krokom `tzVec` ako detail spotrebiča.
 Stav bojlera chodí s meraním Huawei len raz za 5 minút, preto sa appka medzi meraniami pýta každú minútu na
 `/bojler-stav` (len stav z objektu, na Huawei nejde nič; `cerstvyBojler` vo `web/refresh.js`) a push o zmene
-ohrevu (`OZNAMENIA.bojler`) pošle `sw.js` aj otvoreným oknám, ktoré si stav stiahnu hneď.
+ohrevu (`OZNAMENIA.bojler`) pošle `sw.js` aj otvoreným oknám, ktoré si stav stiahnu hneď. Každá zmena (aj oznámenie
+o termíne) je v telefóne samostatná správa - `sw.js` jej dá značku s časom (`znackaPushu`, 30. 11. 2026), predtým nová
+prepísala staršiu.
 Teplomer vo vode (`docs/navrhy/bojler-teplota.html`, B2 + T1 + P1 + N2, 23. 11. 2026): DS18B20 na Shelly 1 Gen3 s Add-onom
 v domácej sieti (snímač `temperature:100`, heslo zapnuté). Teplotu číta skript zásuvky (`HTTP.GET` s `admin:heslo@` v adrese)
 a posiela ju ako `t` s hlásením, bez teploty aj prečo (`te`: sieť, heslo, snímač, kód HTTP; `docs/navrhy/bojler-teplomer-dovod.html`, 29. 11. 2026); bez teplomera je skript bajtovo ten istý ako predtým a `t` nepošle vôbec - Worker tak spozná aj skript bez

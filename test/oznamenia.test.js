@@ -20,6 +20,7 @@ import {
     swVstupy,
     swNotice,
     vapidKeyBytes,
+    znackaPushu,
 } from '../shared/oznamenia.js';
 import { dayCtx } from '../shared/mozem-jadro.js';
 import { planDna } from '../shared/plan-dna.js';
@@ -81,6 +82,13 @@ test('cielPushu: koniec programu a zmena ohrevu bojlera podľa značky, inak pl�
     assert.deepEqual(cielPushu('koniec-susicka'), { udalost: 'koniec', vec: 'susicka' });
     assert.deepEqual(cielPushu(OZNAMENIA.bojler), { udalost: 'bojler', vec: 'bojler' });
     assert.deepEqual(cielPushu('ine'), { udalost: 'plan' });
+});
+
+test('znackaPushu: každá zmena bojlera má vlastnú značku, ostatné oznámenia nahradia staršie toho istého druhu', () => {
+    assert.equal(znackaPushu(OZNAMENIA.bojler, 1000), `${OZNAMENIA.bojler}-1000`);
+    assert.notEqual(znackaPushu(OZNAMENIA.bojler, 1000), znackaPushu(OZNAMENIA.bojler, 2000));
+    assert.equal(znackaPushu(OZNAMENIA.auto, 1000), OZNAMENIA.auto);
+    assert.equal(znackaPushu('koniec-pracka', 1000), 'koniec-pracka');
 });
 
 test('parseOznamenia: predvolene vypnuté o 9:00, poškodené a neznáme hodnoty nahradí, nič nezahodí celé', () => {

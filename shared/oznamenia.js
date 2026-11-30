@@ -67,6 +67,16 @@ export function cielPushu(tag) {
     return vec ? { udalost: 'koniec', vec } : PLAN;
 }
 
+/**
+ * Značka, pod ktorou telefón ukáže oznámenie s obsahom. Rovnaká značka nové oznámenie nahradí starým, preto bojler dostane
+ * vlastnú pre každú zmenu (`at`, čas prijatia v ms) - každá zmena ohrevu je v lište samostatná správa. Ostatné ostávajú:
+ * koniec programu či nabíjanie auta nahradí staršie toho istého druhu.
+ * @param {string} tag @param {number} at @returns {string}
+ */
+export function znackaPushu(tag, at) {
+    return tag === OZNAMENIA.bojler ? `${tag}-${at}` : tag;
+}
+
 /** Adresa, ktorú service worker otvorí, keď appka nebeží. @param {string} href @param {Ciel} [ciel] @returns {string} */
 export function klikUrl(href, ciel = PLAN) {
     const url = new URL(href);
