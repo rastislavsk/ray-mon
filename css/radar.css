@@ -122,10 +122,10 @@ body:has(.radar:not(.hidden)) .st {
     align-items: center;
     gap: 8px;
     min-height: 44px;
-    padding: 0 12px 0 14px;
+    padding: 0 4px 0 12px;
     border: 0;
     border-radius: 22px;
-    background: rgba(255, 255, 255, 0.12);
+    background: none;
     color: #fff;
     text-shadow: inherit;
     font: inherit;
@@ -268,6 +268,8 @@ body:has(.radar:not(.hidden)) .st {
     height: 6px;
     border-radius: 3px;
 }
+/* Play a rýchlosť ako na karte Dnes (.mz-hraj, .mz-rychlost v css/dnes.css): holé biele ikony bez kruhu
+   s tieňom, ťuká sa na 44 px. */
 .rd-kruh {
     flex: none;
     width: 44px;
@@ -277,21 +279,24 @@ body:has(.radar:not(.hidden)) .st {
     place-items: center;
     border: 0;
     border-radius: 50%;
-    background: #fff;
-    color: var(--ink);
-    cursor: pointer;
-}
-.rd-kruh svg {
-    width: 20px;
-    height: 20px;
-    fill: currentColor;
-}
-.rd-rychlost {
-    background: rgba(255, 255, 255, 0.14);
+    background: none;
     color: #fff;
     font: inherit;
+    cursor: pointer;
+    filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+}
+.rd-kruh svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+}
+.rd-kruh:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
+}
+.rd-rychlost {
     font-size: 0.9375rem;
-    font-weight: 700;
+    font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
 .rd-os {
