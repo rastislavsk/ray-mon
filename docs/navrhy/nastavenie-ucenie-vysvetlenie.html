@@ -1,0 +1,828 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Učenie z histórie</title>
+        <meta name="claude:viewport-fit-sides" content="cover" />
+        <style>
+            /* Návrh (30. 11. 2026): karta Nastavenie › Učenie z histórie. Náhľady sú kreslené ručne v šírke 360 px a v písme
+               appky (Archivo), nie snímky appky. Čísla v náhľadoch (23 dní, +12 %, 0,9 kW o 19:00, 2,4 kWh) sú vymyslené na ukážku. */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --fg: #ffffff;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --glass: rgba(8, 16, 40, 0.3);
+                --sky1: #3b6fb6;
+                --sky2: #2a5596;
+                --yes: #b9f28c;
+                --costly: #ff7a66;
+                --costly-text: #ffc4ba;
+                --amber-text: #ffd166;
+                --ink: #0b1430;
+                --font: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font-family: var(--font);
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1180px;
+                margin: 0 auto;
+                padding-block: 40px 80px;
+                padding-left: max(16px, env(safe-area-inset-left, 0px));
+                padding-right: max(16px, env(safe-area-inset-right, 0px));
+                display: grid;
+                gap: 48px;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(1.8rem, 5vw, 2.6rem);
+                font-weight: 900;
+                line-height: 1.1;
+                text-wrap: balance;
+            }
+            h2 {
+                margin: 0 0 12px;
+                font-size: 1.35rem;
+                font-weight: 900;
+            }
+            h3 {
+                margin: 0 0 6px;
+                font-size: 1.05rem;
+                font-weight: 800;
+            }
+            p,
+            li {
+                color: var(--dim);
+                max-width: 74ch;
+            }
+            b {
+                color: var(--fg);
+            }
+            code {
+                font-size: 0.9em;
+                background: rgba(255, 255, 255, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                color: var(--fg);
+            }
+            .var {
+                display: grid;
+                grid-template-columns: auto 1fr;
+                gap: 28px;
+                align-items: start;
+            }
+            .var > div {
+                min-width: 0;
+            }
+            .var + .var {
+                margin-top: 36px;
+                padding-top: 36px;
+                border-top: 1px solid var(--line);
+            }
+            @media (max-width: 820px) {
+                .var {
+                    grid-template-columns: 1fr;
+                }
+            }
+            .snimky {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+                align-items: start;
+            }
+            .pc {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 6px 18px;
+                margin: 10px 0;
+            }
+            @media (max-width: 520px) {
+                .pc {
+                    grid-template-columns: 1fr;
+                }
+            }
+            .pc ul {
+                margin: 0;
+                padding-left: 1.1em;
+            }
+            .plus b {
+                color: var(--yes);
+            }
+            .minus b {
+                color: var(--costly-text);
+            }
+            .odpor {
+                border: 1.5px solid var(--yes);
+                border-radius: 16px;
+                padding: 16px 18px;
+            }
+            .pozn {
+                font-size: 0.85rem;
+            }
+
+            /* --- Telefón: obloha appky, sklo sekcie, písmo a veľkosti z css/nastavenie.css --- */
+            .tel {
+                width: 360px;
+                max-width: 100%;
+                border-radius: 18px;
+                background: linear-gradient(180deg, var(--sky1), var(--sky2));
+                padding: 10px 0 14px;
+                font-size: 16px;
+                line-height: 1.4;
+            }
+            .cap {
+                font-size: 0.8rem;
+                color: var(--dim);
+                margin: 6px 2px 0;
+                max-width: 360px;
+            }
+            .sekcia {
+                margin: 0 14px;
+                padding: 4px 16px 10px;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 22px;
+                background: var(--glass);
+            }
+            .hlava {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 0;
+            }
+            .ttl {
+                font-size: 0.75rem;
+                font-weight: 700;
+                letter-spacing: 0.12em;
+                text-transform: uppercase;
+                color: var(--dim);
+                display: block;
+            }
+            .hint {
+                font-size: 0.7813rem;
+                color: var(--dim);
+            }
+            .chev {
+                width: 9px;
+                height: 9px;
+                border-right: 2px solid var(--dim);
+                border-bottom: 2px solid var(--dim);
+                transform: rotate(-135deg);
+                margin-right: 4px;
+            }
+            .note {
+                margin: 0;
+                padding: 6px 0;
+                font-size: 0.8125rem;
+                color: var(--dim);
+            }
+            .note.biela {
+                color: var(--fg);
+            }
+            .graf {
+                display: grid;
+                gap: 4px;
+                margin: 4px 0 6px;
+            }
+            .graf .gc {
+                font-size: 12.5px;
+                color: var(--dim);
+            }
+            .graf svg {
+                display: block;
+                width: 100%;
+                height: auto;
+            }
+            .graf .veta {
+                font-size: 0.8125rem;
+                color: var(--fg);
+                margin: 0;
+            }
+            svg .stred {
+                stroke: rgba(255, 255, 255, 0.4);
+                stroke-dasharray: 3 3;
+            }
+            svg .viac {
+                fill: var(--yes);
+            }
+            svg .menej {
+                fill: var(--costly);
+            }
+            svg .krivka {
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2.5;
+                stroke-linejoin: round;
+            }
+            svg .zaklad {
+                fill: none;
+                stroke: rgba(255, 255, 255, 0.55);
+                stroke-width: 1.5;
+                stroke-dasharray: 4 4;
+            }
+            svg text {
+                fill: var(--dim);
+                font-family: var(--font);
+                font-size: 10px;
+            }
+            svg text.hodn {
+                fill: #fff;
+                font-weight: 700;
+            }
+            .pbtn {
+                display: block;
+                width: 100%;
+                margin: 6px 0 0;
+                padding: 12px 14px;
+                border: 0;
+                border-radius: 14px;
+                background: rgba(255, 255, 255, 0.92);
+                color: var(--ink);
+                font: 700 0.95rem var(--font);
+                text-align: center;
+            }
+            .pbtn.ghost {
+                background: transparent;
+                color: var(--fg);
+                box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.5);
+            }
+            .pbtn.pozor {
+                background: var(--costly);
+                color: var(--ink);
+            }
+            .zhrnutie {
+                margin: 2px 0 6px;
+                padding: 10px 12px;
+                border-radius: 14px;
+                background: rgba(255, 255, 255, 0.08);
+                font-size: 0.8125rem;
+                color: var(--fg);
+            }
+            details.ako {
+                border-top: 1px solid var(--line);
+                margin-top: 6px;
+            }
+            details.ako summary {
+                list-style: none;
+                cursor: pointer;
+                padding: 10px 0;
+                font-size: 0.875rem;
+                font-weight: 700;
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+            }
+            details.ako summary::-webkit-details-marker {
+                display: none;
+            }
+            details.ako summary::after {
+                content: '';
+                width: 8px;
+                height: 8px;
+                border-right: 2px solid var(--dim);
+                border-bottom: 2px solid var(--dim);
+                transform: rotate(45deg);
+                margin-right: 4px;
+            }
+            details.ako[open] summary::after {
+                transform: rotate(-135deg);
+            }
+            details.ako ol,
+            details.ako ul {
+                margin: 0 0 8px;
+                padding-left: 1.2em;
+                font-size: 0.8125rem;
+            }
+            details.ako li {
+                color: var(--dim);
+                margin: 3px 0;
+            }
+            .postup {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.8125rem;
+                color: var(--dim);
+                padding: 6px 0;
+            }
+            .postup .dni {
+                display: flex;
+                gap: 4px;
+            }
+            .postup .dni i {
+                width: 18px;
+                height: 8px;
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.22);
+            }
+            .postup .dni i.ok {
+                background: #fff;
+            }
+            /* Okno (sheet) zdola ako Vymazať údaje. */
+            .tel.so-sheet {
+                position: relative;
+                min-height: 470px;
+                overflow: hidden;
+            }
+            .tel.so-sheet .sekcia {
+                opacity: 0.35;
+            }
+            .sheet {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                padding: 20px 18px 18px;
+                border-radius: 22px 22px 0 0;
+                background: #121c3a;
+                box-shadow: 0 -10px 30px rgba(0, 0, 0, 0.4);
+            }
+            .sheet h4 {
+                margin: 0 0 8px;
+                font-size: 1.15rem;
+                font-weight: 800;
+            }
+            .sheet p {
+                margin: 0 0 12px;
+                font-size: 0.875rem;
+            }
+            .bublina {
+                margin: 10px 14px 0;
+                padding: 10px 14px;
+                border-radius: 14px;
+                background: rgba(8, 16, 40, 0.85);
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                font-size: 0.875rem;
+            }
+            .bublina b {
+                color: var(--yes);
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Učenie z histórie – potvrdenie a vysvetlenie</h1>
+                <p class="odpor">
+                    <b>Rozhodnuté 30. 11. 2026: P1 + V2 + D.</b> Potvrdenie v okne zdola, grafy s osami a porovnaním, zbalené „Ako sa appka
+                    učí“ a dieliky dní, kým sa appka neučí. Pri programovaní sa popiska „pred učením 0,4“ z grafu domu presunula do vety pod
+                    ním, lebo sa v kresbe krížila s krivkou.
+                </p>
+                <p>
+                    30. 11. 2026, karta Nastavenie › Učenie z histórie. Dve veci: (1) „Začať odznova“ sa spustí hneď po ťuknutí, bez
+                    potvrdenia; (2) po rozbalení sú len dva malé grafy a riadok bojlera bez vysvetlenia, čo znamenajú, odkiaľ sú a čo s nimi
+                    appka robí.
+                </p>
+                <p class="pozn">
+                    Náhľady som nakreslil ručne v šírke 360 px a v písme appky, nie sú to snímky appky. Čísla (23 dní, +12 %, 0,9 kW o
+                    19:00, 2,4 kWh) sú vymyslené na ukážku, v appke budú z naučeného modelu.
+                </p>
+            </header>
+
+            <section>
+                <h2>Ako to funguje dnes (aby texty hovorili pravdu)</h2>
+                <ul>
+                    <li>
+                        <b>Čo sa učí:</b> tri veci – (a) o koľko sa strecha líši od predpovede po hodinách, zvlášť za jasna, polojasna a
+                        zamračena (graf ukazuje len jasno), (b) koľko berie dom sám bez spotrebičov po hodinách, zvlášť pracovný deň a
+                        víkend (graf ukazuje pracovný deň), (c) koľko energie za deň potrebuje bojler podľa teploty vonku.
+                    </li>
+                    <li>
+                        <b>Z čoho:</b> ranná snímka predpovede, hodinové súhrny výroby a spotreby z merania a behy „Už beží“. Posledných 60
+                        dní, deň starý 14 dní váži polovicu. Políčko (napr. hodina 12:00 za jasna) platí až od 5 dní, oprava je najviac ±50
+                        %. Hodiny s bežiacim spotrebičom a nad 4 kW (nabíjanie auta) sa do domu nerátajú.
+                    </li>
+                    <li>
+                        <b>Kde to appka použije:</b> predpoveď a graf na kartách Teraz a Dnes, Plán dňa (koľko slnka ostane spotrebičom),
+                        ranné oznámenie, dlaždica Auto a termín bojlera.
+                    </li>
+                    <li>
+                        <b>„Začať odznova“ nič nemaže.</b> Len posunie deň, od ktorého sa učí, na dnešok. Pri Huawei Northbound to platí pre
+                        všetky telefóny domácnosti (Worker, <code>uo:</code>). Staré dni ostanú vo Workeri, kým nevypadnú zo 60 dní, ale
+                        späť sa v appke vrátiť nedá – Worker berie vždy neskorší dátum (<code>spolocneOd</code>).
+                    </li>
+                </ul>
+                <div class="snimky">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">23 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <div class="graf">
+                                    <span class="gc">Strecha oproti predpovedi (jasno)</span>
+                                    <svg viewBox="0 0 260 70">
+                                        <line class="stred" x1="0" y1="35" x2="260" y2="35"></line>
+                                        <rect class="menej" x="2" y="35" width="20" height="10.5"></rect>
+                                        <rect class="menej" x="26" y="35" width="20" height="5.6"></rect>
+                                        <rect class="viac" x="49" y="32.2" width="20" height="2.8"></rect>
+                                        <rect class="viac" x="73" y="28" width="20" height="7"></rect>
+                                        <rect class="viac" x="96" y="26.6" width="20" height="8.4"></rect>
+                                        <rect class="viac" x="120" y="26.6" width="20" height="8.4"></rect>
+                                        <rect class="viac" x="144" y="29.4" width="20" height="5.6"></rect>
+                                        <rect class="viac" x="167" y="33.6" width="20" height="1.4"></rect>
+                                        <rect class="menej" x="191" y="35" width="20" height="3.5"></rect>
+                                        <rect class="menej" x="214" y="35" width="20" height="9.8"></rect>
+                                        <rect class="menej" x="238" y="35" width="20" height="14"></rect>
+                                    </svg>
+                                </div>
+                                <div class="graf">
+                                    <span class="gc">Dom bez spotrebičov · pracovný deň · najviac 0,9 kW o 19:00</span>
+                                    <svg viewBox="0 0 260 70">
+                                        <polyline
+                                            class="krivka"
+                                            points="0,59 11,60 23,60 34,60 45,60 57,58 68,50 79,45 90,52 102,56 113,57 124,56 136,54 147,56 158,57 170,56 181,53 192,48 203,42 215,38 226,43 237,48 249,53 260,57"
+                                        ></polyline>
+                                    </svg>
+                                </div>
+                                <p class="note">Bojler 5 – 15 °C ~2,4 kWh · nad 15 °C ~1,8 kWh</p>
+                                <button class="pbtn" type="button">Začať odznova</button>
+                            </div>
+                        </div>
+                        <figcaption class="cap">Dnes: grafy bez osí a bez vysvetlenia, tlačidlo bez potvrdenia.</figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <h2>1. Potvrdenie pred „Začať odznova“</h2>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel so-sheet">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">23 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <p class="note">…</p>
+                            </div>
+                            <div class="sheet">
+                                <h4>Začať učenie odznova?</h4>
+                                <p>
+                                    Appka prestane rátať s tým, čo sa naučila za 23 dní, a začne sa učiť od dneška – na všetkých telefónoch
+                                    domácnosti. Prvých 5 dní bude predpoveď a Plán dňa bez opravy. Vrátiť sa to nedá.
+                                </p>
+                                <button class="pbtn pozor" type="button">Začať odznova</button>
+                                <button class="pbtn ghost" type="button">Nechať tak</button>
+                            </div>
+                        </div>
+                    </figure>
+                    <div>
+                        <h3>P1 – Okno zdola ako pri Vymazať údaje</h3>
+                        <p>
+                            Ťuknutie otvorí okno (<code>appSheet: 'odznova'</code>, krok navigácie, Späť ho zatvorí). Text povie, koľko dní
+                            sa zahodí, že to platí pre celú domácnosť a čo bude ďalej. Bez Huawei Northbound vypadne „na všetkých telefónoch
+                            domácnosti“.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Výhody</b>
+                                <ul>
+                                    <li>rovnaké ako Vymazať údaje, nič nové na učenie</li>
+                                    <li>je miesto povedať, čo sa stane</li>
+                                    <li>len appka, Worker sa nemení</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Nevýhody</b>
+                                <ul>
+                                    <li>o jedno ťuknutie viac</li>
+                                    <li>ďalšie okno v karte Nastavenie</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">23 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <p class="note">…</p>
+                                <button class="pbtn pozor" type="button">Ťukni znova – zabudne 23 dní</button>
+                            </div>
+                        </div>
+                    </figure>
+                    <div>
+                        <h3>P2 – Druhé ťuknutie na to isté tlačidlo</h3>
+                        <p>
+                            Prvé ťuknutie zmení tlačidlo na koralové „Ťukni znova – zabudne 23 dní“. Druhé do 4 s začne odznova, inak sa
+                            tlačidlo vráti.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Výhody</b>
+                                <ul>
+                                    <li>žiadne okno, ostane sa na mieste</li>
+                                    <li>najmenej kódu v HTML</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Nevýhody</b>
+                                <ul>
+                                    <li>na celé vysvetlenie nie je miesto</li>
+                                    <li>časovač v stave, iný vzor ako zvyšok appky</li>
+                                    <li>čítačka ohlási zmenu tlačidla horšie ako okno</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">0 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <p class="note">…</p>
+                            </div>
+                            <div class="bublina"><span>Učí sa od dneška</span><b>Vrátiť</b></div>
+                        </div>
+                    </figure>
+                    <div>
+                        <h3>P3 – Bez potvrdenia, s bublinou „Vrátiť“</h3>
+                        <p>
+                            Ako pri „Nastaviť“ spotrebiča: odznova sa začne hneď a pod sekciou je chvíľu bublina „Vrátiť“, ktorá vráti
+                            pôvodný deň začiatku učenia.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Výhody</b>
+                                <ul>
+                                    <li>žiadne ťuknutie navyše</li>
+                                    <li>omyl sa dá napraviť, údaje sú stále vo Workeri</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Nevýhody</b>
+                                <ul>
+                                    <li>treba zmeniť Worker – dnes vie dátum začiatku len posunúť dopredu, nie späť</li>
+                                    <li>nasadenie Workera, druhý telefón medzitým môže prepočítať model</li>
+                                    <li>najviac práce</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>2. Vysvetlenie údajov a zhrnutie učenia</h2>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">23 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <p class="note biela">
+                                    Appka každý deň porovná predpoveď s tým, čo sa naozaj namerialo, a podľa toho opravuje predpoveď a Plán
+                                    dňa.
+                                </p>
+                                <div class="graf">
+                                    <span class="gc">Strecha oproti predpovedi (jasno)</span>
+                                    <svg viewBox="0 0 260 70">
+                                        <line class="stred" x1="0" y1="35" x2="260" y2="35"></line>
+                                        <rect class="menej" x="2" y="35" width="20" height="10.5"></rect>
+                                        <rect class="menej" x="26" y="35" width="20" height="5.6"></rect>
+                                        <rect class="viac" x="49" y="32.2" width="20" height="2.8"></rect>
+                                        <rect class="viac" x="73" y="28" width="20" height="7"></rect>
+                                        <rect class="viac" x="96" y="26.6" width="20" height="8.4"></rect>
+                                        <rect class="viac" x="120" y="26.6" width="20" height="8.4"></rect>
+                                        <rect class="viac" x="144" y="29.4" width="20" height="5.6"></rect>
+                                        <rect class="viac" x="167" y="33.6" width="20" height="1.4"></rect>
+                                        <rect class="menej" x="191" y="35" width="20" height="3.5"></rect>
+                                        <rect class="menej" x="214" y="35" width="20" height="9.8"></rect>
+                                        <rect class="menej" x="238" y="35" width="20" height="14"></rect>
+                                    </svg>
+                                    <p class="veta">
+                                        Za jasna dáva strecha okolo 11:00 o 12 % viac, ako sľubuje predpoveď, o 17:00 o 20 % menej. O toľko
+                                        appka predpoveď posunie.
+                                    </p>
+                                </div>
+                                <div class="graf">
+                                    <span class="gc">Dom bez spotrebičov · pracovný deň</span>
+                                    <svg viewBox="0 0 260 70">
+                                        <polyline
+                                            class="krivka"
+                                            points="0,59 11,60 23,60 34,60 45,60 57,58 68,50 79,45 90,52 102,56 113,57 124,56 136,54 147,56 158,57 170,56 181,53 192,48 203,42 215,38 226,43 237,48 249,53 260,57"
+                                        ></polyline>
+                                    </svg>
+                                    <p class="veta">
+                                        Sám dom berie v noci okolo 0,3 kW, najviac 0,9 kW o 19:00. Toľko slnka Plán dňa spotrebičom nedá.
+                                    </p>
+                                </div>
+                                <p class="note biela">
+                                    Bojler na nahriatie potrebuje ~2,4 kWh za deň pri 5 – 15 °C, ~1,8 kWh nad 15 °C. Podľa toho Plán dňa
+                                    vie, kedy ho stihne nahriať.
+                                </p>
+                                <button class="pbtn" type="button">Začať odznova</button>
+                            </div>
+                        </div>
+                    </figure>
+                    <div>
+                        <h3>V1 – Veta s číslami pod každým grafom</h3>
+                        <p>
+                            Hore jedna veta, čo appka robí. Pod grafom veta, ktorá ho prečíta za človeka – s číslami z modelu (najväčšia
+                            odchýlka hore a dole, noc a špička domu). Grafy ostávajú, ako sú.
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Výhody</b>
+                                <ul>
+                                    <li>najmenšia zmena, všetko v <code>shared/nastavenie-ucenie.js</code></li>
+                                    <li>čísla, ktoré si človek vie overiť</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Nevýhody</b>
+                                <ul>
+                                    <li>viac textu, menej obrazu</li>
+                                    <li>grafy samy ďalej nemajú osi ani hodiny</li>
+                                    <li>nepovie, ako sa učí ani kde to appka použije</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">23 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <div class="graf">
+                                    <span class="gc">Strecha oproti predpovedi, keď je jasno</span>
+                                    <svg viewBox="0 0 260 92">
+                                        <text x="0" y="9">+20 %</text>
+                                        <text x="0" y="71">−20 %</text>
+                                        <line class="stred" x1="34" y1="40" x2="260" y2="40"></line>
+                                        <text x="0" y="43">predp.</text>
+                                        <rect class="menej" x="36" y="40" width="16" height="15"></rect>
+                                        <rect class="menej" x="56" y="40" width="16" height="8"></rect>
+                                        <rect class="viac" x="77" y="36" width="16" height="4"></rect>
+                                        <rect class="viac" x="97" y="30" width="16" height="10"></rect>
+                                        <rect class="viac" x="118" y="28" width="16" height="12"></rect>
+                                        <text class="hodn" x="114" y="23">+12 %</text>
+                                        <rect class="viac" x="138" y="28" width="16" height="12"></rect>
+                                        <rect class="viac" x="159" y="32" width="16" height="8"></rect>
+                                        <rect class="viac" x="179" y="38" width="16" height="2"></rect>
+                                        <rect class="menej" x="200" y="40" width="16" height="5"></rect>
+                                        <rect class="menej" x="220" y="40" width="16" height="14"></rect>
+                                        <rect class="menej" x="241" y="40" width="16" height="20"></rect>
+                                        <text class="hodn" x="226" y="72">−20 %</text>
+                                        <text x="38" y="88">7</text>
+                                        <text x="140" y="88">12</text>
+                                        <text x="241" y="88">17 h</text>
+                                    </svg>
+                                    <p class="veta">Nad čiarou strecha dáva viac, ako sľúbila predpoveď, pod ňou menej.</p>
+                                </div>
+                                <div class="graf">
+                                    <span class="gc">Spotreba domu samého · pracovný deň</span>
+                                    <svg viewBox="0 0 260 92">
+                                        <polyline class="zaklad" points="0,58 260,58"></polyline>
+                                        <text x="196" y="68">pred učením 0,4</text>
+                                        <polyline
+                                            class="krivka"
+                                            points="0,68 11,69 23,70 34,70 45,69 57,66 68,50 79,40 90,54 102,62 113,64 124,63 136,59 147,63 158,64 170,63 181,57 192,47 203,33 215,26 226,36 237,47 249,57 260,65"
+                                        ></polyline>
+                                        <text class="hodn" x="196" y="20">0,9 kW o 19:00</text>
+                                        <text x="0" y="88">0</text>
+                                        <text x="62" y="88">6</text>
+                                        <text x="126" y="88">12</text>
+                                        <text x="192" y="88">18</text>
+                                        <text x="242" y="88">24 h</text>
+                                    </svg>
+                                    <p class="veta">Bez práčky, bojlera a auta. Plán dňa dáva spotrebičom len slnko nad touto čiarou.</p>
+                                </div>
+                                <p class="note biela">Bojler za deň: ~2,4 kWh pri 5 – 15 °C · ~1,8 kWh nad 15 °C (pred učením 2,0)</p>
+                                <details class="ako" open>
+                                    <summary>Ako sa appka učí</summary>
+                                    <ol>
+                                        <li>Ráno si uloží predpoveď dňa.</li>
+                                        <li>Cez deň sa výroba a spotreba domu ukladá po hodinách.</li>
+                                        <li>Po polnoci porovná deň s predpoveďou: zvlášť jasno, polojasno a zamračené.</li>
+                                        <li>Ráta posledných 60 dní, novší deň váži viac. Hodinu opraví až od 5 dní, najviac o polovicu.</li>
+                                    </ol>
+                                    <p class="note">
+                                        Použije to predpoveď na Teraz a Dnes, Plán dňa, ranné oznámenie, dlaždica Auto a termín bojlera.
+                                        Začni odznova, keď sa doma niečo zmení – nové panely, tieň, iný spôsob kúrenia.
+                                    </p>
+                                </details>
+                                <button class="pbtn" type="button">Začať odznova</button>
+                            </div>
+                        </div>
+                    </figure>
+                    <div>
+                        <h3>V2 – Grafy s osami a porovnaním + zbalené „Ako sa appka učí“</h3>
+                        <p>
+                            Grafy dostanú hodiny pod osou, krajné hodnoty a porovnanie s tým, s čím appka rátala bez učenia (čiara
+                            predpovede, prerušovaná čiara 0,4 kW domu, 2,0 kWh bojlera). Veta pod grafom len povie, ako ho čítať. Zhrnutie
+                            procesu je zbalené <code>&lt;details&gt;</code> ako v paneloch Teraz (tu rozbalené na ukážku).
+                        </p>
+                        <div class="pc">
+                            <div class="plus">
+                                <b>Výhody</b>
+                                <ul>
+                                    <li>vysvetľuje obraz, nie veta (ako chceš)</li>
+                                    <li>vidno, čo sa naučila oproti začiatku</li>
+                                    <li>kto chce vedieť viac, rozbalí, ostatných to neruší</li>
+                                    <li>dôvod, kedy začať odznova</li>
+                                </ul>
+                            </div>
+                            <div class="minus">
+                                <b>Nevýhody</b>
+                                <ul>
+                                    <li>vyššie grafy, sekcia je dlhšia</li>
+                                    <li>popisky v SVG treba ustrážiť pri väčšom písme</li>
+                                    <li>stredne veľa práce (model, render, CSS, e2e)</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="hlava">
+                                    <span><span class="ttl">Učenie z histórie</span><span class="hint">3 z 5 dní</span></span
+                                    ><span class="chev"></span>
+                                </div>
+                                <div class="postup">
+                                    <span class="dni"><i class="ok"></i><i class="ok"></i><i class="ok"></i><i></i><i></i></span>
+                                    <span>ešte 2 dni</span>
+                                </div>
+                                <p class="note">
+                                    Appka si pamätá, ako dni naozaj dopadli. Od 5 dní začne podľa toho opravovať predpoveď a plán.
+                                </p>
+                                <details class="ako">
+                                    <summary>Ako sa appka učí</summary>
+                                </details>
+                                <button class="pbtn" type="button">Začať odznova</button>
+                            </div>
+                        </div>
+                        <figcaption class="cap">Doplnok k V1 aj V2: kým nemá 5 dní.</figcaption>
+                    </figure>
+                    <div>
+                        <h3>D – Doplnok: kým sa ešte neučí</h3>
+                        <p>
+                            Namiesto „0 dní“ a vety je päť dielikov, koľko dní už má, a v podnadpise „3 z 5 dní“. „Ako sa appka učí“ je tu
+                            tiež. Dá sa pridať k V1 aj V2 alebo vynechať.
+                        </p>
+                        <p class="pozn">
+                            Ďalšia možnosť, ktorú som nekreslil: prepínač jasno / polojasno / zamračené a pracovný deň / víkend nad grafmi.
+                            Appka to naučené má, ukazuje len jasno a pracovný deň. Je to viac ovládania v Nastavení, preto ho neodporúčam.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <section class="odpor">
+                <h2>Odporúčam P1 + V2 (+ D)</h2>
+                <p>
+                    <b>P1</b>, lebo appka už jedno potvrdzovacie okno má (Vymazať údaje) a len okno má miesto povedať, že to platí pre celú
+                    domácnosť a koľko dní sa zahodí. P3 by bolo pohodlnejšie, ale kvôli zriedkavému tlačidlu treba meniť a nasadzovať
+                    Worker.
+                </p>
+                <p>
+                    <b>V2</b>, lebo vysvetľuje obrazom: osi, krajné čísla a porovnanie s tým, s čím appka rátala na začiatku. Zhrnutie
+                    učenia je zbalené, takže sekcia na prvý pohľad narastie len o osi grafov. <b>D</b> je malé a pomôže v prvých dňoch.
+                </p>
+                <p>Rozhoduješ ty – nič zatiaľ nie je naprogramované.</p>
+            </section>
+        </main>
+    </body>
+</html>

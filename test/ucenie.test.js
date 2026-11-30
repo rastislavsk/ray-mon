@@ -260,17 +260,27 @@ test('plán dňa: spotreba domu a potreba bojlera z učenia', () => {
 });
 
 test('Nastavenie: učenie z histórie - dni, grafy, bojler a začať odznova', () => {
-    const bez = ucenieSekcia({ ucenie: null, doma: [] });
-    assert.deepEqual([bez.dni, bez.grafy, bez.bojler, bez.odznova], ['0 dní', null, '', 'Začať odznova']);
+    const bez = ucenieSekcia({ ucenie: null, doma: [], spolocne: false });
+    assert.deepEqual([bez.dni, bez.grafy, bez.bojler, bez.odznova], ['0 z 5 dní', null, '', 'Začať odznova']);
+    assert.deepEqual(bez.postup, { dieliky: [false, false, false, false, false], text: 'ešte 5 dní' });
     assert.match(bez.zatial, /^Appka si pamätá/);
-    const zaciatok = /** @type {NonNullable<ReturnType<typeof ucenieSekcia>>} */ (
-        ucenieSekcia({ ucenie: naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null }), doma: ['bojler'] })
-    );
+    assert.equal(bez.okno.text, 'Appka sa začne učiť od dneška. Prvých 5 dní bude rátať ako na začiatku, bez opravy. Vrátiť sa to nedá.');
+    const zaciatok = ucenieSekcia({
+        ucenie: { ...naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null }), dni: 3 },
+        doma: ['bojler'],
+        spolocne: true,
+    });
     assert.deepEqual(
         [zaciatok.nazov, zaciatok.dni, zaciatok.zatial, zaciatok.bojler],
-        [UCENIE_TEXTS.nazov, '0 dní', UCENIE_TEXTS.zatial, UCENIE_TEXTS.bojlerNic],
+        [UCENIE_TEXTS.nazov, '3 z 5 dní', UCENIE_TEXTS.zatial, UCENIE_TEXTS.bojlerNic],
     );
+    assert.deepEqual(zaciatok.postup, { dieliky: [true, true, true, false, false], text: 'ešte 2 dni' });
     assert.equal(zaciatok.grafy, null, 'kým sa nenaučila, grafy nie sú');
+    assert.match(zaciatok.ako.pouzitie, /Všetky telefóny domácnosti/);
+    assert.match(
+        zaciatok.okno.text,
+        /^Appka prestane rátať s tým, čo sa naučila za 3 dni, a začne sa učiť od dneška – na všetkých telefónoch/,
+    );
     const oprava = [0, 1, 2].map(() => Array(24).fill(1));
     oprava[0][8] = 1.2;
     oprava[0][15] = 0.7;
@@ -281,21 +291,46 @@ test('Nastavenie: učenie z histórie - dni, grafy, bojler a začať odznova', (
         dom: { prac: Array.from({ length: 24 }, (_, h) => (h === 19 ? 0.9 : 0.3)), vik: [] },
         bojler: { pasma: [3400, 2600, null], vsetky: 3000 },
     });
-    const s = /** @type {NonNullable<ReturnType<typeof ucenieSekcia>>} */ (ucenieSekcia({ ucenie: n, doma: ['pracka', 'bojler'] }));
-    assert.deepEqual([s.dni, s.zatial], ['23 dní', '']);
+    const s = ucenieSekcia({ ucenie: n, doma: ['pracka', 'bojler'], spolocne: false });
+    assert.deepEqual([s.dni, s.zatial, s.postup], ['23 dní', '', null]);
+    assert.doesNotMatch(s.ako.pouzitie, /domácnosti/);
+    assert.match(s.okno.text, /za 23 dní, a začne sa učiť od dneška\. Prvých/);
     const g = /** @type {NonNullable<typeof s.grafy>} */ (s.grafy);
     const c8 = g.strecha.stlpce.find((c) => c.hod === 8);
     const c15 = g.strecha.stlpce.find((c) => c.hod === 15);
     assert.deepEqual([c8?.viac, c8?.h, c15?.viac, c15?.h], [true, 14, false, 21]);
     assert.equal(g.strecha.stlpce.length, 11);
-    assert.equal(g.dom.popisMax, 'najviac 0,9 kW o 19:00');
-    assert.equal(g.dom.body.split(' ').length, 24);
-    assert.equal(s.bojler, 'Bojler pod 5 °C ~3,4 kWh · 5 – 15 °C ~2,6 kWh');
-    assert.equal(
-        ucenieSekcia({ ucenie: { ...n, bojler: { pasma: [null, null, null], vsetky: 2800 } }, doma: ['bojler'] })?.bojler,
-        'Bojler ~2,8 kWh',
+    // Najväčší stĺpec hore a dole má percento nad a pod sebou, hodiny 7, 12 a 17 pod kresbou.
+    assert.deepEqual(
+        g.strecha.popisky.map((p) => p.t),
+        ['+20 %', '−30 %'],
     );
-    assert.equal(ucenieSekcia({ ucenie: n, doma: ['pracka'] })?.bojler, '', 'bez bojlera doma nič');
+    const [hore, dole] = g.strecha.popisky;
+    assert.ok(hore.y < /** @type {any} */ (c8).y && dole.y > /** @type {any} */ (c15).y + /** @type {any} */ (c15).h);
+    assert.deepEqual(
+        g.strecha.os.map((o) => o.t),
+        ['7', '12', '17 h'],
+    );
+    const ploche = ucenieSekcia({ ucenie: { ...n, oprava: [0, 1, 2].map(() => Array(24).fill(1)) }, doma: [], spolocne: false }).grafy;
+    assert.deepEqual(ploche?.strecha.popisky, [], 'bez opravy žiadne percentá');
+    assert.equal(g.dom.max.t, '0,9 kW o 19:00');
+    assert.equal(g.dom.body.split(' ').length, 24);
+    assert.ok(g.dom.zakladY > g.dom.max.y, 'čiara bez učenia je pod špičkou');
+    assert.match(UCENIE_TEXTS.domVeta, /Prerušovaná čiara je 0,4 kW/);
+    assert.deepEqual(
+        g.dom.os.map((o) => o.t),
+        ['0', '6', '12', '18', '24 h'],
+    );
+    assert.equal(s.bojler, 'Bojler za deň: pod 5 °C ~3,4 kWh · 5 – 15 °C ~2,6 kWh (pred učením 2,0)');
+    assert.equal(
+        ucenieSekcia({ ucenie: { ...n, bojler: { pasma: [null, null, null], vsetky: 2800 } }, doma: ['bojler'], spolocne: false }).bojler,
+        'Bojler za deň: ~2,8 kWh (pred učením 2,0)',
+    );
+    assert.equal(
+        ucenieSekcia({ ucenie: { ...n, bojler: { pasma: [null, null, null], vsetky: null } }, doma: ['bojler'], spolocne: false }).bojler,
+        UCENIE_TEXTS.bojlerNic,
+    );
+    assert.equal(ucenieSekcia({ ucenie: n, doma: ['pracka'], spolocne: false }).bojler, '', 'bez bojlera doma nič');
     assert.equal(UCENIE_TEXTS.dni(1), '1 deň');
 });
 

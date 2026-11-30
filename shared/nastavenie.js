@@ -258,7 +258,11 @@ export function nastavenieModel(state) {
             sprievodca: done ? { label: T.sprievodca.label, small: inVoice(T.sprievodca.small, voice) } : null,
         },
         doma: domaSekcia({ ...state, voice }, inVoice(T.doma, voice)),
-        ucenie: ucenieSekcia({ ...state, doma: domaUcinne({ ...state, voice }) }),
+        ucenie: ucenieSekcia({
+            ...state,
+            doma: domaUcinne({ ...state, voice }),
+            spolocne: state.zdroj?.sposob === 'huawei-northbound',
+        }),
         oznamenia: oznameniaSekcia(state),
         vzhlad: {
             title: T.vzhlad,

@@ -53,7 +53,7 @@ import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
 import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
 import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
-import { UCENIE_TEXTS } from '../../shared/nastavenie-ucenie.js';
+import { ucenieSekcia, UCENIE_TEXTS } from '../../shared/nastavenie-ucenie.js';
 import { TEPLOMER_TEXTS, teplomerVarovanie } from '../../shared/teplomer.js';
 import { naucene } from '../../shared/ucenie.js';
 import { bojlerDetail, bojlerDlazdica, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
@@ -1714,9 +1714,33 @@ test.describe('bojler na prebytky', () => {
         const ucenie = page.locator('#ns-fold-ucenie');
         if ((await ucenie.getAttribute('aria-expanded')) !== 'true') await ucenie.click();
         await expect(page.locator('#ns-ucenie-dni'), 'model od Workera, nie z telefónu').toHaveText(UCENIE_TEXTS.dni(12));
+        // Grafy s osami a vetou, zbalené Ako sa appka učí (V2); dieliky dní len kým sa neučí (D).
+        await expect(page.locator('#ns-ucenie-postup')).toBeHidden();
+        await expect(page.locator('#ns-ucenie-grafy .ns-ucenie-veta')).toHaveText([UCENIE_TEXTS.strechaVeta, UCENIE_TEXTS.domVeta]);
+        await expect(page.locator('#ns-ucenie-grafy svg').first().locator('text')).toContainText(['7', '12', '17 h']);
+        await expect(page.locator('#ns-ucenie-kroky li')).toHaveText(UCENIE_TEXTS.ako.kroky);
+        await expect(page.locator('#ns-ucenie-kroky')).toBeHidden();
+        await page.locator('#ns-ucenie-ako-h').click();
+        await expect(page.locator('#ns-ucenie-kroky')).toBeVisible();
         // Obnova dát v ten istý deň sa Workera nepýta znova.
         await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        // Najprv potvrdenie (docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1): Nechať tak ani Späť nič nepošlú.
+        const okno = page.locator('#ns-odznova-sheet');
         await page.locator('#ns-ucenie-odznova').click();
+        await expect(okno).toBeVisible();
+        await expect(page.locator('#ns-odznova-text')).toHaveText(
+            ucenieSekcia({ ucenie: { ...model, dni: 12 }, doma: [], spolocne: true }).okno.text,
+        );
+        await page.locator('#ns-odznova-cancel').click();
+        await expect(okno).toBeHidden();
+        await page.locator('#ns-ucenie-odznova').click();
+        await page.goBack();
+        await expect(okno).toBeHidden();
+        await expect(page.locator('#ns-ucenie-dni'), 'Späť ostane v Nastavení').toBeVisible();
+        expect(dopyty.length, 'bez potvrdenia nič neodišlo').toBe(1);
+        await page.locator('#ns-ucenie-odznova').click();
+        await page.locator('#ns-odznova-ok').click();
+        await expect(okno).toBeHidden();
         await expect.poll(() => dopyty.length).toBe(2);
         // Ďalej len dnešná snímka a „Začať odznova“ pre celú domácnosť.
         expect(dopyty[1].odznova).toBe(true);

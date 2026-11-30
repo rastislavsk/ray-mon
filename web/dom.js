@@ -353,10 +353,20 @@ function ucenieDom() {
     return {
         nsUcenieTitle: byId('ns-ucenie-title'),
         nsUcenieDni: byId('ns-ucenie-dni'),
+        nsUceniePostup: byId('ns-ucenie-postup'),
         nsUcenieZatial: byId('ns-ucenie-zatial'),
         nsUcenieGrafy: byId('ns-ucenie-grafy'),
         nsUcenieBojler: byId('ns-ucenie-bojler'),
+        nsUcenieAkoH: byId('ns-ucenie-ako-h'),
+        nsUcenieKroky: byId('ns-ucenie-kroky'),
+        nsUceniePouzitie: byId('ns-ucenie-pouzitie'),
+        nsUcenieKedy: byId('ns-ucenie-kedy'),
         nsUcenieOdznova: byId('ns-ucenie-odznova'),
+        nsOdznovaSheet: /** @type {HTMLDialogElement} */ (byId('ns-odznova-sheet')),
+        nsOdznovaTitle: byId('ns-odznova-title'),
+        nsOdznovaText: byId('ns-odznova-text'),
+        nsOdznovaOk: byId('ns-odznova-ok'),
+        nsOdznovaCancel: byId('ns-odznova-cancel'),
     };
 }
 
