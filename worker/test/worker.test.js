@@ -1808,47 +1808,6 @@ test('jedno zariadenie: bojler riadi prvá zásuvka s ID, iné a bez merania pr�
     assert.equal((await hlas({ id: 'plugmg3-a', w: 0 }, 6 + BOJLER.riadenyHod * 60)).status, 409);
 });
 
-test('jednorazová oprava: prvé hlásenie zahodí históriu od 23. 11. 2026, bežiacu hodinu a dnešný záznam bojlera', async () => {
-    const { s, env, telefon, zasuvka } = await sBojlerom();
-    await handlePv(pvRequest(telefon), env, po(1), s.impl);
-    const { u } = /** @type {any} */ ([...env.UCTY.objekty.values()][0]);
-    const plant = [...u.m.keys()].find((/** @type {string} */ k) => k.startsWith('m:')).slice(2);
-    const den = (/** @type {string} */ d) => ({ d, h: [], b: { wh: 1, hotovo: false } });
-    u.m.set(`hd:${plant}`, [den('2026-11-22'), den('2026-11-23'), den('2026-11-24')]);
-    u.m.set(`hh:${plant}`, { d: '2026-11-24', hod: 5, t: 1, v: [], dom: [] });
-    const beh = { od: 0, do: null, wh: 9e6, whSiet: 0, e0: 0, hrejeMin: 0 };
-    const den24 = { den: '2026-11-24', behy: [beh], hotovo: null, posledneAt: 0 };
-    u.m.set(`b:${plant}`, { kontaktAt: po(1).getTime(), rele: true, w: 2000, prahy: {}, den: den24 });
-    // Pred 23. 11. sa oprava nespustí (ostatné testy bežia v septembri).
-    await handleBojler(bojlerReq({ pecat: zasuvka, id: 'plugmg3-a', rele: true, w: 2000, e: 400 }), env, po(2));
-    assert.equal(u.m.get(`hd:${plant}`).length, 3);
-    u.m.set(`b:${plant}`, { kontaktAt: po(1).getTime(), rele: true, w: 2000, prahy: {}, den: den24 });
-    const v24 = new Date('2026-11-24T05:30:00Z');
-    await handleBojler(bojlerReq({ pecat: zasuvka, id: 'plugmg3-a', rele: true, w: 2000, e: 500 }), env, v24);
-    assert.deepEqual(
-        u.m.get(`hd:${plant}`).map((/** @type {any} */ d) => d.d),
-        ['2026-11-22'],
-    );
-    assert.equal(u.m.get(`hh:${plant}`).v.length, 1, 'bežiaca hodina začala odznova s novým meraním');
-    assert.deepEqual(
-        u.m.get(`b:${plant}`).den.behy.map((/** @type {any} */ b) => [b.e0, b.wh]),
-        [[500, 0]],
-        'nový beh od terajška',
-    );
-    // Druhý raz nič: história ostáva.
-    u.m.set(`hd:${plant}`, [den('2026-11-25')]);
-    await handleBojler(bojlerReq({ pecat: zasuvka, id: 'plugmg3-a', rele: true, w: 2000, e: 600 }), env, new Date(v24.getTime() + 60000));
-    assert.equal(u.m.get(`hd:${plant}`).length, 1);
-    // Po 1. 12. sa už nespustí ani na novom objekte.
-    const druhy = await sBojlerom();
-    await handleBojler(bojlerReq({ pecat: druhy.zasuvka, w: 0, e: 1 }), druhy.env, new Date('2026-12-01T00:00:00Z'));
-    const du = /** @type {any} */ ([...druhy.env.UCTY.objekty.values()][0]).u;
-    assert.equal(
-        [...du.m.keys()].some((/** @type {string} */ k) => k.startsWith('oprava1:')),
-        false,
-    );
-});
-
 test('spoločné behy: telefón zapíše „Už beží“, druhý telefón ho dostane cez /bezi, staršie dni zmiznú', async () => {
     // Počty behov za 14 dní (`dni`) overuje test zásuvky spotrebiča, tu len behy a zásuvky.
     const bez = (/** @type {any} */ o) => ({ bezi: o.bezi, zasuvky: o.zasuvky });
