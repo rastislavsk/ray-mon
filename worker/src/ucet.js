@@ -151,6 +151,7 @@ export class UcetHuawei {
                 '/plan': () => this.planBojlera(req),
                 '/termin-oznam': () => this.terminOznam(req),
                 '/stav': () => this.stav(req, now),
+                '/export': () => this.export(req),
                 '/oznam': () => this.oznam(req),
                 '/historia': () => this.historia(req),
                 '/bezi': () => this.behy(req),
@@ -776,6 +777,18 @@ export class UcetHuawei {
      */
     async stav(req, now) {
         return { bojler: await this.sTeplotami(String(req.pristup.plant ?? ''), now) };
+    }
+
+    /**
+     * DOČASNÉ (návrh nového riadenia ohrevu, 1. 12. 2026): všetko, čo objekt drží o bojleri a histórii elektrárne, na
+     * overenie modelu. Po overení zmazať aj s cestou /bojler-export vo worker/src/index.js.
+     * @param {{ pristup: Record<string, unknown> }} req
+     */
+    async export(req) {
+        const plant = String(req.pristup.plant ?? '');
+        const kluce = ['b', 'bt', 'hd', 'bdn', 'bk', 'tm', 'bh', 'bc', 'bv', 'bq', 'br', 'um', 'hs'];
+        const hodnoty = await Promise.all(kluce.map((k) => this.storage.get(`${k}:${plant}`)));
+        return { export: Object.fromEntries(kluce.map((k, i) => [k, hodnoty[i] ?? null])) };
     }
 
     /**

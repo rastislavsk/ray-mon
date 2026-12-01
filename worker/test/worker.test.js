@@ -20,6 +20,7 @@ import {
     handleBojlerTermin,
     handleBojlerTerminOznam,
     handleBojlerStav,
+    handleBojlerExport,
     handleHistoria,
     handlePripoj,
     handlePv,
@@ -1148,6 +1149,21 @@ test('ručný režim: appka ho uloží, zásuvka dostane stav relé a rucne, tel
     assert.equal((await handleBojlerRezim(post('/bojler-rezim', JSON.stringify({ pecat: telefon, rucne: true })), ENV, NOW)).status, 503);
     const cez = await handleRequest(post('/bojler-rezim', JSON.stringify({ pecat: telefon, rucne: false })), env, po(4));
     assert.equal(cez.status, 200);
+});
+
+test('DOČASNÉ export bojlera: telefón aj zdieľaný odkaz dostanú, čo objekt drží; bez pečate 400', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    await handleBojler(bojlerReq({ pecat: zasuvka, rele: true, w: 2200, e: 1 }), env, po(2));
+    const exp = async (/** @type {string} */ telo) => handleBojlerExport(post('/bojler-export', telo), env, po(3));
+    const e = (await (await exp(JSON.stringify({ pecat: telefon }))).json()).export;
+    assert.deepEqual([e.b.rele, e.bc, e.um], [true, null, null]);
+    const key = /** @type {Promise<CryptoKey>} */ (pecatKey(ENV.PECAT_KLUC));
+    const obsah = /** @type {any} */ (await otvor(key, telefon, NOW));
+    const zdielana = await zapecat(key, { sposob: 'huawei-northbound', pristup: obsah.pristup, platiDo: po(60).getTime() });
+    assert.equal((await exp(JSON.stringify({ pecat: zdielana }))).status, 200);
+    assert.equal((await exp('nie json')).status, 400);
+    assert.equal((await exp(JSON.stringify({ pecat: 'zla' }))).status, 400);
+    assert.equal((await handleBojlerExport(post('/bojler-export', '{}'), ENV, NOW)).status, 503);
 });
 
 test('stav bojlera: telefón dostane posledné hlásenie zásuvky bez merania na Huawei; zdieľaný odkaz nie', async () => {
