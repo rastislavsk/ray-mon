@@ -172,31 +172,31 @@
             nakreslený jej kódom. Varianty menia len lúče a sú len v tomto náhľade. „Zväčšiť 1,6×“ je len na posúdenie.
         </p>
         <p class="pozn">
-            <b>Prečo to dnes vyzerá ako salva:</b> všetkých 7 lúčov ide z jedného bodu a na každom je ten istý vzor čiarok
-            (čiarka 5, medzera 38). Rýchlosti sa líšia len o desatiny (0,55 – 0,69 s na krok) a ciele sú rozdelené pravidelne po paneli.
-            Čiarky preto letia v rovnakých radoch za sebou.
+            <b>Prečo to dnes vyzerá ako salva:</b> všetkých 7 lúčov ide z jedného bodu a na každom je ten istý vzor čiarok (čiarka 5,
+            medzera 38). Rýchlosti sa líšia len o desatiny (0,55 – 0,69 s na krok) a ciele sú rozdelené pravidelne po paneli. Čiarky preto
+            letia v rovnakých radoch za sebou.
         </p>
         <label><input type="checkbox" id="stoj" /> zastaviť pohyb</label>
         <label><input type="checkbox" id="zvacsi" /> zväčšiť 1,6×</label>
 
         <h2>Varianty</h2>
         <p class="pozn">
-            <b>A - nepravidelné čiarky (najjednoduchšie):</b> každý lúč má vlastný vzor (čiarky 2 – 9, medzery 14 – 55) a vlastnú
-            rýchlosť (2,5× rozdiel medzi najpomalším a najrýchlejším). Lúče stále vychádzajú z jedného bodu. Mení sa len pár čísel
-            vo <code>web/render/teraz-scena.js</code> a jedna animácia v CSS, cena rovnaká ako dnes.<br />
+            <b>A - nepravidelné čiarky (najjednoduchšie):</b> každý lúč má vlastný vzor (čiarky 2 – 9, medzery 14 – 55) a vlastnú rýchlosť
+            (2,5× rozdiel medzi najpomalším a najrýchlejším). Lúče stále vychádzajú z jedného bodu. Mení sa len pár čísel vo
+            <code>web/render/teraz-scena.js</code> a jedna animácia v CSS, cena rovnaká ako dnes.<br />
             <b>B - iskry:</b> lúč je slabá stojaca čiara, ktorá mihotá. Po nej z času na čas preletí jedna či dve iskry, potom je chvíľu
-            ticho. Každý lúč má iný rytmus (1,4 – 3,2 s) a vychádza z iného miesta slnečného kotúča, takže sa lúče nikdy nezladia
-            a nie sú to rady. Pôsobí to ako svetlo, ktoré „prichádza“. Prvkov je o tretinu viac (stojaca čiara navyše), stále CSS.<br />
+            ticho. Každý lúč má iný rytmus (1,4 – 3,2 s) a vychádza z iného miesta slnečného kotúča, takže sa lúče nikdy nezladia a nie sú
+            to rady. Pôsobí to ako svetlo, ktoré „prichádza“. Prvkov je o tretinu viac (stojaca čiara navyše), stále CSS.<br />
             <b>C - svetelné pruhy:</b> namiesto čiarok mäkké pruhy svetla, ktoré sa k panelom rozširujú a každý pomaly dýcha jasom.
-            Najbližšie tomu, ako lúče slnka naozaj vyzerajú, no pohyb nehovorí, že energia <i>tečie</i>. Smer toku potom ukazuje len
-            pole toku pod pásom dní. Najväčšia zmena kresby.
+            Najbližšie tomu, ako lúče slnka naozaj vyzerajú, no pohyb nehovorí, že energia <i>tečie</i>. Smer toku potom ukazuje len pole
+            toku pod pásom dní. Najväčšia zmena kresby.
         </p>
         <div class="riadok" id="teraz"></div>
 
         <h2 style="margin-top: 40px">B pri rôznych výkonoch</h2>
         <p class="pozn">
-            Výkon mení to isté ako dnes (<code>scenaModel</code> v <code>shared/teraz-scena.js</code>): počet lúčov (výkon × 1,15,
-            1 až 7) a ich jas (35 % + výkon / 7, najviac 100 %). Pri B sa to prejaví počtom stojacich čiar s iskrami a ich jasom.<br />
+            Výkon mení to isté ako dnes (<code>scenaModel</code> v <code>shared/teraz-scena.js</code>): počet lúčov (výkon × 1,15, 1 až 7) a
+            ich jas (35 % + výkon / 7, najviac 100 %). Pri B sa to prejaví počtom stojacich čiar s iskrami a ich jasom.<br />
             <b>B + hustota</b> navyše: iskra letí stále rovnako rýchlo (každý lúč svojou rýchlosťou), no s výkonom sa skracuje ticho medzi
             iskrami a pribúdajú iskry na lúč (1 pri slabom slnku, 2 v strede, 3 pri plnom). Rozostupy iskier na lúči sú nerovnaké.
         </p>
@@ -284,7 +284,7 @@
                         el.style.setProperty('--po', `${-Math.ceil(dl)}px`);
                         el.style.setProperty('--d', `${r1(d)}s`);
                         el.style.setProperty('--z', `${z}s`);
-                            el.style.animationDelay = `${z}s`;
+                        el.style.animationDelay = `${z}s`;
                     }
                     // CSS nevie percento kľúčového snímku z premennej - každý lúč dostane vlastné snímky.
                     const meno = `lb-i${Math.random().toString(36).slice(2, 8)}`;
