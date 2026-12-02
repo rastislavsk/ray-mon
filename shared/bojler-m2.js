@@ -152,14 +152,16 @@ export function krokM2(s, dni, h, n) {
 }
 
 /**
- * Krok s teplotou čidla: deň je pozorovaný (aj bez odberu sa ráta do toho, ako často odber býva), bez kotvy je teplota
- * spodného čidla dolná hranica tepla, veľký odber sa do dňa zapíše hneď (veľkosť dopíše kotva „plný“) a čidlo na cieli je kotva.
+ * Krok s teplotou čidla: deň je pozorovaný (aj bez odberu sa ráta do toho, ako často odber býva), teplota spodného čidla
+ * je dolná hranica tepla (2. 12. 2026: bez toho ostalo E po prvotnom učení nízko, hoci čidlo ukazovalo 60 °C, a appka
+ * hlásila, že voda nestihne termín), veľký odber sa do dňa zapíše hneď (veľkosť dopíše kotva „plný“) a čidlo na cieli je kotva.
  * @param {StavM2} s @param {DenM2[]} dni @param {{ at: number, t: number }} h
  * @param {{ objemL: number, tz: string, cielT: number, dod: number }} n @returns {{ s: StavM2, dni: DenM2[] }}
  */
 function sTeplotou(s, dni, h, n) {
     let nove = pripis(dni, h.at, n.tz, (d) => d);
-    const x = s.kotva ? s : { ...s, E: Math.max(s.E, teploWh(n.objemL, Math.min(h.t, n.cielT), s.ts)) };
+    // Spodné čidlo je najstudenšie miesto bojlera: voda v ňom má priemerne aspoň jeho teplotu - E nemôže byť menej.
+    const x = { ...s, E: Math.max(s.E, teploWh(n.objemL, Math.min(h.t, n.cielT), s.ts)) };
     const r = teplota(x, h, n);
     if (r.odber) nove = pripis(nove, h.at, n.tz, (d) => ({ ...d, o: [...d.o, [localMinutes(new Date(h.at), n.tz), 0]] }));
     return r.plny ? kotvaPlny(r.s, nove, h.at, teploWh(n.objemL, n.cielT, r.s.ts), n.tz) : { s: r.s, dni: nove };

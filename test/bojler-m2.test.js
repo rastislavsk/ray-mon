@@ -315,3 +315,9 @@ test('z úložiska: stav, dni a nastavenie len platné; „Pri slnku najviac“ 
     assert.equal(posunSlnko(M.slnkoMaxC, 1), M.slnkoMaxC);
     assert.equal(posunSlnko(75, -1), 70);
 });
+
+test('spodné čidlo je dolná hranica tepla aj po kotve (60 °C na čidle nie je poloprázdny bojler)', () => {
+    const s = { ...stavZaciatok(POLNOC), E: 3000, kotva: { at: POLNOC - 20 * HOD, E: 9000, dod: 0, str: 0 } };
+    const r = krokM2(s, [], h(POLNOC + MIN, { t: 60 }), N).s;
+    assert.ok(Math.abs(r.E - teploWh(160, 60, M.studenaC)) < 5, `E ${r.E}`);
+});

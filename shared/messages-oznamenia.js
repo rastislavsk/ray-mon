@@ -235,7 +235,7 @@ export function koniecText({ id, name, caka }) {
  * `rucne` - prepnutý v Shelly pri ručnom režime, `spojenie` - zásuvka nemala spojenie a vypla sa sama, `hranica` - voda
  * dosiahla hranicu teploty (docs/navrhy/bojler-hranica.html), `termin` - zapol ho, aby bola voda v termíne (minúta dňa)
  * nahriata (docs/navrhy/bojler-termin.html).
- * @param {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan', kw: number | null,
+ * @param {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec', kw: number | null,
  *   hranica?: number | null, termin?: number | null }} z
  */
 export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin }) {
@@ -250,6 +250,8 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin }) {
         hranica: `Voda má ${hranica ?? ''} °C, viac nehreje.`,
         termin: `Aby bola voda do ${minutesToTimeStr(termin ?? 0)} nahriata, hreje aj zo siete.`,
         plan: 'Hreje v najlacnejšom čase, aby bola voda pripravená.',
+        planKoniec:
+            termin == null ? 'Na zvyčajné odbery je teplej vody dosť.' : `Teraz netreba, podľa plánu znova o ${minutesToTimeStr(termin)}.`,
     };
     return { title, body: body[dovod] };
 }

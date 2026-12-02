@@ -14,6 +14,7 @@ import {
     zmenaOhrevu,
 } from '../shared/bojler.js';
 import { BOJLER } from '../shared/config.js';
+import { bojlerZmenaText } from '../shared/messages-oznamenia.js';
 
 const MIN = 60 * 1000;
 const T0 = Date.UTC(2026, 10, 15, 9, 0); // 10:00 SEČ
@@ -365,4 +366,54 @@ test('zariadenieBojlera: riadi jedna zásuvka s meraním, po BOJLER.riadenyHod t
     assert.deepEqual(z('plug-a', ticho, { id: 'plug-a' }), { prijmi: true, pripni: null });
     assert.deepEqual(z('plug-a', ticho, {}), { prijmi: false, pripni: null });
     assert.deepEqual(z('plug-a', null, { id: 'plug-b' }), { prijmi: true, pripni: 'plug-b' });
+});
+
+test('zmena ohrevu pri M2: koniec úseku plánu nie je „prebytok klesol“ - povie, kedy zapne znova', () => {
+    const tm = {
+        min: 1080,
+        objem: 160,
+        rychlost: 8,
+        zdroj: /** @type {const} */ ('odhad'),
+        najneskor: null,
+        stvrte: [],
+        od: null,
+        dohreje: null,
+        nasilu: false,
+        nestihla: false,
+        hotova: false,
+    };
+    const m2 = {
+        pct: 70,
+        plnyWh: 8000,
+        rezim: /** @type {const} */ ('istota'),
+        slnkoC: 75,
+        stvrte: [],
+        odbery: [],
+        dalsi: null,
+        prac: [],
+        vik: [],
+        dni: 7,
+        dniVik: 2,
+    };
+    /** @param {number} min @param {boolean} rele @param {number} w @param {object} [o] @returns {import('../shared/bojler.js').BojlerInfo} */
+    const b = (min, rele, w, o = {}) => ({
+        kontaktAt: min * 60000,
+        rele,
+        w,
+        prebytokKw: -3.8,
+        prahy: { zapKw: 2.3, vypKw: 2 },
+        den: null,
+        rucne: false,
+        m2,
+        ...o,
+    });
+    const hrial = b(1, true, 2200, { termin: { ...tm, nasilu: true } });
+    const z = zmenaOhrevu(hrial, b(2, false, 0, { termin: { ...tm, od: 945 } }));
+    assert.deepEqual([z?.dovod, z?.termin], ['planKoniec', 945]);
+    assert.equal(bojlerZmenaText(/** @type {any} */ (z)).body, 'Teraz netreba, podľa plánu znova o 15:45.');
+    const dost = zmenaOhrevu(hrial, b(2, false, 0, { termin: tm }));
+    assert.equal(bojlerZmenaText(/** @type {any} */ (dost)).body, 'Na zvyčajné odbery je teplej vody dosť.');
+    // Hrial zo slnka (nie podľa plánu): prebytok klesol.
+    const slnko = zmenaOhrevu(b(1, true, 2200, { termin: tm }), b(2, false, 0, { termin: tm }));
+    assert.equal(slnko?.dovod, 'appka');
 });
