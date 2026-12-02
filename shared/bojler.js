@@ -295,8 +295,9 @@ const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
  * appka podľa prebytku `kw`, alebo kvôli termínu (`termin`, minúta dňa - hreje aj zo siete, docs/navrhy/bojler-termin.html).
  * Bez predchádzajúceho hlásenia či bez zmeny null.
  * @param {BojlerInfo | null} stary @param {BojlerInfo} novy
- * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan', kw: number | null,
+ * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec', kw: number | null,
  *   hranica: number | null, termin: number | null } | null}
+ * Pri ohreve M2 vypnutie po úseku plánu (`planKoniec`) nesie v `termin` minútu, keď plán zapne znova (null - dnes už nie).
  */
 export function zmenaOhrevu(stary, novy) {
     /** Hranica, na ktorú voda práve dosiahla (appka bojler vypla), inak null. @param {BojlerInfo} s @param {BojlerInfo} n */
@@ -307,15 +308,19 @@ export function zmenaOhrevu(stary, novy) {
     const ticho = novy.kontaktAt - stary.kontaktAt > BOJLER.tichoMin * MIN;
     const hranica = zapol ? null : zastavilaHranica(stary, novy);
     const termin = zapolTermin(stary, novy, rele);
-    // Pri ohreve M2 (docs/navrhy/bojler-m2.html) zapína plán - pre termín aj pre zvyčajný odber.
-    const plan = novy.m2 ? 'plan' : 'termin';
-    return {
-        zapol,
-        dovod: termin !== null ? plan : dovodPravidiel({ rele, zapol, ticho, rucne: novy.rucne, hranica }),
-        kw: novy.prebytokKw,
-        hranica,
-        termin,
-    };
+    const dovod = termin !== null ? (novy.m2 ? 'plan' : 'termin') : dovodPravidiel({ rele, zapol, ticho, rucne: novy.rucne, hranica });
+    return { zapol, kw: novy.prebytokKw, hranica, ...dovodM2(stary, novy, dovod, termin) };
+}
+
+/**
+ * Pri ohreve M2 (docs/navrhy/bojler-m2.html) zapína plán - pre termín aj pre zvyčajný odber - a po jeho úseku vypne: vypnutie
+ * bojlera, ktorý hrial podľa plánu, nie je „prebytok klesol“, ale `planKoniec` s časom, keď plán zapne znova.
+ * @param {BojlerInfo} stary @param {BojlerInfo} novy @param {ReturnType<typeof dovodPravidiel> | 'plan' | 'termin'} dovod
+ * @param {number | null} termin
+ */
+function dovodM2(stary, novy, dovod, termin) {
+    const koniecPlanu = dovod === 'appka' && !hrejeTo(novy) && !!novy.m2 && !!stary.termin?.nasilu;
+    return koniecPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
 }
 
 /**
