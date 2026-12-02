@@ -4,6 +4,7 @@
 
 import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { menoOdberu } from './bojler-m2.js';
+import { historiaPanela } from './bojler-historia.js';
 import { bojlerStav, suctyDna } from './bojler.js';
 import { krivkaVody, stupne, vodaTeraz } from './bojler-voda.js';
 import { fmt1, minutesToTimeStr } from './format.js';
@@ -756,6 +757,16 @@ function odberyOs(b) {
 }
 
 /**
+ * Časti panela pri ohreve M2: naučené odbery nad pásom, text oznámenia a história rozhodnutí (docs/navrhy/bojler-historia.html).
+ * @param {BojlerInfo} b @param {Date} now @param {string} tz
+ */
+const m2Casti = (b, now, tz) => ({
+    odbery: odberyOs(b),
+    oznam: oznamText(b),
+    historia: historiaPanela(b.historia ?? [], now, tz, b.termin?.od ?? null),
+});
+
+/**
  * Text vypínača oznámenia o pripravenej vode: pri Istote termín, pri „Len učení“ odber; v ručnom režime a bez termínu null.
  * @param {BojlerInfo} b
  */
@@ -788,8 +799,7 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
         varovanie: teplomerVarovanie(b, now, tz),
         ...velkeAVeta(b, plan, now, teraz),
         termin: terminOs(b),
-        odbery: odberyOs(b),
-        oznam: oznamText(b),
+        ...m2Casti(b, now, tz),
         voda: krivkaVody(b.teploty ?? [], b.hranica ?? null),
         rezim: { rucne: b.rucne, popis: b.rucne ? T.rezim.popisRucne : T.rezim.popisAppka },
         pas: pasDna(den, teraz, tariff, plan, zoSieteKvoliTerminu(b, plan)),

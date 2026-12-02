@@ -1385,6 +1385,91 @@
 }
 /* Termín nahriatia (docs/navrhy/bojler-termin.html): prerušovaná čiara cez krivku aj pás, nad ňou čas. Nestihnutý koralový
    ako meškajúca snímka na Radare. */
+/* História rozhodnutí (docs/navrhy/bojler-historia.html, H1): čiara percent a pás dôvodu po dňoch, legenda a zmeny. */
+.bj-preco {
+    display: grid;
+    gap: 4px;
+    padding: 4px 0 8px;
+}
+.bj-preco-den {
+    margin: 6px 0 0;
+    font-size: 0.72rem;
+    font-weight: 800;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: rgba(255, 255, 255, 0.8);
+}
+.bj-preco svg {
+    display: block;
+    width: 100%;
+    height: 60px;
+}
+.bj-preco polyline {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    vector-effect: non-scaling-stroke;
+}
+.bj-preco-plny {
+    stroke: rgba(255, 255, 255, 0.3);
+    stroke-dasharray: 3 3;
+    vector-effect: non-scaling-stroke;
+}
+.bj-preco-pas {
+    position: relative;
+    height: 10px;
+    border-radius: 3px;
+    background: rgba(255, 255, 255, 0.06);
+    overflow: hidden;
+}
+.bj-preco-pas i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+.bj-preco [data-d='plan'] {
+    background: var(--cheap);
+}
+.bj-preco [data-d='slnko'] {
+    background: #ffd166;
+}
+.bj-preco [data-d='caka'] {
+    background: rgba(255, 255, 255, 0.14);
+}
+.bj-preco [data-d='plny'] {
+    background: rgba(255, 255, 255, 0.45);
+}
+.bj-preco [data-d='hranica'] {
+    background: #ffe3b0;
+}
+.bj-preco [data-d='rucne'] {
+    background: rgba(255, 255, 255, 0.28);
+}
+.bj-preco .bj-leg i {
+    margin: 0 4px 0 0;
+}
+.bj-preco-zm {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: grid;
+    gap: 6px;
+    font-size: 0.85rem;
+}
+.bj-preco-zm li {
+    display: grid;
+    grid-template-columns: 44px 1fr;
+    gap: 8px;
+}
+.bj-preco-zm b {
+    color: rgba(255, 255, 255, 0.8);
+}
+.bj-preco-zm small {
+    display: block;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.78rem;
+}
+
 /* Naučené odbery nad pásom (ohrev M2, docs/navrhy/bojler-m2.html): svetlé skoro každý deň, tmavšie občas. */
 .bj-odbery {
     position: relative;

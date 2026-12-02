@@ -1102,7 +1102,7 @@ test('Durable Object: telefón aj zásuvka merajú z jedného prihlásenia, Huaw
 });
 
 test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hlásení zásuvky', async () => {
-    const { env, zasuvka } = await sBojlerom({ sietW: () => 2500 });
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 2500 });
     /** @type {string[]} */ const riadky = [];
     const log = console.log;
     console.log = (/** @type {unknown} */ x) => void riadky.push(String(x));
@@ -1121,6 +1121,9 @@ test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hl�
     const historia = /** @type {unknown[][]} */ (u.m.get(/** @type {string} */ (kluc)));
     assert.equal(historia.length, 1, 'bez zmeny do 5 minút jeden záznam');
     assert.deepEqual(historia[0].slice(2), [500, 1, 'slnko']);
+    // Telefón dostane históriu so stavom bojlera (časť Prečo v paneli).
+    const stav = (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(3))).json()).bojler;
+    assert.deepEqual(stav.historia, historia);
 });
 
 test('M2: zásuvka zapne bojler zo slnka, keď prebytok pokryje príkon, a telefón vidí stav aj model', async () => {

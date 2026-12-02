@@ -7,6 +7,7 @@
 
 import { BOJLER, BOJLER_M2, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
+import { minutesToTimeStr } from './format.js';
 import { weekdayOf } from './tariff.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -591,4 +592,23 @@ export function menoOdberu(min) {
     if (min < 17 * 60) return 'poobede';
     if (min < 22 * 60) return 'večer';
     return 'v noci';
+}
+
+/**
+ * Plán a požiadavky ako text do logu Workera (na vyšetrenie): úseky ohrevu „06:00-07:30“ (zajtra s „+1 “) a požiadavky
+ * „17:30 odber 7,2/8,1 kWh“ (minie sa / musí byť v bojleri).
+ * @param {number[]} stvrte štvrťhodiny od polnoci dňa plánu @param {Poziadavka[]} poziadavky @param {number} q0 štvrťhodina teraz
+ */
+export function planDoLogu(stvrte, poziadavky, q0) {
+    const cas = (/** @type {number} */ q) => `${q >= STVRTI ? '+1 ' : ''}${minutesToTimeStr(((q % STVRTI) * STVRT) % MINUTES_PER_DAY)}`;
+    const kwh = (/** @type {number} */ wh) => (Math.round(wh / 100) / 10).toFixed(1);
+    /** @type {string[]} */ const useky = [];
+    const q = stvrte.filter((x) => x >= q0).sort((a, b) => a - b);
+    for (let i = 0; i < q.length; i++) {
+        let j = i;
+        while (j + 1 < q.length && q[j + 1] === q[j] + 1) j++;
+        useky.push(`${cas(q[i])}-${cas(q[j] + 1).replace('+1 ', '')}`);
+        i = j;
+    }
+    return { useky, poziadavky: poziadavky.filter((r) => r.q > q0).map((r) => `${cas(r.q)} ${r.druh} ${kwh(r.minie)}/${kwh(r.wh)} kWh`) };
 }
