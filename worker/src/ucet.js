@@ -39,6 +39,7 @@ import {
     krokM2,
     nastavenieM2Z,
     planM2,
+    planDoLogu,
     pridajZaznam,
     profilM2,
     rozhodniM2,
@@ -656,7 +657,7 @@ export class UcetHuawei {
             JSON.stringify({
                 bojler: { E: Math.round(s.E), plny: Math.round(plny), pct, t, zapni: r.zapni, dovod: r.dovod, slnkom: r.slnkom, q: q0 },
                 vstup: { rele: x.rele, w: x.w, prebytokKw: x.prebytokKw, nahriata: x.v.nahriata, hranica: x.v.hranica },
-                plan: { stvrte: plan.stvrte.filter((q) => q >= q0).slice(0, 12), dalsi: plan.poziadavky.find((p) => p.q > q0) ?? null },
+                plan: planDoLogu(plan.stvrte, plan.poziadavky, q0),
                 model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
             }),
         );

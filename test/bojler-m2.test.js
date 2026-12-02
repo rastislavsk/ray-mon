@@ -9,6 +9,7 @@ import {
     kotvaPlny,
     krokM2,
     nastavenieM2Z,
+    planDoLogu,
     planM2,
     posunSlnko,
     pridajZaznam,
@@ -356,4 +357,20 @@ test('história rozhodnutí: záznam každých 5 min alebo pri zmene, 48 h; dôv
         ['rucne', 'plan', 'slnko'],
     );
     assert.deepEqual([rozhodniM2(z).dovod, rozhodniM2({ ...z, E: PLNY }).dovod], ['caka', 'plny']);
+});
+
+test('plán do logu: úseky ohrevu a požiadavky slovom, zajtra s +1', () => {
+    const p = planDoLogu(
+        [50, 60, 61, 62, 120, 121, 125],
+        [
+            { q: 70, wh: 8076, minie: 7176, druh: 'odber' },
+            { q: 168, wh: 8076, minie: 0, druh: 'termin' },
+            { q: 40, wh: 1, minie: 1, druh: 'odber' },
+        ],
+        55,
+    );
+    assert.deepEqual(p, {
+        useky: ['15:00-15:45', '+1 06:00-06:30', '+1 07:15-07:30'],
+        poziadavky: ['17:30 odber 7.2/8.1 kWh', '+1 18:00 termin 0.0/8.1 kWh'],
+    });
 });
