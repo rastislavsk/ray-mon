@@ -10,6 +10,7 @@ import {
     SITE,
     SITE_STORAGE_KEY,
     TARIFF,
+    TARIFF_TEMPLATES,
     KLIMA_STORAGE_KEY,
     WORKER_KLIMA_STAV_URL,
     WORKER_KLIMA_URL,
@@ -64,7 +65,8 @@ import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
 import { buildForecast, localMinutes } from '../../shared/solar.js';
-import { HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
+import { cenyTexty, HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
+import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
 
 const { pv } = fixtureData();
@@ -243,9 +245,16 @@ test.describe('sprievodca od nuly', () => {
         await obrazovka(page, 'vynimky');
         await dalej(page);
         await obrazovka(page, 'ceny');
-        await page.locator('[data-setup-price="nt"]').fill('0,12');
-        await page.locator('[data-setup-price="vt"]').fill('0,2');
-        await expect(page.locator('#wz-price-check')).toContainText('Úrovne pásiem sedia s cenami.');
+        // Tarifa po zložkách (C2): elektrina po pásmach, distribúcia, virtuálna batéria.
+        await page.locator('[data-setup-komodita="nt"]').fill('0,12');
+        await page.locator('[data-setup-komodita="vt"]').fill('0,2');
+        await page.locator('[data-setup-zlozka="dist"]').fill('0,05');
+        await page.locator('[data-setup-prebytok="vb"]').click();
+        await expect(page.locator('[data-setup-prebytok="vb"]')).toHaveAttribute('aria-pressed', 'true');
+        const dvoj = TARIFF_TEMPLATES.dvoj;
+        const zlozky = { ...prazdneZlozky(), dist: 0.05, prebytok: /** @type {const} */ ('vb') };
+        const ocakavana = sCenami({ ...dvoj, bands: dvoj.bands.map((b, i) => ({ ...b, komodita: i ? 0.2 : 0.12 })), zlozky });
+        await expect(page.locator('#wz-price-check')).toContainText(/** @type {string} */ (cenyTexty(ocakavana).prebytok));
         await dalej(page);
 
         await obrazovka(page, 'suhrn');
@@ -271,7 +280,8 @@ test.describe('sprievodca od nuly', () => {
             { from: '14:00', band: 'vt' },
             { from: '22:00', band: 'nt' },
         ]);
-        expect(stored.tariff.bands.map((/** @type {any} */ b) => b.price)).toEqual([0.12, 0.2]);
+        expect(stored.tariff.bands.map((/** @type {any} */ b) => b.price)).toEqual([0.17, 0.25]);
+        expect(stored.tariff.zlozky.prebytok).toBe('vb');
 
         // Karta Môžem? odpovedá z novej strechy - bez výzvy a bez odhadu typickej strechy.
         const saved = settingsFrom(stored);

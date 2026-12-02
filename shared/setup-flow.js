@@ -7,6 +7,7 @@ import {
     ALL_DAYS,
     ALL_MONTHS,
     installedKw,
+    PREBYTKY,
     PRICE_LEVELS,
     SETTINGS_LIMITS,
     SETUP,
@@ -28,6 +29,7 @@ import {
     tariffKind,
 } from './tariff.js';
 import { pristupModel } from './pristup.js';
+import { prazdneZlozky, sCenami } from './tarifa-ceny.js';
 import { pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
 
 /** @typedef {import('./settings.js').Settings} Settings */
@@ -508,10 +510,29 @@ export const setLevel = (s, id, level) => tariffPatch(s, (t) => ({ ...t, bands: 
 export const setBandName = (s, id, name) =>
     tariffPatch(s, (t) => ({ ...t, bands: t.bands.map((b) => (b.id === id ? { ...b, name: name.trim() } : b)) }));
 
-/** Cena pásma napísaná do poľa; prázdne pole (NaN) je bez ceny. @param {SetupState} s @param {string} id @param {number} n */
-export function setBandPrice(s, id, n) {
-    const price = Number.isNaN(n) ? null : n;
-    return tariffPatch(s, (t) => ({ ...t, bands: t.bands.map((b) => (b.id === id ? { ...b, price } : b)) }));
+/** Číslo z poľa; prázdne pole (NaN) je bez hodnoty. @param {number} n */
+const zPola = (n) => (Number.isNaN(n) ? null : n);
+
+/**
+ * Úprava tarify po zložkách: zložky dostane aj tarifa, ktorá ich ešte nemá, a celková cena pásiem sa hneď prepočíta
+ * (sCenami v shared/tarifa-ceny.js). @param {SetupState} s @param {(t: Tariff & { zlozky: import('./config.js').Zlozky }) => Tariff} fn
+ */
+const zlozkyPatch = (s, fn) => tariffPatch(s, (t) => sCenami(fn({ ...t, zlozky: t.zlozky ?? prazdneZlozky() })));
+
+/** Elektrina od dodávateľa za kWh v pásme, napísaná do poľa. @param {SetupState} s @param {string} id @param {number} n */
+export const setKomodita = (s, id, n) =>
+    zlozkyPatch(s, (t) => ({ ...t, bands: t.bands.map((b) => (b.id === id ? { ...b, komodita: zPola(n) } : b)) }));
+
+/**
+ * Zložka ceny napísaná do poľa: distribúcia za kWh, ročné poplatky, cena výkupu.
+ * @param {SetupState} s @param {'dist' | 'popDod' | 'popDist' | 'vykup'} kluc @param {number} n
+ */
+export const setZlozka = (s, kluc, n) => zlozkyPatch(s, (t) => ({ ...t, zlozky: { ...t.zlozky, [kluc]: zPola(n) } }));
+
+/** Čo človek dostáva za prebytok do siete. @param {SetupState} s @param {string} druh */
+export function setPrebytok(s, druh) {
+    const prebytok = /** @type {import('./config.js').Prebytok} */ (druh);
+    return PREBYTKY.includes(prebytok) ? zlozkyPatch(s, (t) => ({ ...t, zlozky: { ...t.zlozky, prebytok } })) : {};
 }
 
 /** Mena. @param {SetupState} s @param {string} currency */

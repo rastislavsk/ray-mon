@@ -616,6 +616,7 @@ function wizardTariffDom() {
         wzExc: byId('wz-exc'),
         wzCurrency: byId('wz-currency'),
         wzPrices: byId('wz-prices'),
+        wzZlozky: byId('wz-zlozky'),
         wzPriceCheck: byId('wz-price-check'),
     };
 }

@@ -708,6 +708,10 @@
 .sw.red {
     background: var(--costly);
 }
+/* Riadok zložky ceny bez pásma (distribúcia, poplatky) - miesto po značke, aby polia stáli pod sebou. */
+.sw.bez {
+    visibility: hidden;
+}
 .day-band {
     fill: none;
     stroke-width: 8;

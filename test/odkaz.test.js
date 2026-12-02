@@ -1,10 +1,11 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
-import { CURRENCIES, PLANT, PRICE_LEVELS, SHARE_HASH_KEY, SHARE_LINK_VERSION, SITE, TARIFF } from '../shared/config.js';
+import { CURRENCIES, PLANT, PREBYTKY, PRICE_LEVELS, SHARE_HASH_KEY, SHARE_LINK_VERSION, SITE, TARIFF } from '../shared/config.js';
 import { readLink, settingsFromLink, shareHash, toUser } from '../shared/settings.js';
 import { LINK_ERRORS } from '../shared/setup-texts.js';
 import { SPOSOBY } from '../shared/zdroje.js';
+import { sCenami } from '../shared/tarifa-ceny.js';
 
 const goldenPath = new URL('./golden/odkaz.json', import.meta.url);
 
@@ -12,7 +13,11 @@ const goldenPath = new URL('./golden/odkaz.json', import.meta.url);
 const PLNE = {
     site: SITE,
     plant: PLANT,
-    tariff: TARIFF,
+    tariff: sCenami({
+        ...TARIFF,
+        bands: TARIFF.bands.map((b) => ({ ...b, komodita: 0.13 })),
+        zlozky: { dist: 0.05, popDod: 135, popDist: 138, prebytok: /** @type {const} */ ('vb'), vykup: null, odber: 7892, dodavka: 7338 },
+    }),
     zdroj: { sposob: 'deye-aplikacia', pecat: 'v1.test-pecat-0123456789', nazov: 'Strecha', platiDo: '2026-12-01T00:00:00.000Z' },
 };
 
@@ -35,6 +40,7 @@ function odtlacok() {
         sposoby: SPOSOBY.map((s) => s.id).sort(),
         urovne: [...PRICE_LEVELS],
         meny: [...CURRENCIES],
+        prebytky: [...PREBYTKY],
     };
 }
 

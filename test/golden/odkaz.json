@@ -1,5 +1,5 @@
 {
-  "verzia": 2,
+  "verzia": 3,
   "polia": [
     ".acLimitKw",
     ".panelWp",
@@ -16,6 +16,7 @@
     ".tariff",
     ".tariff.bands",
     ".tariff.bands[].id",
+    ".tariff.bands[].komodita",
     ".tariff.bands[].level",
     ".tariff.bands[].name",
     ".tariff.bands[].price",
@@ -26,6 +27,14 @@
     ".tariff.schedules[].changes[].from",
     ".tariff.schedules[].days",
     ".tariff.schedules[].months",
+    ".tariff.zlozky",
+    ".tariff.zlozky.dist",
+    ".tariff.zlozky.dodavka",
+    ".tariff.zlozky.odber",
+    ".tariff.zlozky.popDist",
+    ".tariff.zlozky.popDod",
+    ".tariff.zlozky.prebytok",
+    ".tariff.zlozky.vykup",
     ".zdroj",
     ".zdroj.nazov",
     ".zdroj.pecat",
@@ -53,5 +62,10 @@
     "zł",
     "Ft",
     "$"
+  ],
+  "prebytky": [
+    "nic",
+    "vykup",
+    "vb"
   ]
 }
