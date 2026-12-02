@@ -596,7 +596,7 @@ export const BOJLER = {
 
 /**
  * Bojler nahriaty do času (docs/navrhy/bojler-termin.html, L3 + D2, R1 + R2, N2, P1, 28. 11. 2026). Termín sa nastavuje
- * po `krokMin` minútach od `odMin` do `doMin`, kým ho nikto nezmení, platí `predvolenyMin` (16:00). Cieľ je hranica
+ * po `krokMin` minútach od `odMin` do `doMin`, kým ho nikto nezmení, platí `predvolenyMin` (18:00, od 2. 12. 2026 - pred ním býva naučený popoludňajší odber). Cieľ je hranica
  * teploty, bez nej `cielC` (pri nižšom termostate stačí, že vypol). Potrebný čas = rozdiel teplôt / rýchlosť ohrevu × `rezerva`
  * + `rezervaMin`. Rýchlosť (°C za hodinu) je medián posledných `behov` úsekov ohrevu, keď ich je aspoň `minBehov` (úsek kratší
  * než `minUsekMin` či s rastom pod `minRastC` sa nepočíta, rýchlosť mimo `rychlostMin` až `rychlostMax` tiež nie), inak
@@ -607,7 +607,7 @@ export const BOJLER = {
  * chladnutím vody `strataC` °C za hodinu. Oznámenie príde, keď bojler podľa odhadu dohreje viac než `nestihneMin` po termíne.
  */
 export const BOJLER_TERMIN = {
-    predvolenyMin: 960,
+    predvolenyMin: 1080,
     krokMin: 30,
     odMin: 360,
     doMin: 1320,

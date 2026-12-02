@@ -1229,6 +1229,8 @@ test('hranica teploty: telefón ju nastaví, Worker ju pošle zásuvke a pri nej
 
 test('M2 Istota: bez slnka hreje zo siete, aby bol bojler plný v termíne; keď nestihne, oznámi to raz', async () => {
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+    // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(0));
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/termin1';
     await handleBojlerOznam(post('/bojler-oznamenia', JSON.stringify({ pecat: telefon, endpoint: FCM, keys, on: true })), env, po(0));
@@ -1260,6 +1262,8 @@ test('M2 Istota: bez slnka hreje zo siete, aby bol bojler plný v termíne; keď
 
 test('M2: vstupy dňa od telefónu - hreje v lacných štvrťhodinách čo najneskôr; zlé vstupy 400', async () => {
     const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(0));
     const cena = Array.from({ length: 96 }, (_, q) => (q >= 52 && q < 56 ? 0.05 : 0.3));
     const plan = (/** @type {object} */ o) =>
         handleBojlerPlan(
@@ -1322,6 +1326,8 @@ test('termín, objem a režim z Nastavenia: Worker ich uloží, stav ich hneď u
 
 test('termín: zásuvka v termíne mlčí - budík objektu pošle oznámenie raz; ozývajúca sa zásuvka nie', async () => {
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+    // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(0));
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/termin2';
     const odber = (/** @type {object} */ o) =>
@@ -1364,6 +1370,8 @@ test('termín: zásuvka v termíne mlčí - budík objektu pošle oznámenie raz
 test('oznámenia bojlera: telefón si ich zapne, pri každej zmene ohrevu príde push s dôvodom; vypnuté či neplatné nechodia', async () => {
     let status = 201;
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => status }, { VAPID_JWK: await vapidTest() });
+    // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(0));
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/bojler1';
     const oznam = (/** @type {object} */ o) =>

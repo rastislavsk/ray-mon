@@ -157,7 +157,7 @@ prebytku + sieť bez paušálov (`cenyRiadenia` z tarify po zložkách, telefón
 do odberu, pri rovnakej cene neskoršia; štvrťhodinu, ktorá by požiadavke nepomohla (bojler by pred ňou bol plný), vynechá.
 Plán sa prepočíta len pri zmene kľúča (deň, hodina, kotva, odbery, nastavenie, vstupy dňa) - bezplatný Worker má 10 ms.
 Režim (`bn:`, Nastavenie › Bojler › Teplá voda, `/bojler-termin` s `rezim` a `slnkoC`): „Istota do času“ = navyše plný bojler
-v termíne (`bc:`, predvolene 16:00), „Len učenie“ = len naučené odbery (bez jediného naučeného odberu drží termín). Zo slnka
+v termíne (`bc:`, predvolene 18:00 - pred ním býva naučený popoludňajší odber), „Len učenie“ = len naučené odbery (bez jediného naučeného odberu drží termín). Zo slnka
 hreje navyše, keď prebytok bez bojlera pokryje 90 % príkonu (drží do 50 %), až po „Pri slnku najviac“ (predvolene 75 °C, nie nad
 termostat) a len toľko nad plný, koľko sa do 24 h minie; zásuvka vtedy dostane `maxC` = tá teplota. Bez čerstvého merania
 zo slnka nehreje, plán ide ďalej. Poistky: hranica v skripte zásuvky, ručný režim (`rozhodniM2` nechá relé), zásuvka mlčí ako
