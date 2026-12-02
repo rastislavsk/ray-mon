@@ -1101,6 +1101,28 @@ test('Durable Object: telefón aj zásuvka merajú z jedného prihlásenia, Huaw
     assert.equal(real() - pred, 3 * 2);
 });
 
+test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hlásení zásuvky', async () => {
+    const { env, zasuvka } = await sBojlerom({ sietW: () => 2500 });
+    /** @type {string[]} */ const riadky = [];
+    const log = console.log;
+    console.log = (/** @type {unknown} */ x) => void riadky.push(String(x));
+    try {
+        await handleBojler(bojlerReq({ pecat: zasuvka, rele: false, w: 0, e: 1, t: 50 }), env, po(1));
+        await handleBojler(bojlerReq({ pecat: zasuvka, rele: true, w: 2200, e: 30, t: 50.5 }), env, po(2));
+    } finally {
+        console.log = log;
+    }
+    const zaznamy = riadky.map((r) => JSON.parse(r)).filter((o) => o.bojler);
+    assert.equal(zaznamy.length, 2);
+    assert.deepEqual([zaznamy[0].bojler.zapni, zaznamy[0].bojler.dovod, zaznamy[0].bojler.t], [true, 'slnko', 50]);
+    assert.equal(typeof zaznamy[0].model.k, 'number');
+    const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
+    const kluc = [...u.m.keys()].find((k) => k.startsWith('bdg:'));
+    const historia = /** @type {unknown[][]} */ (u.m.get(/** @type {string} */ (kluc)));
+    assert.equal(historia.length, 1, 'bez zmeny do 5 minút jeden záznam');
+    assert.deepEqual(historia[0].slice(2), [500, 1, 'slnko']);
+});
+
 test('M2: zásuvka zapne bojler zo slnka, keď prebytok pokryje príkon, a telefón vidí stav aj model', async () => {
     let w = 2500;
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => w });

@@ -35,9 +35,11 @@ import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstu
 import {
     cielTeploty,
     dniM2Z,
+    historiaM2Z,
     krokM2,
     nastavenieM2Z,
     planM2,
+    pridajZaznam,
     profilM2,
     rozhodniM2,
     spotreba24,
@@ -80,6 +82,13 @@ const cislo = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 const bez = (o, kluce) => Object.fromEntries(Object.entries(o).filter(([k]) => !kluce.includes(k)));
 
 const STVRTI = MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin;
+
+/**
+ * Štvrťhodina plánu, ktorú zastavila hranica teploty, má v histórii rozhodnutí vlastný dôvod.
+ * @param {ReturnType<typeof rozhodniM2>} r @param {boolean} vPlane @param {boolean} nahriata
+ * @returns {ReturnType<typeof rozhodniM2>}
+ */
+const sHranicou = (r, vPlane, nahriata) => (vPlane && nahriata && !r.zapni && r.dovod !== 'rucne' ? { ...r, dovod: 'hranica' } : r);
 const MIN = 60 * 1000;
 
 /**
@@ -600,10 +609,11 @@ export class UcetHuawei {
         const { plan } = p;
         const q0 = (p.d === plan.d ? 0 : STVRTI) + Math.floor(nowMin / BOJLER_TERMIN.stvrtMin);
         const krokWh = (prikonW * BOJLER_TERMIN.stvrtMin) / 60;
-        const r = rozhodniM2({
+        const vPlane = plan.stvrte.includes(q0);
+        const rozh = rozhodniM2({
             rucne: x.rucne,
             rele: x.rele,
-            planTeraz: plan.stvrte.includes(q0) && !x.v.nahriata,
+            planTeraz: vPlane && !x.v.nahriata,
             E: s.E,
             plny,
             strop: teploWh(objemL, Math.min(nast.slnkoC, s.tt ?? nast.slnkoC), s.ts),
@@ -611,6 +621,7 @@ export class UcetHuawei {
             prebytokKw: x.prebytokKw,
             prikonW,
         });
+        const r = sHranicou(rozh, vPlane, x.v.nahriata);
         const termin = terminM2({ terminMin, objemL, plan, q0, zapni: r.zapni, hotova: s.E >= plny - krokWh });
         const oznam = await this.oznamM2(plant, { d: p.d, s, plan, q0, plny, krokWh, nast, rucne: x.rucne, termin, t: x.t });
         const hranica = r.slnkom ? nast.slnkoC : x.v.hranica;
@@ -622,8 +633,36 @@ export class UcetHuawei {
             oznam: oznam.oznam,
             maxC: hranica,
             minC: hranica === null ? null : hranica - BOJLER.vodaHystC,
-            zapis: { ...m.zapis, ...p.zapis, ...zapisR, ...oznam.zapis },
+            zapis: {
+                ...m.zapis,
+                ...p.zapis,
+                ...zapisR,
+                ...oznam.zapis,
+                ...(await this.historiaM2(plant, { at, s, plny, t: x.t, r, q0, plan, x })),
+            },
         };
+    }
+
+    /**
+     * História rozhodnutí (`bdg:`, docs/navrhy/bojler-historia.html) a jeden riadok do Workers Logs pri každom hlásení zásuvky -
+     * na vyšetrenie, prečo bojler hrial či nie (logy sa držia 3 dni, história v objekte BOJLER_M2.historiaH hodín).
+     * @param {string} plant
+     * @param {{ at: number, s: StavM2, plny: number, t: number | null, r: ReturnType<typeof rozhodniM2>, q0: number, plan: PlanM2,
+     *   x: Parameters<UcetHuawei['riadenieM2']>[1] }} o
+     */
+    async historiaM2(plant, { at, s, plny, t, r, q0, plan, x }) {
+        const pct = plny > 0 ? Math.round((100 * s.E) / plny) : 0;
+        console.log(
+            JSON.stringify({
+                bojler: { E: Math.round(s.E), plny: Math.round(plny), pct, t, zapni: r.zapni, dovod: r.dovod, slnkom: r.slnkom, q: q0 },
+                vstup: { rele: x.rele, w: x.w, prebytokKw: x.prebytokKw, nahriata: x.v.nahriata, hranica: x.v.hranica },
+                plan: { stvrte: plan.stvrte.filter((q) => q >= q0).slice(0, 12), dalsi: plan.poziadavky.find((p) => p.q > q0) ?? null },
+                model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
+            }),
+        );
+        const stara = historiaM2Z(await this.storage.get(`bdg:${plant}`));
+        const nova = pridajZaznam(stara, [Math.floor(at / 60000), pct, t === null ? null : Math.round(t * 10), r.zapni ? 1 : 0, r.dovod]);
+        return nova === stara ? {} : { [`bdg:${plant}`]: nova };
     }
 
     /**
