@@ -28,6 +28,7 @@ import {
     parseNbSiet,
     parseNbStationReal,
     parseNbStations,
+    parseNbSietRok,
     parseNbStationYear,
 } from '../../shared/huawei-nb.js';
 import { kioskApiUrl, parseKiosk } from '../../shared/kiosk.js';
@@ -378,7 +379,8 @@ async function nbNajdi(server, rel, udaje, ctx) {
             pv: zmerane
                 ? {
                       ...zmerane,
-                      yearEnergyKwh: rok.get(p.plant) ?? null,
+                      yearEnergyKwh: rok.get(p.plant)?.vyroba ?? null,
+                      sietRok: rok.get(p.plant)?.siet ?? null,
                       realCurveToday: krivkaDnes(krivka, zmerane.realTimePowerKw, ctx.now, NB.pasmo),
                   }
                 : null,
@@ -390,14 +392,19 @@ async function nbNajdi(server, rel, udaje, ctx) {
  * Tohtoročná výroba elektrární z getKpiStationYear, jedným dopytom. Reálne dáta rok nemajú a toto
  * rozhranie má limit 25 dopytov denne - pýta sa pri pripojení a potom najviac raz za NB.rokMs
  * (`rokAt` v pečati). Zlyhanie meranie nezastaví (účet napr. nemá rozhranie povolené): rok potom
- * appka dorátava z celkovej výroby (shared/sucty.js).
- * @param {NbSpoj} sp @param {NbPlant[]} plants @returns {Promise<Map<string, number | null>>}
+ * appka dorátava z celkovej výroby (shared/sucty.js). Z tej istej odpovede je odber a dodávka za posledný rok
+ * (`siet`, parseNbSietRok) pre tarifu po zložkách.
+ * @param {NbSpoj} sp @param {NbPlant[]} plants
+ * @returns {Promise<Map<string, { vyroba: number | null, siet: { odberKwh: number, dodavkaKwh: number | null } | null }>>}
  */
 async function nbRok(sp, plants) {
     try {
         const body = { stationCodes: plants.map((p) => p.plant).join(','), collectTime: sp.ctx.now.getTime() };
         const json = await nbPost(sp, NB.stationYear, body, 'rok');
-        return new Map(plants.map((p) => [p.plant, parseNbStationYear(json, p.plant, sp.ctx.now)]));
+        const now = sp.ctx.now;
+        return new Map(
+            plants.map((p) => [p.plant, { vyroba: parseNbStationYear(json, p.plant, now), siet: parseNbSietRok(json, p.plant, now) }]),
+        );
     } catch {
         return new Map();
     }
@@ -469,7 +476,11 @@ async function nbMerajPodlaPlanu(sp, plant, plan) {
     const pv = /** @type {PvData} */ ((await nbMeraj(sp, [plant])).get(plant.plant));
     const krivkaAt = Object.keys(plant.dns).length ? plan.krivkaAt : 0;
     const krivka = krivkaAt ? await nbKrivka(sp, plant) : null;
-    if (plan.rokAt) pv.yearEnergyKwh = (await nbRok(sp, [plant])).get(plant.plant) ?? null;
+    if (plan.rokAt) {
+        const rok = (await nbRok(sp, [plant])).get(plant.plant);
+        pv.yearEnergyKwh = rok?.vyroba ?? null;
+        pv.sietRok = rok?.siet ?? null;
+    }
     return { pv, krivka, krivkaAt };
 }
 

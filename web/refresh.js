@@ -9,6 +9,7 @@ import { minutesToTimeStr } from '../shared/format.js';
 import { neplati, odmietnute, znovaDue } from '../shared/pristup.js';
 import { localDateKey, localMinutes } from '../shared/solar.js';
 import { doplnSucty, suctyZdroj } from '../shared/sucty.js';
+import { sOdberom } from '../shared/tarifa-ceny.js';
 import { bojlerRiadeny } from '../shared/teraz-bojler.js';
 import { dalsiRytmus, pvDue, rytmusOf, rytmusSBojlerom } from '../shared/zdroje.js';
 import { keptForecast, loadData, stavBojlera } from './data.js';
@@ -99,6 +100,22 @@ function newPecat(teraz, pecat) {
     const zdroj = { ...teraz.zdroj, pecat };
     saveSettings({ site: teraz.site, plant: teraz.plant, tariff: teraz.tariff, zdroj });
     return { zdroj };
+}
+
+/**
+ * Odber a dodávka za posledný rok z merania (Huawei, raz za pár hodín s ročným súčtom) do tarify: z nich sa rozpočítajú
+ * ročné poplatky tarify po zložkách a pozná sa ročná bilancia virtuálnej batérie (shared/tarifa-ceny.js). Zapíše sa
+ * rovno do uloženého nastavenia ako nová pečať, len keď sa niečo zmenilo.
+ * Len z merania, na ktoré sa appka práve pýtala (`due`).
+ * @param {RefreshState} teraz @param {import('../shared/kiosk.js').PvData | null} pv @param {boolean} due @returns {Partial<RefreshState>}
+ */
+function novyOdber(teraz, pv, due) {
+    if (!due || !pv?.sietRok || teraz.known !== 'elektraren') return {};
+    const tariff = sOdberom(teraz.tariff, pv.sietRok);
+    const z = teraz.tariff.zlozky;
+    if (z && z.odber === tariff.zlozky?.odber && z.dodavka === tariff.zlozky?.dodavka) return {};
+    saveSettings({ site: teraz.site, plant: teraz.plant, tariff, zdroj: teraz.zdroj });
+    return { tariff };
 }
 
 /**
@@ -244,11 +261,22 @@ export function createRefresh(store) {
         // Snímka predpovede pre učenie Plánu dňa (docs/navrhy/plan-dna-ucenie.html) - raz za deň.
         zapisSnimkuPredpovede(result.forecast, localDateKey(now, site.timezone), localMinutes(now, site.timezone));
         const pecat = result.pecat ? newPecat(teraz, result.pecat) : {};
+        const odber = novyOdber({ ...teraz, ...pecat }, result.pv, due);
         // Stav bojlera prichádza s čerstvým meraním; bez dopytu z /bojler-stav (cerstvyBojler), inak z rytmu (bezDopytu).
         const bojler = result.pv && due ? { bojler: result.bojler } : cerstvy;
         // Čas dokončeného pokusu: podľa neho sa posudzuje, či meranie mlčí (pvFreshness) - kým sa
         // appka po návrate z pozadia neopýta, výpadok nehlási.
-        store.setState({ forecast: result.forecast, loading: false, now, pokusAt: now.getTime(), dayLog, ...pecat, ...meranie, ...bojler });
+        store.setState({
+            forecast: result.forecast,
+            loading: false,
+            now,
+            pokusAt: now.getTime(),
+            dayLog,
+            ...pecat,
+            ...odber,
+            ...meranie,
+            ...bojler,
+        });
         zapamatajRannu(store);
         // Učenie z histórie (web/ucenie.js): model od Workera raz za deň, inak prepočíta v telefóne. Auto zo slnka
         // (web/auto-den.js) ráta až s ním - ranný odhad sa zamrazí -, vstupy dňa pre termín bojlera (web/bojler-plan.js,

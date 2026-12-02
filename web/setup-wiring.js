@@ -295,6 +295,7 @@ function clickActions(store, app, f) {
         ['[data-setup-exc]', (el, s) => flow.toggleException(s, el.dataset.setupExc || '')],
         ['[data-setup-month]', (el, s) => flow.toggleMonth(s, num(el.dataset.setupMonth))],
         ['[data-setup-cur]', (el, s) => flow.setCurrency(s, el.dataset.setupCur || '')],
+        ['[data-setup-prebytok]', (el, s) => flow.setPrebytok(s, el.dataset.setupPrebytok || '')],
         ['[data-setup-autolevels]', (_, s) => flow.applyAutoLevels(s)],
     ];
 }
@@ -331,7 +332,9 @@ function inputActions(f, search) {
 function tariffInput(t, s) {
     if (t.dataset.setupPole) return flow.setPole(s, t.dataset.setupPole, t.value);
     if (t.dataset.setupBandName) return flow.setBandName(s, t.dataset.setupBandName, t.value);
-    if (t.dataset.setupPrice) return flow.setBandPrice(s, t.dataset.setupPrice, numberOf(t));
+    if (t.dataset.setupKomodita) return flow.setKomodita(s, t.dataset.setupKomodita, numberOf(t));
+    if (t.dataset.setupZlozka)
+        return flow.setZlozka(s, /** @type {'dist' | 'popDod' | 'popDist' | 'vykup'} */ (t.dataset.setupZlozka), numberOf(t));
     return null;
 }
 

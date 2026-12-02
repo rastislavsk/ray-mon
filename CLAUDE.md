@@ -387,6 +387,18 @@ Späť skáče `history.go` (`kamSpat`), položky iných kariet v histórii osta
 Riešenie so strážnou položkou vracanou pri Späť (#501) preto na S22 zatváralo appku priskoro. Zatváranie krížikom
 ide cez `stepBack` (`web/nav-back.js`), nie cez nový krok, inak by Späť zatvorené znovu otvorilo.
 
+## Tarifa po zložkách
+
+Návrh a rozhodnutie: `docs/navrhy/bojler-m2.html` (časť 1 a C2, 2. 12. 2026). Obrazovka Ceny v sprievodcovi tarify má elektrinu
+od dodávateľa po pásmach (`komodita` pri pásme), distribúciu za kWh, ročné poplatky dodávateľovi a distribúcii a prebytok
+do siete Nič / Výkup / Virtuálna batéria (`zlozky` v tarife, `shared/tarifa-ceny.js`). Celkovú cenu pásma (`price`, ktorú berie
+Štatistika, Plán dňa a všetko ostatné) dopočíta `sCenami`: elektrina + distribúcia + ročné poplatky na kWh odberu zo siete za
+posledný rok. Odber aj dodávku za rok dáva Huawei Northbound z getKpiStationYear (`buyPower`, `ongrid_power`, tento rok + zvyšok
+minulého, `parseNbSietRok`, `pv.sietRok` raz za `NB.rokMs`); appka ich zapíše do uloženej tarify (`novyOdber` vo `web/refresh.js`),
+bez merania ráta s `TARIFA_ZLOZKY.odberKwh` a povie to. Staršia tarifa má len `price` a platí ďalej. Pre riadenie spotreby
+sú ceny bez paušálov (`cenyRiadenia`): virtuálna batéria Greenlogy odpočíta pripísanú kWh napoly z NT a VT, takže kým za rok
+odber prevyšuje dodávku, kWh prebytku má cenu priemeru elektriny pásiem; pri ročnom prebytku sieť stojí len distribúciu.
+
 ## Verzia odkazu s nastavením
 
 Odkaz `#nastavenie=…` nesie verziu formátu (`v`, `SHARE_LINK_VERSION` v `shared/config.js`).

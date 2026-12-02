@@ -17,6 +17,10 @@ test('validátor odhalí chýbajúce a zle typované polia', () => {
     assert.ok(validatePv({ ...pv, updatedAt: 'nie dátum' }).some((e) => e.includes('updatedAt')));
     assert.deepEqual(validatePv({ ...pv, measuredAt: pv.updatedAt }), []);
     assert.ok(validatePv({ ...pv, measuredAt: null }).some((e) => e.includes('measuredAt')));
+    assert.deepEqual(validatePv({ ...pv, sietRok: { odberKwh: 7892, dodavkaKwh: null } }), []);
+    assert.deepEqual(validatePv({ ...pv, sietRok: null }), []);
+    for (const zle of ['x', { odberKwh: 'x', dodavkaKwh: 1 }, { odberKwh: 1, dodavkaKwh: 'x' }])
+        assert.ok(validatePv({ ...pv, sietRok: zle }).some((e) => e.includes('sietRok')));
     assert.ok(validateForecast({ ...forecast, days: 'x' }).some((e) => e.includes('days')));
     assert.ok(validateForecast({ ...forecast, days: [{ ...forecast.days[0], date: '5.9.' }] }).some((e) => e.includes('date')));
     assert.ok(validateForecast({ ...forecast, tomorrowSunny: 'yes' }).some((e) => e.includes('tomorrowSunny')));
