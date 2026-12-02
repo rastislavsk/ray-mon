@@ -58,13 +58,14 @@ import { TEPLOMER_TEXTS, teplomerVarovanie } from '../../shared/teplomer.js';
 import { naucene } from '../../shared/ucenie.js';
 import { bojlerDetail, bojlerDlazdica, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { PANEL_TEXTS } from '../../shared/teraz-panel.js';
+import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { scenaModel } from '../../shared/teraz-scena.js';
 import { kwpText, minutesToTimeStr } from '../../shared/format.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
 import { buildForecast, localMinutes } from '../../shared/solar.js';
-import { cenyTexty, HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
+import { cenyTexty, HESLO_OKO, LINK_ERRORS, vyuctovanieModel } from '../../shared/setup-texts.js';
 import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
 import { historiaPanela } from '../../shared/bojler-historia.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
@@ -2045,6 +2046,50 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         expect(await page.evaluate((x) => localStorage.getItem(x), KLIMA_STORAGE_KEY)).toBe(JSON.stringify({ ip: '10.10.10.148' }));
         await expect(page.locator('#ns-klima-kroky li')).toHaveCount(KLIMA_NAST_TEXTS.kroky.length);
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+});
+
+// Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): FIXED_NOW je 5. 9. 2026, zúčtovanie 10. 9. -
+// prvá pripomienka 3. 9. už nastala.
+test.describe('pripomienka cien', () => {
+    const cenovaTarifa = {
+        ...TARIFF,
+        bands: TARIFF.bands.map((b) => ({ ...b, price: 0.2 })),
+        zuctovanie: '2025-09-10',
+        potvrdene: '2025-12-01',
+    };
+    const SPLATNE = { ...OWNER, tariff: cenovaTarifa };
+
+    test('bublina raz ku pripomienke; „Je to aktuálne“ ceny potvrdí a ďalšie otvorenie ju neukáže', async ({ page }) => {
+        const errors = await openObloha(page, { settings: SPLATNE });
+        const p = /** @type {import('../../shared/tarifa-pripomienka.js').Pripomienka} */ (pripomienkaCien(cenovaTarifa, '2026-09-05'));
+        await expect(page.locator('#ceny-bublina')).toBeVisible();
+        await expect(page.locator('#ceny-bublina-text')).toHaveText(textBubliny(p));
+        await page.locator('#ceny-bublina-ok').click();
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        expect((await ulozene(page)).tariff.potvrdene).toBe('2026-09-05');
+        await page.reload();
+        await expect(page.locator('#page')).toHaveAttribute('data-panel', /.+/);
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('„Upraviť“ otvorí obrazovku Ceny so skupinou Vyúčtovanie; uloženie ceny potvrdí', async ({ page }) => {
+        const errors = await openObloha(page, { settings: SPLATNE });
+        await page.locator('#ceny-bublina-uprav').click();
+        await obrazovka(page, 'ceny');
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        await expect(page.locator('[data-setup-zuctovanie]')).toHaveValue('2025-09-10');
+        // Meranie z kiosku odber za rok neposiela: pole z faktúry je, dodávka nie (prebytok nie je virtuálna batéria).
+        await expect(page.locator('[data-setup-rok="odber"]')).toBeVisible();
+        await expect(page.locator('[data-setup-rok="dodavka"]')).toHaveCount(0);
+        const model = vyuctovanieModel(SPLATNE, '2026-09-05');
+        for (const veta of model.vety) await expect(page.locator('#wz-price-check')).toContainText(veta);
+        await page.locator('[data-setup-rok="odber"]').fill('7 892');
+        await dalej(page);
+        const t = (await ulozene(page)).tariff;
+        expect([t.potvrdene, t.zlozky.odber, t.zlozky.odberZ]).toEqual(['2026-09-05', 7892, 'faktura']);
         expect(errors).toEqual([]);
     });
 });

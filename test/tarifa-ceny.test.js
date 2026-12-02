@@ -1,7 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { TARIFF } from '../shared/config.js';
-import { cenyRiadenia, odberZaRok, poZlozkach, prazdneZlozky, sCenami, sOdberom } from '../shared/tarifa-ceny.js';
+import {
+    cenyRiadenia,
+    dniMedzi,
+    odberSaZmenil,
+    odberZaRok,
+    odberZMerania,
+    poZlozkach,
+    prazdneZlozky,
+    sCenami,
+    sOdberom,
+    sOdberomFaktury,
+} from '../shared/tarifa-ceny.js';
 import { checkTariff, parseStoredTariff } from '../shared/tariff.js';
 import { cenyTexty } from '../shared/setup-texts.js';
 
@@ -64,14 +75,48 @@ test('odber za rok: s minulým rokom, natiahnutý, bez dát', () => {
     assert.equal(odberZaRok({ tento: { odber: 100, dodavka: 0 }, minuly: null }, 0.01), null);
 });
 
-test('sOdberom: odber z merania aj do tarify bez zložiek, celková cena sa prepočíta', () => {
-    const t = sOdberom(TARIFF, { odberKwh: 7891.6, dodavkaKwh: 7338.2 });
-    assert.deepEqual(t.zlozky && [t.zlozky.odber, t.zlozky.dodavka], [7892, 7338]);
-    assert.equal(sOdberom(TARIFF, { odberKwh: 100, dodavkaKwh: null }).zlozky?.dodavka, null);
+const NB = 'huawei-northbound';
+
+test('sOdberom: odber z merania aj do tarify bez zložiek, s odkiaľ a kedy, celková cena sa prepočíta', () => {
+    const t = sOdberom(TARIFF, { odberKwh: 7891.6, dodavkaKwh: 7338.2 }, NB, '2026-12-02');
+    assert.deepEqual(t.zlozky && [t.zlozky.odber, t.zlozky.dodavka, t.zlozky.odberZ, t.zlozky.odberD], [7892, 7338, NB, '2026-12-02']);
+    assert.equal(sOdberom(TARIFF, { odberKwh: 100, dodavkaKwh: null }, NB, '2026-12-02').zlozky?.dodavka, null);
     assert.deepEqual(
-        sOdberom(greenlogy({ odber: null }), { odberKwh: 7892, dodavkaKwh: 7338 }).bands.map((b) => b.price),
+        sOdberom(greenlogy({ odber: null }), { odberKwh: 7892, dodavkaKwh: 7338 }, NB, '2026-12-02').bands.map((b) => b.price),
         [0.2134, 0.2474],
     );
+});
+
+test('odberSaZmenil: zapíše sa pri zmene hodnoty, zdroja či dňa, inak nie', () => {
+    const rok = { odberKwh: 7892, dodavkaKwh: 7338 };
+    const dnes = sOdberom(greenlogy(), rok, NB, '2026-12-02');
+    assert.equal(odberSaZmenil(dnes, sOdberom(dnes, rok, NB, '2026-12-02')), false);
+    assert.equal(odberSaZmenil(dnes, sOdberom(dnes, rok, NB, '2026-12-03')), true);
+    assert.equal(odberSaZmenil(dnes, sOdberom(dnes, { ...rok, odberKwh: 7900 }, NB, '2026-12-02')), true);
+    assert.equal(odberSaZmenil(dnes, sOdberom(dnes, { ...rok, dodavkaKwh: null }, NB, '2026-12-02')), true);
+    assert.equal(odberSaZmenil(TARIFF, dnes), true);
+});
+
+test('odberZMerania: čerstvý z merania, ktoré beží a odber vie posielať', () => {
+    const z = { ...prazdneZlozky(), odber: 7892, odberZ: NB, odberD: '2026-11-20' };
+    assert.equal(odberZMerania(z, NB, true, '2026-12-02'), true);
+    assert.equal(odberZMerania(z, NB, true, '2026-12-05'), false, 'starší ako 14 dní');
+    assert.equal(odberZMerania(z, NB, false, '2026-12-02'), false, 'spôsob odber nevie');
+    assert.equal(odberZMerania(z, 'deye-aplikacia', true, '2026-12-02'), false, 'iný zdroj');
+    assert.equal(odberZMerania(z, null, true, '2026-12-02'), false);
+    assert.equal(odberZMerania({ ...z, odber: null }, NB, true, '2026-12-02'), false);
+    assert.equal(odberZMerania({ ...z, odberD: undefined }, NB, true, '2026-12-02'), false);
+    assert.equal(dniMedzi('2026-11-20', '2026-12-02'), 12);
+});
+
+test('sOdberomFaktury: odber z faktúry, prázdne pole bez hodnoty, celková cena sa prepočíta', () => {
+    const t = sOdberomFaktury(greenlogy({ odber: null, odberZ: NB, odberD: '2026-11-01' }), 'odber', 7891.6);
+    assert.deepEqual(t.zlozky && [t.zlozky.odber, t.zlozky.odberZ, t.zlozky.odberD], [7892, 'faktura', '2026-11-01']);
+    assert.deepEqual(
+        t.bands.map((b) => b.price),
+        [0.2134, 0.2474],
+    );
+    assert.equal(sOdberomFaktury(TARIFF, 'dodavka', NaN).zlozky?.dodavka, null);
 });
 
 test('uložená tarifa po zložkách: prečíta sa, chybné zložky ju zahodia', () => {
@@ -94,8 +139,8 @@ test('uložená tarifa po zložkách: prečíta sa, chybné zložky ju zahodia',
 test('texty Ceny: úspora slnka podľa prebytku, celková cena, staršia tarifa', () => {
     const vb = cenyTexty(sCenami(greenlogy()));
     assert.match(vb.prebytok ?? '', /napoly z NT a napoly z VT\. Slnko rovno do spotrebičov ušetrí 0,03 € v NT a 0,07 € vo VT na kWh\./);
-    assert.match(vb.celkom ?? '', /asi 0,21 € v NT a 0,25 € vo VT - ročné poplatky appka rozpočíta podľa odberu za posledný rok/);
-    assert.match(cenyTexty(sCenami(greenlogy({ odber: null }))).celkom ?? '', /na 4 000 kWh odberu za rok/);
+    assert.match(vb.celkom ?? '', /asi 0,21 € v NT a 0,25 € vo VT - ročné poplatky appka rozpočíta na 7 892 kWh odberu za rok/);
+    assert.match(cenyTexty(sCenami(greenlogy({ odber: null }))).celkom ?? '', /na odhad 4 000 kWh, doplň odber z faktúry/);
     assert.match(cenyTexty(sCenami(greenlogy({ dodavka: 9000 }))).prebytok ?? '', /dodáš viac.*ušetrí 0,05 € v NT/);
     assert.match(cenyTexty(sCenami(greenlogy({ prebytok: 'vykup', vykup: 0.05 }))).prebytok ?? '', /dostaneš 0,05 €/);
     assert.match(
@@ -113,4 +158,19 @@ test('texty Ceny: úspora slnka podľa prebytku, celková cena, staršia tarifa'
     const stara = { ...TARIFF, bands: TARIFF.bands.map((b) => ({ ...b, price: 0.2 })) };
     assert.match(cenyTexty(stara).stara ?? '', /Teraz máš celkovú cenu NT 0,20 · VT 0,20 €\/kWh/);
     assert.equal(cenyTexty(TARIFF).stara, null);
+});
+
+test('uložená tarifa: dátumy pripomienky a odkiaľ je odber sa prečítajú, zlé sa zahodia bez straty tarify', () => {
+    const t = parseStoredTariff({
+        ...greenlogy({ odberZ: 'faktura', odberD: '2026-12-02' }),
+        zuctovanie: '2026-03-31',
+        potvrdene: '2026-12-02',
+    });
+    assert.deepEqual(
+        [t?.zuctovanie, t?.potvrdene, t?.zlozky?.odberZ, t?.zlozky?.odberD],
+        ['2026-03-31', '2026-12-02', 'faktura', '2026-12-02'],
+    );
+    const zle = parseStoredTariff({ ...greenlogy({ odberZ: 'Zlé <b>', odberD: '2026-13-45' }), zuctovanie: 'včera', potvrdene: 5 });
+    assert.ok(zle);
+    assert.deepEqual([zle.zuctovanie, zle.potvrdene, zle.zlozky?.odberZ, zle.zlozky?.odberD], [undefined, undefined, undefined, undefined]);
 });

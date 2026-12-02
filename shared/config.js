@@ -106,7 +106,7 @@ export const SHARE_HASH_KEY = 'nastavenie';
  * potom povie „aktualizuj“, namiesto toho, aby časť nastavenia potichu zahodila. Odkazy bez `v`
  * sú verzia 1. Stráži to test/golden/odkaz.json (test/odkaz.test.js).
  */
-export const SHARE_LINK_VERSION = 3;
+export const SHARE_LINK_VERSION = 4;
 
 /** Kľúč v localStorage, pod ktorým je uložené nastavenie elektrárne. */
 export const SETTINGS_STORAGE_KEY = 'elektraren-v1';
@@ -258,15 +258,18 @@ export function openMeteoUrl(site) {
  * Tarifa, ktorú si človek zadá v Nastavení. `schedules[0]` je základ a platí pre všetky dni
  * aj mesiace; ďalšie rozvrhy sú výnimky (víkend, časť roka) a vyhráva posledná, ktorá na deň
  * sedí. Kedy svieti slnko, tarifa nehovorí - to vie appka z predpovede. `zlozky` má tarifa po zložkách.
- * @typedef {{ currency: string, bands: Band[], schedules: Schedule[], zlozky?: Zlozky }} Tariff
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): `zuctovanie` je koniec posledného zúčtovacieho obdobia
+ * z faktúry, `potvrdene` deň, keď človek naposledy uložil obrazovku Ceny alebo ťukol „Je to aktuálne“ (oba "YYYY-MM-DD").
+ * @typedef {{ currency: string, bands: Band[], schedules: Schedule[], zlozky?: Zlozky, zuctovanie?: string, potvrdene?: string }} Tariff
  */
 /** Čo človek dostane za prebytok do siete: nič, výkup za cenu, alebo virtuálna batéria. @typedef {'nic' | 'vykup' | 'vb'} Prebytok */
 /**
  * Zložky ceny (docs/navrhy/bojler-m2.html, C2): distribúcia za kWh (`dist`, jedna pre všetky pásma), ročné poplatky
  * dodávateľovi (`popDod`) a distribúcii (`popDist`), prebytok do siete a cena výkupu (`vykup`). `odber` a `dodavka`
- * sú kWh zo siete a do siete za posledných 12 mesiacov od merania (Huawei getKpiStationYear), null = appka nevie.
+ * sú kWh zo siete a do siete za posledných 12 mesiacov (z merania Huawei getKpiStationYear alebo z faktúry), null = appka
+ * nevie. `odberZ` hovorí odkiaľ sú: spôsob merania (`huawei-northbound`) alebo `faktura`; `odberD` deň posledného zápisu.
  * @typedef {{ dist: number | null, popDod: number | null, popDist: number | null, prebytok: Prebytok, vykup: number | null,
- *   odber: number | null, dodavka: number | null }} Zlozky
+ *   odber: number | null, dodavka: number | null, odberZ?: string, odberD?: string }} Zlozky
  */
 
 /** Druhy prebytku v poradí prepínača. @type {Prebytok[]} */
@@ -277,6 +280,13 @@ export const PREBYTKY = ['nic', 'vykup', 'vb'];
  * meranie nepovie, na `odberKwh`. Odber a dodávka sú v rozsahu `kwhMax`, poplatky do `poplatokMax`.
  */
 export const TARIFA_ZLOZKY = { odberKwh: 4000, kwhMax: 1000000, poplatokMax: 100000 };
+
+/**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, F1 + B1 + O2, 2. 12. 2026): tri pripomienky okolo konca
+ * zúčtovacieho obdobia - `predDni` pred ním, v deň konca a `poDni` po ňom -, oznámenie o `hodinaMin` miestneho času. Odber
+ * z merania je čerstvý `cerstveDni` dní, potom appka pýta odber z faktúry. Budík vo Workeri najviac `maxDopreduDni` dopredu.
+ */
+export const PRIPOMIENKA_CIEN = { predDni: 7, poDni: 7, hodinaMin: 9 * 60, cerstveDni: 14, maxDopreduDni: 430 };
 
 /** Úrovne od najlacnejšej. @type {PriceLevel[]} */
 export const PRICE_LEVELS = ['lacna', 'bezna', 'draha'];
@@ -934,6 +944,12 @@ export const UCENIE_WORKER_STORAGE_KEY = 'ucenie-worker-v1';
 export const BOJLER_OZNAM_STORAGE_KEY = 'bojler-oznam-v1';
 /** Oznámenie, že voda nestihne termín nahriatia, na tomto telefóne zapnuté (docs/navrhy/bojler-termin.html, P1). */
 export const BOJLER_TERMIN_OZNAM_STORAGE_KEY = 'bojler-termin-oznam-v1';
+/**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): ku ktorej pripomienke appka už ukázala bublinu
+ * („koniec|stupeň“, B1) a čo naposledy poslala budíku vo Workeri (odber a termíny, nech ich neposiela pri každom štarte).
+ */
+export const CENY_VIDENE_STORAGE_KEY = 'ceny-videne-v1';
+export const CENY_BUDIK_STORAGE_KEY = 'ceny-budik-v1';
 
 /**
  * Všetky kľúče, pod ktorými appka niečo ukladá v localStorage - toľko zmaže „Vymazať údaje“
@@ -970,6 +986,8 @@ export const STORAGE_KEYS = [
     AUTO_OZNAM_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
+    CENY_VIDENE_STORAGE_KEY,
+    CENY_BUDIK_STORAGE_KEY,
 ];
 
 /** Prepočty do jednotiek, ktoré pozná každý: jedno nabitie mobilu (kWh) a dojazd auta na kWh. */
@@ -1052,6 +1070,10 @@ export const WORKER_BOJLER_OZNAM_URL = new URL(WORKER_BOJLER_OZNAM_PATH, WORKER_
  * najviac toľko hodín dopredu. `maxOdberov`: koľko telefónov si oznámenia bojlera jednej elektrárne zapne najviac.
  */
 export const PUSH_TEXT = { maxText: 200, maxDopreduH: 8, maxOdberov: 10 };
+// Ročná pripomienka cien (`/pripomienka-cien`, docs/navrhy/tarifa-odber-pripomienka.html, O2): telefón pošle budíku tri termíny
+// s textami (prázdny zoznam ich zruší).
+export const WORKER_CENY_PATH = '/pripomienka-cien';
+export const WORKER_CENY_URL = new URL(WORKER_CENY_PATH, WORKER_URL).href;
 // Pečať do odkazu Zdieľať appku (`/zdielaj`): prístup k meraniu s platnosťou `platiDni` dní. Odkaz
 // ostáva v správach natrvalo, prístup v ňom nie - kto ho otvorí neskôr, pripojí si meranie sám.
 export const WORKER_ZDIELAJ_PATH = '/zdielaj';
@@ -1337,6 +1359,8 @@ export const OZNAMENIA = {
     bojler: 'bojler',
     // Push o začiatku či konci nabíjania auta (docs/navrhy/auto-nabija.html) - service worker ho tiež pošle bežiacej appke.
     auto: 'auto',
+    // Ročná pripomienka cien z budíka Workera (docs/navrhy/tarifa-odber-pripomienka.html) - ťuknutie ukáže jej bublinu.
+    ceny: 'ceny',
 };
 
 /**

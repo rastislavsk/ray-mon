@@ -9,7 +9,7 @@ import { minutesToTimeStr } from '../shared/format.js';
 import { neplati, odmietnute, znovaDue } from '../shared/pristup.js';
 import { localDateKey, localMinutes } from '../shared/solar.js';
 import { doplnSucty, suctyZdroj } from '../shared/sucty.js';
-import { sOdberom } from '../shared/tarifa-ceny.js';
+import { odberSaZmenil, sOdberom } from '../shared/tarifa-ceny.js';
 import { bojlerRiadeny } from '../shared/teraz-bojler.js';
 import { dalsiRytmus, pvDue, rytmusOf, rytmusSBojlerom } from '../shared/zdroje.js';
 import { keptForecast, loadData, stavBojlera } from './data.js';
@@ -105,15 +105,16 @@ function newPecat(teraz, pecat) {
 /**
  * Odber a dodávka za posledný rok z merania (Huawei, raz za pár hodín s ročným súčtom) do tarify: z nich sa rozpočítajú
  * ročné poplatky tarify po zložkách a pozná sa ročná bilancia virtuálnej batérie (shared/tarifa-ceny.js). Zapíše sa
- * rovno do uloženého nastavenia ako nová pečať, len keď sa niečo zmenilo.
- * Len z merania, na ktoré sa appka práve pýtala (`due`).
- * @param {RefreshState} teraz @param {import('../shared/kiosk.js').PvData | null} pv @param {boolean} due @returns {Partial<RefreshState>}
+ * rovno do uloženého nastavenia ako nová pečať, s dňom a spôsobom merania (docs/navrhy/tarifa-odber-pripomienka.html), len
+ * keď sa niečo zmenilo alebo meranie dnes ešte nepotvrdilo - najviac raz za deň. Len z merania, na ktoré sa appka práve
+ * pýtala (`due`).
+ * @param {RefreshState} teraz @param {import('../shared/kiosk.js').PvData | null} pv @param {boolean} due @param {Date} now
+ * @returns {Partial<RefreshState>}
  */
-function novyOdber(teraz, pv, due) {
-    if (!due || !pv?.sietRok || teraz.known !== 'elektraren') return {};
-    const tariff = sOdberom(teraz.tariff, pv.sietRok);
-    const z = teraz.tariff.zlozky;
-    if (z && z.odber === tariff.zlozky?.odber && z.dodavka === tariff.zlozky?.dodavka) return {};
+function novyOdber(teraz, pv, due, now) {
+    if (!due || !pv?.sietRok || !teraz.zdroj || teraz.known !== 'elektraren') return {};
+    const tariff = sOdberom(teraz.tariff, pv.sietRok, teraz.zdroj.sposob, localDateKey(now, teraz.site.timezone));
+    if (!odberSaZmenil(teraz.tariff, tariff)) return {};
     saveSettings({ site: teraz.site, plant: teraz.plant, tariff, zdroj: teraz.zdroj });
     return { tariff };
 }
@@ -261,7 +262,7 @@ export function createRefresh(store) {
         // Snímka predpovede pre učenie Plánu dňa (docs/navrhy/plan-dna-ucenie.html) - raz za deň.
         zapisSnimkuPredpovede(result.forecast, localDateKey(now, site.timezone), localMinutes(now, site.timezone));
         const pecat = result.pecat ? newPecat(teraz, result.pecat) : {};
-        const odber = novyOdber({ ...teraz, ...pecat }, result.pv, due);
+        const odber = novyOdber({ ...teraz, ...pecat }, result.pv, due, now);
         // Stav bojlera prichádza s čerstvým meraním; bez dopytu z /bojler-stav (cerstvyBojler), inak z rytmu (bezDopytu).
         const bojler = result.pv && due ? { bojler: result.bojler } : cerstvy;
         // Čas dokončeného pokusu: podľa neho sa posudzuje, či meranie mlčí (pvFreshness) - kým sa

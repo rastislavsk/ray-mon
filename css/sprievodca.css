@@ -854,6 +854,11 @@
     gap: 10px;
     font-size: 0.9375rem;
 }
+/* Dátum konca zúčtovania (docs/navrhy/tarifa-odber-pripomienka.html): bez jednotky, pole zaberie aj jej miesto. */
+.price.datum input {
+    grid-column: 3 / span 2;
+    min-width: 0;
+}
 .auto {
     display: flex;
     align-items: center;

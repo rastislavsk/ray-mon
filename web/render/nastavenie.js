@@ -86,6 +86,7 @@ function renderHome(state, m, dom) {
     setText(dom.nsRowsTitle, e.title);
     setText(dom.nsRowsHint, e.hint);
     dom.nsRowsHint.classList.toggle('err', e.hintErr);
+    dom.nsRowsHint.classList.toggle('stale', e.hintStale);
     setHtml(dom.nsRows, rowsHtml(e));
     setHtml(dom.nsWarn, e.warnings.map((w) => `<p class="wz-msg">${escapeHtml(w)}</p>`).join(''));
     setHtml(

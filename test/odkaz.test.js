@@ -16,7 +16,19 @@ const PLNE = {
     tariff: sCenami({
         ...TARIFF,
         bands: TARIFF.bands.map((b) => ({ ...b, komodita: 0.13 })),
-        zlozky: { dist: 0.05, popDod: 135, popDist: 138, prebytok: /** @type {const} */ ('vb'), vykup: null, odber: 7892, dodavka: 7338 },
+        zlozky: {
+            dist: 0.05,
+            popDod: 135,
+            popDist: 138,
+            prebytok: /** @type {const} */ ('vb'),
+            vykup: null,
+            odber: 7892,
+            dodavka: 7338,
+            odberZ: 'faktura',
+            odberD: '2026-12-02',
+        },
+        zuctovanie: '2026-03-31',
+        potvrdene: '2026-12-02',
     }),
     zdroj: { sposob: 'deye-aplikacia', pecat: 'v1.test-pecat-0123456789', nazov: 'Strecha', platiDo: '2026-12-01T00:00:00.000Z' },
 };

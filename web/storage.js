@@ -11,6 +11,8 @@ import {
     AUTO_OZNAM_STORAGE_KEY,
     BOJLER_OZNAM_STORAGE_KEY,
     BOJLER_TERMIN_OZNAM_STORAGE_KEY,
+    CENY_BUDIK_STORAGE_KEY,
+    CENY_VIDENE_STORAGE_KEY,
     ZASUVKA_OZNAM_STORAGE_KEY,
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
@@ -441,6 +443,15 @@ export function loadAutoOznam() {
 export function saveAutoOznam(o) {
     return write(AUTO_OZNAM_STORAGE_KEY, JSON.stringify({ z: o.z, k: o.k }));
 }
+
+/** Ku ktorej pripomienke cien už bola bublina („koniec|stupeň“); bez úložiska prázdne. */
+export const loadCenyVidene = () => read(CENY_VIDENE_STORAGE_KEY) ?? '';
+/** @param {string} kluc */
+export const saveCenyVidene = (kluc) => write(CENY_VIDENE_STORAGE_KEY, kluc);
+/** Čo appka naposledy poslala budíku pripomienky cien (podpis odberu a termínov); bez úložiska prázdne. */
+export const loadCenyBudik = () => read(CENY_BUDIK_STORAGE_KEY) ?? '';
+/** @param {string} podpis */
+export const saveCenyBudik = (podpis) => write(CENY_BUDIK_STORAGE_KEY, podpis);
 
 /** Oznámenia bojlera na tomto telefóne zapnuté (BOJLER_OZNAM_STORAGE_KEY); bez úložiska nie. */
 export function loadBojlerOznam() {

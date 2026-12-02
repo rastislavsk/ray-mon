@@ -1,0 +1,500 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Odber z faktúry a ročná pripomienka cien</title>
+        <meta name="claude:viewport-fit-sides" content="cover" />
+        <style>
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            /* Rozloženie: stĺpec textu, pod každou časťou rad telefónov v skutočnej šírke appky (360 px). */
+            :root {
+                --bg: #eef1f6;
+                --fg: #14203a;
+                --muted: #4f5b73;
+                --card: #ffffff;
+                --line: #d5dbe6;
+                --accent: #2f6fd0;
+                --amber: #8a5a00;
+                --f-text: 'Archivo', system-ui, sans-serif;
+                --f-head: 'Archivo', system-ui, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme='light']) {
+                    --bg: #0d1424;
+                    --fg: #e8edf6;
+                    --muted: #9aa6bd;
+                    --card: #151e33;
+                    --line: #26324d;
+                    --accent: #6fa2f0;
+                    --amber: #ffd166;
+                    color-scheme: dark;
+                }
+            }
+            :root[data-theme='dark'] {
+                --bg: #0d1424;
+                --fg: #e8edf6;
+                --muted: #9aa6bd;
+                --card: #151e33;
+                --line: #26324d;
+                --accent: #6fa2f0;
+                --amber: #ffd166;
+                color-scheme: dark;
+            }
+            body {
+                background: var(--bg);
+                color: var(--fg);
+                font-family: var(--f-text);
+                font-size: 15px;
+                line-height: 1.5;
+            }
+            .wrap {
+                max-width: 1180px;
+                margin: 0 auto;
+                padding-block: 24px 56px;
+                padding-left: max(16px, env(safe-area-inset-left, 0px));
+                padding-right: max(16px, env(safe-area-inset-right, 0px));
+                display: grid;
+                gap: 36px;
+            }
+            h1,
+            h2,
+            h3 {
+                font-family: var(--f-head);
+                text-wrap: balance;
+                margin: 0;
+            }
+            h1 {
+                font-size: 1.9rem;
+            }
+            h2 {
+                font-size: 1.35rem;
+            }
+            h3 {
+                font-size: 1.02rem;
+            }
+            p {
+                margin: 0;
+                max-width: 68ch;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            .muted {
+                color: var(--muted);
+            }
+            .phones {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 24px;
+                align-items: flex-start;
+            }
+            figure {
+                margin: 0;
+                display: grid;
+                gap: 8px;
+                width: 360px;
+                max-width: 100%;
+            }
+            figure img {
+                width: 360px;
+                max-width: 100%;
+                border-radius: 22px;
+                border: 1px solid var(--line);
+                display: block;
+            }
+            figcaption {
+                font-size: 0.88rem;
+                color: var(--muted);
+            }
+            figcaption b {
+                color: var(--fg);
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                min-width: 560px;
+                font-size: 0.92rem;
+            }
+            .scroll {
+                overflow-x: auto;
+            }
+            th,
+            td {
+                text-align: left;
+                vertical-align: top;
+                padding: 8px 10px;
+                border-bottom: 1px solid var(--line);
+            }
+            th {
+                font-size: 0.78rem;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--muted);
+            }
+            .card {
+                background: var(--card);
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                padding: 16px;
+                display: grid;
+                gap: 10px;
+            }
+            .opts {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+                gap: 12px;
+            }
+            .opt h3 {
+                display: flex;
+                gap: 8px;
+                align-items: baseline;
+            }
+            .tag {
+                font-family: var(--f-text);
+                font-size: 0.72rem;
+                font-weight: 700;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+                color: var(--accent);
+                border: 1px solid var(--accent);
+                border-radius: 999px;
+                padding: 1px 8px;
+            }
+            ul {
+                margin: 0;
+                padding-left: 1.1rem;
+                display: grid;
+                gap: 4px;
+            }
+            .push {
+                width: 360px;
+                max-width: 100%;
+                background: #f3f4f8;
+                color: #1b1f2a;
+                border-radius: 22px;
+                padding: 14px 16px;
+                display: grid;
+                gap: 4px;
+                font-family: system-ui, sans-serif;
+                border: 1px solid var(--line);
+            }
+            .push small {
+                color: #5b6170;
+            }
+            code {
+                font-size: 0.86em;
+            }
+        </style>
+        <style>
+            :root {
+                --warn: #b5402a;
+                --ok: #2f8a4a;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root:not([data-theme='light']) {
+                    --warn: #ff9b85;
+                    --ok: #7fd18f;
+                }
+            }
+            :root[data-theme='dark'] {
+                --warn: #ff9b85;
+                --ok: #7fd18f;
+            }
+            .os {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+                gap: 10px;
+            }
+            .krok {
+                border-top: 3px solid var(--accent);
+                background: var(--card);
+                border-radius: 0 0 12px 12px;
+                padding: 10px 12px;
+                display: grid;
+                gap: 4px;
+                font-size: 0.9rem;
+            }
+            .krok b.d {
+                font-family: var(--f-head);
+                font-size: 1.05rem;
+                font-variant-numeric: tabular-nums;
+            }
+            .krok.zle {
+                border-top-color: var(--warn);
+            }
+            .krok.ok {
+                border-top-color: var(--ok);
+            }
+            .new {
+                font-family: var(--f-text);
+                font-size: 0.72rem;
+                font-weight: 700;
+                color: var(--ok);
+                margin-left: 6px;
+                letter-spacing: 0.05em;
+                text-transform: uppercase;
+            }
+        </style>
+    </head>
+    <body>
+        <div class="wrap">
+            <header style="display: grid; gap: 10px">
+                <h1>Odber z faktúry a ročná pripomienka cien</h1>
+                <p class="muted">
+                    <b>Rozhodnuté 2. 12. 2026: B + P2 + R3, oznámenie O2, bez zadaného obdobia F1, bublina B1.</b> Verzia 2 podľa odpovede:
+                    oznámenie budíkom vo Workeri (O2) a pripomienky podľa zúčtovacieho obdobia. Zábery sú zo skutočnej appky pri 360 px,
+                    nové prvky som vložil len v prehliadači, kód appky sa zatiaľ nemenil. Čísla sú príklad: NT 0,1198 €, VT 0,1398 €,
+                    distribúcia 0,0412 €, poplatky 23,88 € + 61,20 €, virtuálna batéria, zúčtované do 31. 3. 2026.
+                </p>
+            </header>
+
+            <section>
+                <h2>1. Obrazovka Ceny: skupina Vyúčtovanie <span class="new">nové</span></h2>
+                <p>
+                    Za Prebytkom do siete pribudne skupina <b>Vyúčtovanie</b>. Vždy má dátum <b>zúčtované do</b> (koniec posledného
+                    zúčtovacieho obdobia, ako je na faktúre, výber dátumu telefónu). Odber a dodávka sú v nej len vtedy, keď ich zdroj
+                    merania nepošle; dodávka len pri Virtuálnej batérii. Veta pod skupinou povie, kedy je najbližšie zúčtovanie a kedy príde
+                    pripomienka.
+                </p>
+                <div class="phones">
+                    <figure>
+                        <img
+                            src="tarifa-odber-pripomienka/vyuct-huawei.jpg"
+                            alt="Obrazovka Ceny pri Huawei API: skupina Vyúčtovanie len s dátumom, pod ňou veta s odberom z merania a termínom pripomienky"
+                        />
+                        <figcaption>
+                            <b>A · Huawei API, meranie čerstvé.</b> Len dátum, odber a dodávka sú z merania (meranie má prednosť).
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img
+                            src="tarifa-odber-pripomienka/vyuct-bez-merania.jpg"
+                            alt="Obrazovka Ceny bez merania: dátum, prázdne polia odber a dodávka a veta o vyúčtovaní"
+                        />
+                        <figcaption>
+                            <b>B · Zdroj odber nevie</b> (Kiosk, Deye, FoxESS…, Huawei bez elektromera, menej ako mesiac dát, meranie
+                            staršie ako 14 dní). Celková cena píše „…na odhad 4 000 kWh, doplň odber z faktúry“.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img
+                            src="tarifa-odber-pripomienka/ceny-po-prechode.jpg"
+                            alt="Obrazovka Ceny po prechode zo zdroja s meraním: polia predvyplnené 7 892 a 5 310 s poznámkou"
+                        />
+                        <figcaption>
+                            <b>C · Po prechode z Huawei API.</b> Polia predvyplnené poslednou hodnotou s poznámkou. (Záber z verzie 1:
+                            skupina sa bude volať Vyúčtovanie a nad poľami bude dátum ako v B.)
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <h2>2. Kedy príde pripomienka <span class="new">nové</span></h2>
+                <p>Príklad pre zúčtovanie 31. 3. Každá pripomienka je oznámenie v telefóne a pri najbližšom otvorení appky bublina.</p>
+                <div class="os">
+                    <div class="krok">
+                        <b class="d">24. 3. 2027</b>
+                        <span><b>1. pripomienka</b>, týždeň pred koncom obdobia.</span>
+                        <span class="muted">Blíži sa vyúčtovanie elektriny</span>
+                    </div>
+                    <div class="krok">
+                        <b class="d">31. 3. 2027</b>
+                        <span><b>2. pripomienka</b>, keď ešte nepotvrdíš.</span>
+                        <span class="muted">Zúčtovacie obdobie dnes končí</span>
+                    </div>
+                    <div class="krok">
+                        <b class="d">7. 4. 2027</b>
+                        <span><b>3. pripomienka</b>, posledná.</span>
+                        <span class="muted">Ceny elektriny ešte nie sú nové</span>
+                    </div>
+                    <div class="krok zle">
+                        <b class="d">od 7. 4. 2027</b>
+                        <span>Bez potvrdenia už nič nepríde, len Nastavenie ukazuje červený text pri Tarife.</span>
+                    </div>
+                    <div class="krok ok">
+                        <b class="d">kedykoľvek</b>
+                        <span>Uložíš Ceny alebo ťukneš „Je to aktuálne“: ďalšie pripomienky zrušené, najbližšia 24. 3. 2028.</span>
+                    </div>
+                </div>
+                <div class="phones">
+                    <figure>
+                        <img
+                            src="tarifa-odber-pripomienka/teraz-bublina.jpg"
+                            alt="Karta Teraz s bublinou nad navigáciou, tlačidlá Upraviť a Je to aktuálne"
+                        />
+                        <figcaption>
+                            <b>Bublina</b> (text podľa pripomienky, tu ešte z verzie 1). Upraviť otvorí Ceny, Je to aktuálne potvrdí bez
+                            zmeny.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img src="tarifa-odber-pripomienka/nastavenie-tarifa.jpg" alt="Nastavenie: pri Tarife jantárový text" />
+                        <figcaption>
+                            <b>Počas pripomienok</b> jantárový text pri Tarife: „Blíži sa zúčtovanie 31. 3., skontroluj ceny“.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img
+                            src="tarifa-odber-pripomienka/nastavenie-po-zuctovani.jpg"
+                            alt="Nastavenie: pri Tarife červený text Ceny nie sú nové po zúčtovaní 31. 3."
+                        />
+                        <figcaption>
+                            <b>Po 3. pripomienke</b> červený text, kým ceny nepotvrdíš. Zbalená sekcia Elektráreň ho má tiež.
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <h2>3. Texty</h2>
+                <div class="scroll">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Kde a kedy</th>
+                                <th>Text</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Ceny, veta pod Vyúčtovaním</td>
+                                <td>Najbližšie zúčtovanie je 31. 3. 2027, appka ti 24. 3. pripomenie skontrolovať ceny.</td>
+                            </tr>
+                            <tr>
+                                <td>Ceny, Huawei API s čerstvým meraním</td>
+                                <td>Za posledný rok 7 892 kWh zo siete a 5 310 kWh do siete, z merania Huawei.</td>
+                            </tr>
+                            <tr>
+                                <td>Ceny, bez merania</td>
+                                <td>Odber a dodávku za rok nájdeš na vyúčtovaní.</td>
+                            </tr>
+                            <tr>
+                                <td>Ceny, po prechode zo zdroja s meraním</td>
+                                <td>Naposledy z merania Huawei 14. 11. 2026, skontroluj podľa faktúry.</td>
+                            </tr>
+                            <tr>
+                                <td>Ceny, celková cena bez odberu</td>
+                                <td>… ročné poplatky appka rozpočíta na odhad 4 000 kWh, doplň odber z faktúry.</td>
+                            </tr>
+                            <tr>
+                                <td>Oznámenie 1 (24. 3.)</td>
+                                <td>
+                                    Blíži sa vyúčtovanie elektriny · Zúčtovacie obdobie končí 31. 3. Ak už poznáš nové ceny, prepíš ich v
+                                    appke.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Oznámenie 2 (31. 3.)</td>
+                                <td>Zúčtovacie obdobie dnes končí · Keď príde vyúčtovanie, prepíš v appke ceny a odber za rok.</td>
+                            </tr>
+                            <tr>
+                                <td>Oznámenie 3 (7. 4.)</td>
+                                <td>
+                                    Ceny elektriny ešte nie sú nové · Od zúčtovania 31. 3. si ceny v appke nepotvrdil. Skontroluj ich podľa
+                                    vyúčtovania.
+                                </td>
+                            </tr>
+                            <tr>
+                                <td>Bublina (podľa oznámenia, ktoré prišlo)</td>
+                                <td>napr. Zúčtovacie obdobie končí 31. 3. Platia ceny ešte? · Upraviť · Je to aktuálne</td>
+                            </tr>
+                            <tr>
+                                <td>Nastavenie, počas pripomienok (jantárová)</td>
+                                <td>Blíži sa zúčtovanie 31. 3., skontroluj ceny</td>
+                            </tr>
+                            <tr>
+                                <td>Nastavenie, po 3. pripomienke (červená)</td>
+                                <td>Ceny nie sú nové po zúčtovaní 31. 3.</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </section>
+
+            <section>
+                <h2>4. Na rozhodnutie</h2>
+                <h3>Q1 · Keď zúčtovacie obdobie nie je zadané</h3>
+                <div class="opts">
+                    <div class="card opt">
+                        <h3>F1 · rok od potvrdenia cien <span class="tag">odporúčam</span></h3>
+                        <p>
+                            Ako koniec obdobia sa berie výročie posledného uloženia cien, pripomienky idú rovnako (týždeň pred, v deň,
+                            týždeň po).
+                        </p>
+                        <ul>
+                            <li>Pripomenie každému, aj kto dátum nezadá.</li>
+                            <li>Termín nemusí sedieť s faktúrou, kým dátum nedoplníš.</li>
+                        </ul>
+                    </div>
+                    <div class="card opt">
+                        <h3>F2 · bez pripomienky</h3>
+                        <p>Pripomienky idú len s dátumom, inak Ceny a Nastavenie vyzývajú dátum doplniť.</p>
+                        <ul>
+                            <li>Žiadna pripomienka v nesprávny čas.</li>
+                            <li>Kto dátum nezadá, nedostane nič.</li>
+                        </ul>
+                    </div>
+                    <div class="card opt">
+                        <h3>F3 · dátum povinný</h3>
+                        <p>Obrazovka Ceny sa bez dátumu nedá uložiť (pri tarife s cenami).</p>
+                        <ul>
+                            <li>Termín vždy sedí.</li>
+                            <li>Kto faktúru nemá po ruke, nastavenie nedokončí, sprievodca bude o krok prísnejší.</li>
+                        </ul>
+                    </div>
+                </div>
+                <h3>Q2 · Ako často bublina v appke</h3>
+                <div class="opts">
+                    <div class="card opt">
+                        <h3>B1 · raz ku každej pripomienke <span class="tag">odporúčam</span></h3>
+                        <p>Pri prvom otvorení appky po oznámení. Najviac 3× za rok, rovnako ako oznámenia.</p>
+                        <ul>
+                            <li>Neotravuje, kopíruje tvoj rytmus.</li>
+                            <li>Kto ju prehliadne, má do ďalšej pripomienky len text v Nastavení.</li>
+                        </ul>
+                    </div>
+                    <div class="card opt">
+                        <h3>B2 · pri každom spustení</h3>
+                        <p>Od 1. pripomienky pri každom otvorení appky, kým nepotvrdíš.</p>
+                        <ul>
+                            <li>Nedá sa prehliadnuť.</li>
+                            <li>Môže otravovať týždne, kým nepríde faktúra.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>5. Ako to urobím (O2) a čo som rozhodol sám</h2>
+                <ul>
+                    <li>
+                        <b>Oznámenia</b> pošle existujúci budík <code>Budik</code> vo Workeri (ten istý ako koniec programu, jeden na
+                        telefón). Appka mu pri uložení cien a potvrdení pošle tri termíny s textami, potvrdenie ich zmaže a pošle nové. Nová
+                        migrácia netreba, len dlhší horizont budíka (do ~14 mesiacov) pre tento druh.
+                    </li>
+                    <li>
+                        Oznámenie príde len telefónu, ktorý má povolené oznámenia (akékoľvek: ranné, bojler, auto, koniec programu), o 9:00
+                        miestneho času. Každý telefón má svoj budík; potvrdenie na jednom ruší oznámenia len tomu telefónu (tarifa je v
+                        každom telefóne zvlášť).
+                    </li>
+                    <li>Pripomína sa každá tarifa s cenami, nielen po zložkách: aj celková cena sa mení s vyúčtovaním.</li>
+                    <li>Staré tarify bez dátumu potvrdenia dostanú dnešok pri prvom spustení novej appky.</li>
+                    <li>
+                        Potvrdenie = uloženie obrazovky Ceny (aj bez zmeny) alebo „Je to aktuálne“. Zmena iných obrazoviek tarify termín
+                        neposúva.
+                    </li>
+                    <li>Meranie zapíše odber najviac raz za deň, čerstvé je do 14 dní.</li>
+                    <li>Dátumy idú do odkazu s nastavením, <code>SHARE_LINK_VERSION</code> 3 → 4.</li>
+                </ul>
+            </section>
+        </div>
+    </body>
+</html>

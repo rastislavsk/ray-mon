@@ -3,7 +3,7 @@
 // Štatistika a všetko, čo stojí na cene pásma (`price`), a ceny pre riadenie ohrevu - bez paušálov, ktoré sa
 // pri ohreve nemenia. Staršia tarifa má len celkovú cenu: tá platí ďalej, zložky chýbajú. Čisté funkcie.
 
-import { TARIFA_ZLOZKY } from './config.js';
+import { PRIPOMIENKA_CIEN, TARIFA_ZLOZKY } from './config.js';
 
 /** @typedef {import('./config.js').Tariff} Tariff */
 /** @typedef {import('./config.js').Band} Band */
@@ -38,17 +38,62 @@ export function sCenami(t) {
     return { ...t, bands: t.bands.map((b) => ({ ...b, price: r4(/** @type {number} */ (b.komodita) + navyse) })) };
 }
 
+/** Odkiaľ je odber, keď ho človek zadal z faktúry (`odberZ`; inak je to spôsob merania). */
+export const ODBER_FAKTURA = 'faktura';
+
+/** Dni medzi dvoma dátumami "YYYY-MM-DD" (b - a). @param {string} a @param {string} b */
+export const dniMedzi = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 86400000);
+
 /**
  * Tarifa s odberom a dodávkou za posledný rok z merania (kWh). Zložky dostane aj tarifa, ktorá ich ešte nemá -
- * aby človek pri ich zadaní hneď videl celkovú cenu podľa skutočného odberu. Celková cena sa prepočíta.
- * @param {Tariff} t @param {{ odberKwh: number, dodavkaKwh: number | null }} rok @returns {Tariff}
+ * aby človek pri ich zadaní hneď videl celkovú cenu podľa skutočného odberu. Zapíše aj odkiaľ (spôsob merania)
+ * a kedy. Celková cena sa prepočíta. Meranie má prednosť aj pred odberom z faktúry.
+ * @param {Tariff} t @param {{ odberKwh: number, dodavkaKwh: number | null }} rok @param {string} sposob @param {string} dnes
+ * @returns {Tariff}
  */
-export function sOdberom(t, rok) {
+export function sOdberom(t, rok, sposob, dnes) {
     const z = t.zlozky ?? prazdneZlozky();
-    return sCenami({
-        ...t,
-        zlozky: { ...z, odber: Math.round(rok.odberKwh), dodavka: rok.dodavkaKwh === null ? null : Math.round(rok.dodavkaKwh) },
-    });
+    const odber = Math.round(rok.odberKwh);
+    const dodavka = rok.dodavkaKwh === null ? null : Math.round(rok.dodavkaKwh);
+    return sCenami({ ...t, zlozky: { ...z, odber, dodavka, odberZ: sposob, odberD: dnes } });
+}
+
+/**
+ * Treba odber z merania zapísať do tarify? Keď sa zmenil, je z iného zdroja, alebo ho meranie dnes ešte nepotvrdilo
+ * (podľa dátumu appka pozná, že je čerstvý) - nastavenie sa tak uloží najviac raz za deň, keď sa nemení.
+ * @param {Tariff} t @param {Tariff} novy výsledok sOdberom
+ */
+export function odberSaZmenil(t, novy) {
+    const a = t.zlozky;
+    const b = /** @type {Zlozky} */ (novy.zlozky);
+    return !a || a.odber !== b.odber || a.dodavka !== b.dodavka || a.odberZ !== b.odberZ || a.odberD !== b.odberD;
+}
+
+/**
+ * Je odber v tarife čerstvo z merania, ktoré práve beží (`sposob`, a ten ho vie posielať - `vieRok`)? Vtedy obrazovka Ceny
+ * polia odberu neukáže, inak ich pýta z faktúry. Čerstvý je PRIPOMIENKA_CIEN.cerstveDni dní.
+ * @param {Zlozky} z @param {string | null} sposob @param {boolean} vieRok @param {string} dnes
+ */
+export function odberZMerania(z, sposob, vieRok, dnes) {
+    return (
+        vieRok &&
+        !!sposob &&
+        z.odberZ === sposob &&
+        z.odber !== null &&
+        !!z.odberD &&
+        dniMedzi(z.odberD, dnes) <= PRIPOMIENKA_CIEN.cerstveDni
+    );
+}
+
+/**
+ * Odber či dodávka za rok napísané do poľa z faktúry. Prázdne pole (NaN) je bez hodnoty. Deň zápisu dostane pri uložení
+ * obrazovky Ceny (potvrdCeny v shared/tarifa-pripomienka.js).
+ * @param {Tariff} t @param {'odber' | 'dodavka'} kluc @param {number} n @returns {Tariff}
+ */
+export function sOdberomFaktury(t, kluc, n) {
+    const z = t.zlozky ?? prazdneZlozky();
+    const hodnota = Number.isNaN(n) ? null : Math.round(n);
+    return sCenami({ ...t, zlozky: { ...z, [kluc]: hodnota, odberZ: ODBER_FAKTURA } });
 }
 
 /**

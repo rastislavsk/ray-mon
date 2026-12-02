@@ -16,6 +16,7 @@
 // POST /bojler: skript v zásuvke Shelly s bojlerom sa každú minútu pýta, či ho má zapnúť
 // (docs/navrhy/bojler-prebytky.html). POST /bojler-pecat: pečať telefónu -> menšia pečať do skriptu.
 // POST /koniec: oznámenie o konci programu spotrebiča - budík v Durable Object (worker/src/budik.js).
+// POST /pripomienka-cien: tri termíny ročnej pripomienky cien pre ten istý budík (docs/navrhy/tarifa-odber-pripomienka.html).
 // POST /bojler-stav: pečať telefónu -> posledné hlásenie zásuvky s bojlerom, bez merania (worker/src/ucet.js).
 // POST /bojler-hranica: telefón nastaví hranicu teploty vody, ktorú zásuvka stráži (worker/src/ucet.js).
 // POST /bojler-oznamenia: telefón si zapne či vypne oznámenia o zapnutí a vypnutí bojlera (worker/src/ucet.js).
@@ -49,6 +50,7 @@ import {
     WORKER_KLIMA_PATH,
     WORKER_KLIMA_STAV_PATH,
     WORKER_KONIEC_PATH,
+    WORKER_CENY_PATH,
     WORKER_OZNAMENIA_PATH,
     WORKER_PRIPOJ_PATH,
     WORKER_PRIPOMEN_PATH,
@@ -67,7 +69,7 @@ import { slnkoZ } from '../../shared/bojler-m2.js';
 import { hranicaZ } from '../../shared/bojler-voda.js';
 import { kioskApiUrl } from '../../shared/kiosk.js';
 import { isObj } from '../../shared/valid.js';
-import { ulozKoniec } from './budik.js';
+import { ulozCeny, ulozKoniec } from './budik.js';
 import { budenie, ulozOdber, ulozPripomienku } from './oznamenia.js';
 import { otvor, pecatKey, zapecat } from './pecat.js';
 import { handleRadar } from './radar.js';
@@ -583,6 +585,8 @@ const CESTY = {
     [WORKER_OZNAMENIA_PATH]: { limit: true, run: (request, env) => oznam((body) => ulozOdber(body, env), request) },
     [WORKER_PRIPOMEN_PATH]: { limit: true, run: (request, env, now) => oznam((body) => ulozPripomienku(body, env, now), request) },
     [WORKER_KONIEC_PATH]: { limit: true, run: (request, env, now) => oznam((body) => ulozKoniec(body, env, now), request) },
+    // Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, O2): ten istý budík, tri termíny naraz.
+    [WORKER_CENY_PATH]: { limit: true, run: (request, env, now) => oznam((body) => ulozCeny(body, env, now), request) },
     [WORKER_BOJLER_OZNAM_PATH]: { limit: true, run: handleBojlerOznam },
     // Appka sa pýta pri každej obnove dát, bez platnej pečate nič nespraví (ako meranie).
     [WORKER_AUTO_PATH]: { limit: false, run: handleAuto },

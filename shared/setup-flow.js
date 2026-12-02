@@ -29,7 +29,8 @@ import {
     tariffKind,
 } from './tariff.js';
 import { pristupModel } from './pristup.js';
-import { prazdneZlozky, sCenami } from './tarifa-ceny.js';
+import { prazdneZlozky, sCenami, sOdberomFaktury } from './tarifa-ceny.js';
+import { DATE_RE } from './valid.js';
 import { pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
 
 /** @typedef {import('./settings.js').Settings} Settings */
@@ -89,11 +90,12 @@ import { pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from '.
 /**
  * Čo spraví „Ďalej“, „Späť“ či zatvorenie: `patch` je obyčajná zmena stavu, `back` krok späť
  * (pokiaľ sa dá, cez históriu prehliadača - ten istý krok ako Späť na telefóne), `site` uloží
- * samotnú polohu a `save` celé nastavenie. `extra` je zmena stavu, ktorá ide s uložením.
+ * samotnú polohu a `save` celé nastavenie. `extra` je zmena stavu, ktorá ide s uložením. `ceny`: ukladá sa z obrazovky Ceny
+ * alebo zo zhrnutia celého sprievodcu - ceny sú potvrdené (dnešok doplní appka, docs/navrhy/tarifa-odber-pripomienka.html).
  * @typedef {{ type: 'patch', patch: SetupPatch }
  *   | { type: 'back', patch: SetupPatch }
  *   | { type: 'site', site: import('./config.js').Site, extra: SetupPatch }
- *   | { type: 'save', settings: Settings, extra: SetupPatch }} SetupAction
+ *   | { type: 'save', settings: Settings, extra: SetupPatch, ceny?: true }} SetupAction
  */
 
 /**
@@ -529,6 +531,18 @@ export const setKomodita = (s, id, n) =>
  */
 export const setZlozka = (s, kluc, n) => zlozkyPatch(s, (t) => ({ ...t, zlozky: { ...t.zlozky, [kluc]: zPola(n) } }));
 
+/** Odber či dodávka za rok z faktúry, napísané do poľa. @param {SetupState} s @param {'odber' | 'dodavka'} kluc @param {number} n */
+export const setOdberRok = (s, kluc, n) => tariffPatch(s, (t) => sOdberomFaktury(t, kluc, n));
+
+/** Koniec posledného zúčtovacieho obdobia z faktúry ("YYYY-MM-DD", prázdne zmaže). @param {SetupState} s @param {string} datum */
+export function setZuctovanie(s, datum) {
+    return tariffPatch(s, (t) => {
+        const bez = { ...t };
+        delete bez.zuctovanie;
+        return DATE_RE.test(datum) && !Number.isNaN(Date.parse(datum)) ? { ...bez, zuctovanie: datum } : bez;
+    });
+}
+
 /** Čo človek dostáva za prebytok do siete. @param {SetupState} s @param {string} druh */
 export function setPrebytok(s, druh) {
     const prebytok = /** @type {import('./config.js').Prebytok} */ (druh);
@@ -721,6 +735,15 @@ export function nextAction(s) {
     return toZnacka ? { type: 'patch', patch: { setupStep: 'znacka' } } : stepAction(s);
 }
 
+/**
+ * Uloženie celého nastavenia. Z obrazovky Ceny a zo zhrnutia sprievodcu sú ceny potvrdené (`ceny`).
+ * @param {SetupState} s @returns {SetupAction}
+ */
+function ulozenie(s) {
+    const ceny = s.setupStep === 'ceny' || s.setupStep === 'suhrn' ? { ceny: /** @type {const} */ (true) } : {};
+    return { type: 'save', settings: setupDraft(s), extra: { setupStep: null, setupReturn: null, setupLink: '' }, ...ceny };
+}
+
 /** „Ďalej“ podľa obrazovky a toho, odkiaľ sa na ňu prišlo (nextAction). @param {SetupState} s @returns {SetupAction | null} */
 function stepAction(s) {
     if (!setupReady(s) || !s.setupStep) return null;
@@ -730,8 +753,7 @@ function stepAction(s) {
     if (isWelcome(s, s.setupStep)) return { type: 'site', site: s.settingsDraft.site, extra: { setupStep: 'panel' } };
     if (s.known === 'poloha' && s.setupReturn === 'prehlad')
         return { type: 'site', site: s.settingsDraft.site, extra: { setupStep: null } };
-    if (s.setupReturn === 'prehlad' || s.setupStep === 'suhrn')
-        return { type: 'save', settings: setupDraft(s), extra: { setupStep: null, setupReturn: null, setupLink: '' } };
+    if (s.setupReturn === 'prehlad' || s.setupStep === 'suhrn') return ulozenie(s);
     if (s.setupStep === 'odkaz') {
         const patch = acceptLink(s);
         return patch && { type: 'patch', patch };

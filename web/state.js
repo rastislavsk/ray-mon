@@ -86,6 +86,7 @@ import { setupInit } from '../shared/setup-flow.js';
  *   koniecOznam: { id: string, stav: 'ok' | 'zakazane' | 'chyba' } | null,
  *   vecNavrh: { id: string, min: number } | null,
  *   vecBublina: VecBublina | null,
+ *   cenyBublina: boolean,
  *   bojler: import('../shared/bojler.js').BojlerInfo | null,
  *   bojlerSkript: import('../shared/nastavenie-bojler.js').BojlerSkript,
  *   bojlerRezim: 'uklada' | 'chyba' | 'ulozene' | null,
@@ -167,6 +168,8 @@ const telefon = ({
     vecNavrh: /** @type {{ id: string, min: number } | null} */ (null),
     // Bublina po „Nastaviť“ a „Nebeží“ (P1): spotrebič, deň, jeho behy pred zmenou (pre „Vrátiť“) a koniec po nej.
     vecBublina: /** @type {VecBublina | null} */ (null),
+    // Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): bublina na karte Teraz, raz ku každej pripomienke.
+    cenyBublina: false,
     // Stav bojlera hlási Worker pri meraní; skript do zásuvky appka pripraví až na požiadanie.
     bojler: null,
     // Čo sa appka naučila z histórie (web/ucenie.js, shared/ucenie.js) - prepočíta sa raz za deň.
