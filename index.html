@@ -946,6 +946,20 @@
             <button type="button" id="vec-bublina-vrat" class="vec-bublina-vrat"></button>
         </div>
 
+        <!-- Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): raz ku každej pripomienke pri otvorení appky,
+             na karte Teraz. „Upraviť“ otvorí obrazovku Ceny, „Je to aktuálne“ ceny potvrdí. Text píše render. -->
+        <div id="ceny-bublina" class="vec-bublina ceny-bublina hidden" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M12 6v8M12 17.5v.5" />
+            </svg>
+            <span id="ceny-bublina-text"></span>
+            <div class="ceny-bublina-btns">
+                <button type="button" id="ceny-bublina-uprav" class="vec-bublina-vrat">Upraviť</button>
+                <button type="button" id="ceny-bublina-ok" class="vec-bublina-vrat">Je to aktuálne</button>
+            </div>
+        </div>
+
         <!-- Ponuka prevziať nastavenie z otvoreného odkazu (#nastavenie=…). Pevne nad navigáciou,
              aby bola vidieť na ktorejkoľvek karte. Odkaz môže poslať ktokoľvek, preto sa sám neuloží. -->
         <section id="import-offer" class="cta offer hidden" aria-live="polite" aria-labelledby="import-offer-title">

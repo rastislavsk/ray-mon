@@ -408,6 +408,21 @@ bez merania ráta s `TARIFA_ZLOZKY.odberKwh` a povie to. Staršia tarifa má len
 sú ceny bez paušálov (`cenyRiadenia`): virtuálna batéria Greenlogy odpočíta pripísanú kWh napoly z NT a VT, takže kým za rok
 odber prevyšuje dodávku, kWh prebytku má cenu priemeru elektriny pásiem; pri ročnom prebytku sieť stojí len distribúciu.
 
+### Odber z faktúry a ročná pripomienka cien
+
+Návrh a rozhodnutie: `docs/navrhy/tarifa-odber-pripomienka.html` (B + P2 + R3, O2, F1, B1, 2. 12. 2026). Odber a dodávka za rok
+sú v `zlozky` s pôvodom `odberZ` (spôsob merania alebo `faktura`) a dňom `odberD`. Meranie ich zapíše, keď ho spôsob vie
+(`sietRok` v SPOSOBY, dnes len `huawei-northbound`), najviac raz za deň (`odberSaZmenil`), a má prednosť aj pred faktúrou.
+Obrazovka Ceny má skupinu Vyúčtovanie: koniec posledného zúčtovacieho obdobia (`zuctovanie` v tarife) vždy, odber z faktúry,
+keď nie je čerstvo z merania (`odberZoZdroja`, `PRIPOMIENKA_CIEN.cerstveDni`), dodávku len pri virtuálnej batérii; po prechode
+na iný zdroj ostane posledná hodnota s poznámkou (`vyuctovanieModel` v `shared/setup-texts.js`). Pripomína sa každá tarifa
+s cenami (`shared/tarifa-pripomienka.js`): týždeň pred koncom obdobia, v deň konca a týždeň po ňom, bez zadaného obdobia od
+výročia potvrdenia (F1). Potvrdenie (`potvrdene`) je uloženie obrazovky Ceny či zhrnutia sprievodcu (`ceny` pri uložení) alebo
+„Je to aktuálne“ v bubline `#ceny-bublina` na karte Teraz, ktorá sa ukáže raz ku každej pripomienke (B1, `ceny-videne-v1`);
+stará tarifa dostane pri prvom štarte dnešok. V Nastavení je počas pripomienok jantárový text pri Tarife, po poslednej červený.
+Oznámenia posiela budík `Budik` vo Workeri (`POST /pripomienka-cien`, kľúče `k:ceny0` – `k:ceny2`, značka `OZNAMENIA.ceny`):
+appka mu termíny s textami posiela pri štarte a pri zmene tarify, len keď telefón má odber oznámení (`web/ceny-pripomienka.js`).
+
 ## Verzia odkazu s nastavením
 
 Odkaz `#nastavenie=…` nesie verziu formátu (`v`, `SHARE_LINK_VERSION` v `shared/config.js`).

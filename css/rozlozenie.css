@@ -183,6 +183,28 @@
     font-weight: 800;
     cursor: pointer;
 }
+/* Pripomienka cien: jantárový výkričník, text a pod ním dve tlačidlá vpravo (docs/navrhy/tarifa-odber-pripomienka.html). */
+.ceny-bublina {
+    flex-wrap: wrap;
+    padding-bottom: 6px;
+}
+.ceny-bublina circle {
+    fill: var(--amber-text);
+}
+.ceny-bublina span {
+    flex: 1 1 200px;
+    min-width: 0;
+}
+.ceny-bublina-btns {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    gap: 4px;
+    width: 100%;
+}
+.ceny-bublina .vec-bublina-vrat {
+    color: var(--amber-text);
+}
 :root:is([data-layout='medium'], [data-layout='wide']) .vec-bublina {
     bottom: calc(24px + env(safe-area-inset-bottom));
 }

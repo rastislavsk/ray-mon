@@ -11,8 +11,9 @@ import { localDateKey, sunTimes } from './solar.js';
 import { autoLevels, isSeasonSchedule, isWeekendSchedule, scheduleRuns, tariffHint, tariffPricesText } from './tariff.js';
 import { nbServer } from './huawei-nb.js';
 import { kioskApiUrl } from './kiosk.js';
-import { menoZnacky, sposobOf, zdrojText, znackaOf } from './zdroje.js';
-import { cenyRiadenia, odberRoka, poZlozkach } from './tarifa-ceny.js';
+import { menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
+import { datumText, pripomienkaCien, textTerminu } from './tarifa-pripomienka.js';
+import { cenyRiadenia, ODBER_FAKTURA, odberRoka, poZlozkach } from './tarifa-ceny.js';
 
 /** @typedef {import('./settings.js').Settings} Settings */
 /** @typedef {import('./setup.js').SetupStep} SetupStep */
@@ -560,6 +561,8 @@ export function priceCheck(t) {
 export const PREBYTOK = { nic: 'Nič', vykup: 'Výkup', vb: 'Virtuálna batéria' };
 /** Riadky zložiek ceny na obrazovke Ceny. */
 export const ZLOZKY = { dist: 'každé pásmo', popDod: 'dodávateľ', popDist: 'distribúcia', vykup: 'výkup za kWh' };
+/** Riadky skupiny Vyúčtovanie na obrazovke Ceny. */
+export const VYUCTOVANIE = { zuctovanie: 'zúčtované do', odber: 'odber zo siete', dodavka: 'dodávka do siete' };
 
 /** Ceny po pásmach do vety: „0,03 € v NT a 0,07 € vo VT“ (jedno pásmo len suma). @param {Tariff} t @param {(id: string) => number} cena */
 function cenyPasiem(t, cena) {
@@ -604,13 +607,48 @@ export function cenyTexty(t) {
     const rozpocet = !poplatky
         ? ''
         : z.odber
-          ? ' - ročné poplatky appka rozpočíta podľa odberu za posledný rok'
-          : ` - ročné poplatky appka rozpočíta na ${tisice(odberRoka(z))} kWh odberu za rok, kým ho nepovie meranie`;
+          ? ` - ročné poplatky appka rozpočíta na ${tisice(z.odber)} kWh odberu za rok`
+          : ` - ročné poplatky appka rozpočíta na odhad ${tisice(odberRoka(z))} kWh, doplň odber z faktúry`;
     return {
         prebytok: `${uvod} Slnko rovno do spotrebičov ušetrí ${usetri} na kWh.`,
         celkom: `So všetkým spolu stojí kWh asi ${cenyPasiem(t, (id) => /** @type {number} */ (t.bands.find((b) => b.id === id)?.price))}${rozpocet}. Tieto ceny ukazuje Štatistika.`,
         stara: null,
     };
+}
+
+/**
+ * Skupina Vyúčtovanie na obrazovke Ceny (docs/navrhy/tarifa-odber-pripomienka.html): koniec zúčtovacieho obdobia vždy,
+ * odber za rok z faktúry, keď ho čerstvo nepošle meranie (`odber`), dodávka len pri virtuálnej batérii (`dodavka`).
+ * `vety`: odber z merania, kde ho nájsť na faktúre alebo z ktorého merania ostal, a kedy príde pripomienka.
+ * @param {Settings} s @param {string} dnes
+ * @returns {{ odber: boolean, dodavka: boolean, vety: string[] }}
+ */
+export function vyuctovanieModel(s, dnes) {
+    const t = s.tariff;
+    const z = t.zlozky;
+    const termin = textTerminu(pripomienkaCien(t, dnes));
+    const pridaj = (/** @type {string} */ veta) => (termin ? [veta, termin] : [veta]);
+    if (z && odberZoZdroja(t, s.zdroj, dnes)) return { odber: false, dodavka: false, vety: pridaj(vetaMerania(z)) };
+    const vb = z?.prebytok === 'vb';
+    return {
+        odber: true,
+        dodavka: vb,
+        vety: pridaj(
+            (z && vetaPoMerani(z)) || (vb ? 'Odber a dodávku za rok nájdeš na vyúčtovaní.' : 'Odber za rok nájdeš na vyúčtovaní.'),
+        ),
+    };
+}
+
+/** Odber (a dodávka) za rok z merania, ktoré práve beží. @param {import('./config.js').Zlozky} z */
+function vetaMerania(z) {
+    const dodavka = z.dodavka === null ? '' : ` a ${tisice(z.dodavka)} kWh do siete`;
+    return `Za posledný rok ${tisice(/** @type {number} */ (z.odber))} kWh zo siete${dodavka}, z merania ${menoZnacky(/** @type {string} */ (z.odberZ))}.`;
+}
+
+/** Odber, ktorý ostal z merania, ktoré už nebeží (po prechode na iný zdroj), inak null. @param {import('./config.js').Zlozky} z */
+function vetaPoMerani(z) {
+    const meno = z.odberZ && z.odberZ !== ODBER_FAKTURA && z.odberD ? menoZnacky(z.odberZ) : '';
+    return meno && z.odberD ? `Naposledy z merania ${meno} ${datumText(z.odberD, true)}, skontroluj podľa faktúry.` : null;
 }
 
 // ---- Zhrnutie a prehľad elektrárne ---------------------------------------------------

@@ -15,6 +15,7 @@ import { krivkaVyroby, PANEL_TEXTS } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { localDateKey, localMinutes } from '../../shared/solar.js';
+import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { hviezdySvg, mesiacSvg, pocasieHtml, pocasieStav } from '../pocasie.js';
@@ -582,6 +583,18 @@ function renderHotove(hotove, dom) {
 }
 
 /**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): bublina s textom pripomienky, ktorá prišla, len
+ * na karte Teraz a nie popri bubline spotrebiča. `?? false`: starý web/state.js z cache pole nemá.
+ * @param {import('../state.js').AppState} state @param {Dom} dom
+ */
+function renderCenyBublina(state, dom) {
+    const p = (state.cenyBublina ?? false) ? pripomienkaCien(state.tariff, localDateKey(state.now, state.site.timezone)) : null;
+    const on = !!p && p.stupen > 0 && shows(state, 'terazky') && !state.vecBublina;
+    show(dom.cenyBublina, on);
+    if (on && p) setText(dom.cenyBublinaText, textBubliny(p));
+}
+
+/**
  * Bublina po „Nastaviť“ a „Nebeží“ (docs/navrhy/spotrebic-cas-nastavenie.html, P1): čo sa nastavilo a či príde oznámenie
  * o konci (`koniecOznam` toho spotrebiča), s „Vrátiť“. Len na karte Teraz.
  * @param {import('../state.js').AppState} state @param {Dom} dom
@@ -936,6 +949,7 @@ export function renderTeraz(state, dom) {
     const T = voiceTexts(state.voice).TERAZ_TEXTS;
     renderStav(state, dom);
     renderVecBublina(state, dom);
+    renderCenyBublina(state, dom);
     if (!shows(state, 'terazky')) {
         renderVecSheet(state, null, dom);
         dialog(dom.tzBojlerSheet, false, () => null);

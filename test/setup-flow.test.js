@@ -357,6 +357,22 @@ test('tarifa po zložkách: celková cena sa dopočíta, prebytok a výkup', () 
     assert.equal(t(flow.setPrebytok(x, 'vb')).zlozky.prebytok, 'vb');
     assert.deepEqual(flow.setPrebytok(x, 'iny'), {});
     assert.equal(t(flow.setZlozka(x, 'vykup', NaN)).zlozky.vykup, null);
+    // Odber z faktúry: poplatky sa rozpočítajú naň (274,66 € / 7 892 kWh = 0,0348 €).
+    x = apply(x, flow.setOdberRok(x, 'odber', 7892));
+    assert.deepEqual(
+        t(x).bands.map((/** @type {any} */ b) => b.price),
+        [0.2134, 0.2474],
+    );
+    assert.equal(t(x).zlozky.odberZ, 'faktura');
+    assert.equal(t(flow.setOdberRok(x, 'dodavka', 5310)).zlozky.dodavka, 5310);
+});
+
+test('koniec zúčtovacieho obdobia: platný dátum sa zapíše, prázdny či zlý zmaže', () => {
+    const s = state();
+    const x = apply(s, flow.setZuctovanie(s, '2026-03-31'));
+    assert.equal(x.settingsDraft.tariff.zuctovanie, '2026-03-31');
+    assert.equal('zuctovanie' in (flow.setZuctovanie(x, '').settingsDraft?.tariff ?? {}), false);
+    assert.equal(flow.setZuctovanie(x, '2026-02-31x').settingsDraft?.tariff.zuctovanie, undefined);
 });
 
 test('úrovne podľa cien', () => {
@@ -422,6 +438,16 @@ test('nextAction: poradie, uloženie polohy, uloženie celku, odkaz a zhrnutie',
     const odkaz = flow.nextAction(state({ known: 'nic', setupStep: 'odkaz', setupLink: link }));
     assert.equal(odkaz?.type === 'patch' && odkaz.patch.setupStep, 'suhrn');
     assert.deepEqual(odkaz?.type === 'patch' && odkaz.patch.settingsDraft && toUser(odkaz.patch.settingsDraft), toUser(OWNER));
+});
+
+test('nextAction: uloženie zo zhrnutia a z Ceny potvrdí ceny', () => {
+    const save = flow.nextAction(state({ setupStep: 'suhrn' }));
+    // Uloženie zo zhrnutia a z obrazovky Ceny potvrdí ceny (docs/navrhy/tarifa-odber-pripomienka.html), z iných obrazoviek nie.
+    assert.equal(save?.type === 'save' && save.ceny, true);
+    const ceny = flow.nextAction(state({ setupStep: 'ceny', setupReturn: 'prehlad' }));
+    assert.equal(ceny?.type === 'save' && ceny.ceny, true);
+    const rozvrh = flow.nextAction(state({ setupStep: 'rozvrh', setupReturn: 'prehlad' }));
+    assert.equal(rozvrh?.type === 'save' && rozvrh.ceny, undefined);
 });
 
 test('backAction: o obrazovku späť, z prvej zavrie sprievodcu', () => {

@@ -5,7 +5,7 @@
 import { CURRENCIES, LEVEL_TIER, MINUTES_PER_DAY, PREBYTKY, PRICE_LEVELS, TARIFA_ZLOZKY, TARIFF_LIMITS } from './config.js';
 import { sCenami } from './tarifa-ceny.js';
 import { fmt2, hoursText, minutesToTimeStr, timeStrToMinutes } from './format.js';
-import { isObj } from './valid.js';
+import { DATE_RE, isObj } from './valid.js';
 
 /** @typedef {import('./config.js').Tier} Tier */
 /** @typedef {import('./config.js').PriceLevel} PriceLevel */
@@ -335,10 +335,21 @@ export function parseStoredTariff(raw) {
             vykup: cisloAleboNull(z.vykup),
             odber: cisloAleboNull(z.odber),
             dodavka: cisloAleboNull(z.dodavka),
+            ...(typeof z.odberZ === 'string' && ODBER_Z_RE.test(z.odberZ) ? { odberZ: z.odberZ } : {}),
+            ...(datum(z.odberD) ? { odberD: /** @type {string} */ (z.odberD) } : {}),
         };
     }
+    // Ročná pripomienka cien (shared/tarifa-pripomienka.js): zlý dátum sa zahodí, tarifu nezablokuje.
+    if (datum(raw.zuctovanie)) tariff.zuctovanie = /** @type {string} */ (raw.zuctovanie);
+    if (datum(raw.potvrdene)) tariff.potvrdene = /** @type {string} */ (raw.potvrdene);
     return checkTariff(tariff).errors.length ? null : sCenami(tariff);
 }
+
+/** Odkiaľ je odber: `faktura` alebo id spôsobu merania. */
+const ODBER_Z_RE = /^[a-z-]{1,40}$/;
+
+/** Platný dátum "YYYY-MM-DD"? @param {unknown} v */
+const datum = (v) => typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(v));
 
 /** Číslo z nedôveryhodných dát; prázdne null, nečíslo NaN (neprejde kontrolou). @param {unknown} v */
 const cisloAleboNull = (v) => (v === null || v === undefined ? null : Number(v));

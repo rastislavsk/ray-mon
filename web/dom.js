@@ -706,6 +706,10 @@ export function collectDom() {
         vecBublina: byId('vec-bublina'),
         vecBublinaText: byId('vec-bublina-text'),
         vecBublinaVrat: /** @type {HTMLButtonElement} */ (byId('vec-bublina-vrat')),
+        cenyBublina: byId('ceny-bublina'),
+        cenyBublinaText: byId('ceny-bublina-text'),
+        cenyBublinaUprav: /** @type {HTMLButtonElement} */ (byId('ceny-bublina-uprav')),
+        cenyBublinaOk: /** @type {HTMLButtonElement} */ (byId('ceny-bublina-ok')),
         panels: perPanel('panel'),
         // Nadpisy kariet a spoločný nadpis prehľadu so stĺpcami na širokej obrazovke.
         titles: perPanel('ttl'),
