@@ -64,8 +64,6 @@ import { ZdrojChyba, ZDROJE } from './zdroje.js';
 /** @typedef {import('../../shared/kiosk.js').PvData} PvData */
 /** @typedef {import('../../shared/bojler.js').BojlerInfo} BojlerInfo */
 
-/** Jednorazová oprava histórie po dvoch zariadeniach (opravaDvochZariadeni): od ktorého dňa zahodiť a kedy beží. */
-const OPRAVA = { od: '2026-11-23', do: '2026-12-01' };
 /** @typedef {import('../../shared/historia.js').DenHistorie} DenHistorie */
 /** Odber telefónu s oznámeniami bojlera. @typedef {{ e: string, keys: { p256dh: string, auth: string } }} OdberBojlera */
 /** Odber oznámení o nabíjaní auta: začiatok `z`, koniec `k`. @typedef {OdberBojlera & { z: boolean, k: boolean }} OdberAuta */
@@ -523,7 +521,6 @@ export class UcetHuawei {
     async bojler(req, now) {
         const plant = String(req.pristup.plant ?? '');
         if (!(await this.prijmiZariadenie(plant, req, now))) return { odmietnute: true };
-        await this.opravaDvochZariadeni(plant, now);
         const { sietKw, meranieAt } = await this.meranieBojlera(req.pristup, plant, now);
         const rele = req.rele === true;
         const w = cislo(req.w);
@@ -873,27 +870,6 @@ export class UcetHuawei {
         const z = zariadenieBojlera(pripnute, predtym?.kontaktAt ?? null, { id: req.id, w: req.w }, now.getTime());
         if (z.pripni) await this.storage.put(`bd:${plant}`, z.pripni);
         return z.prijmi;
-    }
-
-    /**
-     * Jednorazová oprava (docs/navrhy/bojler-jedno-zariadenie.html, D): od 23. 11. 2026 hlásil bojler aj Shelly 1 Gen3
-     * s teplomerom (bez merania príkonu), čím pokazil záznam dňa bojlera aj spotrebu domu v histórii. Pri prvom hlásení
-     * po nasadení zahodí z histórie dni od OPRAVA.od, bežiacu hodinu a dnešný záznam bojlera. Zmazať po OPRAVA.do
-     * (docs/to do later.md).
-     * @param {string} plant @param {Date} now
-     */
-    async opravaDvochZariadeni(plant, now) {
-        const t = now.getTime();
-        if (t < Date.parse(OPRAVA.od) || t >= Date.parse(OPRAVA.do) || (await this.storage.get(`oprava1:${plant}`))) return;
-        const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-        const b = /** @type {BojlerInfo | undefined} */ (await this.storage.get(`b:${plant}`));
-        await this.storage.put({
-            [`oprava1:${plant}`]: now.getTime(),
-            [`hd:${plant}`]: dni.filter((d) => d.d < OPRAVA.od),
-            [`hh:${plant}`]: null,
-            [`um:${plant}`]: null,
-            ...(b ? { [`b:${plant}`]: { ...b, den: null } } : {}),
-        });
     }
 
     /**

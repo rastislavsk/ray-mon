@@ -33,9 +33,6 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 `docs/navrhy/plan-dna-ucenie.html`). Termín je odhad, kedy bude dosť dát. Na každý je nastavená pripomienka
 (naplánovaná úloha na claude.ai, beží v cloude).
 
-- **1. 12. 2026 – Zmazať jednorazovú opravu histórie** (zapísané 27. 11. 2026 pri audite): `opravaDvochZariadeni`
-  a `OPRAVA` vo `worker/src/ucet.js` po 1. 12. 2026 už nič nerobia (beží len do `OPRAVA.do`). Zmazať aj s kľúčom
-  `oprava1:` a testom.
 - **7. 12. 2026 – Pokojný plán 5a?** Po ~2 týždňoch Plánu dňa zo živých dát na S22 overiť, či časy na
   dlaždiciach neskáču. Ak áno, doplniť pamäť naposledy ukázaného času (posun aspoň o 30 min alebo zmena
   slnko ↔ sieť). Ak nie, riadok zmazať.
@@ -113,8 +110,7 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 - Bublina Dnes zo strechy (PR #495).
 - Bojler na prebytky: zapnutie na slnku.
 - Bojler – jedno zariadenie (24. 11. 2026): po vložení nového skriptu do zásuvky panel Bojler dnes ukazuje rozumné
-  hodnoty a Shelly 1 Gen3 dostáva 409. **Po 1. 12. 2026 zmazať** `opravaDvochZariadeni` a `OPRAVA` vo `worker/src/ucet.js`
-  aj s ich testom (príznak `oprava1:` v objekte môže ostať).
+  hodnoty a Shelly 1 Gen3 dostáva 409.
 - Km autom v Štatistike (PR #469, #470).
 - Karta Graf dňa – variant D (PR #458).
 - Teraz ako týždeň; prah `TYZDEN.minPodiel` (25 %) na skutočných dňoch.
