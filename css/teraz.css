@@ -1385,6 +1385,41 @@
 }
 /* Termín nahriatia (docs/navrhy/bojler-termin.html): prerušovaná čiara cez krivku aj pás, nad ňou čas. Nestihnutý koralový
    ako meškajúca snímka na Radare. */
+/* Naučené odbery nad pásom (ohrev M2, docs/navrhy/bojler-m2.html): svetlé skoro každý deň, tmavšie občas. */
+.bj-odbery {
+    position: relative;
+    height: 10px;
+    margin-bottom: 8px;
+}
+.bj-odbery i,
+.bj-leg i {
+    border-radius: 5px;
+    background: rgba(255, 255, 255, 0.35);
+}
+.bj-odbery i {
+    position: absolute;
+    top: 0;
+    bottom: 0;
+}
+.bj-odbery i[data-casto],
+.bj-leg i[data-casto] {
+    background: rgba(255, 255, 255, 0.8);
+}
+.bj-leg {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 4px 6px;
+    margin: 6px 0 0;
+    font-size: 0.75rem;
+    color: rgba(255, 255, 255, 0.8);
+}
+.bj-leg i {
+    display: inline-block;
+    width: 18px;
+    height: 8px;
+    margin-left: 4px;
+}
 .bj-termin {
     position: absolute;
     top: 0;

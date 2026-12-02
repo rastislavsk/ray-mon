@@ -1,17 +1,18 @@
-// Nastavenie › Čo máš doma › Bojler na prebytky (docs/navrhy/bojler-prebytky.html, časť 4): prahy,
-// stav zásuvky a skript do nej. Len pri meraní cez Huawei Northbound (iné zdroje elektromer
-// nemajú) a s bojlerom medzi spotrebičmi. Čistá funkcia - stav dostane, texty vráti.
+// Nastavenie › Čo máš doma › Bojler (docs/navrhy/bojler-prebytky.html, časť 4; ohrev M2 docs/navrhy/bojler-m2.html, 2. 12. 2026):
+// teplá voda (teplota, objem, kedy musí byť teplá, Pri slnku najviac), stav zásuvky, čo sa appka naučila, teplomer a skript
+// do zásuvky. Len pri meraní cez Huawei Northbound (iné zdroje elektromer nemajú) a s bojlerom medzi spotrebičmi. Čistá
+// funkcia - stav dostane, texty vráti.
 
-import { BOJLER, BOJLER_TERMIN } from './config.js';
+import { BOJLER_M2, BOJLER_TERMIN, REZIMY_M2 } from './config.js';
 import { bojlerStav } from './bojler.js';
 import { posunHranicu, stupne, vodaTeraz } from './bojler-voda.js';
 import { posunObjem, posunTermin } from './bojler-termin.js';
+import { menoOdberu, posunSlnko } from './bojler-m2.js';
 import { dovodTichaText, kedy, TEPLOMER_TEXTS } from './teplomer.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { isObj } from './valid.js';
 
-/** @typedef {import('./bojler.js').Prahy} Prahy */
 /** @typedef {import('./bojler.js').BojlerInfo} BojlerInfo */
 /**
  * Príprava skriptu: `nic` ešte nebola, `robim` appka pýta pečať, `hotovo` skript je v schránke
@@ -34,25 +35,17 @@ export function teplomerZ(raw) {
 const inVoice = (t, voice) => (typeof t === 'string' ? t : t[polite(voice) ? 1 : 0]);
 
 export const BOJLER_TEXTS = {
-    intro: 'Zásuvka Shelly s bojlerom ho zapne, keď strecha posiela do siete dosť, a vypne, keď prebytok klesne. Beží aj bez telefónu.',
-    zap: 'Zapni od',
-    vyp: 'Vypni pod',
-    prahSmall: 'prebytok bez bojlera, dve merania po sebe',
-    menej: 'Menej',
-    viac: 'Viac',
+    intro: 'Ray-mon hreje tak, aby bola voda pripravená na vaše zvyčajné odbery, čo najlacnejšie: najprv slnko, potom lacnejšia sieť, a čo najneskôr.',
     zasuvka: 'Zásuvka',
     nikdy: 'ešte sa neozvala',
     stavy: {
         hreje: 'hreje',
-        caka: 'čaká na prebytok',
+        caka: 'čaká',
         hotovo: 'voda nahriata',
         vypnuty: 'vypnutý ručne',
     },
     mlci: 'neozvala sa od',
-    ine: /** @type {[string, string]} */ ([
-        'Zásuvka má prahy {zap} a {vyp} kW. Skopíruj skript znova.',
-        'Zásuvka má prahy {zap} a {vyp} kW. Skopírujte skript znova.',
-    ]),
+    zapne: (/** @type {string} */ cas) => `zapne o ${cas}`,
     tlacidlo: /** @type {[string, string]} */ (['Skopíruj skript do zásuvky', 'Skopírovať skript do zásuvky']),
     robim: 'Pripravujem skript…',
     hotovo: /** @type {[string, string]} */ ([
@@ -81,36 +74,52 @@ export const BOJLER_TEXTS = {
         pozn: 'Heslo appka neuloží, ide len do skriptu zásuvky.',
         chyba: /** @type {[string, string]} */ (['Doplň adresu a heslo teplomera.', 'Doplňte adresu a heslo teplomera.']),
     },
-    /** Hranica teploty (docs/navrhy/bojler-hranica.html, H2 + D1). */
+    /** Teplota plného bojlera - hranica, ktorú stráži zásuvka (docs/navrhy/bojler-hranica.html, H2 + D1). */
     hranica: {
-        label: 'Hriať do',
-        vypnuta: 'vypnutá',
-        bez: 'hreje až po termostat',
-        znova: (/** @type {string} */ t) => `znova zapne pod ${t}`,
-        menej: 'Hriať do: menej',
-        viac: 'Hriať do: viac',
+        label: 'Teplota vody',
+        vypnuta: 'po termostat',
+        bez: 'bez hranice hreje až po termostat',
+        small: 'toľko má plný bojler na čidle',
+        menej: 'Teplota vody: menej',
+        viac: 'Teplota vody: viac',
         chyba: /** @type {[string, string]} */ ([
             'Hranicu sa nepodarilo uložiť, skús znova.',
             'Hranicu sa nepodarilo uložiť, skúste znova.',
         ]),
     },
-    /** Termín nahriatia (docs/navrhy/bojler-termin.html); po ňom už v ten deň nezapne (docs/navrhy/bojler-po-termine.html). */
+    /** Kedy musí byť voda teplá (docs/navrhy/bojler-m2.html): plný bojler v čase a učenie navyše, alebo len učenie. */
+    kedy: { label: 'Kedy musí byť teplá?', istota: 'Istota do času', ucenie: 'Len učenie' },
+    /** Termín „Istoty“ (docs/navrhy/bojler-termin.html). */
     termin: {
-        label: 'Nahriata do',
-        small: 'aj zo siete, potom už dnes nehreje',
-        bez: 'odhad zo spotreby, potom už dnes nehreje',
-        menej: 'Nahriata do: skôr',
-        viac: 'Nahriata do: neskôr',
+        label: 'Istota do',
+        small: 'plný bojler každý deň najneskôr vtedy, učenie navyše',
+        menej: 'Istota do: skôr',
+        viac: 'Istota do: neskôr',
     },
-    /** Objem bojlera (R2): rýchlosť ohrevu, kým sa appka nenaučí z behov. */
+    /** Objem bojlera: energia plného bojlera (shared/bojler-m2.js). */
     objem: {
         label: 'Objem bojlera',
         nezadany: 'nezadaný',
-        small: 'kým sa appka nenaučí rýchlosť ohrevu',
-        zadaj: /** @type {[string, string]} */ (['zadaj objem pre presnejší odhad', 'zadajte objem pre presnejší odhad']),
-        naucena: (/** @type {string} */ r) => `naučené: ohrev ${r} °C za hodinu`,
+        small: 'z typového štítku',
+        zadaj: /** @type {[string, string]} */ ([
+            `zadaj ho - kým nie je, appka ráta s ${BOJLER_TERMIN.objemStartL} l`,
+            `zadajte ho - kým nie je, appka ráta s ${BOJLER_TERMIN.objemStartL} l`,
+        ]),
         menej: 'Objem bojlera: menej',
         viac: 'Objem bojlera: viac',
+    },
+    /** Najvyššia teplota pri ohreve zo slnka navyše (docs/navrhy/bojler-m2.html, 2.3). */
+    slnko: {
+        label: 'Pri slnku najviac',
+        small: 'zo slnka priamo nahreje navyše až sem, nie nad termostat',
+        menej: 'Pri slnku najviac: menej',
+        viac: 'Pri slnku najviac: viac',
+    },
+    /** Čo sa appka naučila z odberov (BojlerM2). */
+    ucenie: {
+        label: 'Čo sa appka naučila',
+        nic: 'zatiaľ žiadny zvyčajný odber - učí sa',
+        priemer: (/** @type {string} */ kwh) => `priemerne ${kwh} kWh denne`,
     },
     terminChyba: /** @type {[string, string]} */ (['Nepodarilo sa uložiť, skús znova.', 'Nepodarilo sa uložiť, skúste znova.']),
     kroky: /** @type {Array<[string, string]>} */ ([
@@ -139,8 +148,8 @@ export function stavRiadenia(b, now, tz) {
     const stav = bojlerStav(b, now.getTime());
     if (stav === 'mlci') return { tone: 'stale', text: `${T.mlci} ${kedy(b.kontaktAt, now, tz)}` };
     const vykon = stav === 'hreje' ? ` ${fmt1(b.w / 1000)} kW` : '';
-    const prebytok = stav === 'caka' && b.prebytokKw !== null ? ` (teraz ${fmt1(b.prebytokKw)} kW)` : '';
-    return { tone: 'ok', text: `${kedy(b.kontaktAt, now, tz)} · ${T.stavy[stav]}${vykon}${prebytok}` };
+    const od = stav === 'caka' && b.termin?.od != null ? `, ${T.zapne(minutesToTimeStr(b.termin.od))}` : '';
+    return { tone: 'ok', text: `${kedy(b.kontaktAt, now, tz)} · ${T.stavy[stav]}${vykon}${od}` };
 }
 
 /**
@@ -179,11 +188,11 @@ export function teplomerRiadok(b, now, tz) {
     const text = stavTeplomera(b, true, now, tz);
     if (!voda) return { tone: b?.voda || dovodTichaText(b) ? 'stale' : 'wait', text };
     const h = b?.hranica ?? null;
-    return { tone: 'ok', text: h === null ? text : `${text} · ${BOJLER_TEXTS.hranica.label.toLowerCase()} ${stupne(h)}` };
+    return { tone: 'ok', text: h === null ? text : `${text} · hranica ${stupne(h)}` };
 }
 
 /**
- * Riadok Hriať do: hodnota, čo z nej plynie a či sa dá ísť nižšie a vyššie (posunHranicu). Len keď sa zásuvka už ozvala -
+ * Riadok Teplota vody: hodnota, čo znamená a či sa dá ísť nižšie a vyššie (posunHranicu). Len keď sa zásuvka už ozvala -
  * hranicu drží Worker pri jej stave.
  * @param {BojlerInfo | null} b @param {'uklada' | 'chyba' | null} stav @param {(t: string | [string, string]) => string} v
  */
@@ -193,7 +202,7 @@ function riadokHranice(b, stav, v) {
     const h = b.hranica ?? null;
     return {
         label: T.label,
-        small: h === null ? T.bez : T.znova(stupne(h - BOJLER.vodaHystC)),
+        small: h === null ? T.bez : T.small,
         value: h === null ? T.vypnuta : stupne(h),
         menej: h !== null && stav !== 'uklada',
         viac: posunHranicu(h, 1) !== h && stav !== 'uklada',
@@ -204,20 +213,26 @@ function riadokHranice(b, stav, v) {
 }
 
 /**
- * Riadok s hodnotou a tlačidlami menej a viac (Hriať do, Nahriata do, Objem bojlera).
+ * Riadok s hodnotou a tlačidlami menej a viac (Teplota vody, Objem bojlera, Istota do, Pri slnku najviac).
  * @typedef {{ label: string, small: string, value: string, menej: boolean, viac: boolean, menejL: string, viacL: string }} RiadokKrok
  */
+/** Nastavenie teplej vody, ktoré drží Worker (`/bojler-termin`). @typedef {{ termin: number, objem: number | null, rezim: import('./config.js').RezimM2, slnkoC: number }} TeplaVoda */
 
 /**
- * Termín a objem, ako ich appka ukáže (posledné od Workera; starší Worker termín nemá - predvolený, objem nezadaný).
- * @param {BojlerInfo} b
+ * Nastavenie teplej vody, ako ho appka ukáže (posledné od Workera; starší Worker termín ani M2 nemá - predvolené, objem nezadaný).
+ * @param {BojlerInfo} b @returns {TeplaVoda}
  */
-export const terminObjem = (b) => ({ termin: b.termin?.min ?? BOJLER_TERMIN.predvolenyMin, objem: b.termin?.objem ?? null });
+export const terminObjem = (b) => ({
+    termin: b.termin?.min ?? BOJLER_TERMIN.predvolenyMin,
+    objem: b.termin?.objem ?? null,
+    rezim: b.m2?.rezim ?? 'istota',
+    slnkoC: b.m2?.slnkoC ?? BOJLER_M2.slnkoC,
+});
 
 /**
- * Stav bojlera s inými hodnotami termínu a objemu - kým ich Worker potvrdí. Od staršieho Workera bez termínu začne s plánom,
+ * Stav bojlera s iným nastavením teplej vody - kým ho Worker potvrdí. Od staršieho Workera bez termínu začne s plánom,
  * ktorý nič nehovorí.
- * @param {BojlerInfo} b @param {{ termin: number, objem: number | null }} t @returns {BojlerInfo}
+ * @param {BojlerInfo} b @param {TeplaVoda} t @returns {BojlerInfo}
  */
 export function sTerminom(b, t) {
     /** @type {import('./bojler.js').TerminInfo} */
@@ -234,62 +249,80 @@ export function sTerminom(b, t) {
         nestihla: false,
         hotova: false,
     };
-    return { ...b, termin: { ...(b.termin ?? prazdny), min: t.termin, objem: t.objem } };
+    return {
+        ...b,
+        termin: { ...(b.termin ?? prazdny), min: t.termin, objem: t.objem },
+        ...(b.m2 ? { m2: { ...b.m2, rezim: t.rezim, slnkoC: t.slnkoC } } : {}),
+    };
 }
 
 /**
- * Riadky termínu (docs/navrhy/bojler-termin.html): Nahriata do vždy, Objem bojlera len s teplomerom - bez neho sa ráta
- * z naučenej spotreby (R3). Len keď sa zásuvka už ozvala - drží ich Worker pri jej stave. `chyba` po neúspešnom uložení.
- * @param {BojlerInfo | null} b @param {boolean} sTeplomerom @param {'uklada' | 'chyba' | null | undefined} stav
- * @param {(t: string | [string, string]) => string} v
- * @returns {{ termin: RiadokKrok, objem: RiadokKrok | null, chyba: string } | null}
+ * Teplá voda (docs/navrhy/bojler-m2.html, časť 6): Objem bojlera, Kedy musí byť teplá? (Istota do času / Len učenie), pri
+ * Istote čas, Pri slnku najviac. Len keď sa zásuvka už ozvala - drží ich Worker pri jej stave. `chyba` po neúspešnom uložení.
+ * @param {BojlerInfo | null} b @param {'uklada' | 'chyba' | null | undefined} stav @param {(t: string | [string, string]) => string} v
+ * @returns {{ objem: RiadokKrok, kedy: { label: string, volby: Array<{ id: string, label: string, on: boolean }> },
+ *   termin: RiadokKrok | null, slnko: RiadokKrok, chyba: string } | null}
  */
-export function riadkyTerminu(b, sTeplomerom, stav, v) {
+export function riadkyTerminu(b, stav, v) {
     if (!b) return null;
     const T = BOJLER_TEXTS;
-    const { termin, objem } = terminObjem(b);
+    const { termin, objem, rezim, slnkoC } = terminObjem(b);
     const volne = stav !== 'uklada';
     return {
-        termin: {
-            label: T.termin.label,
-            small: sTeplomerom ? T.termin.small : T.termin.bez,
-            value: minutesToTimeStr(termin),
-            menej: volne && posunTermin(termin, -1) !== termin,
-            viac: volne && posunTermin(termin, 1) !== termin,
-            menejL: T.termin.menej,
-            viacL: T.termin.viac,
+        objem: {
+            label: T.objem.label,
+            small: objem === null ? v(T.objem.zadaj) : T.objem.small,
+            value: objem === null ? T.objem.nezadany : `${objem} l`,
+            menej: volne && objem !== null,
+            viac: volne && posunObjem(objem, 1) !== objem,
+            menejL: T.objem.menej,
+            viacL: T.objem.viac,
         },
-        objem: sTeplomerom ? riadokObjemu(b, objem, volne, v) : null,
+        kedy: { label: T.kedy.label, volby: REZIMY_M2.map((id) => ({ id, label: T.kedy[id], on: id === rezim })) },
+        termin:
+            rezim === 'istota'
+                ? {
+                      label: T.termin.label,
+                      small: T.termin.small,
+                      value: minutesToTimeStr(termin),
+                      menej: volne && posunTermin(termin, -1) !== termin,
+                      viac: volne && posunTermin(termin, 1) !== termin,
+                      menejL: T.termin.menej,
+                      viacL: T.termin.viac,
+                  }
+                : null,
+        slnko: {
+            label: T.slnko.label,
+            small: T.slnko.small,
+            value: stupne(slnkoC),
+            menej: volne && posunSlnko(slnkoC, -1) !== slnkoC,
+            viac: volne && posunSlnko(slnkoC, 1) !== slnkoC,
+            menejL: T.slnko.menej,
+            viacL: T.slnko.viac,
+        },
         chyba: stav === 'chyba' ? v(T.terminChyba) : '',
     };
 }
 
 /**
- * Riadok Objem bojlera: hodnota a čo z nej plynie - naučená rýchlosť ohrevu, alebo že sa objem používa, kým sa appka nenaučí.
- * @param {BojlerInfo} b @param {number | null} objem @param {boolean} volne neukladá sa @param {(t: string | [string, string]) => string} v
- * @returns {RiadokKrok}
+ * Riadok Čo sa appka naučila: zvyčajné odbery pracovných dní a ako často (z 7 dní) a priemerná energia bojlera za posledné dni.
+ * Od staršieho Workera (bez M2) null. @param {BojlerInfo | null} b
  */
-function riadokObjemu(b, objem, volne, v) {
-    const T = BOJLER_TEXTS.objem;
-    const naucena = b.termin?.zdroj === 'naucena' ? b.termin.rychlost : null;
-    return {
-        label: T.label,
-        small: naucena !== null ? T.naucena(fmt1(naucena)) : objem === null ? v(T.zadaj) : T.small,
-        value: objem === null ? T.nezadany : `${objem} l`,
-        menej: volne && objem !== null,
-        viac: volne && posunObjem(objem, 1) !== objem,
-        menejL: T.menej,
-        viacL: T.viac,
-    };
+export function ucenieRiadok(b) {
+    if (!b?.m2) return null;
+    const T = BOJLER_TEXTS.ucenie;
+    const odbery = b.m2.prac.map((u, i) => `${i ? '' : 'odber '}${menoOdberu(u.od)} ${Math.round(u.f * 7)} zo 7${i ? '' : ' dní'}`);
+    const dni = (b.dni ?? []).slice(-7);
+    const priemer = dni.length ? T.priemer(fmt1(dni.reduce((a, d) => a + d.wh, 0) / dni.length / 1000)) : '';
+    return { label: T.label, small: [odbery.length ? odbery.join(', ') : T.nic, priemer].filter(Boolean).join(' · ') };
 }
 
 /**
- * Teplomer v sekcii bojlera: prepínač so stavom teploty, adresa, heslo a hranica teploty.
+ * Teplomer v sekcii bojlera: prepínač so stavom teploty, adresa a heslo.
  * @param {BojlerInfo | null} b @param {Teplomer} tp
- * @param {{ now: Date, site: { timezone: string }, bojlerHranica?: 'uklada' | 'chyba' | null }} s
- * @param {(t: string | [string, string]) => string} v
+ * @param {{ now: Date, site: { timezone: string } }} s
  */
-function teplomerSekcia(b, tp, s, v) {
+function teplomerSekcia(b, tp, s) {
     const T = BOJLER_TEXTS.teplomer;
     return {
         label: T.label,
@@ -299,52 +332,36 @@ function teplomerSekcia(b, tp, s, v) {
         ipLabel: T.ip,
         hesloLabel: T.heslo,
         pozn: T.pozn,
-        hranica: riadokHranice(b, s.bojlerHranica ?? null, v),
     };
 }
 
 /**
  * Sekcia bojlera, alebo null, keď sa riadiť nedá (iný zdroj merania, bojler nie je doma).
- * @param {{ zdroj: { sposob: string } | null, doma: readonly string[], bojler: BojlerInfo | null, bojlerPrahy: Prahy,
+ * @param {{ zdroj: { sposob: string } | null, doma: readonly string[], bojler: BojlerInfo | null,
  *   bojlerSkript: BojlerSkript, now: Date, site: { timezone: string }, voice: import('./messages-core.js').Voice, teplomer?: Teplomer,
  *   bojlerHranica?: 'uklada' | 'chyba' | null, bojlerTermin?: 'uklada' | 'chyba' | null }} s
  */
 export function bojlerSekcia(s) {
     if (s.zdroj?.sposob !== 'huawei-northbound' || !s.doma.includes('bojler')) return null;
     const T = BOJLER_TEXTS;
-    const p = s.bojlerPrahy;
-    const prah = (/** @type {'zapKw' | 'vypKw'} */ k, /** @type {string} */ label) => ({
-        key: k,
-        label,
-        value: `${fmt1(p[k])} kW`,
-        menej: p[k] > BOJLER.minKw + (k === 'zapKw' ? BOJLER.medzeraKw : 0) + 1e-9,
-        viac: p[k] < BOJLER.maxKw - (k === 'vypKw' ? BOJLER.medzeraKw : 0) - 1e-9,
-    });
     const b = s.bojler;
     const v = (/** @type {string | [string, string]} */ t) => inVoice(t, s.voice);
-    const ine =
-        b && Math.abs(b.prahy.zapKw - p.zapKw) + Math.abs(b.prahy.vypKw - p.vypKw) > 1e-9
-            ? v(T.ine).replace('{zap}', fmt1(b.prahy.zapKw)).replace('{vyp}', fmt1(b.prahy.vypKw))
-            : '';
     const sk = s.bojlerSkript;
     // `?? `: starý web/state.js z cache po nasadení teplomer nemá (CLAUDE.md, Nasadenie a cache).
     const tp = s.teplomer ?? teplomerZ(null);
     return {
         intro: T.intro,
-        prahSmall: T.prahSmall,
-        menej: T.menej,
-        viac: T.viac,
-        prahy: [prah('zapKw', T.zap), prah('vypKw', T.vyp)],
+        hranica: riadokHranice(b, s.bojlerHranica ?? null, v),
+        termin: riadkyTerminu(b, s.bojlerTermin, v),
         zasuvka: T.zasuvka,
         stav: stavRiadenia(b, s.now, s.site.timezone),
-        ine,
+        ucenie: ucenieRiadok(b),
         tlacidlo: v(T.tlacidlo),
         robim: sk.stav === 'robim',
         sprava: spravaSkriptu(sk, v),
         // S1: teplomer v telefóne vypnutý, hoci zásuvka teplotu posielala - skript bez neho by ju prestal posielať.
         bezTeplomera: !tp.on && b?.voda ? TEPLOMER_TEXTS.skript : '',
-        teplomer: teplomerSekcia(b, tp, s, v),
-        termin: riadkyTerminu(b, tp.on, s.bojlerTermin, v),
+        teplomer: teplomerSekcia(b, tp, s),
         skript: sk.stav === 'hotovo' && !sk.schranka ? sk.text : '',
         kroky: T.kroky.map(v),
     };

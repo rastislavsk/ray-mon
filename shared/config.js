@@ -637,6 +637,60 @@ export const BOJLER_TERMIN = {
 };
 
 /**
+ * Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html, časť 2, shared/bojler-m2.js). Teplo v bojleri je E (Wh) nad
+ * teplotou studenej vody (učí sa, štart `studenaC`); `whNaLiterC` Wh ohreje liter o 1 °C. Straty sú `kWnaC` W na °C rozdielu
+ * medzi priemernou teplotou vody a okolím `okolieC` (učia sa z pokoja aspoň `pokojMinH` hodín s poklesom čidla najviac `stratyMaxC`
+ * °C za hodinu, krok učenia `ucenie`; štart z chladnutia plného bojlera 0,45 – 0,47 °C za hodinu). Kotva
+ * „plný“: čidlo do `kotvaC` od cieľa, alebo termostat vypol. Veľký odber: čidlo kleslo aspoň o `odberC` za `odberMin` minút;
+ * pod čidlom je `podielPodCidlom` objemu. Drobné odbery (umývadlo) sú `drobneWhH` Wh za hodinu, kým sa nenaučia. Denné záznamy
+ * sa držia `dni` dní, novšie vážia viac (polčas `polcasDni`). Plán pokryje odber, ktorý býva aspoň v `pohodlie` dní (okno
+ * ± `oknoMin` okolo polhodiny), veľkosťou, ktorá stačí v `kvantil` dní, s rezervou `rezervaWh` (kým je dní menej než `istychDni`,
+ * `rezervaStartWh`; bez čidla dvojnásobok). Víkend sa berie z pracovných dní, kým víkendových nie je `minVikend`. Plán ide
+ * `horizontH` hodín dopredu po štvrťhodinách. „Pri slnku najviac“ sa nastavuje po `slnkoKrokC` od `slnkoMinC` do `slnkoMaxC`,
+ * predvolene `slnkoC`; zo slnka hreje navyše, keď prebytok bez bojlera je aspoň `slnkoPodiel` príkonu (vypne pod `slnkoVypPodiel`).
+ * Bez teploty cieľa (bez hranice a termostat nevypol pri čidle) ráta s `cielC`. Počítadlo zásuvky, ktoré za hodinu pribudne
+ * viac než `maxW`, sa reštartovalo.
+ */
+export const BOJLER_M2 = {
+    whNaLiterC: 1.163,
+    studenaC: 13,
+    studenaRozsah: [5, 25],
+    okolieC: 20,
+    kWnaC: 2,
+    stratyMaxC: 1,
+    kRozsah: [0.5, 6],
+    pokojMinH: 4,
+    ucenie: 0.3,
+    kotvaC: 1,
+    odberC: 15,
+    odberMin: 30,
+    podielPodCidlom: 0.33,
+    drobneWhH: 30,
+    dni: 60,
+    polcasDni: 14,
+    pohodlie: 0.3,
+    oknoMin: 60,
+    kvantil: 0.9,
+    rezervaWh: 1000,
+    rezervaStartWh: 2000,
+    istychDni: 14,
+    minVikend: 4,
+    horizontH: 36,
+    slnkoC: 75,
+    slnkoMinC: 50,
+    slnkoMaxC: 90,
+    slnkoKrokC: 5,
+    slnkoPodiel: 0.9,
+    slnkoVypPodiel: 0.5,
+    cielC: 60,
+    maxW: 4000,
+};
+
+/** Režim ohrevu M2: plný bojler v termíne a učenie navyše (`istota`), alebo len naučené odbery (`ucenie`). @typedef {'istota' | 'ucenie'} RezimM2 */
+/** Režimy M2 v poradí prepínača. @type {RezimM2[]} */
+export const REZIMY_M2 = ['istota', 'ucenie'];
+
+/**
  * Klimatizácia Daikin s lokálnym API (docs/navrhy/klima-daikin.html, adaptér BRP069B4X a podobné). Skript na Shelly sa
  * jej pýta každú minútu na stav a teploty, každých `hodinyMin` minút aj na energiu po hodinách a dňoch, každých `rokMin`
  * na mesiace roka; na jeden dopyt čaká `getS` sekúnd. Daikin hlási príkon (`mompow`) a energiu po `jednotkaWh` Wh.
@@ -767,7 +821,7 @@ export const ODBER_STORAGE_KEY = 'odber-v1';
  */
 export const DOMA_STORAGE_KEY = 'doma-v1';
 
-/** Prahy bojlera na prebytky (shared/bojler.js), ktoré appka dá do skriptu zásuvky. Patria telefónu. */
+/** Prahy bojlera z čias pred ohrevom M2 (do 2. 12. 2026). Appka ich už nepoužíva, len ich pri vymazaní zmaže. */
 export const BOJLER_STORAGE_KEY = 'bojler-v1';
 
 /**

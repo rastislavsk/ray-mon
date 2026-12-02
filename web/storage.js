@@ -15,7 +15,6 @@ import {
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
     HISTORIA_STORAGE_KEY,
-    BOJLER_STORAGE_KEY,
     TEPLOMER_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     LOOK_STORAGE_KEY,
@@ -43,7 +42,6 @@ import {
 import { rychlostZ } from '../shared/prehravanie.js';
 import { autoDenZ } from '../shared/auto-slnko.js';
 import { parseBezi, parseCaka } from '../shared/bezi.js';
-import { prahyZ } from '../shared/bojler.js';
 import { parseDayLog } from '../shared/daylog.js';
 import { parsePredpovedHist, pridajBehy, snimkaPredpovede } from '../shared/historia.js';
 import { parseHistoria, nauceneZ } from '../shared/ucenie.js';
@@ -472,20 +470,6 @@ export function loadZasuvkaOznam() {
 /** @param {boolean} on @returns {boolean} podarilo sa? */
 export function saveZasuvkaOznam(on) {
     return write(ZASUVKA_OZNAM_STORAGE_KEY, JSON.stringify(on));
-}
-
-/** Prahy bojlera (BOJLER_STORAGE_KEY); bez úložiska či pokazené predvolené. @returns {import('../shared/bojler.js').Prahy} */
-export function loadBojlerPrahy() {
-    try {
-        return prahyZ(JSON.parse(read(BOJLER_STORAGE_KEY) ?? 'null'));
-    } catch {
-        return prahyZ(null);
-    }
-}
-
-/** @param {import('../shared/bojler.js').Prahy} prahy @returns {boolean} podarilo sa? */
-export function saveBojlerPrahy(prahy) {
-    return write(BOJLER_STORAGE_KEY, JSON.stringify(prahy));
 }
 
 /** Teplomer v bojleri (TEPLOMER_STORAGE_KEY): či ho človek má a adresa; bez úložiska vypnutý. */

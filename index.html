@@ -1303,20 +1303,32 @@
                     <h3 id="ns-okno-oznam-h" class="ns-okno-h"></h3>
                     <div id="ns-okno-oznam"></div>
                     <p id="ns-okno-oznam-chyba" class="wz-msg err hidden" role="status"></p>
-                    <!-- Bojler na prebytky (docs/navrhy/bojler-prebytky.html): riadenie (prahy, stav zásuvky Shelly) alebo teplomer
-                     a skript do zásuvky. Len pri meraní Huawei Northbound a s bojlerom doma. -->
+                    <!-- Bojler (docs/navrhy/bojler-prebytky.html, ohrev M2 docs/navrhy/bojler-m2.html): teplá voda (teplota, objem, kedy,
+                     Pri slnku najviac), stav zásuvky Shelly, čo sa appka naučila, teplomer a skript do zásuvky. Len pri meraní Huawei
+                     Northbound a s bojlerom doma. -->
                     <div id="ns-bojler" class="ns-okno-cast hidden">
                         <div id="ns-bojler-riadenie" class="ns-okno-cast">
                             <h3 id="ns-bojler-riadenie-h" class="ns-okno-h"></h3>
                             <p id="ns-bojler-intro" class="oznam-note"></p>
-                            <div id="ns-bojler-prahy"></div>
+                            <!-- Teplota plného bojlera - hranica, ktorú stráži zásuvka (docs/navrhy/bojler-hranica.html, H2 + D1). -->
+                            <div id="ns-hranica" class="it pick hidden">
+                                <span><b id="ns-hranica-l"></b><small id="ns-hranica-small"></small></span>
+                                <span class="minis prah">
+                                    <button type="button" class="mini" id="ns-hranica-menej" data-hranica="-1">-</button>
+                                    <b id="ns-hranica-v" class="prah-v"></b>
+                                    <button type="button" class="mini" id="ns-hranica-viac" data-hranica="1">+</button>
+                                </span>
+                            </div>
+                            <p id="ns-hranica-chyba" class="wz-msg err hidden" role="status"></p>
+                            <!-- Objem, kedy musí byť teplá, Istota do a Pri slnku najviac (Worker /bojler-termin). -->
+                            <div id="ns-termin"></div>
+                            <p id="ns-termin-chyba" class="wz-msg err hidden" role="status"></p>
                             <div class="it">
                                 <span><b id="ns-bojler-zasuvka"></b><small id="ns-bojler-stav"></small></span>
                             </div>
-                            <p id="ns-bojler-ine" class="wz-msg hidden"></p>
-                            <!-- Termín nahriatia (docs/navrhy/bojler-termin.html); objem bojlera je pri teplomeri. -->
-                            <div id="ns-termin"></div>
-                            <p id="ns-termin-chyba" class="wz-msg err hidden" role="status"></p>
+                            <div id="ns-bojler-ucenie" class="it hidden">
+                                <span><b id="ns-bojler-ucenie-l"></b><small id="ns-bojler-ucenie-s"></small></span>
+                            </div>
                         </div>
                         <div id="ns-bojler-tepl" class="ns-okno-cast">
                             <h3 id="ns-bojler-tepl-h" class="ns-okno-h"></h3>
@@ -1326,17 +1338,6 @@
                                 <i class="tg" aria-hidden="true"></i>
                             </button>
                             <div id="ns-teplomer-polia" class="ns-teplomer hidden">
-                                <!-- Hranica teploty, ktorú stráži zásuvka (docs/navrhy/bojler-hranica.html, H2 + D1). -->
-                                <div id="ns-hranica" class="it pick hidden">
-                                    <span><b id="ns-hranica-l"></b><small id="ns-hranica-small"></small></span>
-                                    <span class="minis prah">
-                                        <button type="button" class="mini" id="ns-hranica-menej" data-hranica="-1">-</button>
-                                        <b id="ns-hranica-v" class="prah-v"></b>
-                                        <button type="button" class="mini" id="ns-hranica-viac" data-hranica="1">+</button>
-                                    </span>
-                                </div>
-                                <p id="ns-hranica-chyba" class="wz-msg err hidden" role="status"></p>
-                                <div id="ns-objem"></div>
                                 <label class="ns-pole">
                                     <span id="ns-teplomer-ip-l"></span>
                                     <input id="ns-teplomer-ip" class="fld" inputmode="decimal" autocomplete="off" spellcheck="false" />

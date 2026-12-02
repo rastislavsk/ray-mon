@@ -15,7 +15,6 @@ import {
     WORKER_KLIMA_STAV_URL,
     WORKER_KLIMA_URL,
     WORKER_SPOTREBIC_URL,
-    BOJLER_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     DOMA_STORAGE_KEY,
     WORKER_AUTO_OZNAM_URL,
@@ -1070,7 +1069,7 @@ test.describe('bojler na prebytky', () => {
         return errors;
     }
 
-    test('stav zásuvky, prahy a skript do schránky', async ({ page }) => {
+    test('stav zásuvky, teplá voda a skript do schránky', async ({ page }) => {
         const errors = await otvor(page);
         const sekcia = page.locator('#ns-bojler');
         await expect(sekcia).toBeVisible();
@@ -1079,7 +1078,6 @@ test.describe('bojler na prebytky', () => {
                 zdroj: NB_ZDROJ,
                 doma: ['bojler'],
                 bojler: BOJLER_INFO,
-                bojlerPrahy: { zapKw: 2.3, vypKw: 2 },
                 bojlerSkript: { stav: 'nic', text: '', schranka: false },
                 now: FIXED_NOW,
                 site: SITE,
@@ -1087,16 +1085,16 @@ test.describe('bojler na prebytky', () => {
             })
         );
         await expect(page.locator('#ns-bojler-stav')).toHaveText(model.stav.text);
-        await expect(page.locator('#ns-bojler-prahy .prah-v')).toHaveText(['2,3 kW', '2,0 kW']);
-        // Zapnutie o krok vyššie: uloží sa a skript ho ponesie.
-        await page.locator('[data-bojler-prah="zapKw"][data-smer="1"]').click();
-        await expect(page.locator('#ns-bojler-prahy .prah-v')).toHaveText(['2,4 kW', '2,0 kW']);
-        expect(await page.evaluate((k) => localStorage.getItem(k), BOJLER_STORAGE_KEY)).toBe(JSON.stringify({ zapKw: 2.4, vypKw: 2 }));
-        await expect(page.locator('#ns-bojler-ine')).toHaveText(model.ine || /prahy 2,3 a 2,0 kW/);
+        await expect(page.locator('#ns-bojler-intro')).toHaveText(model.intro);
+        // Teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnku najviac.
+        await expect(page.locator('#ns-termin .prah-v')).toHaveText(
+            [model.termin.objem.value, model.termin.termin?.value, model.termin.slnko.value].filter(Boolean),
+        );
+        await expect(page.locator('[data-bojler-kedy="istota"]')).toHaveAttribute('aria-pressed', 'true');
         await page.locator('#ns-bojler-skript').click();
         await expect(page.locator('#ns-bojler-sprava')).toHaveText(BOJLER_TEXTS.hotovo[0]);
         const skript = await page.evaluate(() => /** @type {any} */ (window).__schranka);
-        expect(skript).toBe(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT_ZASUVKY, zapKw: 2.4, vypKw: 2 }));
+        expect(skript).toBe(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT_ZASUVKY }));
         await expect(page.locator('#ns-bojler-text')).toBeHidden();
         await expect(page.locator('#ns-bojler-tepl-h')).toHaveText(DOMA_TEXTS.pripojenie.teplomer);
         const axe = await new AxeBuilder({ page }).include('#ns-okno').analyze();
@@ -1196,7 +1194,7 @@ test.describe('bojler na prebytky', () => {
         );
         await page.locator('#ns-bojler-skript').click();
         await expect(page.locator('#ns-bojler-sprava')).toHaveText(BOJLER_TEXTS.teplomer.chyba[0]);
-        // H2 (docs/navrhy/bojler-hranica.html): Hriať do 60 °C, o krok vyššie ide Workeru.
+        // H2 (docs/navrhy/bojler-hranica.html): Teplota vody 60 °C, o krok vyššie ide Workeru.
         /** @type {unknown[]} */ const hranice = [];
         await page.route(WORKER_BOJLER_HRANICA_URL, (route) => {
             const h = JSON.parse(route.request().postData() ?? '{}').hranica;
@@ -1204,7 +1202,7 @@ test.describe('bojler na prebytky', () => {
             return route.fulfill({ json: { ok: true, bojler: { ...info, hranica: h } } });
         });
         await expect(page.locator('#ns-hranica-v')).toHaveText('60 °C');
-        await expect(page.locator('#ns-hranica-small')).toHaveText('znova zapne pod 55 °C');
+        await expect(page.locator('#ns-hranica-small')).toHaveText(BOJLER_TEXTS.hranica.small);
         await page.locator('#ns-hranica-viac').click();
         await expect(page.locator('#ns-hranica-v')).toHaveText('61 °C');
         expect(hranice).toEqual([61]);
@@ -1223,8 +1221,6 @@ test.describe('bojler na prebytky', () => {
             skriptBojlera({
                 url: WORKER_BOJLER_URL,
                 pecat: PECAT_ZASUVKY,
-                zapKw: 2.3,
-                vypKw: 2,
                 teplomer: { ip: '10.10.10.50', heslo: 'Tajne-heslo1' },
             }),
         );
@@ -1787,7 +1783,7 @@ test.describe('bojler na prebytky', () => {
         const rucne = page.locator('[data-bojler-rezim="rucne"]');
         await expect(appka).toHaveText(R.appka);
         await expect(appka).toHaveAttribute('aria-pressed', 'true');
-        await expect(page.locator('#tz-bojler-rezim-t')).toHaveText(R.popisAppka('2,3', '2,0'));
+        await expect(page.locator('#tz-bojler-rezim-t')).toHaveText(R.popisAppka);
         await expect(page.locator('#tz-bojler-rezim')).toHaveAttribute('data-rucne', 'false');
         await rucne.click();
         await expect(rucne).toHaveAttribute('aria-pressed', 'true');
@@ -1830,7 +1826,7 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
-    test('termín nahriatia (docs/navrhy/bojler-termin.html): čiara a texty v paneli, oznámenie P1, Nahriata do a objem v Nastavení', async ({
+    test('termín a teplá voda (docs/navrhy/bojler-m2.html): čiara a texty v paneli, oznámenie, Istota do, objem a režim v Nastavení', async ({
         page,
     }) => {
         const termin = {
@@ -1866,31 +1862,31 @@ test.describe('bojler na prebytky', () => {
         expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
         await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-termin.png') });
         await page.keyboard.press('Escape');
-        // Nastavenie: Nahriata do v okne riadenia, o krok neskôr ide Workeru s objemom.
+        // Nastavenie › Teplá voda: Istota do o krok neskôr ide Workeru s objemom, režimom a Pri slnku najviac.
         /** @type {unknown[]} */ const poslane = [];
         await page.route(WORKER_BOJLER_TERMIN_URL, (route) => {
             const b = JSON.parse(route.request().postData() ?? '{}');
-            poslane.push([b.termin, b.objem]);
+            poslane.push([b.termin, b.objem, b.rezim, b.slnkoC]);
             return route.fulfill({ json: { ok: true, bojler: { ...info, termin: { ...termin, min: b.termin, objem: b.objem } } } });
         });
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
         await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
         const riadok = page.locator('#ns-termin');
-        await expect(riadok.locator('.prah-v')).toHaveText('16:00');
+        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:00', '75 °C']);
         await riadok.locator('[data-termin="1"]').click();
-        await expect(riadok.locator('.prah-v')).toHaveText('16:30');
-        expect(poslane).toEqual([[990, null]]);
+        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:30', '75 °C']);
+        expect(poslane).toEqual([[990, null, 'istota', 75]]);
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
         await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('nastavenie-termin.png') });
-        await page.keyboard.press('Escape');
-        // Objem bojlera pri teplomeri (v tom istom okne): z nezadaného 150 l.
-        await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
-        await page.locator('#ns-objem [data-objem="1"]').click();
-        await expect(page.locator('#ns-objem .prah-v')).toHaveText('150 l');
+        // Objem z nezadaného 150 l, Len učenie skryje čas (Worker bez M2 režim nevráti - appka ho drží, kým nepotvrdí).
+        await riadok.locator('[data-objem="1"]').click();
+        await expect(riadok.locator('.prah-v').first()).toHaveText('150 l');
+        await riadok.locator('[data-slnko="-1"]').click();
         expect(poslane).toEqual([
-            [990, null],
-            [990, 150],
+            [990, null, 'istota', 75],
+            [990, 150, 'istota', 75],
+            [990, 150, 'istota', 70],
         ]);
         expect(errors).toEqual([]);
     });

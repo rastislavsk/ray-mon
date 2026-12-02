@@ -1,23 +1,16 @@
-// Bojler nahriaty do času (docs/navrhy/bojler-termin.html): rýchlosť ohrevu, potrebný čas, výber štvrťhodín a rozhodnutie.
+// Bojler nahriaty do času (docs/navrhy/bojler-termin.html): úseky ohrevu, termín a objem, vstupy dňa a texty oznámení.
+// Výber štvrťhodín nahradil plán M2 (shared/bojler-m2.js, test/bojler-m2.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
     RYCHLOSTI_ZACIATOK,
-    korekciaPrebytku,
     krokRychlosti,
     objemZ,
     poslatVstupy,
     posunObjem,
     posunTermin,
-    potrebaMin,
-    prikonBojlera,
-    rozhodniTermin,
-    rychlostOhrevu,
-    sRezervou,
     terminZ,
-    vodaNahriata,
     vstupyZ,
-    vyberStvrte,
 } from '../shared/bojler-termin.js';
 import { bojlerZmenaText, terminText } from '../shared/messages-oznamenia.js';
 import { BOJLER, BOJLER_TERMIN as T } from '../shared/config.js';
@@ -64,16 +57,6 @@ test('úseky ohrevu: krátky, bez rastu, s medzerou či bez teploty sa nepočít
     assert.equal(stoj(plny, 60, 50).r.length, T.behov);
 });
 
-test('rýchlosť ohrevu: naučená od minBehov, inak z objemu, inak odhad', () => {
-    assert.deepEqual(rychlostOhrevu({ zac: null, r: [8, 10, 9.5, 30], p: 2000 }, 160), { cZaH: 9.8, zdroj: 'naucena' });
-    assert.deepEqual(rychlostOhrevu({ zac: null, r: [8, 10, 9], p: 2000 }, null), { cZaH: 9, zdroj: 'naucena' });
-    assert.deepEqual(rychlostOhrevu({ zac: null, r: [8], p: 2000 }, 160), { cZaH: 10.7, zdroj: 'objem' });
-    assert.deepEqual(rychlostOhrevu(null, 200), { cZaH: 8.6, zdroj: 'objem' }, 'príkon z DEVICES');
-    assert.deepEqual(rychlostOhrevu(undefined, null), { cZaH: T.rychlostC, zdroj: 'odhad' });
-    assert.equal(prikonBojlera(null), 2000);
-    assert.equal(prikonBojlera({ zac: null, r: [], p: 1800 }), 1800);
-});
-
 test('termín a objem: rozsah, krok a posun', () => {
     assert.equal(terminZ(960), 960);
     assert.deepEqual(
@@ -103,159 +86,6 @@ test('vstupy dňa: len celé polia s rozumnými číslami', () => {
     assert.equal(vstupyZ({ ...ok, cena: 'x' }), null);
 });
 
-test('korekcia prebytku: pomer skutočného a čakaného, orezaný; pri malom čakanom 1', () => {
-    assert.equal(korekciaPrebytku(1, 2), 0.5);
-    assert.equal(korekciaPrebytku(6, 2), T.korekciaMax);
-    assert.equal(korekciaPrebytku(-1, 2), 0);
-    assert.equal(korekciaPrebytku(1, 0.1), 1);
-    assert.equal(korekciaPrebytku(null, 2), 1);
-    assert.equal(korekciaPrebytku(1, undefined), 1);
-});
-
-test('potrebný čas: z teploty až po cieľ, bez teploty z chýbajúcej energie; nahriata nič', () => {
-    const v = { t: 52, ciel: 60, rychlost: 8, nahriata: false, zostavaWh: 0, prikonW: 2000 };
-    assert.equal(potrebaMin(v), 60);
-    assert.equal(potrebaMin({ ...v, t: 57 }), 23, 'pásmo hysterézy pod cieľom nestačí');
-    assert.equal(potrebaMin({ ...v, t: 61 }), 0);
-    assert.equal(potrebaMin({ ...v, t: 57, nahriata: true }), 0, 'z hranice ešte nevychladla');
-    assert.equal(potrebaMin({ ...v, t: null, zostavaWh: 3000 }), 90);
-    assert.equal(potrebaMin({ ...v, t: null, zostavaWh: -100 }), 0);
-    assert.equal(sRezervou(60), 87);
-    assert.equal(sRezervou(0), 0);
-});
-
-test('výber štvrťhodín: slnko zadarmo, inak najlacnejšia sieť; neskôr pri rovnakej cene; prvá len zvyškom', () => {
-    const cena = pole(0.2);
-    for (let q = 32; q < 40; q++) cena[q] = 0.3; // drahé pásmo 8:00 - 10:00
-    for (let q = 52; q < 60; q++) cena[q] = 0.1; // lacné 13:00 - 15:00
-    const free = pole(0);
-    free[44] = 2.5; // 11:00 slnko
-    free[45] = 2.5;
-    const o = {
-        nowMin: 7 * 60 + 50,
-        terminMin: 960,
-        potrebaMin: 60,
-        vstupy: { d: 'x', free, cena },
-        korekcia: 1,
-        prikonKw: 2,
-        rychlost: 8,
-    };
-    // Slnko 2,5 × 0,8 = 2 kW pokryje celý príkon -> dve štvrťhodiny zadarmo, potom dve lacné čo najbližšie termínu.
-    assert.deepEqual(vyberStvrte(o), [44, 45, 58, 59]);
-    // Korekcia 0 (zamračené) slnko teraz zruší, o 3 hodiny sa vytratí - 11:00 je už 3 h 10 min po teraz, ostáva.
-    assert.deepEqual(vyberStvrte({ ...o, korekcia: 0 }), [44, 45, 58, 59]);
-    assert.deepEqual(vyberStvrte({ ...o, nowMin: 10 * 60 + 50, korekcia: 0 }), [56, 57, 58, 59], 'slnko o 10 min zrušené');
-    assert.deepEqual(vyberStvrte({ ...o, potrebaMin: 0 }), []);
-    // Viac, než sa do termínu zmestí: všetky.
-    assert.equal(vyberStvrte({ ...o, nowMin: 15 * 60 + 20, potrebaMin: 90 }).length, 3);
-    // Rovnaká cena: čo najbližšie termínu (chladnutie). Prvá štvrťhodina sa ráta len zvyškom (15:10 -> 5 min).
-    const rovna = { ...o, vstupy: { d: 'x', free: pole(0), cena: pole(0.2) }, nowMin: 15 * 60 + 10, potrebaMin: 30 };
-    assert.deepEqual(vyberStvrte(rovna), [62, 63], 'chladnutie: čo najneskôr');
-    assert.deepEqual(vyberStvrte({ ...rovna, potrebaMin: 45 }), [61, 62, 63]);
-    assert.deepEqual(vyberStvrte({ ...rovna, potrebaMin: 50 }), [60, 61, 62, 63], 'z prvej len 5 minút');
-});
-
-const VODA = { t: 52, ciel: 60, rychlost: 8, nahriata: false, zostavaWh: 0, prikonW: 2000 };
-const zaklad = {
-    d: '2026-11-28',
-    nowMin: 600,
-    terminMin: 960,
-    den: null,
-    rucne: false,
-    voda: VODA,
-    vstupy: null,
-    prebytokKw: 0,
-    hreje: false,
-    hrialDnes: false,
-};
-
-test('termín L1: do najneskoršej chvíle čaká, potom nasilu až do nahriatia', () => {
-    const r = rozhodniTermin(zaklad);
-    // 60 min × 1,2 + 15 = 87 min pred 16:00 = 14:33.
-    assert.deepEqual([r.nasilu, r.najneskor, r.od, r.dohreje, r.oznam], [false, 873, 873, null, null]);
-    assert.deepEqual(r.den, { d: '2026-11-28', nasilu: false, hotovo: false, oznam: false });
-    const l = rozhodniTermin({ ...zaklad, nowMin: 873 });
-    assert.deepEqual([l.nasilu, l.dohreje, l.den.nasilu], [true, 933, true]);
-    // Nasilu drží aj v pásme hysterézy, až po cieľ.
-    const d = rozhodniTermin({ ...zaklad, nowMin: 900, den: l.den, voda: { ...VODA, t: 57 } });
-    assert.deepEqual([d.nasilu, d.dohreje], [true, 923]);
-    const hotovo = rozhodniTermin({ ...zaklad, nowMin: 925, den: d.den, voda: { ...VODA, t: 60 } });
-    assert.deepEqual([hotovo.nasilu, hotovo.den.nasilu, hotovo.najneskor], [false, false, null]);
-    // Iný deň začína nanovo.
-    assert.equal(rozhodniTermin({ ...zaklad, den: { ...l.den, d: '2026-11-27' } }).den.nasilu, false);
-});
-
-test('termín: voda dnes po ohreve nahriata - do polnoci nič zo siete, ani keď vychladne; bez ohrevu dnes sa nepamätá', () => {
-    // Termostat vypol pod hranicou (relé zapnuté, bojler nehreje): nahriata.
-    const vypol = rozhodniTermin({ ...zaklad, nowMin: 900, hrialDnes: true, voda: { ...VODA, t: 57, nahriata: true } });
-    assert.deepEqual([vypol.nasilu, vypol.den.nahriata, vypol.najneskor], [false, true, null]);
-    // Relé vypnuté, voda pod cieľom: predtým nasilu znova (každú minútu dokola), teraz nič - ani v termíne.
-    const potom = rozhodniTermin({ ...zaklad, nowMin: 901, den: vypol.den, voda: { ...VODA, t: 57 } });
-    assert.deepEqual([potom.nasilu, potom.najneskor, potom.dohreje], [false, null, null]);
-    const vTermine = rozhodniTermin({ ...zaklad, nowMin: 960, den: potom.den, voda: { ...VODA, t: 40 } });
-    assert.deepEqual([vTermine.nasilu, vTermine.nestihla, vTermine.oznam, vTermine.den.hotovo], [false, false, null, true]);
-    // Nový deň začína nanovo.
-    assert.equal(rozhodniTermin({ ...zaklad, d: '2026-11-29', nowMin: 900, den: vTermine.den, voda: { ...VODA, t: 40 } }).nasilu, true);
-    // Nahriata bez dnešného ohrevu (z včerajška v pásme hranice) sa nepamätá: keď vychladne, termín ju dohreje.
-    const zVcera = rozhodniTermin({ ...zaklad, nowMin: 900, voda: { ...VODA, t: 57, nahriata: true } });
-    assert.equal(zVcera.den.nahriata, undefined);
-    assert.equal(rozhodniTermin({ ...zaklad, nowMin: 901, den: zVcera.den, voda: { ...VODA, t: 40 } }).nasilu, true);
-});
-
-test('termín L3: zapne v najlacnejšej štvrťhodine podľa vstupov, inak čaká', () => {
-    const free = pole(0);
-    free[40] = 2.5;
-    free[41] = 2.5;
-    free[42] = 2.5;
-    free[43] = 2.5;
-    free[44] = 2.5;
-    const vstupy = { d: '2026-11-28', free, cena: pole(0.2) };
-    const r = rozhodniTermin({ ...zaklad, vstupy, prebytokKw: 2.5 });
-    // 87 min: päť štvrťhodín slnka (75 min) a jedna sieťová čo najbližšie termínu.
-    assert.deepEqual(r.stvrte, [40, 41, 42, 43, 44, 63]);
-    assert.equal(r.nasilu, true, '10:00 je slnko a je v pláne');
-    assert.equal(r.den.nasilu, false, 'štvrťhodina plánu nie je nasilu do nahriatia');
-    const neskor = rozhodniTermin({ ...zaklad, nowMin: 540, vstupy, prebytokKw: 0 });
-    assert.equal(neskor.nasilu, false, 'o 9:00 čaká na slnko o 10:00');
-    assert.equal(neskor.od, 600);
-});
-
-test('termín: oznámenie, keď to nestihne (N2) a keď nestihla; ďalší deň a ručný režim', () => {
-    const studena = { ...VODA, t: 30 };
-    // 30 °C, 8 °C/h: 225 min, o 14:00 dohreje 17:45 - hreje nasilu, nestihne.
-    const r = rozhodniTermin({ ...zaklad, nowMin: 840, voda: studena });
-    assert.deepEqual([r.nasilu, r.oznam, r.dohreje, r.den.oznam], [true, 'nestihne', 1065, true]);
-    const znova = rozhodniTermin({ ...zaklad, nowMin: 841, voda: studena, den: r.den });
-    assert.equal(znova.oznam, null, 'najviac jedno za deň');
-    // V termíne nahriata nie je: oznámi a dohrieva, aj keď predtým nehrial.
-    const t = rozhodniTermin({ ...zaklad, nowMin: 960, voda: studena });
-    assert.deepEqual([t.nasilu, t.nestihla, t.oznam, t.najneskor], [true, true, 'nestihla', null]);
-    assert.deepEqual(t.den, { d: '2026-11-28', nasilu: true, hotovo: true, oznam: true });
-    const dalej = rozhodniTermin({ ...zaklad, nowMin: 1000, voda: studena, den: t.den });
-    assert.deepEqual([dalej.nasilu, dalej.oznam], [true, null]);
-    // Po vyhodnotenom termíne a nahriatí už nič nové nezapne.
-    const vecer = rozhodniTermin({ ...zaklad, nowMin: 1100, voda: studena, den: { ...t.den, nasilu: false } });
-    assert.deepEqual([vecer.nasilu, vecer.nestihla, vecer.oznam], [false, false, null]);
-    // V termíne nahriata: vyhodnotené, nič. Stupeň pod cieľom nestačí.
-    const ok = rozhodniTermin({ ...zaklad, nowMin: 965, voda: { ...VODA, t: 60 } });
-    assert.deepEqual([ok.nasilu, ok.den.hotovo, ok.oznam], [false, true, null]);
-    assert.deepEqual([rozhodniTermin({ ...zaklad, nowMin: 965, voda: { ...VODA, t: 59 } }).nestihla], [true]);
-    const rucne = rozhodniTermin({ ...zaklad, nowMin: 900, rucne: true, den: l1(zaklad) });
-    assert.deepEqual([rucne.nasilu, rucne.den.nasilu, rucne.najneskor], [false, false, null]);
-    // Hreje zo slnka a nestihne: aj tak oznámi, odhad je.
-    const slnko = rozhodniTermin({
-        ...zaklad,
-        nowMin: 840,
-        voda: { ...VODA, t: 44 },
-        hreje: true,
-        den: { d: '2026-11-28', nasilu: false, hotovo: false, oznam: true },
-    });
-    assert.deepEqual([slnko.nasilu, slnko.oznam, slnko.dohreje], [true, null, 960]);
-});
-
-/** Deň termínu, keď už bojler hreje nasilu. @param {typeof zaklad} z */
-const l1 = (z) => rozhodniTermin({ ...z, nowMin: 900 }).den;
-
 test('poslať vstupy: prvé, iný deň, iná cena či iný kľúč hneď; zmenený prebytok najskôr po posielanieMin, rovnaký nikdy', () => {
     const v = { d: '2026-11-28', free: pole(1), cena: pole(0.2) };
     assert.equal(poslatVstupy(null, v, 'k', t0), true);
@@ -267,16 +97,6 @@ test('poslať vstupy: prvé, iný deň, iná cena či iný kľúč hneď; zmenen
     const ine = { ...v, free: pole(1.5) };
     assert.equal(poslatVstupy(pred, ine, 'k', t0 + (T.posielanieMin - 1) * MIN), false);
     assert.equal(poslatVstupy(pred, ine, 'k', t0 + T.posielanieMin * MIN), true);
-});
-
-test('nahriata pre termín: hranica, termostat vypol, bez teplomera termostat dnes už vypol', () => {
-    const v = { naHranici: false, rele: false, hreje: false, t: 50, hotovoDnes: false };
-    assert.equal(vodaNahriata(v), false);
-    assert.equal(vodaNahriata({ ...v, naHranici: true }), true);
-    assert.equal(vodaNahriata({ ...v, rele: true }), true, 'relé zapnuté, nehreje');
-    assert.equal(vodaNahriata({ ...v, rele: true, hreje: true }), false);
-    assert.equal(vodaNahriata({ ...v, t: null, hotovoDnes: true }), true);
-    assert.equal(vodaNahriata({ ...v, hotovoDnes: true }), false, 's teplomerom rozhoduje teplota');
 });
 
 test('texty oznámení termínu: nestihne, nestihla, zásuvka mlčí; zapnutie kvôli termínu', () => {

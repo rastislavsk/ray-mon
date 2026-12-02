@@ -100,9 +100,9 @@ stránka posúva). Keď sa na Teraz zmení niečo nad poľom toku, zmeň aj týc
 ## Bojler na prebytky
 
 Návrh a rozhodnutia: `docs/navrhy/bojler-prebytky.html`. Zásuvka Shelly s bojlerom má skript (`shared/bojler-skript.js`),
-ktorý sa každú minútu pýta Workera (`/bojler`); rozhoduje `shared/bojler.js` podľa prebytku **bez bojlera** = dodávka
+ktorý sa každú minútu pýta Workera (`/bojler`); kedy hriať, rozhoduje ohrev M2 (sekcia nižšie). Prebytok **bez bojlera** = dodávka
 do siete z elektromera + príkon zásuvky (elektromer meria celý dom vrátane bojlera, kladný `active_power` je dodávka,
-vo W – overené 15. 11. 2026). Všetky merania účtu Huawei Northbound idú cez Durable Object `UcetHuawei`
+vo W – overené 15. 11. 2026). Prahy „Zapni od / Vypni pod“ sú od 2. 12. 2026 preč (skript ich už neposiela, `bojler-v1` sa len maže). Všetky merania účtu Huawei Northbound idú cez Durable Object `UcetHuawei`
 (`worker/src/ucet.js`): Huawei pri prihlásení zruší staršiu reláciu a meranie dovolí raz za 5 minút, telefón a zásuvka
 by sa inak navzájom odhlasovali. Do objektu nepatrí heslo – prichádza vždy v pečati. Jazyk skriptov Shelly je starší
 JavaScript (bez šípok a čiarok na konci) a HTTP.POST nesmie mať prázdne telo; stráži to `test/bojler-skript.test.js`.
@@ -125,12 +125,13 @@ po opakovaných zlých heslách na čas odmieta každého (429, zažité 29. 11.
 `BOJLER.teplomerPauzaMin` minút nepýta (odstup A). Worker drží poslednú (`voda` v `b:`)
 a bod každých 5 minút za 7 dní (`bt:`, `shared/bojler-voda.js`), appke dá dnešné body (`teploty`). Heslo teplomera appka
 neukladá, len adresu (`teplomer-v1`). Hranica teploty (`docs/navrhy/bojler-hranica.html`, možnosť 2 + H2 + D1): nastavuje sa
-v Nastavení („Hriať do“, kým nie je, hreje sa po termostat), drží ju Worker (`bh:`, `/bojler-hranica`) a posiela zásuvke
+v Nastavení („Teplota vody“ v časti Teplá voda, kým nie je, hreje sa po termostat), drží ju Worker (`bh:`, `/bojler-hranica`) a posiela zásuvke
 (`maxC`, `minC` = hranica - `BOJLER.vodaHystC`). Pravidlo `strazVodu` (`shared/bojler-voda.js`) má Worker aj skript zásuvky,
 ktorý ho stráži aj bez internetu; bez teploty hranica nič nebráni. V ručnom režime ju nestráži nikto. Termostat na bojleri
 je nastavený vyššie ako poistka.
-Panel Bojler dnes (`docs/navrhy/bojler-panel.html`, A + D2, 24. 11. 2026): stav a plán v riadku pod nadpisom, teplota vody
-a pás behov na jednej osi 0 – 24 h, energia slnko / sieť / sieť vo VT (VT len pri tarife s drahým pásmom), behy zbalené
+Panel Bojler dnes (`docs/navrhy/bojler-panel.html`, A + D2, 24. 11. 2026; M2 2. 12. 2026): stav a plán v riadku pod nadpisom,
+veľké číslo percentá plného bojlera (`b.m2.pct`) s vetou, koľko treba na najbližší odber a kedy dohreje, teplota vody, nad pásom
+naučené odbery (`.bj-odbery`, svetlé skoro každý deň, tmavšie občas, legenda `.bj-leg` pod osou) a pás behov na jednej osi 0 – 24 h, energia slnko / sieť / sieť vo VT (VT len pri tarife s drahým pásmom), behy zbalené
 a dole prepínač **Čo riadi bojler?** so Shelly (ručný režim, `rucne`) a Ray-mon. Sieť je modrá, červená len VT. Beh si vo Workeri
 drží energiu a odber zo siete po štvrťhodinách (`q`, `BOJLER.qMin` = krok tarify), z nich appka vie VT presne; beh bez `q`
 (starší Worker) ráta VT odhadom - odber rozloží rovnomerne na čas behu.
@@ -138,29 +139,32 @@ Bojler riadi jedno zariadenie (`docs/navrhy/bojler-jedno-zariadenie.html`, C + D
 `Shelly.getDeviceInfo().id`, Worker pripne prvú zásuvku s meraním príkonu (`bd:`, `zariadenieBojlera` v `shared/bojler.js`)
 a ostatným vráti 409; hlásenie bez `w` (Shelly 1 Gen3 s teplomerom) neprejde nikdy. Skript patrí len do zásuvky.
 
-## Bojler nahriaty do času
+## Ohrev vody M2 „Energia v zásobníku“
 
-Návrh a rozhodnutia: `docs/navrhy/bojler-termin.html` (L3 + D2, R1 + R2, N2, P1, 28. 11. 2026). Pri „Čo riadi bojler? → Ray-mon“
-musí byť voda nahriata najneskôr v termíne z Nastavenia (`BOJLER_TERMIN`, predvolene 16:00, 6:00 – 22:00 po 30 min, Worker drží
-`bc:`; platí vždy, kto nechce, prepne na Shelly). Rozhoduje Worker pri hlásení zásuvky (`terminBojlera` vo `worker/src/ucet.js`,
-jadro `shared/bojler-termin.js`) a `rozhodni` dostane `nasilu` - zapne aj bez prebytku a merania. L3: telefón posiela vstupy dňa
-po štvrťhodinách - prebytok bez bojlera z Plánu dňa a cenu z tarify (`vstupTerminu` v `shared/plan-dna.js`, `web/bojler-plan.js`,
-`/bojler-plan`, `bq:`), keď sa zmenia, najviac raz za `posielanieMin`, ráno aj service worker (`swVstupy`, pečať v zrkadle);
-Worker každú minútu vyberie najlacnejšie štvrťhodiny do termínu (`vyberStvrte`). L1 je poistka: od najneskoršej chvíle hreje
-nasilu až po cieľ (hranica, bez nej `cielC`, či termostat). Potrebný čas z teploty a rýchlosti ohrevu (naučená z úsekov `bk:`,
-kým nie sú 3, z objemu bojlera `bv:`, inak 8 °C/h), bez teplomera z naučenej potreby (`um:`). Do termínu má byť voda
-na cieli - pásmo `BOJLER.vodaHystC` pod hranicou termín nesplní (30. 11. 2026: voda 5 °C pod hranicou bola pre termín
-nahriata, panel písal „čaká na prebytok“ a plán na osi chýbal); nahriata je až tá, ktorá hranicu dosiahla (`strazVodu`).
-Keď bojler dnes hrial a voda bola nahriata (hranica, termostat vypol), termín je do polnoci splnený (`nahriata` v `tm:`,
-`hrialDnes`) a zo siete už nič nehreje, ani keď voda vychladne - bez toho termostat, ktorý vypne pod hranicou, prepínal
-relé každú minútu (30. 11. 2026, možnosť 1). Prebytok smie pred termínom dohriať, po termíne nič. Oznámenie o nestihnutom termíne
-(`/bojler-termin-oznamenia`, `bto:`) príde hneď, keď to podľa odhadu nestihne, inak v termíne, najviac raz za deň (`tm:`); keď
-zásuvka v termíne mlčí, pošle ho alarm objektu (`budikTerminu`, `ta`). Telefón kreslí plán Workera (`b.termin`, `nasiluV`
-v `simulujBojler`) a v paneli čiaru termínu (`.bj-termin`, nestihnutý koralový).
-Po termíne (`docs/navrhy/bojler-po-termine.html`, 29. 11. 2026) Ray-mon v ten deň už nič nové nezapne, ani keď voda vychladne
-o `BOJLER.vodaHystC` pod hranicu (`poTermine` v `rozhodni`, `smieZPrebytku`) - dobehne len ohrev, ktorý práve beží, a nestihnutý
-termín (`nasilu`). Od polnoci platí nový deň. To isté ráta `simulujBojler` a panel píše „Po 16:00 už dnes nezapne, nahreje zajtra“,
-Nastavenie pri Nahriata do „potom už dnes nehreje“.
+Návrh a rozhodnutia: `docs/navrhy/bojler-m2.html` (M2, ceny C2, pri slnku 75 °C, pohodlie s obedmi, štart z dát Workera; 2. 12. 2026), staršie modely `docs/navrhy/bojler-riadenie-od-nuly.html`. Nahradilo prahy aj výber štvrťhodín termínu
+(`docs/navrhy/bojler-termin.html`, `bojler-po-termine.html` platia už len ako história). Jadro `shared/bojler-m2.js`, Worker
+`riadenieM2` vo `worker/src/ucet.js`. Worker si vedie teplo E (Wh nad studenou vodou, `bm:`): pripočíta energiu zásuvky,
+odpočíta straty k × (priemerná teplota − okolie). Plný = objem (`bv:`, inak `BOJLER_TERMIN.objemStartL`) × 1,163 × (teplota
+vody − studená), teplota vody je hranica, nie nad teplotu, pri ktorej termostat vypína (`tt`, učí sa), bez oboch
+`BOJLER_M2.cielC`. Kotvy: čidlo dosiahlo cieľ či termostat vypol = plný; pokles čidla aspoň `odberC` za `odberMin` = veľký
+odber (E najviac to, čo je nad čidlom), jeho veľkosť dopočíta ďalšia kotva „plný“ (spotreba od kotvy mínus drobné). Studená
+voda, straty (len pokoj pri plnom bojleri s poklesom do `stratyMaxC` - spodné čidlo klesá aj pri drobných odberoch) a drobné
+sa učia. Denné záznamy `bmd:` (60 dní, víkend zvlášť) dávajú profil po polhodinách (`profilM2`: odber aspoň v 30 % dní,
+veľkosť na 9 z 10 dní, polčas 14 dní, víkend z pracovných, kým nie sú 4 víkendové). Prvý raz sa model naučí z `bt:` a `bdn:`
+(`zaciatokM2`: energiu dňa rozloží na úseky, keď teplota stúpala). Plán (`planM2`, `bmp:`) vyberá na 36 h najlacnejšie
+štvrťhodiny pred každým odberom (rezerva 1 kWh, 2 kWh kým je dní menej než 14, bez čidla dvojnásobok), cena = slnko × hodnota
+prebytku + sieť bez paušálov (`cenyRiadenia` z tarify po zložkách, telefón ich posiela v `bq:` s `slnko`), zaťažená stratami
+do odberu, pri rovnakej cene neskoršia; štvrťhodinu, ktorá by požiadavke nepomohla (bojler by pred ňou bol plný), vynechá.
+Plán sa prepočíta len pri zmene kľúča (deň, hodina, kotva, odbery, nastavenie, vstupy dňa) - bezplatný Worker má 10 ms.
+Režim (`bn:`, Nastavenie › Bojler › Teplá voda, `/bojler-termin` s `rezim` a `slnkoC`): „Istota do času“ = navyše plný bojler
+v termíne (`bc:`, predvolene 16:00), „Len učenie“ = len naučené odbery (bez jediného naučeného odberu drží termín). Zo slnka
+hreje navyše, keď prebytok bez bojlera pokryje 90 % príkonu (drží do 50 %), až po „Pri slnku najviac“ (predvolene 75 °C, nie nad
+termostat) a len toľko nad plný, koľko sa do 24 h minie; zásuvka vtedy dostane `maxC` = tá teplota. Bez čerstvého merania
+zo slnka nehreje, plán ide ďalej. Poistky: hranica v skripte zásuvky, ručný režim (`rozhodniM2` nechá relé), zásuvka mlčí ako
+predtým. Oznámenie raz za deň (`bmo:`, odbery `bto:`): pri Istote, keď plný bojler do termínu už nestihne ani pri ohreve hneď,
+pri „Len učení“, keď tak nestihne najbližší odber („Voda nebude pripravená na odber okolo …“). Appke ide `b.m2` (percentá,
+plán dnes, odbery dňa, najbližší odber, čo sa naučila) a kvôli Plánu dňa aj `b.termin` (štvrťhodiny plánu, `simulujBojler`
+ich číta z `b.m2.stvrte`); zásuvka mlčí v termíne - alarm objektu (`budikTerminu`, `ta`) ako predtým.
 
 ## Klimatizácia Daikin
 
