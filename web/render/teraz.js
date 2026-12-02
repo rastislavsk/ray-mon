@@ -15,6 +15,7 @@ import { krivkaVyroby, PANEL_TEXTS } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { localDateKey, localMinutes } from '../../shared/solar.js';
+import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { hviezdySvg, mesiacSvg, pocasieHtml, pocasieStav } from '../pocasie.js';
@@ -582,6 +583,18 @@ function renderHotove(hotove, dom) {
 }
 
 /**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): bublina s textom pripomienky, ktorá prišla, len
+ * na karte Teraz a nie popri bubline spotrebiča. `?? false`: starý web/state.js z cache pole nemá.
+ * @param {import('../state.js').AppState} state @param {Dom} dom
+ */
+function renderCenyBublina(state, dom) {
+    const p = (state.cenyBublina ?? false) ? pripomienkaCien(state.tariff, localDateKey(state.now, state.site.timezone)) : null;
+    const on = !!p && p.stupen > 0 && shows(state, 'terazky') && !state.vecBublina;
+    show(dom.cenyBublina, on);
+    if (on && p) setText(dom.cenyBublinaText, textBubliny(p));
+}
+
+/**
  * Bublina po „Nastaviť“ a „Nebeží“ (docs/navrhy/spotrebic-cas-nastavenie.html, P1): čo sa nastavilo a či príde oznámenie
  * o konci (`koniecOznam` toho spotrebiča), s „Vrátiť“. Len na karte Teraz.
  * @param {import('../state.js').AppState} state @param {Dom} dom
@@ -738,11 +751,13 @@ function renderBojlerSheet(state, dom, plan) {
         renderVarovanie(d.varovanie ?? null, dom);
         renderVelke(dom.tzBojlerVelkeB, dom.tzBojlerVelke, dom.tzBojlerVeta, d.velke, d.veta);
         renderVoda(d.voda, dom.tzBojlerVoda);
-        renderBojlerPas(d.pas, dom.tzBojlerPas, d.termin);
+        renderBojlerPas(d.pas, dom.tzBojlerPas, d.termin, d.odbery ?? null);
         renderBojlerEnergia(d, dom);
         renderDni(dom.tzBojlerDniD, dom.tzBojlerDniN, dom.tzBojlerDni, d.dni);
         renderBojlerRezim(state, d.rezim, dom);
-        renderBojlerOznam(state, dom, d.termin);
+        renderBojlerOznam(state, dom, d.oznam ?? null);
+        // `?? null`: starý shared/ z cache po nasadení históriu nemá.
+        renderBojlerHistoria(d.historia ?? null, dom);
         const riadi = TERAZ_BOJLER_TEXTS.rezim.riadi(d.rezim.rucne);
         zbalene(dom.tzBojlerNastN, dom.tzBojlerNastV, PANEL_TEXTS.nastavenie, d.termin ? `${riadi} · do ${d.termin.cas}` : riadi);
     }
@@ -750,22 +765,62 @@ function renderBojlerSheet(state, dom, plan) {
 }
 
 /**
- * Pás behov pod krivkou teploty: úseky podľa zdroja, čiarka teraz (cez krivku aj pás, css/teraz.css), čiara termínu
- * nahriatia s časom (docs/navrhy/bojler-termin.html) a os hodín.
- * @param {ReturnType<typeof bojlerDetail>['pas']} pas @param {HTMLElement} el @param {ReturnType<typeof bojlerDetail>['termin']} termin
+ * História rozhodnutí (docs/navrhy/bojler-historia.html, H1): včera a dnes - čiara percent plného bojlera a pod ňou pás dôvodu -,
+ * legenda a posledné zmeny slovom. Bez záznamov celá časť preč. Či je rozbalená, drží `<details>` sám.
+ * @param {ReturnType<typeof bojlerDetail>['historia']} h @param {Dom} dom
  */
-function renderBojlerPas(pas, el, termin) {
+function renderBojlerHistoria(h, dom) {
+    show(dom.tzBojlerPrecoD, !!h);
+    if (!h) return;
+    zbalene(dom.tzBojlerPrecoN, dom.tzBojlerPrecoV, h.nazov, h.hodiny);
+    const H = 60;
+    const y = (/** @type {number} */ p) => Math.round((H - (Math.min(110, p) / 100) * (H - 6)) * 10) / 10;
+    const den = (/** @type {(typeof h.dni)[number]} */ d) =>
+        `<p class="bj-preco-den">${escapeHtml(d.nazov)}</p>` +
+        `<svg viewBox="0 0 288 ${H}" preserveAspectRatio="none" aria-hidden="true">` +
+        `<line class="bj-preco-plny" x1="0" x2="288" y1="${y(100)}" y2="${y(100)}"/>` +
+        `<polyline points="${d.ciara.map(([x, p]) => `${Math.round(x * 288) / 100},${y(p)}`).join(' ')}"/></svg>` +
+        `<div class="bj-preco-pas">${d.pas.map((u) => `<i data-d="${u.dovod}" style="left:${u.left}%;width:${u.width}%"></i>`).join('')}</div>`;
+    setHtml(
+        dom.tzBojlerPreco,
+        h.dni.map(den).join('') +
+            `<p class="bj-leg">${h.legenda.map((l) => `<span><i data-d="${l.dovod}"></i>${escapeHtml(l.text)}</span>`).join('')}</p>` +
+            `<ul class="bj-preco-zm">${h.zmeny
+                .map((z) => `<li><b>${escapeHtml(z.cas)}</b><span>${escapeHtml(z.text)}<small>${escapeHtml(z.pod)}</small></span></li>`)
+                .join('')}</ul>`,
+    );
+}
+
+/**
+ * Pás behov pod krivkou teploty: nad ním naučené odbery (ohrev M2, docs/navrhy/bojler-m2.html - svetlé skoro každý deň,
+ * tmavšie občas), úseky podľa zdroja, čiarka teraz (cez krivku aj pás, css/teraz.css), čiara termínu nahriatia s časom
+ * (docs/navrhy/bojler-termin.html), os hodín a pod ňou legenda odberov.
+ * @param {ReturnType<typeof bojlerDetail>['pas']} pas @param {HTMLElement} el @param {ReturnType<typeof bojlerDetail>['termin']} termin
+ * @param {ReturnType<typeof bojlerDetail>['odbery']} odbery
+ */
+function renderBojlerPas(pas, el, termin, odbery) {
+    const o = odbery
+        ? `<div class="bj-odbery" aria-hidden="true">${odbery.useky
+              .map((u) => `<i${u.casto ? ' data-casto' : ''} style="left:${u.left}%;width:${u.width}%"></i>`)
+              .join('')}</div>`
+        : '';
+    const leg = odbery
+        ? `<p class="bj-leg"><span>${escapeHtml(odbery.legenda.nazov)}:</span><i data-casto></i>${escapeHtml(odbery.legenda.casto)}` +
+          `<i></i>${escapeHtml(odbery.legenda.obcas)}</p>`
+        : '';
     const t = termin
         ? `<i class="bj-termin"${termin.nestihla ? ' data-nestihla' : ''} style="left:${termin.at}%"><b>${escapeHtml(termin.cas)}</b></i>`
         : '';
     setHtml(
         el,
-        `<div class="bj-pas">` +
+        o +
+            `<div class="bj-pas">` +
             pas.useky
                 .map((u) => `<i data-tone="${u.tone}"${u.plan ? ' data-plan' : ''} style="left:${u.left}%;width:${u.width}%"></i>`)
                 .join('') +
             `</div><i class="bj-teraz" style="left:${pas.teraz}%"></i>${t}` +
-            `<div class="bj-osi">${pas.ticks.map((t) => `<span style="left:${t.at}%">${t.label}</span>`).join('')}</div>`,
+            `<div class="bj-osi">${pas.ticks.map((t) => `<span style="left:${t.at}%">${t.label}</span>`).join('')}</div>` +
+            leg,
     );
 }
 
@@ -858,16 +913,17 @@ function renderVoda(v, el) {
 }
 
 /**
- * Vypínače oznámení bojlera - zapnutie a vypnutie (docs/navrhy/spotrebic-koniec-opakovanie.html) a nestihnutý termín
- * (docs/navrhy/bojler-termin.html, P1; bez termínu skrytý) - a prečo sa zmena nepodarila.
- * `?? false`, `?? null`: starý web/state.js z cache po nasadení tieto polia nemá.
- * @param {import('../state.js').AppState} state @param {Dom} dom @param {ReturnType<typeof bojlerDetail>['termin']} termin
+ * Vypínače oznámení bojlera - zapnutie a vypnutie (docs/navrhy/spotrebic-koniec-opakovanie.html) a voda nepripravená
+ * v termíne či na odber (docs/navrhy/bojler-termin.html, P1; docs/navrhy/bojler-m2.html; bez neho skrytý) - a prečo sa
+ * zmena nepodarila. `?? false`, `?? null`: starý web/state.js z cache po nasadení tieto polia nemá.
+ * @param {import('../state.js').AppState} state @param {Dom} dom @param {string | null} oznam text vypínača
  */
-function renderBojlerOznam(state, dom, termin) {
+function renderBojlerOznam(state, dom, oznam) {
     const O = TERAZ_BOJLER_TEXTS.oznam;
     const t = state.bojlerTerminOznamStav ?? null;
+    const termin = oznam;
     show(dom.tzBojlerTerminOznam, !!termin);
-    setText(dom.tzBojlerTerminOznamT, O.termin(termin?.cas ?? ''));
+    setText(dom.tzBojlerTerminOznamT, oznam ?? '');
     dom.tzBojlerTerminOznam.setAttribute('aria-checked', String(state.bojlerTerminOznam ?? false));
     dom.tzBojlerTerminOznam.disabled = t === 'uklada';
     const chybaT = t === 'zakazane' ? O.zakazane : t === 'chyba' ? O.chyba : '';
@@ -893,6 +949,7 @@ export function renderTeraz(state, dom) {
     const T = voiceTexts(state.voice).TERAZ_TEXTS;
     renderStav(state, dom);
     renderVecBublina(state, dom);
+    renderCenyBublina(state, dom);
     if (!shows(state, 'terazky')) {
         renderVecSheet(state, null, dom);
         dialog(dom.tzBojlerSheet, false, () => null);

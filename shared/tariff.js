@@ -2,9 +2,10 @@
 // rozvrh na deň, pásmo v danej minúte, farebné "tiery", kontrola a čítanie uloženej tarify.
 // Čisté funkcie bez DOM.
 
-import { CURRENCIES, LEVEL_TIER, MINUTES_PER_DAY, PRICE_LEVELS, TARIFF_LIMITS } from './config.js';
+import { CURRENCIES, LEVEL_TIER, MINUTES_PER_DAY, PREBYTKY, PRICE_LEVELS, TARIFA_ZLOZKY, TARIFF_LIMITS } from './config.js';
+import { sCenami } from './tarifa-ceny.js';
 import { fmt2, hoursText, minutesToTimeStr, timeStrToMinutes } from './format.js';
-import { isObj } from './valid.js';
+import { DATE_RE, isObj } from './valid.js';
 
 /** @typedef {import('./config.js').Tier} Tier */
 /** @typedef {import('./config.js').PriceLevel} PriceLevel */
@@ -229,7 +230,23 @@ function checkBands(bands, errors) {
         if (!PRICE_LEVELS.includes(b.level)) errors.push(`${label}: vyber, či je lacné, bežné alebo drahé.`);
         if (b.price !== null && !(Number.isFinite(b.price) && b.price >= 0 && b.price <= L.priceMax))
             errors.push(`${label}: cena musí byť od 0 do ${L.priceMax}.`);
+        if (!vRozsahu(b.komodita, L.priceMax)) errors.push(`${label}: elektrina od dodávateľa musí byť od 0 do ${L.priceMax}.`);
     });
+}
+
+/** Je hodnota prázdna (null, chýba) alebo číslo od 0 do max? @param {unknown} x @param {number} max */
+const vRozsahu = (x, max) => x === null || x === undefined || (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max);
+
+/** Chyby zložiek ceny (shared/tarifa-ceny.js). @param {import('./config.js').Zlozky} z @param {string[]} errors */
+function checkZlozky(z, errors) {
+    const L = TARIFF_LIMITS;
+    const Z = TARIFA_ZLOZKY;
+    if (!vRozsahu(z.dist, L.priceMax)) errors.push(`Distribúcia musí byť od 0 do ${L.priceMax}.`);
+    if (!vRozsahu(z.vykup, L.priceMax)) errors.push(`Výkup musí byť od 0 do ${L.priceMax}.`);
+    if (!vRozsahu(z.popDod, Z.poplatokMax) || !vRozsahu(z.popDist, Z.poplatokMax))
+        errors.push(`Ročné poplatky musia byť od 0 do ${Z.poplatokMax}.`);
+    if (!vRozsahu(z.odber, Z.kwhMax) || !vRozsahu(z.dodavka, Z.kwhMax)) errors.push('Odber či dodávka za rok sú mimo rozsahu.');
+    if (!PREBYTKY.includes(z.prebytok)) errors.push('Vyber, čo dostávaš za prebytok do siete.');
 }
 
 /** Chyby jedného rozvrhu. @param {Schedule} s @param {number} i @param {Set<string>} ids @param {string[]} errors */
@@ -260,6 +277,7 @@ export function checkTariff(tariff) {
     /** @type {string[]} */ const warnings = [];
     const L = TARIFF_LIMITS;
     checkBands(tariff.bands, errors);
+    if (tariff.zlozky) checkZlozky(tariff.zlozky, errors);
     // Mena ide do HTML aj do zdieľaného odkazu - povolená je len jedna z ponuky.
     if (!CURRENCIES.includes(tariff.currency.trim())) errors.push(`Mena musí byť jedna z: ${CURRENCIES.join(', ')}.`);
     if (tariff.schedules.length < 1 || tariff.schedules.length > L.maxSchedules) errors.push(`Rozvrhov môže byť 1 až ${L.maxSchedules}.`);
@@ -297,6 +315,7 @@ export function parseStoredTariff(raw) {
             name: str(b.name),
             level: /** @type {PriceLevel} */ (str(b.level)),
             price: b.price !== null && b.price !== undefined ? Number(b.price) : null,
+            ...('komodita' in b ? { komodita: cisloAleboNull(b.komodita) } : {}),
         })),
         schedules: raw.schedules.map(obj).map((s) => ({
             days: nums(s.days),
@@ -306,5 +325,31 @@ export function parseStoredTariff(raw) {
             ),
         })),
     };
-    return checkTariff(tariff).errors.length ? null : tariff;
+    if (isObj(raw.zlozky)) {
+        const z = raw.zlozky;
+        tariff.zlozky = {
+            dist: cisloAleboNull(z.dist),
+            popDod: cisloAleboNull(z.popDod),
+            popDist: cisloAleboNull(z.popDist),
+            prebytok: /** @type {import('./config.js').Prebytok} */ (str(z.prebytok)),
+            vykup: cisloAleboNull(z.vykup),
+            odber: cisloAleboNull(z.odber),
+            dodavka: cisloAleboNull(z.dodavka),
+            ...(typeof z.odberZ === 'string' && ODBER_Z_RE.test(z.odberZ) ? { odberZ: z.odberZ } : {}),
+            ...(datum(z.odberD) ? { odberD: /** @type {string} */ (z.odberD) } : {}),
+        };
+    }
+    // Ročná pripomienka cien (shared/tarifa-pripomienka.js): zlý dátum sa zahodí, tarifu nezablokuje.
+    if (datum(raw.zuctovanie)) tariff.zuctovanie = /** @type {string} */ (raw.zuctovanie);
+    if (datum(raw.potvrdene)) tariff.potvrdene = /** @type {string} */ (raw.potvrdene);
+    return checkTariff(tariff).errors.length ? null : sCenami(tariff);
 }
+
+/** Odkiaľ je odber: `faktura` alebo id spôsobu merania. */
+const ODBER_Z_RE = /^[a-z-]{1,40}$/;
+
+/** Platný dátum "YYYY-MM-DD"? @param {unknown} v */
+const datum = (v) => typeof v === 'string' && DATE_RE.test(v) && !Number.isNaN(Date.parse(v));
+
+/** Číslo z nedôveryhodných dát; prázdne null, nečíslo NaN (neprejde kontrolou). @param {unknown} v */
+const cisloAleboNull = (v) => (v === null || v === undefined ? null : Number(v));

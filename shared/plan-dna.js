@@ -13,6 +13,7 @@
 // zásuvka zapne a kedy dohreje, a ostatné spotrebiče dostanú zvyšok (docs/navrhy/plan-dna-zive-data.html, krok 3).
 
 import { daSaZapisat } from './bezi.js';
+import { cenyRiadenia } from './tarifa-ceny.js';
 import { simulujBojler } from './bojler.js';
 import { DEVICES, MOZEM_ITEMS, PLAN_DNA, PRICE_LEVELS, TARIFF_LIMITS } from './config.js';
 import { forecastDayPlan } from './day-plan.js';
@@ -326,8 +327,9 @@ function planDnaCely(ctx, input, devices) {
 
 /**
  * Vstupy dňa pre termín bojlera (D2, docs/navrhy/bojler-termin.html): po štvrťhodinách dneška čakaný prebytok bez bojlera
- * - ten istý, nad ktorým Plán dňa simuluje bojler (výroba bez domu, bežiacich spotrebičov a prania, ktoré ide natvrdo) - a
- * cena siete z tarify (keď niektoré pásmo cenu nemá, poradie úrovní lacná < bežná < drahá). Bez bojlera riadeného
+ * - ten istý, nad ktorým Plán dňa simuluje bojler (výroba bez domu, bežiacich spotrebičov a prania, ktoré ide natvrdo) -,
+ * cena siete z tarify bez paušálov a hodnota kWh prebytku (cenyRiadenia; keď niektoré pásmo cenu nemá, poradie úrovní
+ * lacná < bežná < drahá a prebytok nič). Bez bojlera riadeného
  * zásuvkou, v ručnom režime či bez predpovede null.
  * @param {import('./day-plan.js').PlanInput} input @param {readonly string[]} devices
  * @returns {import('./bojler-termin.js').Vstupy | null}
@@ -337,12 +339,15 @@ export function vstupTerminu(input, devices) {
     const ctx = dayCtx(input);
     const { prebytok } = planDnaCely(ctx, input, devices);
     if (!prebytok) return null;
-    const bezCien = input.tariff.bands.some((b) => b.price === null || !Number.isFinite(b.price));
+    // Ceny pre riadenie bez paušálov a hodnota kWh prebytku (tarifa po zložkách, docs/navrhy/bojler-m2.html, C2).
+    const ceny = cenyRiadenia(input.tariff);
+    const bezCien = input.tariff.bands.some((b) => ceny.siet[b.id] === null || !Number.isFinite(ceny.siet[b.id]));
     const r3 = (/** @type {number} */ x) => Math.round(x * 1000) / 1000;
     return {
         d: localDateKey(input.now, input.site.timezone),
         free: ctx.plan.map((_, q) => r3(prebytok.slice(q * STEP, (q + 1) * STEP).reduce((a, b) => a + b, 0) / STEP)),
-        cena: ctx.plan.map((slot) => (bezCien ? PRICE_LEVELS.indexOf(slot.level) + 1 : /** @type {number} */ (slot.band.price))),
+        cena: ctx.plan.map((slot) => (bezCien ? PRICE_LEVELS.indexOf(slot.level) + 1 : /** @type {number} */ (ceny.siet[slot.band.id]))),
+        slnko: bezCien ? 0 : ceny.slnko,
     };
 }
 

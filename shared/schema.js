@@ -14,6 +14,17 @@ function checkHourPoints(pts, path, errors) {
     });
 }
 
+/**
+ * Sieť v meraní: výkon na odbernom mieste a odber a dodávka za rok (chýba, null, alebo { odberKwh, dodavkaKwh }).
+ * @param {Record<string, unknown>} o @param {string[]} errors
+ */
+function checkSiet(o, errors) {
+    if ('sietKw' in o && !isNumOrNull(o.sietKw)) errors.push('pv.sietKw: číslo alebo null');
+    const r = /** @type {Record<string, unknown> | null | undefined} */ (o.sietRok);
+    if (r !== undefined && r !== null && !(typeof r === 'object' && isNum(r.odberKwh) && isNumOrNull(r.dodavkaKwh)))
+        errors.push('pv.sietRok: { odberKwh, dodavkaKwh } alebo null');
+}
+
 /** @param {unknown} pv @returns {string[]} */
 export function validatePv(pv) {
     const errors = [];
@@ -23,7 +34,7 @@ export function validatePv(pv) {
         if (!isNumOrNull(o[key])) errors.push(`pv.${key}: číslo alebo null`);
     }
     if (o.stationName !== null && typeof o.stationName !== 'string') errors.push('pv.stationName: text alebo null');
-    if ('sietKw' in o && !isNumOrNull(o.sietKw)) errors.push('pv.sietKw: číslo alebo null');
+    checkSiet(o, errors);
     checkHourPoints(o.realCurveToday, 'pv.realCurveToday', errors);
     if ('measuredAt' in o && !isIso(o.measuredAt)) errors.push('pv.measuredAt: ISO dátum');
     if (!isIso(o.updatedAt)) errors.push('pv.updatedAt: ISO dátum');

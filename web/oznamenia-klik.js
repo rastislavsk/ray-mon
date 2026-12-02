@@ -44,7 +44,8 @@ export function initOznamKlik(store, dom) {
         // Najprv limit čakania - keď je dlaždica hneď v stránke, ukaz ho po prekreslení nahradí trvaním oživenia.
         clearTimeout(limit);
         limit = setTimeout(zhasni, OZNAMENIA.ozivCakaMs);
-        store.setState(zOznamenia(store.get(), ciel));
+        // Pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): dlaždicu nemá, ukáže sa jej bublina.
+        store.setState({ ...zOznamenia(store.get(), ciel), ...(ciel.udalost === 'ceny' ? { cenyBublina: true } : {}) });
     };
     store.subscribe(ukaz);
     navigator.serviceWorker?.addEventListener('message', (e) => {

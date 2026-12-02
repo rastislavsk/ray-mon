@@ -7,7 +7,6 @@ import { createStore } from './web/store.js';
 import {
     dropOldStored,
     loadDayLog,
-    loadBojlerPrahy,
     loadTeplomer,
     loadKlimaNast,
     loadDoma,
@@ -35,6 +34,7 @@ import { obnovOznamBojlera } from './web/bojler-oznam.js';
 import { obnovOznamAuta } from './web/auto-nabija.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
 import { collectDom } from './web/dom.js';
+import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
 import { initInteractions } from './web/interactions.js';
 import { initParts, preloadParts } from './web/parts.js';
 import { render } from './web/render/index.js';
@@ -76,7 +76,6 @@ const store = createStore(
         oznamenia: loadOznamenia(),
         oznamStav: oznamStav(),
         doma: loadDoma(),
-        bojlerPrahy: loadBojlerPrahy(),
         // Čo človek dnes zapol („Už beží“) - Plán dňa s tým ráta.
         bezi: loadBezi(),
         bojlerOznam: loadBojlerOznam(),
@@ -98,6 +97,9 @@ initOznamZosulad(store);
 obnovOznamBojlera(store);
 obnovOznamAuta(store);
 obnovOznamZasuvky(store);
+// Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): bublina a termíny oznámení pre budík vo Workeri.
+initCenyPripomienka(store);
+initCenyBublina(store, dom);
 // Poslucháči (aj zápis krokov do histórie) sa prihlásia pred prekreslením: nový krok sa tak zapíše
 // skôr, než render posunie stránku (detail karty 7 dní začína hore). Prehliadač si pri zápise
 // pamätá posun opúšťanej položky a po Späť ho obnoví - musí to byť posun prehľadu, nie nula.

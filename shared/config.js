@@ -106,7 +106,7 @@ export const SHARE_HASH_KEY = 'nastavenie';
  * potom povie „aktualizuj“, namiesto toho, aby časť nastavenia potichu zahodila. Odkazy bez `v`
  * sú verzia 1. Stráži to test/golden/odkaz.json (test/odkaz.test.js).
  */
-export const SHARE_LINK_VERSION = 2;
+export const SHARE_LINK_VERSION = 4;
 
 /** Kľúč v localStorage, pod ktorým je uložené nastavenie elektrárne. */
 export const SETTINGS_STORAGE_KEY = 'elektraren-v1';
@@ -243,8 +243,10 @@ export function openMeteoUrl(site) {
  */
 /**
  * Pásmo tarify. `id` je krátky kľúč, na ktorý odkazuje rozvrh, a pri premenovaní sa nemení.
- * `price` je cena za kWh v mene tarify, null = človek ju nezadal.
- * @typedef {{ id: string, name: string, level: PriceLevel, price: number | null }} Band
+ * `price` je celková cena za kWh v mene tarify, null = človek ju nezadal. Pri tarife po zložkách
+ * (`zlozky` v tarife, docs/navrhy/bojler-m2.html, C2) je `komodita` cena elektriny od dodávateľa za kWh
+ * a `price` dopočíta appka (`sCenami` v shared/tarifa-ceny.js); staršia tarifa má len `price`.
+ * @typedef {{ id: string, name: string, level: PriceLevel, price: number | null, komodita?: number | null }} Band
  */
 /**
  * Rozvrh dňa: zmeny pásma od polnoci (prvá je vždy 00:00), pásmo platí do ďalšej zmeny.
@@ -255,9 +257,36 @@ export function openMeteoUrl(site) {
 /**
  * Tarifa, ktorú si človek zadá v Nastavení. `schedules[0]` je základ a platí pre všetky dni
  * aj mesiace; ďalšie rozvrhy sú výnimky (víkend, časť roka) a vyhráva posledná, ktorá na deň
- * sedí. Kedy svieti slnko, tarifa nehovorí - to vie appka z predpovede.
- * @typedef {{ currency: string, bands: Band[], schedules: Schedule[] }} Tariff
+ * sedí. Kedy svieti slnko, tarifa nehovorí - to vie appka z predpovede. `zlozky` má tarifa po zložkách.
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): `zuctovanie` je koniec posledného zúčtovacieho obdobia
+ * z faktúry, `potvrdene` deň, keď človek naposledy uložil obrazovku Ceny alebo ťukol „Je to aktuálne“ (oba "YYYY-MM-DD").
+ * @typedef {{ currency: string, bands: Band[], schedules: Schedule[], zlozky?: Zlozky, zuctovanie?: string, potvrdene?: string }} Tariff
  */
+/** Čo človek dostane za prebytok do siete: nič, výkup za cenu, alebo virtuálna batéria. @typedef {'nic' | 'vykup' | 'vb'} Prebytok */
+/**
+ * Zložky ceny (docs/navrhy/bojler-m2.html, C2): distribúcia za kWh (`dist`, jedna pre všetky pásma), ročné poplatky
+ * dodávateľovi (`popDod`) a distribúcii (`popDist`), prebytok do siete a cena výkupu (`vykup`). `odber` a `dodavka`
+ * sú kWh zo siete a do siete za posledných 12 mesiacov (z merania Huawei getKpiStationYear alebo z faktúry), null = appka
+ * nevie. `odberZ` hovorí odkiaľ sú: spôsob merania (`huawei-northbound`) alebo `faktura`; `odberD` deň posledného zápisu.
+ * @typedef {{ dist: number | null, popDod: number | null, popDist: number | null, prebytok: Prebytok, vykup: number | null,
+ *   odber: number | null, dodavka: number | null, odberZ?: string, odberD?: string }} Zlozky
+ */
+
+/** Druhy prebytku v poradí prepínača. @type {Prebytok[]} */
+export const PREBYTKY = ['nic', 'vykup', 'vb'];
+
+/**
+ * Tarifa po zložkách (shared/tarifa-ceny.js): ročné poplatky sa rozpočítajú na odber zo siete za posledný rok, kým ho
+ * meranie nepovie, na `odberKwh`. Odber a dodávka sú v rozsahu `kwhMax`, poplatky do `poplatokMax`.
+ */
+export const TARIFA_ZLOZKY = { odberKwh: 4000, kwhMax: 1000000, poplatokMax: 100000 };
+
+/**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, F1 + B1 + O2, 2. 12. 2026): tri pripomienky okolo konca
+ * zúčtovacieho obdobia - `predDni` pred ním, v deň konca a `poDni` po ňom -, oznámenie o `hodinaMin` miestneho času. Odber
+ * z merania je čerstvý `cerstveDni` dní, potom appka pýta odber z faktúry. Budík vo Workeri najviac `maxDopreduDni` dopredu.
+ */
+export const PRIPOMIENKA_CIEN = { predDni: 7, poDni: 7, hodinaMin: 9 * 60, cerstveDni: 14, maxDopreduDni: 430 };
 
 /** Úrovne od najlacnejšej. @type {PriceLevel[]} */
 export const PRICE_LEVELS = ['lacna', 'bezna', 'draha'];
@@ -577,7 +606,7 @@ export const BOJLER = {
 
 /**
  * Bojler nahriaty do času (docs/navrhy/bojler-termin.html, L3 + D2, R1 + R2, N2, P1, 28. 11. 2026). Termín sa nastavuje
- * po `krokMin` minútach od `odMin` do `doMin`, kým ho nikto nezmení, platí `predvolenyMin` (16:00). Cieľ je hranica
+ * po `krokMin` minútach od `odMin` do `doMin`, kým ho nikto nezmení, platí `predvolenyMin` (18:00, od 2. 12. 2026 - pred ním býva naučený popoludňajší odber). Cieľ je hranica
  * teploty, bez nej `cielC` (pri nižšom termostate stačí, že vypol). Potrebný čas = rozdiel teplôt / rýchlosť ohrevu × `rezerva`
  * + `rezervaMin`. Rýchlosť (°C za hodinu) je medián posledných `behov` úsekov ohrevu, keď ich je aspoň `minBehov` (úsek kratší
  * než `minUsekMin` či s rastom pod `minRastC` sa nepočíta, rýchlosť mimo `rychlostMin` až `rychlostMax` tiež nie), inak
@@ -588,7 +617,7 @@ export const BOJLER = {
  * chladnutím vody `strataC` °C za hodinu. Oznámenie príde, keď bojler podľa odhadu dohreje viac než `nestihneMin` po termíne.
  */
 export const BOJLER_TERMIN = {
-    predvolenyMin: 960,
+    predvolenyMin: 1080,
     krokMin: 30,
     odMin: 360,
     doMin: 1320,
@@ -616,6 +645,63 @@ export const BOJLER_TERMIN = {
     strataC: 0.4,
     nestihneMin: 10,
 };
+
+/**
+ * Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html, časť 2, shared/bojler-m2.js). Teplo v bojleri je E (Wh) nad
+ * teplotou studenej vody (učí sa, štart `studenaC`); `whNaLiterC` Wh ohreje liter o 1 °C. Straty sú `kWnaC` W na °C rozdielu
+ * medzi priemernou teplotou vody a okolím `okolieC` (učia sa z pokoja aspoň `pokojMinH` hodín s poklesom čidla najviac `stratyMaxC`
+ * °C za hodinu, krok učenia `ucenie`; štart z chladnutia plného bojlera 0,45 – 0,47 °C za hodinu). Kotva
+ * „plný“: čidlo do `kotvaC` od cieľa, alebo termostat vypol. Veľký odber: čidlo kleslo aspoň o `odberC` za `odberMin` minút;
+ * pod čidlom je `podielPodCidlom` objemu. Drobné odbery (umývadlo) sú `drobneWhH` Wh za hodinu, kým sa nenaučia. Denné záznamy
+ * sa držia `dni` dní, novšie vážia viac (polčas `polcasDni`). Plán pokryje odber, ktorý býva aspoň v `pohodlie` dní (okno
+ * ± `oknoMin` okolo polhodiny), veľkosťou, ktorá stačí v `kvantil` dní, s rezervou `rezervaWh` (kým je dní menej než `istychDni`,
+ * `rezervaStartWh`; bez čidla dvojnásobok). Víkend sa berie z pracovných dní, kým víkendových nie je `minVikend`. Plán ide
+ * `horizontH` hodín dopredu po štvrťhodinách. „Pri slnku najviac“ sa nastavuje po `slnkoKrokC` od `slnkoMinC` do `slnkoMaxC`,
+ * predvolene `slnkoC`; zo slnka hreje navyše, keď prebytok bez bojlera je aspoň `slnkoPodiel` príkonu (vypne pod `slnkoVypPodiel`).
+ * Bez teploty cieľa (bez hranice a termostat nevypol pri čidle) ráta s `cielC`. Počítadlo zásuvky, ktoré za hodinu pribudne
+ * viac než `maxW`, sa reštartovalo. História rozhodnutí (`bdg:`) má záznam najviac každých `historiaKrokMin` minút (pri zmene
+ * hneď) za `historiaH` hodín.
+ */
+export const BOJLER_M2 = {
+    whNaLiterC: 1.163,
+    studenaC: 13,
+    studenaRozsah: [5, 25],
+    okolieC: 20,
+    kWnaC: 2,
+    stratyMaxC: 1,
+    kRozsah: [0.5, 6],
+    pokojMinH: 4,
+    ucenie: 0.3,
+    kotvaC: 1,
+    odberC: 15,
+    odberMin: 30,
+    podielPodCidlom: 0.33,
+    drobneWhH: 30,
+    dni: 60,
+    polcasDni: 14,
+    pohodlie: 0.3,
+    oknoMin: 60,
+    kvantil: 0.9,
+    rezervaWh: 1000,
+    rezervaStartWh: 2000,
+    istychDni: 14,
+    minVikend: 4,
+    horizontH: 36,
+    slnkoC: 75,
+    slnkoMinC: 50,
+    slnkoMaxC: 90,
+    slnkoKrokC: 5,
+    slnkoPodiel: 0.9,
+    slnkoVypPodiel: 0.5,
+    cielC: 60,
+    maxW: 4000,
+    historiaKrokMin: 5,
+    historiaH: 48,
+};
+
+/** Režim ohrevu M2: plný bojler v termíne a učenie navyše (`istota`), alebo len naučené odbery (`ucenie`). @typedef {'istota' | 'ucenie'} RezimM2 */
+/** Režimy M2 v poradí prepínača. @type {RezimM2[]} */
+export const REZIMY_M2 = ['istota', 'ucenie'];
 
 /**
  * Klimatizácia Daikin s lokálnym API (docs/navrhy/klima-daikin.html, adaptér BRP069B4X a podobné). Skript na Shelly sa
@@ -748,7 +834,7 @@ export const ODBER_STORAGE_KEY = 'odber-v1';
  */
 export const DOMA_STORAGE_KEY = 'doma-v1';
 
-/** Prahy bojlera na prebytky (shared/bojler.js), ktoré appka dá do skriptu zásuvky. Patria telefónu. */
+/** Prahy bojlera z čias pred ohrevom M2 (do 2. 12. 2026). Appka ich už nepoužíva, len ich pri vymazaní zmaže. */
 export const BOJLER_STORAGE_KEY = 'bojler-v1';
 
 /**
@@ -858,6 +944,12 @@ export const UCENIE_WORKER_STORAGE_KEY = 'ucenie-worker-v1';
 export const BOJLER_OZNAM_STORAGE_KEY = 'bojler-oznam-v1';
 /** Oznámenie, že voda nestihne termín nahriatia, na tomto telefóne zapnuté (docs/navrhy/bojler-termin.html, P1). */
 export const BOJLER_TERMIN_OZNAM_STORAGE_KEY = 'bojler-termin-oznam-v1';
+/**
+ * Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html): ku ktorej pripomienke appka už ukázala bublinu
+ * („koniec|stupeň“, B1) a čo naposledy poslala budíku vo Workeri (odber a termíny, nech ich neposiela pri každom štarte).
+ */
+export const CENY_VIDENE_STORAGE_KEY = 'ceny-videne-v1';
+export const CENY_BUDIK_STORAGE_KEY = 'ceny-budik-v1';
 
 /**
  * Všetky kľúče, pod ktorými appka niečo ukladá v localStorage - toľko zmaže „Vymazať údaje“
@@ -894,6 +986,8 @@ export const STORAGE_KEYS = [
     AUTO_OZNAM_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
+    CENY_VIDENE_STORAGE_KEY,
+    CENY_BUDIK_STORAGE_KEY,
 ];
 
 /** Prepočty do jednotiek, ktoré pozná každý: jedno nabitie mobilu (kWh) a dojazd auta na kWh. */
@@ -976,6 +1070,10 @@ export const WORKER_BOJLER_OZNAM_URL = new URL(WORKER_BOJLER_OZNAM_PATH, WORKER_
  * najviac toľko hodín dopredu. `maxOdberov`: koľko telefónov si oznámenia bojlera jednej elektrárne zapne najviac.
  */
 export const PUSH_TEXT = { maxText: 200, maxDopreduH: 8, maxOdberov: 10 };
+// Ročná pripomienka cien (`/pripomienka-cien`, docs/navrhy/tarifa-odber-pripomienka.html, O2): telefón pošle budíku tri termíny
+// s textami (prázdny zoznam ich zruší).
+export const WORKER_CENY_PATH = '/pripomienka-cien';
+export const WORKER_CENY_URL = new URL(WORKER_CENY_PATH, WORKER_URL).href;
 // Pečať do odkazu Zdieľať appku (`/zdielaj`): prístup k meraniu s platnosťou `platiDni` dní. Odkaz
 // ostáva v správach natrvalo, prístup v ňom nie - kto ho otvorí neskôr, pripojí si meranie sám.
 export const WORKER_ZDIELAJ_PATH = '/zdielaj';
@@ -1261,6 +1359,8 @@ export const OZNAMENIA = {
     bojler: 'bojler',
     // Push o začiatku či konci nabíjania auta (docs/navrhy/auto-nabija.html) - service worker ho tiež pošle bežiacej appke.
     auto: 'auto',
+    // Ročná pripomienka cien z budíka Workera (docs/navrhy/tarifa-odber-pripomienka.html) - ťuknutie ukáže jej bublinu.
+    ceny: 'ceny',
 };
 
 /**

@@ -188,6 +188,10 @@
 .fold-hint.err {
     color: var(--costly-text);
 }
+/* Blíži sa zúčtovanie: skontroluj ceny v tarife (docs/navrhy/tarifa-odber-pripomienka.html). */
+.fold-hint.stale {
+    color: var(--amber-text);
+}
 /* Appka: nadpis stojí priamo na oblohe (biely kvôli kontrastu), pod ním zdieľanie a vymazanie údajov
    ako samostatné položky. */
 .app-items .group-lbl {

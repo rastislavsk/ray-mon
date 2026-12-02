@@ -110,7 +110,7 @@ test('domaSekcia: stav pripojení - zásuvka beží, oznámenia auta, teplomer, 
     assert.equal(vec(caka, 'bojler').pripojenia[1].stav.tone, 'wait');
     const voda = { t: 54, at: NOW.getTime() - MIN };
     const teplo = domaSekcia(stav({ teplomer: tp, bojler: bojler({ voda, hranica: 60 }) }), 'x');
-    assert.deepEqual(vec(teplo, 'bojler').pripojenia[1].stav, { tone: 'ok', text: 'voda 54 °C o 10:29 · hriať do 60 °C' });
+    assert.deepEqual(vec(teplo, 'bojler').pripojenia[1].stav, { tone: 'ok', text: 'voda 54 °C o 10:29 · hranica 60 °C' });
     const bezHranice = domaSekcia(stav({ teplomer: tp, bojler: bojler({ voda }) }), 'x');
     assert.deepEqual(vec(bezHranice, 'bojler').pripojenia[1].stav, { tone: 'ok', text: 'voda 54 °C o 10:29' });
     // L10: čo sa neozýva, povie podnadpis.
@@ -204,7 +204,7 @@ test('okno veci bojler: aj oznámenie o termíne, keď sa zásuvka ozvala (docs/
         b.prepinace.map((p) => [p.key, p.label, p.on]),
         [
             ['bojler', 'Oznámiť zapnutie a vypnutie', false],
-            ['bojlerTermin', 'Oznámiť, keď voda nestihne 16:00', true],
+            ['bojlerTermin', 'Oznámiť, keď voda nestihne 18:00', true],
         ],
     );
     assert.equal(b.chyba, 'Nepodarilo sa to uložiť, skús znova.');

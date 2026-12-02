@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PUSH_TEXT } from '../../shared/config.js';
-import { Budik, ulozKoniec } from '../src/budik.js';
+import { PRIPOMIENKA_CIEN, PUSH_TEXT } from '../../shared/config.js';
+import { Budik, ulozCeny, ulozKoniec } from '../src/budik.js';
 import { handleRequest } from '../src/index.js';
 import { odberTelefonu, rozsifruj, vapidTest } from './push-pomoc.js';
 
@@ -113,4 +113,54 @@ test('Budik: bez kľúča VAPID budík len zmaže a alarm zruší', async () => 
     await bez.alarm();
     assert.equal(u.m.size, 0);
     assert.equal(u.alarm, null);
+});
+
+test('POST /pripomienka-cien: tri budíky so značkou ceny, nový zoznam starý nahradí, prázdny zruší; koniec programu ostane', async () => {
+    const { env, objekty, pushe, nastav } = await prostredie();
+    const { ua, keys } = await odberTelefonu();
+    const dni = (/** @type {number} */ d) => new Date(NOW.getTime() + d * 86400000).toISOString();
+    const ceny = (/** @type {object[]} */ zvonenia) => ulozCeny(JSON.stringify({ endpoint: FCM, keys, zvonenia }), env, NOW);
+    const z = (/** @type {number} */ d, /** @type {string} */ title) => ({ at: dni(d), title, body: 'Skontroluj ceny v appke.' });
+    assert.equal(await ceny([z(200, 'Prvá'), z(207, 'Druhá'), z(214, 'Tretia')]), 200);
+    await ulozKoniec(JSON.stringify({ endpoint: FCM, keys, id: 'pracka', at: po(60).toISOString(), title: 'a', body: 'b' }), env, NOW);
+    const { b, u } = /** @type {{ b: Budik, u: any }} */ (objekty.get(FCM));
+    assert.deepEqual([...u.m.keys()].sort(), ['k:ceny0', 'k:ceny1', 'k:ceny2', 'k:pracka']);
+    // Potvrdenie: nové termíny o rok, staré zmizli.
+    assert.equal(await ceny([z(365, 'O rok')]), 200);
+    assert.deepEqual([...u.m.keys()].sort(), ['k:ceny0', 'k:pracka']);
+    nastav(new Date(dni(365)));
+    await b.alarm();
+    const posledny = pushe.at(-1);
+    assert.deepEqual(JSON.parse(await rozsifruj(posledny?.init.body, ua, keys.auth)), {
+        title: 'O rok',
+        body: 'Skontroluj ceny v appke.',
+        tag: 'ceny',
+    });
+    assert.equal(await ceny([]), 200);
+    assert.equal(u.alarm, null);
+});
+
+test('POST /pripomienka-cien: zlé údaje 400, bez objektu 503, cez cestu Workera', async () => {
+    const { env } = await prostredie();
+    const { keys } = await odberTelefonu();
+    const at = new Date(NOW.getTime() + 100 * 86400000).toISOString();
+    const ok = { endpoint: FCM, keys, zvonenia: [{ at, title: 'Blíži sa vyúčtovanie', body: 'Skontroluj ceny.' }] };
+    const uloz = (/** @type {object} */ o, e = env) => ulozCeny(JSON.stringify({ ...ok, ...o }), e, NOW);
+    assert.equal(await uloz({}), 200);
+    const daleko = new Date(NOW.getTime() + (PRIPOMIENKA_CIEN.maxDopreduDni + 1) * 86400000).toISOString();
+    for (const zle of [
+        { endpoint: 'https://zly.example/x' },
+        { keys: {} },
+        { zvonenia: 'nie' },
+        { zvonenia: [ok.zvonenia[0], ok.zvonenia[0], ok.zvonenia[0], ok.zvonenia[0]] },
+        { zvonenia: [{ ...ok.zvonenia[0], at: daleko }] },
+        { zvonenia: [{ ...ok.zvonenia[0], at: 'zajtra' }] },
+        { zvonenia: [{ ...ok.zvonenia[0], title: '' }] },
+        { zvonenia: [null] },
+    ])
+        assert.equal(await uloz(zle), 400, JSON.stringify(zle));
+    assert.equal(await ulozCeny('nie json', env, NOW), 400);
+    assert.equal(await uloz({}, { ...env, BUDIK: undefined }), 503);
+    const res = await handleRequest(new Request('https://w.test/pripomienka-cien', { method: 'POST', body: JSON.stringify(ok) }), env, NOW);
+    assert.equal(res.status, 200);
 });

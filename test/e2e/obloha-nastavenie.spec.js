@@ -10,11 +10,11 @@ import {
     SITE,
     SITE_STORAGE_KEY,
     TARIFF,
+    TARIFF_TEMPLATES,
     KLIMA_STORAGE_KEY,
     WORKER_KLIMA_STAV_URL,
     WORKER_KLIMA_URL,
     WORKER_SPOTREBIC_URL,
-    BOJLER_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     DOMA_STORAGE_KEY,
     WORKER_AUTO_OZNAM_URL,
@@ -58,13 +58,16 @@ import { TEPLOMER_TEXTS, teplomerVarovanie } from '../../shared/teplomer.js';
 import { naucene } from '../../shared/ucenie.js';
 import { bojlerDetail, bojlerDlazdica, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { PANEL_TEXTS } from '../../shared/teraz-panel.js';
+import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { scenaModel } from '../../shared/teraz-scena.js';
 import { kwpText, minutesToTimeStr } from '../../shared/format.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
 import { buildForecast, localMinutes } from '../../shared/solar.js';
-import { HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
+import { cenyTexty, HESLO_OKO, LINK_ERRORS, vyuctovanieModel } from '../../shared/setup-texts.js';
+import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
+import { historiaPanela } from '../../shared/bojler-historia.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
 
 const { pv } = fixtureData();
@@ -243,9 +246,16 @@ test.describe('sprievodca od nuly', () => {
         await obrazovka(page, 'vynimky');
         await dalej(page);
         await obrazovka(page, 'ceny');
-        await page.locator('[data-setup-price="nt"]').fill('0,12');
-        await page.locator('[data-setup-price="vt"]').fill('0,2');
-        await expect(page.locator('#wz-price-check')).toContainText('Úrovne pásiem sedia s cenami.');
+        // Tarifa po zložkách (C2): elektrina po pásmach, distribúcia, virtuálna batéria.
+        await page.locator('[data-setup-komodita="nt"]').fill('0,12');
+        await page.locator('[data-setup-komodita="vt"]').fill('0,2');
+        await page.locator('[data-setup-zlozka="dist"]').fill('0,05');
+        await page.locator('[data-setup-prebytok="vb"]').click();
+        await expect(page.locator('[data-setup-prebytok="vb"]')).toHaveAttribute('aria-pressed', 'true');
+        const dvoj = TARIFF_TEMPLATES.dvoj;
+        const zlozky = { ...prazdneZlozky(), dist: 0.05, prebytok: /** @type {const} */ ('vb') };
+        const ocakavana = sCenami({ ...dvoj, bands: dvoj.bands.map((b, i) => ({ ...b, komodita: i ? 0.2 : 0.12 })), zlozky });
+        await expect(page.locator('#wz-price-check')).toContainText(/** @type {string} */ (cenyTexty(ocakavana).prebytok));
         await dalej(page);
 
         await obrazovka(page, 'suhrn');
@@ -271,7 +281,8 @@ test.describe('sprievodca od nuly', () => {
             { from: '14:00', band: 'vt' },
             { from: '22:00', band: 'nt' },
         ]);
-        expect(stored.tariff.bands.map((/** @type {any} */ b) => b.price)).toEqual([0.12, 0.2]);
+        expect(stored.tariff.bands.map((/** @type {any} */ b) => b.price)).toEqual([0.17, 0.25]);
+        expect(stored.tariff.zlozky.prebytok).toBe('vb');
 
         // Karta Môžem? odpovedá z novej strechy - bez výzvy a bez odhadu typickej strechy.
         const saved = settingsFrom(stored);
@@ -1060,7 +1071,7 @@ test.describe('bojler na prebytky', () => {
         return errors;
     }
 
-    test('stav zásuvky, prahy a skript do schránky', async ({ page }) => {
+    test('stav zásuvky, teplá voda a skript do schránky', async ({ page }) => {
         const errors = await otvor(page);
         const sekcia = page.locator('#ns-bojler');
         await expect(sekcia).toBeVisible();
@@ -1069,7 +1080,6 @@ test.describe('bojler na prebytky', () => {
                 zdroj: NB_ZDROJ,
                 doma: ['bojler'],
                 bojler: BOJLER_INFO,
-                bojlerPrahy: { zapKw: 2.3, vypKw: 2 },
                 bojlerSkript: { stav: 'nic', text: '', schranka: false },
                 now: FIXED_NOW,
                 site: SITE,
@@ -1077,16 +1087,16 @@ test.describe('bojler na prebytky', () => {
             })
         );
         await expect(page.locator('#ns-bojler-stav')).toHaveText(model.stav.text);
-        await expect(page.locator('#ns-bojler-prahy .prah-v')).toHaveText(['2,3 kW', '2,0 kW']);
-        // Zapnutie o krok vyššie: uloží sa a skript ho ponesie.
-        await page.locator('[data-bojler-prah="zapKw"][data-smer="1"]').click();
-        await expect(page.locator('#ns-bojler-prahy .prah-v')).toHaveText(['2,4 kW', '2,0 kW']);
-        expect(await page.evaluate((k) => localStorage.getItem(k), BOJLER_STORAGE_KEY)).toBe(JSON.stringify({ zapKw: 2.4, vypKw: 2 }));
-        await expect(page.locator('#ns-bojler-ine')).toHaveText(model.ine || /prahy 2,3 a 2,0 kW/);
+        await expect(page.locator('#ns-bojler-intro')).toHaveText(model.intro);
+        // Teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnku najviac.
+        await expect(page.locator('#ns-termin .prah-v')).toHaveText(
+            [model.termin.objem.value, model.termin.termin?.value, model.termin.slnko.value].filter(Boolean),
+        );
+        await expect(page.locator('[data-bojler-kedy="istota"]')).toHaveAttribute('aria-pressed', 'true');
         await page.locator('#ns-bojler-skript').click();
         await expect(page.locator('#ns-bojler-sprava')).toHaveText(BOJLER_TEXTS.hotovo[0]);
         const skript = await page.evaluate(() => /** @type {any} */ (window).__schranka);
-        expect(skript).toBe(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT_ZASUVKY, zapKw: 2.4, vypKw: 2 }));
+        expect(skript).toBe(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT_ZASUVKY }));
         await expect(page.locator('#ns-bojler-text')).toBeHidden();
         await expect(page.locator('#ns-bojler-tepl-h')).toHaveText(DOMA_TEXTS.pripojenie.teplomer);
         const axe = await new AxeBuilder({ page }).include('#ns-okno').analyze();
@@ -1186,7 +1196,7 @@ test.describe('bojler na prebytky', () => {
         );
         await page.locator('#ns-bojler-skript').click();
         await expect(page.locator('#ns-bojler-sprava')).toHaveText(BOJLER_TEXTS.teplomer.chyba[0]);
-        // H2 (docs/navrhy/bojler-hranica.html): Hriať do 60 °C, o krok vyššie ide Workeru.
+        // H2 (docs/navrhy/bojler-hranica.html): Teplota vody 60 °C, o krok vyššie ide Workeru.
         /** @type {unknown[]} */ const hranice = [];
         await page.route(WORKER_BOJLER_HRANICA_URL, (route) => {
             const h = JSON.parse(route.request().postData() ?? '{}').hranica;
@@ -1194,7 +1204,7 @@ test.describe('bojler na prebytky', () => {
             return route.fulfill({ json: { ok: true, bojler: { ...info, hranica: h } } });
         });
         await expect(page.locator('#ns-hranica-v')).toHaveText('60 °C');
-        await expect(page.locator('#ns-hranica-small')).toHaveText('znova zapne pod 55 °C');
+        await expect(page.locator('#ns-hranica-small')).toHaveText(BOJLER_TEXTS.hranica.small);
         await page.locator('#ns-hranica-viac').click();
         await expect(page.locator('#ns-hranica-v')).toHaveText('61 °C');
         expect(hranice).toEqual([61]);
@@ -1213,8 +1223,6 @@ test.describe('bojler na prebytky', () => {
             skriptBojlera({
                 url: WORKER_BOJLER_URL,
                 pecat: PECAT_ZASUVKY,
-                zapKw: 2.3,
-                vypKw: 2,
                 teplomer: { ip: '10.10.10.50', heslo: 'Tajne-heslo1' },
             }),
         );
@@ -1777,7 +1785,7 @@ test.describe('bojler na prebytky', () => {
         const rucne = page.locator('[data-bojler-rezim="rucne"]');
         await expect(appka).toHaveText(R.appka);
         await expect(appka).toHaveAttribute('aria-pressed', 'true');
-        await expect(page.locator('#tz-bojler-rezim-t')).toHaveText(R.popisAppka('2,3', '2,0'));
+        await expect(page.locator('#tz-bojler-rezim-t')).toHaveText(R.popisAppka);
         await expect(page.locator('#tz-bojler-rezim')).toHaveAttribute('data-rucne', 'false');
         await rucne.click();
         await expect(rucne).toHaveAttribute('aria-pressed', 'true');
@@ -1820,7 +1828,37 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
-    test('termín nahriatia (docs/navrhy/bojler-termin.html): čiara a texty v paneli, oznámenie P1, Nahriata do a objem v Nastavení', async ({
+    test('história rozhodnutí (docs/navrhy/bojler-historia.html, H1): v paneli Prečo včera a dnes na osi a posledné zmeny', async ({
+        page,
+    }) => {
+        const m = Math.floor(FIXED_NOW.getTime() / 60000);
+        /** @type {import('../../shared/bojler-m2.js').ZaznamM2[]} */
+        const historia = [
+            [m - 26 * 60, 40, 300, 0, 'caka'],
+            [m - 24 * 60, 45, 310, 1, 'plan'],
+            [m - 20 * 60, 98, 640, 0, 'plny'],
+            [m - 90, 30, 200, 1, 'plan'],
+            [m - 30, 70, 450, 0, 'caka'],
+        ];
+        const info = { ...BOJLER_INFO, rucne: false, historia };
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: info });
+        await page.locator('#tz-dlazdice [data-vec="bojler"]').click();
+        const h = /** @type {NonNullable<ReturnType<typeof historiaPanela>>} */ (historiaPanela(historia, FIXED_NOW, SITE.timezone));
+        const d = page.locator('#tz-bojler-preco-d');
+        await expect(d).toBeVisible();
+        await expect(page.locator('#tz-bojler-preco-n')).toHaveText(h.nazov);
+        await d.locator('summary').click();
+        await expect(page.locator('.bj-preco-den')).toHaveText(h.dni.map((x) => x.nazov));
+        await expect(page.locator('.bj-preco-zm li')).toHaveCount(h.zmeny.length);
+        await expect(page.locator('.bj-preco-zm li').first()).toContainText(h.zmeny[0].pod);
+        expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
+        await d.scrollIntoViewIfNeeded();
+        await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-historia.png') });
+        expect(errors).toEqual([]);
+    });
+
+    test('termín a teplá voda (docs/navrhy/bojler-m2.html): čiara a texty v paneli, oznámenie, Istota do, objem a režim v Nastavení', async ({
         page,
     }) => {
         const termin = {
@@ -1856,31 +1894,31 @@ test.describe('bojler na prebytky', () => {
         expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
         await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-termin.png') });
         await page.keyboard.press('Escape');
-        // Nastavenie: Nahriata do v okne riadenia, o krok neskôr ide Workeru s objemom.
+        // Nastavenie › Teplá voda: Istota do o krok neskôr ide Workeru s objemom, režimom a Pri slnku najviac.
         /** @type {unknown[]} */ const poslane = [];
         await page.route(WORKER_BOJLER_TERMIN_URL, (route) => {
             const b = JSON.parse(route.request().postData() ?? '{}');
-            poslane.push([b.termin, b.objem]);
+            poslane.push([b.termin, b.objem, b.rezim, b.slnkoC]);
             return route.fulfill({ json: { ok: true, bojler: { ...info, termin: { ...termin, min: b.termin, objem: b.objem } } } });
         });
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
         await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
         const riadok = page.locator('#ns-termin');
-        await expect(riadok.locator('.prah-v')).toHaveText('16:00');
+        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:00', '75 °C']);
         await riadok.locator('[data-termin="1"]').click();
-        await expect(riadok.locator('.prah-v')).toHaveText('16:30');
-        expect(poslane).toEqual([[990, null]]);
+        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:30', '75 °C']);
+        expect(poslane).toEqual([[990, null, 'istota', 75]]);
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
         await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('nastavenie-termin.png') });
-        await page.keyboard.press('Escape');
-        // Objem bojlera pri teplomeri (v tom istom okne): z nezadaného 150 l.
-        await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
-        await page.locator('#ns-objem [data-objem="1"]').click();
-        await expect(page.locator('#ns-objem .prah-v')).toHaveText('150 l');
+        // Objem z nezadaného 150 l, Len učenie skryje čas (Worker bez M2 režim nevráti - appka ho drží, kým nepotvrdí).
+        await riadok.locator('[data-objem="1"]').click();
+        await expect(riadok.locator('.prah-v').first()).toHaveText('150 l');
+        await riadok.locator('[data-slnko="-1"]').click();
         expect(poslane).toEqual([
-            [990, null],
-            [990, 150],
+            [990, null, 'istota', 75],
+            [990, 150, 'istota', 75],
+            [990, 150, 'istota', 70],
         ]);
         expect(errors).toEqual([]);
     });
@@ -2008,6 +2046,50 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         expect(await page.evaluate((x) => localStorage.getItem(x), KLIMA_STORAGE_KEY)).toBe(JSON.stringify({ ip: '10.10.10.148' }));
         await expect(page.locator('#ns-klima-kroky li')).toHaveCount(KLIMA_NAST_TEXTS.kroky.length);
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+});
+
+// Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): FIXED_NOW je 5. 9. 2026, zúčtovanie 10. 9. -
+// prvá pripomienka 3. 9. už nastala.
+test.describe('pripomienka cien', () => {
+    const cenovaTarifa = {
+        ...TARIFF,
+        bands: TARIFF.bands.map((b) => ({ ...b, price: 0.2 })),
+        zuctovanie: '2025-09-10',
+        potvrdene: '2025-12-01',
+    };
+    const SPLATNE = { ...OWNER, tariff: cenovaTarifa };
+
+    test('bublina raz ku pripomienke; „Je to aktuálne“ ceny potvrdí a ďalšie otvorenie ju neukáže', async ({ page }) => {
+        const errors = await openObloha(page, { settings: SPLATNE });
+        const p = /** @type {import('../../shared/tarifa-pripomienka.js').Pripomienka} */ (pripomienkaCien(cenovaTarifa, '2026-09-05'));
+        await expect(page.locator('#ceny-bublina')).toBeVisible();
+        await expect(page.locator('#ceny-bublina-text')).toHaveText(textBubliny(p));
+        await page.locator('#ceny-bublina-ok').click();
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        expect((await ulozene(page)).tariff.potvrdene).toBe('2026-09-05');
+        await page.reload();
+        await expect(page.locator('#page')).toHaveAttribute('data-panel', /.+/);
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('„Upraviť“ otvorí obrazovku Ceny so skupinou Vyúčtovanie; uloženie ceny potvrdí', async ({ page }) => {
+        const errors = await openObloha(page, { settings: SPLATNE });
+        await page.locator('#ceny-bublina-uprav').click();
+        await obrazovka(page, 'ceny');
+        await expect(page.locator('#ceny-bublina')).toBeHidden();
+        await expect(page.locator('[data-setup-zuctovanie]')).toHaveValue('2025-09-10');
+        // Meranie z kiosku odber za rok neposiela: pole z faktúry je, dodávka nie (prebytok nie je virtuálna batéria).
+        await expect(page.locator('[data-setup-rok="odber"]')).toBeVisible();
+        await expect(page.locator('[data-setup-rok="dodavka"]')).toHaveCount(0);
+        const model = vyuctovanieModel(SPLATNE, '2026-09-05');
+        for (const veta of model.vety) await expect(page.locator('#wz-price-check')).toContainText(veta);
+        await page.locator('[data-setup-rok="odber"]').fill('7 892');
+        await dalej(page);
+        const t = (await ulozene(page)).tariff;
+        expect([t.potvrdene, t.zlozky.odber, t.zlozky.odberZ]).toEqual(['2026-09-05', 7892, 'faktura']);
         expect(errors).toEqual([]);
     });
 });

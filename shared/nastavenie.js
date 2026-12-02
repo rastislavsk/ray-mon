@@ -17,6 +17,8 @@ import { savedSettings } from './setup-flow.js';
 import { GUESS_MARK, kwText, plantHero, TARIFF_TABS, zdrojText } from './setup-texts.js';
 import { tariffHint, tariffKind, tariffPricesText } from './tariff.js';
 import { menoZnacky } from './zdroje.js';
+import { localDateKey } from './solar.js';
+import { pripomienkaCien, textNastavenia } from './tarifa-pripomienka.js';
 import { domaSekcia, domaUcinne } from './nastavenie-doma.js';
 import { ucenieSekcia } from './nastavenie-ucenie.js';
 
@@ -28,7 +30,7 @@ import { ucenieSekcia } from './nastavenie-ucenie.js';
  * oznámenie a voľby zdieľania.
  * @typedef {SetupState & import('./nastavenie-doma.js').DomaState & { pv: import('./kiosk.js').PvData | null, loading: boolean,
  *   voice: Voice, oznamenia: import('./oznamenia.js').Oznamenia, oznamStav: string, shareSettings: boolean, shareKiosk: boolean,
- *   shareKioskFail: boolean, ucenie: import('./ucenie.js').Naucene | null }} NastavenieState
+ *   shareKioskFail: boolean, ucenie: import('./ucenie.js').Naucene | null, now?: Date }} NastavenieState
  */
 /**
  * Riadok sekcie Elektráreň. `edit` je krok, ktorý riadok otvorí na úpravu uloženej elektrárne
@@ -53,6 +55,8 @@ export const NASTAVENIE_TEXTS = {
     ctaLink: 'Mám odkaz s nastavením',
     elektraren: 'Elektráreň',
     elektrarenHint: 'Poloha, panely, menič, meranie a tarifa',
+    // Podnadpis zbalenej sekcie počas pripomienky cien a po nej (docs/navrhy/tarifa-odber-pripomienka.html).
+    cenyHint: { stale: 'Skontroluj ceny v tarife', off: 'Ceny v tarife nie sú po zúčtovaní nové' },
     odkaz: { label: 'Prevziať nastavenie z odkazu', small: 'Nahradí to, čo je uložené teraz' },
     sprievodca: {
         label: 'Prejsť sprievodcom znova',
@@ -169,15 +173,48 @@ export function nastavenieRows(state) {
             ...go('menic'),
         },
         { ...base, key: 'meranie', label: 'Živé meranie', ...liveRow(state), ...go('meranie') },
-        {
-            ...base,
-            key: 'tarifa',
-            label: 'Tarifa',
-            value: done ? tariffHint(s.tariff) : 'nezadaná',
-            extra: done ? (tariffPricesText(s.tariff) ?? 'bez cien') : '',
-            ...go('tarifa'),
-        },
+        { ...base, ...tarifaRow(state, s, done), ...go('tarifa') },
     ];
+}
+
+/**
+ * Pripomienka cien v Nastavení (docs/navrhy/tarifa-odber-pripomienka.html): počas pripomienok jantárový text, po poslednej
+ * červený. Bez uloženej elektrárne či bez času null.
+ * @param {NastavenieState} state
+ */
+function cenyNastavenia(state) {
+    if (state.known !== 'elektraren' || !state.now) return null;
+    const s = savedSettings(state);
+    return textNastavenia(pripomienkaCien(s.tariff, localDateKey(state.now, s.site.timezone)));
+}
+
+/**
+ * Podnadpis sekcie Elektráreň: hlásenie o prístupe k meraniu, inak pripomienka cien, inak čo v sekcii je.
+ * @param {NastavenieState} state @param {ReturnType<typeof pristupOf>} p
+ */
+function elektrarenHint(state, p) {
+    const T = NASTAVENIE_TEXTS;
+    if (p) return { hint: p.karta.nadpis, hintErr: p.druh === 'neplati', hintStale: false };
+    const ceny = cenyNastavenia(state);
+    if (!ceny) return { hint: T.elektrarenHint, hintErr: false, hintStale: false };
+    return { hint: T.cenyHint[ceny.tone], hintErr: ceny.tone === 'off', hintStale: ceny.tone === 'stale' };
+}
+
+/**
+ * Riadok tarify: druh a ceny, počas pripomienky cien namiesto nich jej text (aby sa zmestil na riadok).
+ * @param {NastavenieState} state @param {import('./settings.js').Settings} s @param {boolean} done
+ * @returns {Pick<Row, 'key' | 'label' | 'value' | 'extra' | 'status'>}
+ */
+function tarifaRow(state, s, done) {
+    const c = cenyNastavenia(state);
+    if (c) return { key: 'tarifa', label: 'Tarifa', value: '', extra: '', status: { tone: c.tone, text: c.text } };
+    return {
+        key: 'tarifa',
+        label: 'Tarifa',
+        value: done ? tariffHint(s.tariff) : 'nezadaná',
+        extra: done ? (tariffPricesText(s.tariff) ?? 'bez cien') : '',
+        status: null,
+    };
 }
 
 /**
@@ -261,8 +298,7 @@ export function nastavenieModel(state) {
         note: state.settingsNote,
         elektraren: {
             title: T.elektraren,
-            hint: p ? p.karta.nadpis : T.elektrarenHint,
-            hintErr: p?.druh === 'neplati',
+            ...elektrarenHint(state, p),
             rows: nastavenieRows(state),
             guessMark: GUESS_MARK,
             warnings: done ? checkSettings(saved).warnings : [],

@@ -1,0 +1,428 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <base href="../../" />
+        <title>Lúče do panelov</title>
+        <!-- Návrh 1. 12. 2026. Stĺpec „Dnes“ kreslí aktuálny kód appky (scenaSvg), varianty prerábajú len lúče v tejto stránke. -->
+        <link rel="stylesheet" href="css/pocasie.css" />
+        <link rel="stylesheet" href="css/zaklad.css" />
+        <link rel="stylesheet" href="css/teraz.css" />
+        <style>
+            body {
+                background: #1b1f27;
+                color: #fff;
+                padding: 16px;
+                font-family: var(--font);
+            }
+            h1 {
+                font-size: 1.25rem;
+                margin: 0 0 4px;
+            }
+            h2 {
+                font-size: 1.1rem;
+                margin: 28px 0 4px;
+            }
+            p.pozn {
+                margin: 0 0 12px;
+                opacity: 0.78;
+                font-size: 0.86rem;
+                max-width: 90ch;
+                line-height: 1.45;
+            }
+            .riadok {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 14px;
+                align-items: flex-start;
+            }
+            figure {
+                margin: 0;
+                width: 360px;
+            }
+            .zvacsi figure {
+                width: 576px;
+            }
+            figcaption {
+                font-size: 0.85rem;
+                margin-top: 6px;
+                line-height: 1.4;
+            }
+            figcaption b {
+                display: block;
+                font-size: 0.95rem;
+            }
+            figcaption span {
+                opacity: 0.72;
+            }
+            .dl {
+                position: relative;
+                width: 360px;
+                height: 310px;
+                border-radius: 18px;
+                overflow: hidden;
+                isolation: isolate;
+            }
+            .zvacsi .dl {
+                zoom: 1.6;
+            }
+            .dl .wx {
+                position: absolute;
+                z-index: 0;
+            }
+            .dl .hl {
+                position: absolute;
+                z-index: 2;
+                left: 20px;
+                top: 16px;
+                line-height: 1.25;
+            }
+            .dl .hl b {
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                font-size: 1.0625rem;
+                display: block;
+            }
+            .dl .hl i {
+                font-style: normal;
+                font-size: 0.875rem;
+                opacity: 0.85;
+            }
+            .dl .scena {
+                position: absolute;
+                z-index: 1;
+                top: 79px;
+                left: 0;
+                margin: 0;
+                height: 217px;
+            }
+            label {
+                font-size: 0.9rem;
+                display: inline-flex;
+                gap: 6px;
+                align-items: center;
+                margin-right: 14px;
+            }
+            .stoj svg *,
+            .stoj .wx * {
+                animation-play-state: paused !important;
+            }
+
+            /* ===== A: každý lúč má vlastný vzor čiarok a vlastnú rýchlosť ===== */
+            .sc-luc[style*='--p'],
+            .sc-luc-g[style*='--p'] {
+                animation-name: la-beh;
+            }
+            @keyframes la-beh {
+                to {
+                    stroke-dashoffset: calc(var(--p) * -1px);
+                }
+            }
+
+            /* ===== B: iskry - na lúči letí vždy len jedna čiarka, potom je chvíľu ticho; každý lúč má iný rytmus,
+               preto sa nikdy nezladia. Slabý lúč pod nimi stojí a jemne mihotá. ===== */
+            /* Kľúčové snímky iskier má každý lúč vlastné (skript), dĺžka a oneskorenie sú v premenných. */
+            .sc-luc[style*='--od'],
+            .sc-luc-g[style*='--od'] {
+                animation-duration: var(--d);
+                animation-delay: var(--z);
+                animation-timing-function: linear;
+                animation-iteration-count: infinite;
+            }
+            .lb-kmen {
+                stroke: url(#sc-luc);
+                stroke-linecap: round;
+                stroke-width: 0.8;
+                opacity: 0.18;
+                animation: lb-mih var(--m) ease-in-out var(--mz) infinite alternate;
+            }
+            @keyframes lb-mih {
+                from {
+                    opacity: 0.08;
+                }
+                to {
+                    opacity: 0.3;
+                }
+            }
+
+            /* ===== C: svetelné pruhy - mäkké lúče, ktoré sa k panelom rozširujú, stoja a každý inak dýcha ===== */
+            .lc-pruh {
+                fill: url(#sc-luc);
+                animation: lc-dych var(--m) ease-in-out var(--mz) infinite alternate;
+            }
+            @keyframes lc-dych {
+                from {
+                    opacity: var(--o0);
+                }
+                to {
+                    opacity: var(--o1);
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Lúče slnka do panelov na karte Teraz</h1>
+        <p class="pozn" style="border-left: 3px solid #e0b450; padding-left: 10px">
+            <b>Rozhodnuté 1. 12. 2026: bez zmeny.</b> B aj B + hustota boli v poriadku, no nie natoľko lepšie, aby stáli za prerábanie.
+            Ostávajú ako možnosti, keby sa k téme vrátilo.
+        </p>
+        <p class="pozn">
+            Vrch karty Teraz pri 360 px šírky (S22), jasno, výroba 6,5 kW, takže lúčov je najviac (7). Prvý stĺpec je dnešný stav appky,
+            nakreslený jej kódom. Varianty menia len lúče a sú len v tomto náhľade. „Zväčšiť 1,6×“ je len na posúdenie.
+        </p>
+        <p class="pozn">
+            <b>Prečo to dnes vyzerá ako salva:</b> všetkých 7 lúčov ide z jedného bodu a na každom je ten istý vzor čiarok (čiarka 5,
+            medzera 38). Rýchlosti sa líšia len o desatiny (0,55 – 0,69 s na krok) a ciele sú rozdelené pravidelne po paneli. Čiarky preto
+            letia v rovnakých radoch za sebou.
+        </p>
+        <label><input type="checkbox" id="stoj" /> zastaviť pohyb</label>
+        <label><input type="checkbox" id="zvacsi" /> zväčšiť 1,6×</label>
+
+        <h2>Varianty</h2>
+        <p class="pozn">
+            <b>A - nepravidelné čiarky (najjednoduchšie):</b> každý lúč má vlastný vzor (čiarky 2 – 9, medzery 14 – 55) a vlastnú rýchlosť
+            (2,5× rozdiel medzi najpomalším a najrýchlejším). Lúče stále vychádzajú z jedného bodu. Mení sa len pár čísel vo
+            <code>web/render/teraz-scena.js</code> a jedna animácia v CSS, cena rovnaká ako dnes.<br />
+            <b>B - iskry:</b> lúč je slabá stojaca čiara, ktorá mihotá. Po nej z času na čas preletí jedna či dve iskry, potom je chvíľu
+            ticho. Každý lúč má iný rytmus (1,4 – 3,2 s) a vychádza z iného miesta slnečného kotúča, takže sa lúče nikdy nezladia a nie sú
+            to rady. Pôsobí to ako svetlo, ktoré „prichádza“. Prvkov je o tretinu viac (stojaca čiara navyše), stále CSS.<br />
+            <b>C - svetelné pruhy:</b> namiesto čiarok mäkké pruhy svetla, ktoré sa k panelom rozširujú a každý pomaly dýcha jasom.
+            Najbližšie tomu, ako lúče slnka naozaj vyzerajú, no pohyb nehovorí, že energia <i>tečie</i>. Smer toku potom ukazuje len pole
+            toku pod pásom dní. Najväčšia zmena kresby.
+        </p>
+        <div class="riadok" id="teraz"></div>
+
+        <h2 style="margin-top: 40px">B pri rôznych výkonoch</h2>
+        <p class="pozn">
+            Výkon mení to isté ako dnes (<code>scenaModel</code> v <code>shared/teraz-scena.js</code>): počet lúčov (výkon × 1,15, 1 až 7) a
+            ich jas (35 % + výkon / 7, najviac 100 %). Pri B sa to prejaví počtom stojacich čiar s iskrami a ich jasom.<br />
+            <b>B + hustota</b> navyše: iskra letí stále rovnako rýchlo (každý lúč svojou rýchlosťou), no s výkonom sa skracuje ticho medzi
+            iskrami a pribúdajú iskry na lúč (1 pri slabom slnku, 2 v strede, 3 pri plnom). Rozostupy iskier na lúči sú nerovnaké.
+        </p>
+        <div id="vykony"></div>
+
+        <script type="module">
+            import { pocasie } from './shared/pocasie.js';
+            import { skyColors } from './shared/sky.js';
+            import { HVIEZDY } from './shared/config.js';
+            import { pocasieHtml, pocasieStav } from './web/pocasie.js';
+            import { scenaModel } from './shared/teraz-scena.js';
+            import { scenaSvg } from './web/render/teraz-scena.js';
+
+            const site = { name: 'náhľad', lat: 48.7, lon: 19.1, elevationM: 300, timezone: 'Europe/Bratislava' };
+            const DEN = new Date(Date.UTC(2026, 11, 1, 10, 30));
+            const NS = 'http://www.w3.org/2000/svg';
+
+            /** Pseudonáhoda so semienkom (ako vo web/pocasie.js). */
+            function nahoda(seed) {
+                let a = seed >>> 0;
+                return () => {
+                    a = (a + 0x6d2b79f5) >>> 0;
+                    let t = a;
+                    t = Math.imul(t ^ (t >>> 15), t | 1);
+                    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+                    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+                };
+            }
+            const r1 = (n) => Math.round(n * 10) / 10;
+            const medzi = (r, a, b) => a + (b - a) * r();
+
+            /** Dvojice čiar lúča (sc-luc-g, sc-luc) a ich body. */
+            function luceScény(svg) {
+                const g = svg.querySelector('.sc-luce');
+                const ciary = [...g.querySelectorAll('.sc-luc')];
+                return ciary.map((c) => ({
+                    g: c.previousElementSibling,
+                    c,
+                    x1: +c.getAttribute('x1'),
+                    y1: +c.getAttribute('y1'),
+                    x2: +c.getAttribute('x2'),
+                    y2: +c.getAttribute('y2'),
+                }));
+            }
+
+            function variantA(svg) {
+                const r = nahoda(4);
+                for (const l of luceScény(svg)) {
+                    const vzor = [];
+                    for (let k = 0; k < 3; k++) vzor.push(r1(medzi(r, 2, 9)), r1(medzi(r, 14, 55)));
+                    const p = vzor.reduce((s, x) => s + x, 0);
+                    const rychlost = medzi(r, 45, 115); // jednotiek SVG za sekundu (dnes asi 70)
+                    const d = r1(p / rychlost);
+                    for (const el of [l.g, l.c]) {
+                        el.style.strokeDasharray = vzor.join(' ');
+                        el.style.setProperty('--p', p);
+                        el.style.setProperty('--d', `${d}s`);
+                        el.style.animationDelay = `${-r1(r() * d)}s`;
+                    }
+                }
+            }
+
+            function variantB(svg) {
+                const r = nahoda(12);
+                for (const l of luceScény(svg)) {
+                    // Iný bod slnečného kotúča pre každý lúč.
+                    const x1 = r1(l.x1 + medzi(r, -9, 9));
+                    const y1 = r1(l.y1 + medzi(r, -9, 9));
+                    const dl = Math.hypot(l.x2 - x1, l.y2 - y1);
+                    const kmen = document.createElementNS(NS, 'line');
+                    kmen.setAttribute('class', 'lb-kmen');
+                    Object.entries({ x1, y1, x2: l.x2, y2: l.y2 }).forEach(([k, v]) => kmen.setAttribute(k, v));
+                    kmen.style.setProperty('--m', `${r1(medzi(r, 1.8, 4.2))}s`);
+                    kmen.style.setProperty('--mz', `${-r1(r() * 4)}s`);
+                    l.c.before(kmen);
+                    const d = medzi(r, 1.4, 3.2);
+                    const L = r1(medzi(r, 6, 14));
+                    // Let iskry trvá 45 - 70 % cyklu, potom ticho.
+                    const k = Math.round(medzi(r, 45, 70));
+                    const z = -r1(r() * d);
+                    for (const el of [l.g, l.c]) {
+                        for (const [a, v] of Object.entries({ x1, y1 })) el.setAttribute(a, v);
+                        el.style.strokeDasharray = `${L} ${Math.ceil(dl + 40)}`;
+                        el.style.setProperty('--od', `${L}px`);
+                        el.style.setProperty('--po', `${-Math.ceil(dl)}px`);
+                        el.style.setProperty('--d', `${r1(d)}s`);
+                        el.style.setProperty('--z', `${z}s`);
+                        el.style.animationDelay = `${z}s`;
+                    }
+                    // CSS nevie percento kľúčového snímku z premennej - každý lúč dostane vlastné snímky.
+                    const meno = `lb-i${Math.random().toString(36).slice(2, 8)}`;
+                    const st = document.createElement('style');
+                    st.textContent = `@keyframes ${meno}{0%{stroke-dashoffset:${L}px}${k}%,100%{stroke-dashoffset:${-Math.ceil(dl)}px}}`;
+                    document.head.append(st);
+                    for (const el of [l.g, l.c]) el.style.animationName = meno;
+                    // Niektoré lúče majú druhú iskru pol cyklu za prvou.
+                    if (r() < 0.5) {
+                        const g2 = l.g.cloneNode();
+                        const c2 = l.c.cloneNode();
+                        for (const el of [g2, c2]) el.style.animationDelay = `${r1(z - d * medzi(r, 0.35, 0.6))}s`;
+                        l.c.after(g2, c2);
+                    }
+                }
+            }
+
+            /**
+             * B + hustota: iskra letí stálou rýchlosťou (každý lúč svojou), výkon skracuje ticho medzi iskrami a pridáva
+             * iskry na lúč (1 pri slabom slnku, 3 pri plnom). Výkon sa tak ukáže hustotou, nie rýchlosťou.
+             */
+            function variantBH(svg, kw) {
+                const f = Math.min(1, kw / 6.5);
+                const r = nahoda(12);
+                for (const l of luceScény(svg)) {
+                    const x1 = r1(l.x1 + medzi(r, -9, 9));
+                    const y1 = r1(l.y1 + medzi(r, -9, 9));
+                    const dl = Math.hypot(l.x2 - x1, l.y2 - y1);
+                    const kmen = document.createElementNS(NS, 'line');
+                    kmen.setAttribute('class', 'lb-kmen');
+                    Object.entries({ x1, y1, x2: l.x2, y2: l.y2 }).forEach(([k, v]) => kmen.setAttribute(k, v));
+                    kmen.style.setProperty('--m', `${r1(medzi(r, 1.8, 4.2))}s`);
+                    kmen.style.setProperty('--mz', `${-r1(r() * 4)}s`);
+                    l.c.before(kmen);
+                    const let_ = dl / medzi(r, 130, 210);
+                    const ticho = medzi(r, 0.5, 1.5) * (3.5 * (1 - f) + 0.3);
+                    const d = let_ + ticho;
+                    const k = Math.round((100 * let_) / d);
+                    const L = r1(medzi(r, 6, 14));
+                    const meno = `lh-i${Math.random().toString(36).slice(2, 8)}`;
+                    const st = document.createElement('style');
+                    st.textContent = `@keyframes ${meno}{0%{stroke-dashoffset:${L}px}${k}%,100%{stroke-dashoffset:${-Math.ceil(dl)}px}}`;
+                    document.head.append(st);
+                    const n = 1 + Math.round(2 * f);
+                    const z0 = r() * d;
+                    for (let i = 0; i < n; i++) {
+                        const g = i ? l.g.cloneNode() : l.g;
+                        const c = i ? l.c.cloneNode() : l.c;
+                        // Iskry na jednom lúči nie sú rovnomerne rozložené.
+                        const z = -r1(z0 + (d * (i + medzi(r, -0.25, 0.25))) / n);
+                        for (const el of [g, c]) {
+                            for (const [a, v] of Object.entries({ x1, y1 })) el.setAttribute(a, v);
+                            el.style.strokeDasharray = `${L} ${Math.ceil(dl + 40)}`;
+                            el.style.setProperty('--od', `${L}px`);
+                            el.style.setProperty('--d', `${r1(d)}s`);
+                            el.style.setProperty('--z', `${z}s`);
+                            el.style.animationDelay = `${z}s`;
+                            el.style.animationName = meno;
+                        }
+                        if (i) l.c.after(g, c);
+                    }
+                }
+            }
+
+            function variantC(svg) {
+                const r = nahoda(7);
+                for (const l of luceScény(svg)) {
+                    const x1 = l.x1 + medzi(r, -7, 7);
+                    const y1 = l.y1 + medzi(r, -7, 7);
+                    const dx = l.x2 - x1;
+                    const dy = l.y2 - y1;
+                    const n = Math.hypot(dx, dy);
+                    const [nx, ny] = [-dy / n, dx / n];
+                    const w0 = 0.4;
+                    const w1 = medzi(r, 1, 2.8);
+                    const body = [
+                        [x1 + nx * w0, y1 + ny * w0],
+                        [l.x2 + nx * w1, l.y2 + ny * w1],
+                        [l.x2 - nx * w1, l.y2 - ny * w1],
+                        [x1 - nx * w0, y1 - ny * w0],
+                    ];
+                    const pruh = document.createElementNS(NS, 'polygon');
+                    pruh.setAttribute('class', 'lc-pruh');
+                    pruh.setAttribute('points', body.map((p) => p.map(r1).join(',')).join(' '));
+                    pruh.style.setProperty('--m', `${r1(medzi(r, 2.2, 5.5))}s`);
+                    pruh.style.setProperty('--mz', `${-r1(r() * 5)}s`);
+                    pruh.style.setProperty('--o0', (Math.round(medzi(r, 0.05, 0.15) * 100) / 100).toString());
+                    pruh.style.setProperty('--o1', (Math.round(medzi(r, 0.25, 0.5) * 100) / 100).toString());
+                    l.c.before(pruh);
+                    l.g.remove();
+                    l.c.remove();
+                }
+            }
+
+            function dlazdica({ nazov, popis, zmen, kw = 6.5, ciel = 'teraz' }) {
+                const p = pocasie({ point: { hour: 0, kw: 0, cloud: 5 }, noc: false, chvila: DEN, site, merane: null, pole: HVIEZDY });
+                const sky = skyColors(DEN, site, p.jas, p.zamracenost);
+                const fig = document.createElement('figure');
+                fig.innerHTML =
+                    `<div class="dl" style="--s1:${sky.top};--s2:${sky.bottom};background:linear-gradient(180deg,${sky.top},${sky.bottom})">` +
+                    `<div class="wx" aria-hidden="true"></div><div class="hl"><b>RAY-MON</b><i>Teraz</i></div>` +
+                    `<div class="scena"><span>${scenaSvg(scenaModel({ vyrobaKw: kw, odhad: false, sietKw: Math.round((kw - 0.6) * 10) / 10 }), false, false)}</span></div></div>` +
+                    `<figcaption><b>${nazov}</b><span>${popis}</span></figcaption>`;
+                const wx = fig.querySelector('.wx');
+                wx.innerHTML = pocasieHtml();
+                wx.dataset.wx = pocasieStav(p);
+                if (zmen) zmen(fig.querySelector('svg'));
+                document.getElementById(ciel).append(fig);
+            }
+
+            for (const kw of [0.3, 1.2, 2.5, 4, 6.5]) {
+                const m = scenaModel({ vyrobaKw: kw, odhad: false, sietKw: 0 });
+                const riadok = document.createElement('div');
+                riadok.className = 'riadok';
+                riadok.id = `kw${kw}`;
+                riadok.style.marginBottom = '18px';
+                const h = document.createElement('h2');
+                h.textContent = `${String(kw).replace('.', ',')} kW · ${m.luce} ${m.luce === 1 ? 'lúč' : m.luce < 5 ? 'lúče' : 'lúčov'}, jas ${Math.round(m.jas * 100)} %`;
+                document.getElementById('vykony').append(h, riadok);
+                dlazdica({ nazov: 'Dnes', popis: 'dnešná animácia', kw, ciel: riadok.id });
+                dlazdica({ nazov: 'B', popis: 'iskry, rovnaký počet lúčov a jas', zmen: variantB, kw, ciel: riadok.id });
+                const f = Math.min(1, kw / 6.5);
+                dlazdica({
+                    nazov: 'B + hustota',
+                    popis: `${1 + Math.round(2 * f)} ${f > 0.25 ? 'iskry' : 'iskra'} na lúč, ticho ${String(r1(0.5 * (3.5 * (1 - f) + 0.3))).replace('.', ',')} – ${String(r1(1.5 * (3.5 * (1 - f) + 0.3))).replace('.', ',')} s`,
+                    zmen: (svg) => variantBH(svg, kw),
+                    kw,
+                    ciel: riadok.id,
+                });
+            }
+
+            dlazdica({ nazov: 'Dnes', popis: 'rovnaké čiarky, rovnaká rýchlosť, jeden bod' });
+            dlazdica({ nazov: 'A', popis: 'každý lúč vlastný vzor a rýchlosť', zmen: variantA });
+            dlazdica({ nazov: 'B', popis: 'iskry s tichom, každý lúč iný rytmus, mihotanie', zmen: variantB });
+            dlazdica({ nazov: 'C', popis: 'mäkké pruhy svetla, každý inak dýcha', zmen: variantC });
+
+            document.getElementById('stoj').onchange = (e) => document.body.classList.toggle('stoj', e.target.checked);
+            document.getElementById('zvacsi').onchange = (e) => document.body.classList.toggle('zvacsi', e.target.checked);
+        </script>
+    </body>
+</html>

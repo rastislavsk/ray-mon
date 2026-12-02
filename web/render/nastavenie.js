@@ -86,6 +86,7 @@ function renderHome(state, m, dom) {
     setText(dom.nsRowsTitle, e.title);
     setText(dom.nsRowsHint, e.hint);
     dom.nsRowsHint.classList.toggle('err', e.hintErr);
+    dom.nsRowsHint.classList.toggle('stale', e.hintStale);
     setHtml(dom.nsRows, rowsHtml(e));
     setHtml(dom.nsWarn, e.warnings.map((w) => `<p class="wz-msg">${escapeHtml(w)}</p>`).join(''));
     setHtml(
@@ -222,47 +223,36 @@ const riadokKrok = (r, kluc) =>
     `<button type="button" class="mini" data-${kluc}="1" aria-label="${escapeHtml(r.viacL)}"${r.viac ? '' : ' disabled'}>+</button></span></div>`;
 
 /**
- * Termín nahriatia a objem bojlera (docs/navrhy/bojler-termin.html); bez zásuvky nič.
+ * Teplá voda (docs/navrhy/bojler-m2.html): objem, kedy musí byť teplá (prepínač), Istota do a Pri slnku najviac; bez zásuvky nič.
+ * Tlačidlá nesú `data-objem`, `data-bojler-kedy`, `data-termin`, `data-slnko` (web/nastavenie-interactions.js).
  * @param {ReturnType<typeof import('../../shared/nastavenie-bojler.js').riadkyTerminu>} t
  * @param {Dom} dom
  */
 function renderTermin(t, dom) {
-    setHtml(dom.nsTermin, t ? riadokKrok(t.termin, 'termin') : '');
-    setHtml(dom.nsObjem, t?.objem ? riadokKrok(t.objem, 'objem') : '');
+    const kedy = t
+        ? `<div class="it ns-kedy"><span><b>${escapeHtml(t.kedy.label)}</b></span></div>` +
+          `<div class="pills" role="group" aria-label="${escapeHtml(t.kedy.label)}">` +
+          t.kedy.volby
+              .map(
+                  (o) =>
+                      `<button type="button" class="pill" data-bojler-kedy="${o.id}" aria-pressed="${o.on}">${escapeHtml(o.label)}</button>`,
+              )
+              .join('') +
+          `</div>`
+        : '';
+    setHtml(
+        dom.nsTermin,
+        t ? riadokKrok(t.objem, 'objem') + kedy + (t.termin ? riadokKrok(t.termin, 'termin') : '') + riadokKrok(t.slnko, 'slnko') : '',
+    );
     show(dom.nsTerminChyba, !!t?.chyba);
     setText(dom.nsTerminChyba, t?.chyba ?? '');
 }
 
 /**
- * Bojler na prebytky: prahy s tlačidlami menej a viac, stav zásuvky, skript a kroky, ako ho nahrať.
- * Tlačidlá obsluhuje web/nastavenie-interactions.js.
- * @param {NonNullable<Model['doma']['okno']>['bojler']} b @param {Dom} dom
+ * Teplomer v bojleri: prepínač so stavom, adresa a heslo (len do skriptu).
+ * @param {NonNullable<NonNullable<Model['doma']['okno']>['bojler']>['teplomer']} t @param {Dom} dom
  */
-function renderBojler(b, dom) {
-    show(dom.nsBojler, !!b);
-    if (!b) return;
-    setText(dom.nsBojlerIntro, b.intro);
-    setHtml(
-        dom.nsBojlerPrahy,
-        b.prahy
-            .map(
-                (p) =>
-                    `<div class="it pick"><span><b>${escapeHtml(p.label)}</b><small>${escapeHtml(b.prahSmall)}</small></span>` +
-                    `<span class="minis prah"><button type="button" class="mini" data-bojler-prah="${p.key}" data-smer="-1"` +
-                    ` aria-label="${escapeHtml(`${p.label}: ${b.menej}`)}"${p.menej ? '' : ' disabled'}>-</button>` +
-                    `<b class="prah-v">${escapeHtml(p.value)}</b>` +
-                    `<button type="button" class="mini" data-bojler-prah="${p.key}" data-smer="1"` +
-                    ` aria-label="${escapeHtml(`${p.label}: ${b.viac}`)}"${p.viac ? '' : ' disabled'}>+</button></span></div>`,
-            )
-            .join(''),
-    );
-    setText(dom.nsBojlerZasuvka, b.zasuvka);
-    setHtml(dom.nsBojlerStav, `<span data-tone="${b.stav.tone}">${escapeHtml(b.stav.text)}</span>`);
-    show(dom.nsBojlerIne, !!b.ine);
-    setText(dom.nsBojlerIne, b.ine);
-    show(dom.nsBojlerBez, !!b.bezTeplomera);
-    setText(dom.nsBojlerBez, b.bezTeplomera ?? '');
-    const t = b.teplomer;
+function renderTeplomer(t, dom) {
     setText(dom.nsTeplomerLabel, t.label);
     setText(dom.nsTeplomerSmall, t.small);
     dom.nsTeplomer.setAttribute('aria-checked', String(t.on));
@@ -270,22 +260,47 @@ function renderBojler(b, dom) {
     setText(dom.nsTeplomerIpL, t.ipLabel);
     setText(dom.nsTeplomerHesloL, t.hesloLabel);
     setText(dom.nsTeplomerPozn, t.pozn);
-    renderTermin(b.termin, dom);
-    const h = t.hranica;
-    show(dom.nsHranica, !!h);
-    show(dom.nsHranicaChyba, !!h?.chyba);
-    if (h) {
-        setText(dom.nsHranicaL, h.label);
-        setText(dom.nsHranicaSmall, h.small);
-        setText(dom.nsHranicaV, h.value);
-        setText(dom.nsHranicaChyba, h.chyba);
-        dom.nsHranicaMenej.disabled = !h.menej;
-        dom.nsHranicaViac.disabled = !h.viac;
-        dom.nsHranicaMenej.setAttribute('aria-label', h.menejL);
-        dom.nsHranicaViac.setAttribute('aria-label', h.viacL);
-    }
     // Kým človek píše, pole neprepisovať - adresa sa uloží až pri opustení poľa.
     if (document.activeElement !== dom.nsTeplomerIp && dom.nsTeplomerIp.value !== t.ip) dom.nsTeplomerIp.value = t.ip;
+}
+
+/**
+ * Teplota vody (hranica, docs/navrhy/bojler-hranica.html): hodnota a tlačidlá; bez zásuvky skrytá.
+ * @param {NonNullable<NonNullable<Model['doma']['okno']>['bojler']>['hranica']} h @param {Dom} dom
+ */
+function renderHranica(h, dom) {
+    show(dom.nsHranica, !!h);
+    show(dom.nsHranicaChyba, !!h?.chyba);
+    if (!h) return;
+    setText(dom.nsHranicaL, h.label);
+    setText(dom.nsHranicaSmall, h.small);
+    setText(dom.nsHranicaV, h.value);
+    setText(dom.nsHranicaChyba, h.chyba);
+    dom.nsHranicaMenej.disabled = !h.menej;
+    dom.nsHranicaViac.disabled = !h.viac;
+    dom.nsHranicaMenej.setAttribute('aria-label', h.menejL);
+    dom.nsHranicaViac.setAttribute('aria-label', h.viacL);
+}
+
+/**
+ * Bojler: teplá voda, stav zásuvky, čo sa appka naučila, teplomer, skript a kroky, ako ho nahrať.
+ * Tlačidlá obsluhuje web/nastavenie-interactions.js.
+ * @param {NonNullable<Model['doma']['okno']>['bojler']} b @param {Dom} dom
+ */
+function renderBojler(b, dom) {
+    show(dom.nsBojler, !!b);
+    if (!b) return;
+    setText(dom.nsBojlerIntro, b.intro);
+    renderHranica(b.hranica, dom);
+    renderTermin(b.termin, dom);
+    setText(dom.nsBojlerZasuvka, b.zasuvka);
+    setHtml(dom.nsBojlerStav, `<span data-tone="${b.stav.tone}">${escapeHtml(b.stav.text)}</span>`);
+    show(dom.nsBojlerUcenie, !!b.ucenie);
+    setText(dom.nsBojlerUcenieL, b.ucenie?.label ?? '');
+    setText(dom.nsBojlerUcenieS, b.ucenie?.small ?? '');
+    show(dom.nsBojlerBez, !!b.bezTeplomera);
+    setText(dom.nsBojlerBez, b.bezTeplomera ?? '');
+    renderTeplomer(b.teplomer, dom);
     setText(dom.nsBojlerSkript, b.tlacidlo);
     dom.nsBojlerSkript.disabled = b.robim;
     show(dom.nsBojlerSprava, !!b.sprava);

@@ -58,7 +58,7 @@ export const DOMA_TEXTS = {
  * Stav, z ktorého sa sekcia skladá. Polia môžu chýbať: starý web/state.js z cache po nasadení ich nemá.
  * @typedef {{ zdroj: { sposob: string } | null, doma: readonly string[], now: Date, site: { timezone: string },
  *   voice: import('./messages-core.js').Voice, appSheet?: string | null,
- *   bojler: import('./bojler.js').BojlerInfo | null, bojlerPrahy: import('./bojler.js').Prahy,
+ *   bojler: import('./bojler.js').BojlerInfo | null,
  *   bojlerSkript: import('./nastavenie-bojler.js').BojlerSkript, teplomer?: import('./nastavenie-bojler.js').Teplomer,
  *   bojlerHranica?: 'uklada' | 'chyba' | null, bojlerTermin?: 'uklada' | 'chyba' | null, bojlerOznam?: boolean, bojlerOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   bojlerTerminOznam?: boolean, bojlerTerminOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,

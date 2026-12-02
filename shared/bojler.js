@@ -6,6 +6,7 @@
 import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
+import { historiaM2Z } from './bojler-m2.js';
 
 const MIN = 60 * 1000;
 
@@ -248,11 +249,22 @@ function pripocitajQ(beh, min, wh, siet) {
  * (`teploty`, pridá ich Worker až do odpovede, v objekte ich niet). Bez teplomera, či od staršieho Workera, nič.
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
  *   voda?: { t: number, at: number } | null, vodaTicho?: string, teploty?: Array<[number, number]>, hranica?: number | null,
- *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo }} BojlerInfo
+ *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo, m2?: BojlerM2,
+ *   historia?: import('./bojler-m2.js').ZaznamM2[] }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
  * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
  * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba). `vodaTicho`: prečo posledné hlásenie
- * teplotu nemalo (dovodTicha v shared/bojler-voda.js), s teplotou chýba.
+ * teplotu nemalo (dovodTicha v shared/bojler-voda.js), s teplotou chýba. `m2`: model ohrevu M2 (od staršieho Workera chýba).
+ * `historia`: rozhodnutia za 48 h (pridá ich Worker do odpovede, docs/navrhy/bojler-historia.html).
+ */
+
+/**
+ * Model ohrevu M2 pre appku (docs/navrhy/bojler-m2.html, shared/bojler-m2.js): koľko percent plného bojlera je v ňom teraz,
+ * Wh plného, režim a „Pri slnku najviac“, dnešné štvrťhodiny plánu, zvyčajné odbery dnešného typu dňa, najbližší odber
+ * (minúta dňa, Wh, či zajtra) a čo sa naučil - odbery pracovných dní a víkendu a z koľkých dní.
+ * @typedef {{ pct: number, plnyWh: number, rezim: import('./config.js').RezimM2, slnkoC: number, stvrte: number[],
+ *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean } | null,
+ *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number }} BojlerM2
  */
 
 /**
@@ -286,8 +298,9 @@ const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
  * appka podľa prebytku `kw`, alebo kvôli termínu (`termin`, minúta dňa - hreje aj zo siete, docs/navrhy/bojler-termin.html).
  * Bez predchádzajúceho hlásenia či bez zmeny null.
  * @param {BojlerInfo | null} stary @param {BojlerInfo} novy
- * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin', kw: number | null,
+ * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec', kw: number | null,
  *   hranica: number | null, termin: number | null } | null}
+ * Pri ohreve M2 vypnutie po úseku plánu (`planKoniec`) nesie v `termin` minútu, keď plán zapne znova (null - dnes už nie).
  */
 export function zmenaOhrevu(stary, novy) {
     /** Hranica, na ktorú voda práve dosiahla (appka bojler vypla), inak null. @param {BojlerInfo} s @param {BojlerInfo} n */
@@ -298,8 +311,31 @@ export function zmenaOhrevu(stary, novy) {
     const ticho = novy.kontaktAt - stary.kontaktAt > BOJLER.tichoMin * MIN;
     const hranica = zapol ? null : zastavilaHranica(stary, novy);
     const termin = zapolTermin(stary, novy, rele);
-    const pravidla = rele ? 'termostat' : !zapol && ticho ? 'spojenie' : novy.rucne ? 'rucne' : hranica !== null ? 'hranica' : 'appka';
-    return { zapol, dovod: termin !== null ? 'termin' : pravidla, kw: novy.prebytokKw, hranica, termin };
+    const dovod = termin !== null ? (novy.m2 ? 'plan' : 'termin') : dovodPravidiel({ rele, zapol, ticho, rucne: novy.rucne, hranica });
+    return { zapol, kw: novy.prebytokKw, hranica, ...dovodM2(stary, novy, dovod, termin) };
+}
+
+/**
+ * Pri ohreve M2 (docs/navrhy/bojler-m2.html) zapína plán - pre termín aj pre zvyčajný odber - a po jeho úseku vypne: vypnutie
+ * bojlera, ktorý hrial podľa plánu, nie je „prebytok klesol“, ale `planKoniec` s časom, keď plán zapne znova.
+ * @param {BojlerInfo} stary @param {BojlerInfo} novy @param {ReturnType<typeof dovodPravidiel> | 'plan' | 'termin'} dovod
+ * @param {number | null} termin
+ */
+function dovodM2(stary, novy, dovod, termin) {
+    const koniecPlanu = dovod === 'appka' && !hrejeTo(novy) && !!novy.m2 && !!stary.termin?.nasilu;
+    return koniecPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
+}
+
+/**
+ * Prečo sa ohrev zmenil, keď to nebol plán: termostat (relé ostalo zapnuté), zásuvka bez spojenia, ručne, hranica, inak appka.
+ * @param {{ rele: boolean, zapol: boolean, ticho: boolean, rucne: boolean, hranica: number | null }} o
+ * @returns {'termostat' | 'spojenie' | 'rucne' | 'hranica' | 'appka'}
+ */
+function dovodPravidiel({ rele, zapol, ticho, rucne, hranica }) {
+    if (rele) return 'termostat';
+    if (!zapol && ticho) return 'spojenie';
+    if (rucne) return 'rucne';
+    return hranica !== null ? 'hranica' : 'appka';
 }
 
 /**
@@ -321,22 +357,6 @@ export function suctyDna(den) {
     );
     const min = Math.round(den.behy.reduce((a, b) => a + b.hrejeMin, 0));
     return { zapnuti: den.behy.length, min, slnkoKwh: (wh - whSiet) / 1000, sietKwh: whSiet / 1000 };
-}
-
-/**
- * Prah posunutý o BOJLER.krokKw nahor (`smer` 1) či nadol (-1), v rozsahu BOJLER.minKw až maxKw.
- * Vypnutie ostane aspoň o BOJLER.medzeraKw pod zapnutím - druhý prah sa pri tom posunie s ním.
- * @param {Prahy} p @param {'zapKw' | 'vypKw'} ktory @param {1 | -1} smer @returns {Prahy}
- */
-export function posunPrahy(p, ktory, smer) {
-    const r = (/** @type {number} */ x) => Math.round(x * 10) / 10;
-    const v = r(Math.min(BOJLER.maxKw, Math.max(BOJLER.minKw, p[ktory] + smer * BOJLER.krokKw)));
-    if (ktory === 'zapKw') {
-        const zap = Math.max(v, BOJLER.minKw + BOJLER.medzeraKw);
-        return { zapKw: zap, vypKw: r(Math.min(p.vypKw, zap - BOJLER.medzeraKw)) };
-    }
-    const vyp = Math.min(v, BOJLER.maxKw - BOJLER.medzeraKw);
-    return { zapKw: r(Math.max(p.zapKw, vyp + BOJLER.medzeraKw)), vypKw: vyp };
 }
 
 /**
@@ -366,7 +386,54 @@ export function bojlerInfoZ(raw) {
         ...(o.nahriata === true ? { nahriata: true } : {}),
         ...dniZ(o.dni),
         ...terminInfoZ(o.termin),
+        ...m2Z(o.m2),
+        ...(Array.isArray(o.historia) && o.historia.length ? { historia: historiaM2Z(o.historia) } : {}),
     };
+}
+
+/**
+ * Model M2 od Workera (nedôveryhodný): len s platnými číslami, odbery len celé. Bez neho (starší Worker) nič.
+ * @param {unknown} raw @returns {{ m2?: BojlerM2 }}
+ */
+function m2Z(raw) {
+    if (!isObj(raw)) return {};
+    const o = /** @type {Record<string, unknown>} */ (raw);
+    const num = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+    if (!num(o.pct) || !num(o.plnyWh) || !num(o.slnkoC) || !num(o.dni)) return {};
+    const udalosti = udalostiZ;
+    return {
+        m2: {
+            pct: /** @type {number} */ (o.pct),
+            plnyWh: /** @type {number} */ (o.plnyWh),
+            rezim: o.rezim === 'ucenie' ? 'ucenie' : 'istota',
+            slnkoC: /** @type {number} */ (o.slnkoC),
+            stvrte: Array.isArray(o.stvrte)
+                ? o.stvrte.filter((q) => Number.isInteger(q) && q >= 0 && q < MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin)
+                : [],
+            odbery: /** @type {import('./bojler-m2.js').Udalost[]} */ (udalosti(o.odbery)),
+            dalsi: dalsiZ(o.dalsi),
+            prac: /** @type {import('./bojler-m2.js').Udalost[]} */ (udalosti(o.prac)),
+            vik: /** @type {import('./bojler-m2.js').Udalost[]} */ (udalosti(o.vik)),
+            dni: /** @type {number} */ (o.dni),
+            dniVik: num(o.dniVik) ? /** @type {number} */ (o.dniVik) : 0,
+        },
+    };
+}
+
+/** Najbližší odber od Workera, alebo null. @param {unknown} d @returns {BojlerM2['dalsi']} */
+function dalsiZ(d) {
+    if (!isObj(d) || typeof d.min !== 'number' || typeof d.wh !== 'number' || !Number.isFinite(d.min) || !Number.isFinite(d.wh))
+        return null;
+    return { min: d.min, wh: d.wh, zajtra: d.zajtra === true };
+}
+
+/** Zvyčajné odbery od Workera - len s platnými číslami. @param {unknown} a */
+function udalostiZ(a) {
+    const num = (/** @type {unknown} */ v) => typeof v === 'number' && Number.isFinite(v);
+    if (!Array.isArray(a)) return [];
+    return a
+        .filter((u) => isObj(u) && num(u.od) && num(u.do) && num(u.wh) && num(u.f))
+        .map((u) => ({ od: u.od, do: u.do, wh: u.wh, f: u.f }));
 }
 
 /**
@@ -421,7 +488,7 @@ function dniZ(raw) {
  * dnes už nahrial; nahriaty (termostat vypol) nepotrebuje nič. V ručnom režime appka relé neprepína - hreje len ten,
  * čo práve hreje. Vráti odber po minútach, kedy zapne (keď teraz nehreje) a kedy dohreje (null, keď dnes nie).
  * S termínom (`b.termin`, docs/navrhy/bojler-termin.html) zapne aj v štvrťhodinách, ktoré vybral Worker, a od najneskoršej
- * chvíle; voda, ktorú Worker podľa teplomera považuje za nahriatu, nepotrebuje nič. Po termíne prebytok nezapne nič nové
+ * chvíle; pri ohreve M2 (`b.m2`) v štvrťhodinách jeho plánu; voda, ktorú Worker podľa teplomera považuje za nahriatu, nepotrebuje nič. Po termíne prebytok nezapne nič nové
  * (docs/navrhy/bojler-po-termine.html), len dobehne, čo hreje.
  * @param {number[]} free @param {BojlerInfo} b
  * @param {{ nowMin: number, now: number, dnes: string, potrebaWh: number, kw: number, krokMin: number }} o
@@ -479,8 +546,9 @@ function krokZasuvky(z, sietKw, prikon, m, b) {
         meranieAt: t,
         now: t,
         prahy: b.prahy,
-        nasilu: nasiluV(b.termin, m),
-        poTermine: b.termin !== undefined && m >= b.termin.min,
+        nasilu: b.m2 ? b.m2.stvrte.includes(Math.floor(m / BOJLER_TERMIN.stvrtMin)) : nasiluV(b.termin, m),
+        // Ohrev M2 (docs/navrhy/bojler-m2.html) hreje podľa plánu aj po termíne a zo slnka kedykoľvek.
+        poTermine: !b.m2 && b.termin !== undefined && m >= b.termin.min,
     });
     z.pamat = r.pamat;
     z.rele = r.zapni;

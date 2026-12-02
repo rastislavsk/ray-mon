@@ -68,6 +68,7 @@ test('ťuknutie na oznámenie: plán má holú značku ako staršia appka, spotr
         { udalost: 'koniec', vec: 'umyvacka' },
         { udalost: 'pripomen', vec: 'auto' },
         { udalost: 'bojler', vec: 'bojler' },
+        { udalost: 'ceny', vec: 'tarifa' },
     ]))
         assert.deepEqual(klikCiel(klikZnacka(ciel)), ciel);
     assert.deepEqual(klikCiel(`${OZNAMENIA.klik}:nieco:pracka`), { udalost: 'plan' }, 'z novšieho service workera');
@@ -81,6 +82,7 @@ test('ťuknutie na oznámenie: plán má holú značku ako staršia appka, spotr
 test('cielPushu: koniec programu a zmena ohrevu bojlera podľa značky, inak plán', () => {
     assert.deepEqual(cielPushu('koniec-susicka'), { udalost: 'koniec', vec: 'susicka' });
     assert.deepEqual(cielPushu(OZNAMENIA.bojler), { udalost: 'bojler', vec: 'bojler' });
+    assert.deepEqual(cielPushu(OZNAMENIA.ceny), { udalost: 'ceny', vec: 'tarifa' });
     assert.deepEqual(cielPushu('ine'), { udalost: 'plan' });
 });
 

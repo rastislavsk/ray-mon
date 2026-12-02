@@ -10,6 +10,7 @@ import { nbServer } from './huawei-nb.js';
 import { kioskApiUrl } from './kiosk.js';
 import { validatePv } from './schema.js';
 import { solaxUrl } from './solax.js';
+import { odberZMerania } from './tarifa-ceny.js';
 import { isObj } from './valid.js';
 
 /**
@@ -24,11 +25,12 @@ import { isObj } from './valid.js';
  * sa appka pýta na meranie - podľa limitov výrobcu a toho, ako často jeho cloud dáta obnovuje.
  * `neplati` povie, prečo výrobca prístup mohol prestať prijímať (shared/pristup.js), `vyprsal` to
  * isté, keď prístup dáva len na čas a ten uplynul. `obnova` je obnova takého prístupu: ktoré polia
- * treba zadať znova (ostatné doplní Worker zo starej pečate) a veta na pripomenutie. `over` je
+ * treba zadať znova (ostatné doplní Worker zo starej pečate) a veta na pripomenutie. `sietRok`: meranie posiela odber
+ * a dodávku za rok (tarifa po zložkách ich inak berie z faktúry, docs/navrhy/tarifa-odber-pripomienka.html). `over` je
  * kontrola vyplnených údajov nad rámec toho, že nie sú prázdne (napr. odkaz naozaj na kiosk).
  * @typedef {{ id: string, znacka: string, nazov: string, pod: string, tagy: string[], kroky: string[], pola: Pole[],
  *   sprava?: string, pozn?: string, zrusenie: string, intervalMs: number, neplati: string, vyprsal?: string,
- *   obnova?: { pola: string[], text: string }, over?: (udaje: Record<string, string>) => boolean }} Sposob
+ *   obnova?: { pola: string[], text: string }, sietRok?: true, over?: (udaje: Record<string, string>) => boolean }} Sposob
  */
 /**
  * Značka meniča: buď so spôsobmi pripojenia (prvý je odporúčaný), alebo s vysvetlením, prečo
@@ -68,6 +70,8 @@ export const SPOSOBY = [
         neplati: 'Huawei prestal prijímať meno a heslo API účtu. Inštalatér mohol heslo zmeniť alebo účet zrušiť.',
         // Dáta v reálnom čase raz za 5 minút na používateľa (getDevRealKpi, getStationRealKpi).
         intervalMs: 5 * 60 * 1000,
+        // Odber a dodávka za rok z getKpiStationYear (parseNbSietRok), len s elektromerom.
+        sietRok: true,
         over: (u) => !!nbServer(u.server),
     },
     {
@@ -399,4 +403,14 @@ export function dalsiRytmus(prev, zdroj, now, pv, bojler = null) {
 export function rytmusSBojlerom(r, zdroj, bojler) {
     const moj = rytmusOf(r, zdroj);
     return moj && moj.pv ? { ...moj, bojler } : null;
+}
+
+/**
+ * Je odber v tarife čerstvo z merania, ktoré je práve pripojené a odber posiela (`sietRok`)? Vtedy ho obrazovka Ceny nepýta
+ * z faktúry (docs/navrhy/tarifa-odber-pripomienka.html). Tarifa bez zložiek nie.
+ * @param {import('./config.js').Tariff} t @param {Zdroj | null} zdroj @param {string} dnes
+ */
+export function odberZoZdroja(t, zdroj, dnes) {
+    const sposob = zdroj ? sposobOf(zdroj.sposob) : null;
+    return !!t.zlozky && !!zdroj && odberZMerania(t.zlozky, zdroj.sposob, !!sposob?.sietRok, dnes);
 }
