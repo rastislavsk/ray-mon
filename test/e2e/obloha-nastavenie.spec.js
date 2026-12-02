@@ -66,6 +66,7 @@ import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/s
 import { buildForecast, localMinutes } from '../../shared/solar.js';
 import { cenyTexty, HESLO_OKO, LINK_ERRORS } from '../../shared/setup-texts.js';
 import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
+import { historiaPanela } from '../../shared/bojler-historia.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
 
 const { pv } = fixtureData();
@@ -1823,6 +1824,36 @@ test.describe('bojler na prebytky', () => {
         // Ručný režim dlaždica nehovorí (značka pri ikone zrušená 26. 11. 2026), povie ho panel Bojler dnes.
         await expect(dl.locator('.dl-ico > :not(.vi)')).toHaveCount(0);
         await expect(dl).not.toContainText('ručne');
+        expect(errors).toEqual([]);
+    });
+
+    test('história rozhodnutí (docs/navrhy/bojler-historia.html, H1): v paneli Prečo včera a dnes na osi a posledné zmeny', async ({
+        page,
+    }) => {
+        const m = Math.floor(FIXED_NOW.getTime() / 60000);
+        /** @type {import('../../shared/bojler-m2.js').ZaznamM2[]} */
+        const historia = [
+            [m - 26 * 60, 40, 300, 0, 'caka'],
+            [m - 24 * 60, 45, 310, 1, 'plan'],
+            [m - 20 * 60, 98, 640, 0, 'plny'],
+            [m - 90, 30, 200, 1, 'plan'],
+            [m - 30, 70, 450, 0, 'caka'],
+        ];
+        const info = { ...BOJLER_INFO, rucne: false, historia };
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: info });
+        await page.locator('#tz-dlazdice [data-vec="bojler"]').click();
+        const h = /** @type {NonNullable<ReturnType<typeof historiaPanela>>} */ (historiaPanela(historia, FIXED_NOW, SITE.timezone));
+        const d = page.locator('#tz-bojler-preco-d');
+        await expect(d).toBeVisible();
+        await expect(page.locator('#tz-bojler-preco-n')).toHaveText(h.nazov);
+        await d.locator('summary').click();
+        await expect(page.locator('.bj-preco-den')).toHaveText(h.dni.map((x) => x.nazov));
+        await expect(page.locator('.bj-preco-zm li')).toHaveCount(h.zmeny.length);
+        await expect(page.locator('.bj-preco-zm li').first()).toContainText(h.zmeny[0].pod);
+        expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
+        await d.scrollIntoViewIfNeeded();
+        await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-historia.png') });
         expect(errors).toEqual([]);
     });
 

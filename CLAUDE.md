@@ -167,7 +167,9 @@ plán dnes, odbery dňa, najbližší odber, čo sa naučila) a kvôli Plánu d�
 ich číta z `b.m2.stvrte`); zásuvka mlčí v termíne - alarm objektu (`budikTerminu`, `ta`) ako predtým.
 Na vyšetrenie (`docs/navrhy/bojler-historia.html`, C, 2. 12. 2026): pri každom hlásení zásuvky ide jeden riadok JSON do Workers
 Logs (`historiaM2`: E, percentá, teplota, zapni, dôvod `DovodM2`, vstupy, najbližší plán a model; `wrangler tail` či Observability,
-3 dni) a do objektu história rozhodnutí `bdg:` (`pridajZaznam`, 48 h, záznam najviac každých 5 min, pri zmene hneď).
+3 dni) a do objektu história rozhodnutí `bdg:` (`pridajZaznam`, 48 h, záznam najviac každých 5 min, pri zmene hneď). Telefón ju
+dostane so stavom bojlera (`historia`) a panel Bojler dnes ju ukazuje v zbalenej časti Prečo práve vtedy (H1, `historiaPanela`
+v `shared/bojler-historia.js`): včera a dnes čiara percent plného a pás dôvodu, legenda a posledné 4 zmeny slovom.
 
 ## Klimatizácia Daikin
 

@@ -6,6 +6,7 @@
 import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
+import { historiaM2Z } from './bojler-m2.js';
 
 const MIN = 60 * 1000;
 
@@ -248,11 +249,13 @@ function pripocitajQ(beh, min, wh, siet) {
  * (`teploty`, pridá ich Worker až do odpovede, v objekte ich niet). Bez teplomera, či od staršieho Workera, nič.
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
  *   voda?: { t: number, at: number } | null, vodaTicho?: string, teploty?: Array<[number, number]>, hranica?: number | null,
- *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo, m2?: BojlerM2 }} BojlerInfo
+ *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo, m2?: BojlerM2,
+ *   historia?: import('./bojler-m2.js').ZaznamM2[] }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
  * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
  * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba). `vodaTicho`: prečo posledné hlásenie
  * teplotu nemalo (dovodTicha v shared/bojler-voda.js), s teplotou chýba. `m2`: model ohrevu M2 (od staršieho Workera chýba).
+ * `historia`: rozhodnutia za 48 h (pridá ich Worker do odpovede, docs/navrhy/bojler-historia.html).
  */
 
 /**
@@ -384,6 +387,7 @@ export function bojlerInfoZ(raw) {
         ...dniZ(o.dni),
         ...terminInfoZ(o.termin),
         ...m2Z(o.m2),
+        ...(Array.isArray(o.historia) && o.historia.length ? { historia: historiaM2Z(o.historia) } : {}),
     };
 }
 

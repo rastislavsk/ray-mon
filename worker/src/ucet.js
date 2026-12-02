@@ -958,7 +958,8 @@ export class UcetHuawei {
     }
 
     /**
-     * Stav bojlera pre telefón: posledné hlásenie zásuvky a dnešné body teploty vody (null, keď sa ešte neozvala).
+     * Stav bojlera pre telefón: posledné hlásenie zásuvky, dnešné body teploty vody a história rozhodnutí (null, keď sa ešte
+     * neozvala).
      * @param {string} plant @param {Date} now @returns {Promise<BojlerInfo | null>}
      */
     async sTeplotami(plant, now) {
@@ -966,7 +967,14 @@ export class UcetHuawei {
         if (!bojler) return null;
         const body = /** @type {import('../../shared/bojler-voda.js').BodyVody | undefined} */ (await this.storage.get(`bt:${plant}`));
         const dni = await this.dniBojlera(plant);
-        return { ...bojler, dni, ...(body?.length ? { teploty: teplotyDna(body, now, NB.pasmo) } : {}) };
+        // História rozhodnutí za 48 h pre časť Prečo v paneli (docs/navrhy/bojler-historia.html, H1).
+        const historia = historiaM2Z(await this.storage.get(`bdg:${plant}`));
+        return {
+            ...bojler,
+            dni,
+            ...(body?.length ? { teploty: teplotyDna(body, now, NB.pasmo) } : {}),
+            ...(historia.length ? { historia } : {}),
+        };
     }
 
     /**
