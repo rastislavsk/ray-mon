@@ -19,13 +19,13 @@
     "lighthouse": "node test/lighthouse/obloha.js"
   },
   "devDependencies": {
-    "@axe-core/playwright": "4.14.0",
-    "@playwright/test": "1.64.1",
-    "@types/node": "^26.6.6",
-    "eslint": "10.15.0",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.65.1",
+    "@types/node": "^26.6.11",
+    "eslint": "10.16.0",
     "globals": "17.14.0",
     "http-server": "14.1.1",
-    "prettier": "3.9.10",
+    "prettier": "3.10.1",
     "typescript": "7.0.2"
   }
 }
