@@ -5,11 +5,13 @@ import { BOJLER_M2 as M } from '../shared/config.js';
 import {
     cielTeploty,
     dniM2Z,
+    historiaM2Z,
     kotvaPlny,
     krokM2,
     nastavenieM2Z,
     planM2,
     posunSlnko,
+    pridajZaznam,
     poziadavky,
     profilM2,
     rezerva,
@@ -234,13 +236,13 @@ test('rozhodnutie: ručne nič, plán zapne pod plným, slnko navyše do stropu 
         prebytokKw: null,
         prikonW: 2200,
     };
-    assert.deepEqual(rozhodniM2({ ...z, rucne: true, rele: true }), { zapni: true, slnkom: false });
-    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true }), { zapni: true, slnkom: false });
-    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true, E: PLNY }), { zapni: false, slnkom: false });
-    assert.deepEqual(rozhodniM2({ ...z, prebytokKw: 2.0 }), { zapni: true, slnkom: false });
+    assert.deepEqual(rozhodniM2({ ...z, rucne: true, rele: true }), { zapni: true, slnkom: false, dovod: 'rucne' });
+    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true }), { zapni: true, slnkom: false, dovod: 'plan' });
+    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true, E: PLNY }), { zapni: false, slnkom: false, dovod: 'plny' });
+    assert.deepEqual(rozhodniM2({ ...z, prebytokKw: 2.0 }), { zapni: true, slnkom: false, dovod: 'slnko' });
     assert.equal(rozhodniM2({ ...z, prebytokKw: 1.5 }).zapni, false, 'pod 90 % príkonu nezapne');
     assert.equal(rozhodniM2({ ...z, rele: true, prebytokKw: 1.5 }).zapni, true, 'zapnutý drží do polovice');
-    assert.deepEqual(rozhodniM2({ ...z, E: PLNY + 100, prebytokKw: 3 }), { zapni: true, slnkom: true });
+    assert.deepEqual(rozhodniM2({ ...z, E: PLNY + 100, prebytokKw: 3 }), { zapni: true, slnkom: true, dovod: 'slnko' });
     assert.equal(rozhodniM2({ ...z, E: PLNY + 100, spotreba24: 50, prebytokKw: 3 }).zapni, false, 'navyše len čo sa minie');
     assert.equal(
         spotreba24(
@@ -320,4 +322,38 @@ test('spodné čidlo je dolná hranica tepla aj po kotve (60 °C na čidle nie j
     const s = { ...stavZaciatok(POLNOC), E: 3000, kotva: { at: POLNOC - 20 * HOD, E: 9000, dod: 0, str: 0 } };
     const r = krokM2(s, [], h(POLNOC + MIN, { t: 60 }), N).s;
     assert.ok(Math.abs(r.E - teploWh(160, 60, M.studenaC)) < 5, `E ${r.E}`);
+});
+
+test('história rozhodnutí: záznam každých 5 min alebo pri zmene, 48 h; dôvod rozhodnutia', () => {
+    /** @type {import('../shared/bojler-m2.js').ZaznamM2[]} */ let h = [];
+    h = pridajZaznam(h, [1000, 50, 600, 1, 'plan']);
+    const ista = pridajZaznam(h, [1002, 51, 601, 1, 'plan']);
+    assert.equal(ista, h, 'bez zmeny do 5 minút nič');
+    h = pridajZaznam(h, [1003, 51, 601, 0, 'caka']);
+    h = pridajZaznam(h, [1008, 52, 602, 0, 'caka']);
+    assert.equal(h.length, 3);
+    h = pridajZaznam(h, [1000 + 48 * 60, 90, 640, 0, 'plny']);
+    assert.deepEqual(
+        h.map((z) => z[0]),
+        [1003, 1008, 1000 + 48 * 60],
+        'starší než 48 h preč',
+    );
+    assert.deepEqual(historiaM2Z([[1, 2, null, 0, 'slnko'], [1, 2, 3, 2, 'plan'], [1, 2, 3, 1, 'iny'], 'x']), [[1, 2, null, 0, 'slnko']]);
+    assert.deepEqual(historiaM2Z(null), []);
+    const z = {
+        rucne: false,
+        rele: false,
+        planTeraz: false,
+        E: 5000,
+        plny: PLNY,
+        strop: 12000,
+        spotreba24: 6000,
+        prebytokKw: null,
+        prikonW: 2200,
+    };
+    assert.deepEqual(
+        [rozhodniM2({ ...z, rucne: true }).dovod, rozhodniM2({ ...z, planTeraz: true }).dovod, rozhodniM2({ ...z, prebytokKw: 3 }).dovod],
+        ['rucne', 'plan', 'slnko'],
+    );
+    assert.deepEqual([rozhodniM2(z).dovod, rozhodniM2({ ...z, E: PLNY }).dovod], ['caka', 'plny']);
 });

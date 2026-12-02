@@ -649,7 +649,8 @@ export const BOJLER_TERMIN = {
  * `horizontH` hodín dopredu po štvrťhodinách. „Pri slnku najviac“ sa nastavuje po `slnkoKrokC` od `slnkoMinC` do `slnkoMaxC`,
  * predvolene `slnkoC`; zo slnka hreje navyše, keď prebytok bez bojlera je aspoň `slnkoPodiel` príkonu (vypne pod `slnkoVypPodiel`).
  * Bez teploty cieľa (bez hranice a termostat nevypol pri čidle) ráta s `cielC`. Počítadlo zásuvky, ktoré za hodinu pribudne
- * viac než `maxW`, sa reštartovalo.
+ * viac než `maxW`, sa reštartovalo. História rozhodnutí (`bdg:`) má záznam najviac každých `historiaKrokMin` minút (pri zmene
+ * hneď) za `historiaH` hodín.
  */
 export const BOJLER_M2 = {
     whNaLiterC: 1.163,
@@ -684,6 +685,8 @@ export const BOJLER_M2 = {
     slnkoVypPodiel: 0.5,
     cielC: 60,
     maxW: 4000,
+    historiaKrokMin: 5,
+    historiaH: 48,
 };
 
 /** Režim ohrevu M2: plný bojler v termíne a učenie navyše (`istota`), alebo len naučené odbery (`ucenie`). @typedef {'istota' | 'ucenie'} RezimM2 */

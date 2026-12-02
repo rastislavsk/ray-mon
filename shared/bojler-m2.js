@@ -449,19 +449,55 @@ function simuluj({ v, q0, N, req, krokWh }, vybrate) {
  * Má byť bojler zapnutý (2.4)? V ručnom režime relé, ako je. Inak keď je táto štvrťhodina v pláne a bojler nie je plný,
  * alebo zo slnka navyše: prebytok bez bojlera aspoň `slnkoPodiel` príkonu (zapnutý drží do `slnkoVypPodiel`) a teplo pod
  * stropom pri slnku - najviac toľko nad plný, koľko sa do 24 h minie. Vracia aj, či hreje zo slnka nad plný (zásuvke vtedy
- * ide hranica „Pri slnku najviac“).
+ * ide hranica „Pri slnku najviac“) a prečo (`dovod`, DovodM2 - pre históriu rozhodnutí a log).
  * @param {{ rucne: boolean, rele: boolean, planTeraz: boolean, E: number, plny: number, strop: number, spotreba24: number,
  *   prebytokKw: number | null, prikonW: number }} v
- * @returns {{ zapni: boolean, slnkom: boolean }}
+ * @returns {{ zapni: boolean, slnkom: boolean, dovod: DovodM2 }}
  */
 export function rozhodniM2(v) {
-    if (v.rucne) return { zapni: v.rele, slnkom: false };
+    if (v.rucne) return { zapni: v.rele, slnkom: false, dovod: 'rucne' };
     const pKw = v.prikonW / 1000;
     const prah = (v.rele ? M.slnkoVypPodiel : M.slnkoPodiel) * pKw;
     const strop = Math.min(v.strop, v.plny + v.spotreba24);
     const slnko = v.prebytokKw !== null && v.prebytokKw >= prah - 1e-9 && v.E < strop;
-    if (v.planTeraz && v.E < v.plny) return { zapni: true, slnkom: false };
-    return { zapni: slnko, slnkom: slnko && v.E >= v.plny - (v.prikonW * STVRT) / 60 };
+    if (v.planTeraz && v.E < v.plny) return { zapni: true, slnkom: false, dovod: 'plan' };
+    if (slnko) return { zapni: true, slnkom: v.E >= v.plny - (v.prikonW * STVRT) / 60, dovod: 'slnko' };
+    return { zapni: false, slnkom: false, dovod: v.E >= v.plny - (v.prikonW * STVRT) / 60 ? 'plny' : 'caka' };
+}
+
+/**
+ * Prečo bojler hreje či nie (história rozhodnutí, docs/navrhy/bojler-historia.html): `plan` štvrťhodina plánu, `slnko` prebytok
+ * navyše, `plny` bojler je plný, `caka` plán hreje neskôr, `hranica` voda dosiahla hranicu, `rucne` ručný režim.
+ * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne'} DovodM2
+ */
+/** Záznam histórie: minúta od epochy, percentá plného, teplota čidla (desatiny °C, null bez nej), zapnuté (1/0), dôvod. @typedef {[number, number, number | null, 0 | 1, DovodM2]} ZaznamM2 */
+
+/**
+ * História rozhodnutí (`bdg:`): nový záznam, keď od posledného prešlo aspoň BOJLER_M2.historiaKrokMin minút alebo sa zmenilo
+ * zapnutie či dôvod; drží sa BOJLER_M2.historiaH hodín. Nezmenená história je to isté pole (volajúci ju nezapisuje).
+ * @param {ZaznamM2[]} zoznam @param {ZaznamM2} z @returns {ZaznamM2[]}
+ */
+export function pridajZaznam(zoznam, z) {
+    const posl = zoznam[zoznam.length - 1];
+    if (posl && z[0] - posl[0] < M.historiaKrokMin && posl[3] === z[3] && posl[4] === z[4]) return zoznam;
+    return [...zoznam.filter((x) => z[0] - x[0] < M.historiaH * 60), z];
+}
+
+/** História z úložiska (nedôveryhodná) - len platné záznamy. @param {unknown} raw @returns {ZaznamM2[]} */
+export function historiaM2Z(raw) {
+    if (!Array.isArray(raw)) return [];
+    const num = (/** @type {unknown} */ x) => typeof x === 'number' && Number.isFinite(x);
+    const dovody = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne'];
+    return raw.filter(
+        (x) =>
+            Array.isArray(x) &&
+            x.length === 5 &&
+            num(x[0]) &&
+            num(x[1]) &&
+            (x[2] === null || num(x[2])) &&
+            (x[3] === 0 || x[3] === 1) &&
+            dovody.includes(x[4]),
+    );
 }
 
 /** Koľko Wh sa podľa profilu minie do 24 h od štvrťhodiny `q0` (odbery + drobné). @param {Poziadavka[]} req @param {number} q0 @param {number} drobne */
