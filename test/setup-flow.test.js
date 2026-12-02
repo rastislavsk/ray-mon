@@ -277,8 +277,8 @@ test('pásma: úroveň, meno, cena a mena', () => {
     const s = apply(state(), flow.pickKind(state(), 'viac'));
     assert.equal(flow.setLevel(s, 'p1', 'lacna').settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.level, 'lacna');
     assert.equal(flow.setBandName(s, 'p1', ' Špička ').settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.name, 'Špička');
-    assert.equal(flow.setBandPrice(s, 'p1', 0.2).settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.price, 0.2);
-    assert.equal(flow.setBandPrice(s, 'p1', NaN).settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.price, null);
+    assert.equal(flow.setKomodita(s, 'p1', 0.2).settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.komodita, 0.2);
+    assert.equal(flow.setKomodita(s, 'p1', NaN).settingsDraft?.tariff.bands.find((b) => b.id === 'p1')?.komodita, null);
     assert.equal(flow.setCurrency(s, 'Kč').settingsDraft?.tariff.currency, 'Kč');
     assert.equal(flow.setCurrency(s, '').settingsDraft?.tariff.currency, TARIFF.currency);
 });
@@ -335,9 +335,49 @@ test('výnimky: víkend a časť roka sa prepínajú, mesiace aspoň jeden a nie
     assert.deepEqual(flow.toggleMonth(one, 5).settingsDraft?.tariff.schedules[1].months, [5]);
 });
 
+test('tarifa po zložkách: celková cena sa dopočíta, prebytok a výkup', () => {
+    const s = state();
+    const t = (/** @type {any} */ p) => p.settingsDraft.tariff;
+    let x = apply(s, flow.setKomodita(s, 'nt', 0.1297));
+    // Kým nemá elektrinu každé pásmo, celková cena ostáva tá, ktorú človek zadal (tu žiadna).
+    assert.equal(x.settingsDraft.tariff.bands[0].price, null);
+    x = apply(x, flow.setKomodita(x, 'vt', 0.1637));
+    x = apply(x, flow.setZlozka(x, 'dist', 0.0489));
+    assert.deepEqual(
+        t(x).bands.map((/** @type {any} */ b) => b.price),
+        [0.1786, 0.2126],
+    );
+    x = apply(x, flow.setZlozka(x, 'popDod', 135.84));
+    x = apply(x, flow.setZlozka(x, 'popDist', 138.82));
+    // 274,66 € na odhad 4 000 kWh = 0,0687 € na kWh.
+    assert.deepEqual(
+        t(x).bands.map((/** @type {any} */ b) => b.price),
+        [0.2473, 0.2813],
+    );
+    assert.equal(t(flow.setPrebytok(x, 'vb')).zlozky.prebytok, 'vb');
+    assert.deepEqual(flow.setPrebytok(x, 'iny'), {});
+    assert.equal(t(flow.setZlozka(x, 'vykup', NaN)).zlozky.vykup, null);
+    // Odber z faktúry: poplatky sa rozpočítajú naň (274,66 € / 7 892 kWh = 0,0348 €).
+    x = apply(x, flow.setOdberRok(x, 'odber', 7892));
+    assert.deepEqual(
+        t(x).bands.map((/** @type {any} */ b) => b.price),
+        [0.2134, 0.2474],
+    );
+    assert.equal(t(x).zlozky.odberZ, 'faktura');
+    assert.equal(t(flow.setOdberRok(x, 'dodavka', 5310)).zlozky.dodavka, 5310);
+});
+
+test('koniec zúčtovacieho obdobia: platný dátum sa zapíše, prázdny či zlý zmaže', () => {
+    const s = state();
+    const x = apply(s, flow.setZuctovanie(s, '2026-03-31'));
+    assert.equal(x.settingsDraft.tariff.zuctovanie, '2026-03-31');
+    assert.equal('zuctovanie' in (flow.setZuctovanie(x, '').settingsDraft?.tariff ?? {}), false);
+    assert.equal(flow.setZuctovanie(x, '2026-02-31x').settingsDraft?.tariff.zuctovanie, undefined);
+});
+
 test('úrovne podľa cien', () => {
     const s = state();
-    const priced = apply(s, flow.setBandPrice(apply(s, flow.setBandPrice(s, 'nt', 0.3)), 'vt', 0.1));
+    const priced = apply(s, flow.setKomodita(apply(s, flow.setKomodita(s, 'nt', 0.3)), 'vt', 0.1));
     const levels = flow.applyAutoLevels(priced).settingsDraft?.tariff.bands.map((b) => [b.id, b.level]);
     assert.deepEqual(levels, [
         ['nt', 'draha'],
@@ -398,6 +438,16 @@ test('nextAction: poradie, uloženie polohy, uloženie celku, odkaz a zhrnutie',
     const odkaz = flow.nextAction(state({ known: 'nic', setupStep: 'odkaz', setupLink: link }));
     assert.equal(odkaz?.type === 'patch' && odkaz.patch.setupStep, 'suhrn');
     assert.deepEqual(odkaz?.type === 'patch' && odkaz.patch.settingsDraft && toUser(odkaz.patch.settingsDraft), toUser(OWNER));
+});
+
+test('nextAction: uloženie zo zhrnutia a z Ceny potvrdí ceny', () => {
+    const save = flow.nextAction(state({ setupStep: 'suhrn' }));
+    // Uloženie zo zhrnutia a z obrazovky Ceny potvrdí ceny (docs/navrhy/tarifa-odber-pripomienka.html), z iných obrazoviek nie.
+    assert.equal(save?.type === 'save' && save.ceny, true);
+    const ceny = flow.nextAction(state({ setupStep: 'ceny', setupReturn: 'prehlad' }));
+    assert.equal(ceny?.type === 'save' && ceny.ceny, true);
+    const rozvrh = flow.nextAction(state({ setupStep: 'rozvrh', setupReturn: 'prehlad' }));
+    assert.equal(rozvrh?.type === 'save' && rozvrh.ceny, undefined);
 });
 
 test('backAction: o obrazovku späť, z prvej zavrie sprievodcu', () => {

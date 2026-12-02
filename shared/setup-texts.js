@@ -11,7 +11,9 @@ import { localDateKey, sunTimes } from './solar.js';
 import { autoLevels, isSeasonSchedule, isWeekendSchedule, scheduleRuns, tariffHint, tariffPricesText } from './tariff.js';
 import { nbServer } from './huawei-nb.js';
 import { kioskApiUrl } from './kiosk.js';
-import { menoZnacky, sposobOf, zdrojText, znackaOf } from './zdroje.js';
+import { menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
+import { datumText, pripomienkaCien, textTerminu } from './tarifa-pripomienka.js';
+import { cenyRiadenia, ODBER_FAKTURA, odberRoka, poZlozkach } from './tarifa-ceny.js';
 
 /** @typedef {import('./settings.js').Settings} Settings */
 /** @typedef {import('./setup.js').SetupStep} SetupStep */
@@ -553,6 +555,100 @@ export function priceCheck(t) {
         ok: false,
         fix: true,
     };
+}
+
+/** Voľby prebytku do siete na obrazovke Ceny. @type {Record<import('./config.js').Prebytok, string>} */
+export const PREBYTOK = { nic: 'Nič', vykup: 'Výkup', vb: 'Virtuálna batéria' };
+/** Riadky zložiek ceny na obrazovke Ceny. */
+export const ZLOZKY = { dist: 'každé pásmo', popDod: 'dodávateľ', popDist: 'distribúcia', vykup: 'výkup za kWh' };
+/** Riadky skupiny Vyúčtovanie na obrazovke Ceny. */
+export const VYUCTOVANIE = { zuctovanie: 'zúčtované do', odber: 'odber zo siete', dodavka: 'dodávka do siete' };
+
+/** Ceny po pásmach do vety: „0,03 € v NT a 0,07 € vo VT“ (jedno pásmo len suma). @param {Tariff} t @param {(id: string) => number} cena */
+function cenyPasiem(t, cena) {
+    const suma = (/** @type {string} */ id) => `${fmt2(cena(id))} ${t.currency}`;
+    if (t.bands.length === 1) return suma(t.bands[0].id);
+    const casti = t.bands.map((b) => `${suma(b.id)} ${/^[vfVF]/.test(b.name) ? 'vo' : 'v'} ${b.name}`);
+    return `${casti.slice(0, -1).join(', ')} a ${casti[casti.length - 1]}`;
+}
+
+/** Medzera medzi tisíckami (4 000). @param {number} n */
+const tisice = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+/**
+ * Vety pod cenami tarify po zložkách (docs/navrhy/bojler-m2.html, C2): čo slnko spotrebované doma ušetrí podľa toho,
+ * čo človek dostáva za prebytok (`prebytok`), a celková cena kWh, ktorú ukazuje Štatistika (`celkom`). Tarifa len
+ * s celkovou cenou (staršia) dostane `stara`. Čo nemá zmysel, je null.
+ * @param {Tariff} t @returns {{ prebytok: string | null, celkom: string | null, stara: string | null }}
+ */
+export function cenyTexty(t) {
+    if (!poZlozkach(t)) {
+        const ceny = tariffPricesText(t);
+        return {
+            prebytok: null,
+            celkom: null,
+            stara: ceny
+                ? `Teraz máš celkovú cenu ${ceny}. Keď doplníš elektrinu od dodávateľa pri každom pásme, appka ju dopočíta zo zložiek.`
+                : null,
+        };
+    }
+    const z = t.zlozky;
+    const r = cenyRiadenia(t);
+    const usetri = cenyPasiem(t, (id) => (r.siet[id] ?? 0) - r.slnko);
+    const vbPlus = z.prebytok === 'vb' && r.slnko === 0;
+    const uvod = {
+        nic: 'Prebytok do siete nezarobí nič.',
+        vykup: `Za kWh prebytku dostaneš ${fmt2(z.vykup ?? 0)} ${t.currency}.`,
+        vb: vbPlus
+            ? 'Za rok dodáš viac, než odoberieš - batéria pokryje všetku elektrinu od dodávateľa.'
+            : `Batéria odpočíta prebytok ${t.bands.length === 2 ? `napoly z ${t.bands[0].name} a napoly z ${t.bands[1].name}` : t.bands.length > 2 ? 'rovným dielom z každého pásma' : 'z ceny elektriny'}.`,
+    }[z.prebytok];
+    const poplatky = (z.popDod ?? 0) + (z.popDist ?? 0) > 0;
+    const rozpocet = !poplatky
+        ? ''
+        : z.odber
+          ? ` - ročné poplatky appka rozpočíta na ${tisice(z.odber)} kWh odberu za rok`
+          : ` - ročné poplatky appka rozpočíta na odhad ${tisice(odberRoka(z))} kWh, doplň odber z faktúry`;
+    return {
+        prebytok: `${uvod} Slnko rovno do spotrebičov ušetrí ${usetri} na kWh.`,
+        celkom: `So všetkým spolu stojí kWh asi ${cenyPasiem(t, (id) => /** @type {number} */ (t.bands.find((b) => b.id === id)?.price))}${rozpocet}. Tieto ceny ukazuje Štatistika.`,
+        stara: null,
+    };
+}
+
+/**
+ * Skupina Vyúčtovanie na obrazovke Ceny (docs/navrhy/tarifa-odber-pripomienka.html): koniec zúčtovacieho obdobia vždy,
+ * odber za rok z faktúry, keď ho čerstvo nepošle meranie (`odber`), dodávka len pri virtuálnej batérii (`dodavka`).
+ * `vety`: odber z merania, kde ho nájsť na faktúre alebo z ktorého merania ostal, a kedy príde pripomienka.
+ * @param {Settings} s @param {string} dnes
+ * @returns {{ odber: boolean, dodavka: boolean, vety: string[] }}
+ */
+export function vyuctovanieModel(s, dnes) {
+    const t = s.tariff;
+    const z = t.zlozky;
+    const termin = textTerminu(pripomienkaCien(t, dnes));
+    const pridaj = (/** @type {string} */ veta) => (termin ? [veta, termin] : [veta]);
+    if (z && odberZoZdroja(t, s.zdroj, dnes)) return { odber: false, dodavka: false, vety: pridaj(vetaMerania(z)) };
+    const vb = z?.prebytok === 'vb';
+    return {
+        odber: true,
+        dodavka: vb,
+        vety: pridaj(
+            (z && vetaPoMerani(z)) || (vb ? 'Odber a dodávku za rok nájdeš na vyúčtovaní.' : 'Odber za rok nájdeš na vyúčtovaní.'),
+        ),
+    };
+}
+
+/** Odber (a dodávka) za rok z merania, ktoré práve beží. @param {import('./config.js').Zlozky} z */
+function vetaMerania(z) {
+    const dodavka = z.dodavka === null ? '' : ` a ${tisice(z.dodavka)} kWh do siete`;
+    return `Za posledný rok ${tisice(/** @type {number} */ (z.odber))} kWh zo siete${dodavka}, z merania ${menoZnacky(/** @type {string} */ (z.odberZ))}.`;
+}
+
+/** Odber, ktorý ostal z merania, ktoré už nebeží (po prechode na iný zdroj), inak null. @param {import('./config.js').Zlozky} z */
+function vetaPoMerani(z) {
+    const meno = z.odberZ && z.odberZ !== ODBER_FAKTURA && z.odberD ? menoZnacky(z.odberZ) : '';
+    return meno && z.odberD ? `Naposledy z merania ${meno} ${datumText(z.odberD, true)}, skontroluj podľa faktúry.` : null;
 }
 
 // ---- Zhrnutie a prehľad elektrárne ---------------------------------------------------

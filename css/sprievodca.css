@@ -708,6 +708,10 @@
 .sw.red {
     background: var(--costly);
 }
+/* Riadok zložky ceny bez pásma (distribúcia, poplatky) - miesto po značke, aby polia stáli pod sebou. */
+.sw.bez {
+    visibility: hidden;
+}
 .day-band {
     fill: none;
     stroke-width: 8;
@@ -849,6 +853,11 @@
     align-items: center;
     gap: 10px;
     font-size: 0.9375rem;
+}
+/* Dátum konca zúčtovania (docs/navrhy/tarifa-odber-pripomienka.html): bez jednotky, pole zaberie aj jej miesto. */
+.price.datum input {
+    grid-column: 3 / span 2;
+    min-width: 0;
 }
 .auto {
     display: flex;

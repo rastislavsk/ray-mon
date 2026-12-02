@@ -71,9 +71,9 @@ function hlasenie(sTeplotou) {
         '        id: ID,',
         '        rele: sw.output,',
         '        w: sw.apower,',
-        '        e: sw.aenergy ? sw.aenergy.total : 0,',
-        '        zapKw: ZAP,',
-        ...(sTeplotou ? ['        vypKw: VYP,', '        t: t,', '        te: te'] : ['        vypKw: VYP']),
+        ...(sTeplotou
+            ? ['        e: sw.aenergy ? sw.aenergy.total : 0,', '        t: t,', '        te: te']
+            : ['        e: sw.aenergy ? sw.aenergy.total : 0']),
         '    });',
         "    Shelly.call('HTTP.POST', { url: ADRESA, body: telo, timeout: 25 }, function (res, chyba) {",
         '        var zapni = null;',
@@ -142,7 +142,7 @@ const KROK_S_TEPLOTOU = [
 /**
  * Text skriptu, alebo null, keď pečať, adresa Workera či teplomer nie je v poriadku. Skript sa vkladá do zásuvky
  * s bojlerom, nie do Shelly s teplomerom - hlásenie zariadenia bez merania príkonu Worker odmietne.
- * @param {{ url: string, pecat: string, zapKw: number, vypKw: number, teplomer?: { ip: string, heslo: string } | null }} v
+ * @param {{ url: string, pecat: string, teplomer?: { ip: string, heslo: string } | null }} v
  * @returns {string | null}
  */
 export function skriptBojlera(v) {
@@ -150,10 +150,10 @@ export function skriptBojlera(v) {
     const teplomer = v.teplomer ? adresaTeplomera(v.teplomer) : null;
     if (v.teplomer && !teplomer) return null;
     return [
-        '// Bojler na prebytky (appka Živá obloha). Každú minútu sa opýta, či má bojler zapnúť,',
+        '// Bojler (appka Živá obloha). Každú minútu sa opýta, či má bojler zapnúť,',
         `// a poslúchne. Keď ${BOJLER.tichoMin} minút nedostane odpoveď, vypne ho.`,
         '// V ručnom režime (prepínač v appke) bojler neprepína, len hlási, čo robí.',
-        `// Prahy: zapni od ${v.zapKw} kW, vypni pod ${v.vypKw} kW prebytku. Zmeníš ich v appke.`,
+        '// Kedy hriať, rozhoduje Ray-mon podľa naučených odberov, slnka a ceny (nastavíš v appke).',
         ...(teplomer
             ? [
                   '// Teplotu vody si pred každým hlásením prečíta z teplomera Shelly v domácej sieti.',
@@ -162,8 +162,6 @@ export function skriptBojlera(v) {
             : []),
         `var ADRESA = '${v.url}';`,
         `var PECAT = '${v.pecat}';`,
-        `var ZAP = ${v.zapKw};`,
-        `var VYP = ${v.vypKw};`,
         `var TICHO = ${BOJLER.tichoMin};`,
         ...(teplomer
             ? [

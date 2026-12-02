@@ -15,6 +15,7 @@ import {
     parseNbSiet,
     parseNbStationReal,
     parseNbStations,
+    parseNbSietRok,
     parseNbStationYear,
 } from '../shared/huawei-nb.js';
 import { validatePv } from '../shared/schema.js';
@@ -159,6 +160,34 @@ test('meranie: výkon meničov elektrárne, súčty z elektrárne, inak z menič
         () => parseNbDevReal([{ success: false, failCode: 407 }], [1]),
         (e) => e instanceof VyrobcaChyba && e.kod === String(NB.tooFrequent) && !e.zamietol,
     );
+});
+
+test('odber a dodávka za posledný rok: tento rok + zvyšok minulého, bez minulého natiahnutý', () => {
+    const riadok = (/** @type {string} */ k, /** @type {number} */ r, /** @type {object} */ m) => ({
+        stationCode: k,
+        collectTime: Date.UTC(r, 0, 1) - 3600000,
+        dataItemMap: m,
+    });
+    const json = {
+        success: true,
+        failCode: 0,
+        data: [
+            riadok('NE=1', 2025, { buyPower: 8000, ongrid_power: 7000 }),
+            riadok('NE=1', 2026, { buyPower: '6000', ongrid_power: 6500 }),
+            riadok('NE=2', 2026, { buyPower: 3000 }),
+            riadok('NE=3', 2026, { PVYield: 10 }),
+        ],
+    };
+    // 1. 7. 2026: uplynulo 181 z 365 dní.
+    const now = new Date('2026-07-01T00:00:00Z');
+    const f = 181 / 365;
+    assert.deepEqual(parseNbSietRok(json, 'NE=1', now), {
+        odberKwh: Math.round(6000 + 8000 * (1 - f)),
+        dodavkaKwh: Math.round(6500 + 7000 * (1 - f)),
+    });
+    assert.deepEqual(parseNbSietRok(json, 'NE=2', now), { odberKwh: Math.round(3000 / f), dodavkaKwh: null });
+    assert.equal(parseNbSietRok(json, 'NE=3', now), null, 'bez elektromera');
+    assert.equal(parseNbSietRok(json, 'NE=2', new Date('2026-01-10T00:00:00Z')), null, 'po pár dňoch roka sa nenaťahuje');
 });
 
 test('rok: tohtoročné PVYield (inak inverter_power), minuloročné nie', () => {

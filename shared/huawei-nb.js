@@ -15,6 +15,7 @@ import { KIOSK, SITE } from './config.js';
 import { krivkaZBodov } from './krivka.js';
 import { isObj, objs, textOf } from './valid.js';
 import { VyrobcaChyba } from './vyrobca.js';
+import { odberZaRok } from './tarifa-ceny.js';
 
 /** @typedef {import('./kiosk.js').PvData} PvData */
 
@@ -227,6 +228,29 @@ export function parseNbStationYear(json, plant, now) {
     const vRoku = (t) => typeof t === 'number' && Number.isFinite(t) && new Date(t + 24 * 60 * 60 * 1000).getUTCFullYear() === rok;
     const m = objs(d).find((x) => x.stationCode === plant && vRoku(x.collectTime) && isObj(x.dataItemMap))?.dataItemMap;
     return isObj(m) ? (num(m.PVYield) ?? num(m.inverter_power)) : null;
+}
+
+/**
+ * Odber zo siete (`buyPower`) a dodávka do siete (`ongrid_power`) za posledných 12 mesiacov z tej istej odpovede
+ * getKpiStationYear (riadok za každý rok od postavenia elektrárne, odberZaRok v shared/tarifa-ceny.js). Z nich appka
+ * rozpočíta ročné poplatky tarify a pozná ročnú bilanciu virtuálnej batérie. Bez elektromera Huawei odber nepošle - null.
+ * @param {unknown} json @param {string} plant @param {Date} now @returns {{ odberKwh: number, dodavkaKwh: number | null } | null}
+ */
+export function parseNbSietRok(json, plant, now) {
+    const rok = now.getUTCFullYear();
+    /** Riadok elektrárne za rok `r` (začiatok roka v pásme elektrárne, deň rezervy). @param {number} r */
+    const riadok = (r) => {
+        const x = objs(data(json)).find(
+            (y) =>
+                y.stationCode === plant &&
+                typeof y.collectTime === 'number' &&
+                new Date(y.collectTime + 24 * 60 * 60 * 1000).getUTCFullYear() === r,
+        );
+        return x && isObj(x.dataItemMap) ? { odber: num(x.dataItemMap.buyPower), dodavka: num(x.dataItemMap.ongrid_power) } : null;
+    };
+    const zaciatok = Date.UTC(rok, 0, 1);
+    const uplynulo = Math.min(1, (now.getTime() - zaciatok) / (Date.UTC(rok + 1, 0, 1) - zaciatok));
+    return odberZaRok({ tento: riadok(rok), minuly: riadok(rok - 1) }, uplynulo);
 }
 
 /**
