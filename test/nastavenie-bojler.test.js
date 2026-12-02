@@ -1,9 +1,10 @@
-// Nastavenie › Bojler na prebytky (shared/nastavenie-bojler.js) a prahy a stav bojlera z Workera (shared/bojler.js).
+// Nastavenie › Bojler (shared/nastavenie-bojler.js, ohrev M2 docs/navrhy/bojler-m2.html) a stav bojlera z Workera (shared/bojler.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bojlerInfoZ, posunPrahy } from '../shared/bojler.js';
+import { bojlerInfoZ } from '../shared/bojler.js';
 import { BOJLER, SITE } from '../shared/config.js';
-import { BOJLER_TEXTS, bojlerSekcia, sTerminom, teplomerZ, terminObjem } from '../shared/nastavenie-bojler.js';
+import { menoOdberu } from '../shared/bojler-m2.js';
+import { BOJLER_TEXTS, bojlerSekcia, sTerminom, teplomerZ, terminObjem, ucenieRiadok } from '../shared/nastavenie-bojler.js';
 import { TEPLOMER_TEXTS, teplomerVarovanie } from '../shared/teplomer.js';
 
 const NOW = new Date('2026-11-15T11:00:00Z'); // 12:00 SEČ
@@ -16,13 +17,40 @@ const stav = (o = {}) => ({
     zdroj: NB,
     doma: ['bojler'],
     bojler: null,
-    bojlerPrahy: PRAHY,
     bojlerSkript: NIC,
     now: NOW,
     site: SITE,
     voice: /** @type {const} */ ('drzy'),
     ...o,
 });
+/** Termín od Workera. */
+const TM = {
+    min: 960,
+    objem: null,
+    rychlost: 8,
+    zdroj: /** @type {const} */ ('odhad'),
+    najneskor: null,
+    stvrte: [],
+    od: null,
+    dohreje: null,
+    nasilu: false,
+    nestihla: false,
+    hotova: false,
+};
+/** Model M2 od Workera. */
+const M2 = {
+    pct: 40,
+    plnyWh: 9000,
+    rezim: 'istota',
+    slnkoC: 75,
+    stvrte: [],
+    odbery: [],
+    dalsi: null,
+    prac: [],
+    vik: [],
+    dni: 10,
+    dniVik: 4,
+};
 const info = (/** @type {object} */ o = {}) => ({
     kontaktAt: NOW.getTime() - MIN,
     rele: true,
@@ -39,31 +67,23 @@ test('sekcia len pri Huawei Northbound a s bojlerom doma', () => {
     assert.equal(bojlerSekcia(stav({ doma: ['pracka'] })), null);
     const s = bojlerSekcia(stav());
     assert.ok(s);
-    assert.deepEqual(
-        s.prahy.map((p) => [p.label, p.value, p.menej, p.viac]),
-        [
-            ['Zapni od', '2,3 kW', true, true],
-            ['Vypni pod', '2,0 kW', true, true],
-        ],
-    );
+    assert.deepEqual([s.intro, s.hranica, s.termin, s.ucenie], [BOJLER_TEXTS.intro, null, null, null]);
     assert.deepEqual(s.stav, { tone: 'wait', text: BOJLER_TEXTS.nikdy });
     assert.equal(s.kroky.length, 5);
     assert.equal(s.sprava, null);
 });
 
-test('stav zásuvky: hreje, čaká s prebytkom, nahriata, mlčí včera', () => {
+test('stav zásuvky: hreje, čaká (s časom plánu), nahriata, mlčí včera', () => {
     const t = (/** @type {object} */ o) => /** @type {any} */ (bojlerSekcia(stav({ bojler: info(o) }))).stav;
     assert.deepEqual(t({}), { tone: 'ok', text: '11:59 · hreje 2,2 kW' });
-    assert.deepEqual(t({ rele: false, w: 0, prebytokKw: 1.1 }), { tone: 'ok', text: '11:59 · čaká na prebytok (teraz 1,1 kW)' });
-    assert.deepEqual(t({ rele: false, w: 0, prebytokKw: null }), { tone: 'ok', text: '11:59 · čaká na prebytok' });
+    assert.deepEqual(t({ rele: false, w: 0, prebytokKw: 1.1 }), { tone: 'ok', text: '11:59 · čaká' });
+    assert.deepEqual(t({ rele: false, w: 0, termin: { ...TM, od: 855 } }), { tone: 'ok', text: '11:59 · čaká, zapne o 14:15' });
     assert.deepEqual(t({ w: 2 }), { tone: 'ok', text: '11:59 · voda nahriata' });
     assert.deepEqual(t({ kontaktAt: NOW.getTime() - 20 * MIN }), { tone: 'stale', text: 'neozvala sa od 11:40' });
     assert.deepEqual(t({ kontaktAt: NOW.getTime() - 24 * 60 * MIN }), { tone: 'stale', text: 'neozvala sa od 14. 11. 12:00' });
 });
 
-test('iné prahy v zásuvke, príprava skriptu a vykanie', () => {
-    const ine = /** @type {any} */ (bojlerSekcia(stav({ bojler: info({ prahy: { zapKw: 2.5, vypKw: 2.1 } }) })));
-    assert.equal(ine.ine, 'Zásuvka má prahy 2,5 a 2,1 kW. Skopíruj skript znova.');
+test('príprava skriptu a vykanie', () => {
     const s = (/** @type {object} */ sk, voice = 'drzy') =>
         /** @type {any} */ (bojlerSekcia(stav({ bojlerSkript: { ...NIC, ...sk }, voice })));
     assert.deepEqual([s({ stav: 'robim' }).robim, s({ stav: 'robim' }).sprava.text], [true, BOJLER_TEXTS.robim]);
@@ -73,26 +93,6 @@ test('iné prahy v zásuvke, príprava skriptu a vykanie', () => {
     const rucne = s({ stav: 'hotovo', text: 'kod', schranka: false }, 'slusny');
     assert.deepEqual([rucne.sprava.text, rucne.skript, rucne.tlacidlo], [BOJLER_TEXTS.rucne[1], 'kod', BOJLER_TEXTS.tlacidlo[1]]);
     assert.equal(rucne.kroky[0], BOJLER_TEXTS.kroky[0][1]);
-    // Na kraji rozsahu sa ďalej nedá.
-    const kraj = /** @type {any} */ (bojlerSekcia(stav({ bojlerPrahy: { zapKw: BOJLER.maxKw, vypKw: BOJLER.minKw } })));
-    assert.deepEqual(
-        kraj.prahy.map((/** @type {any} */ p) => [p.menej, p.viac]),
-        [
-            [true, false],
-            [false, true],
-        ],
-    );
-});
-
-test('posun prahov: krok 0,1 kW, rozsah a medzera medzi zapnutím a vypnutím', () => {
-    assert.deepEqual(posunPrahy(PRAHY, 'zapKw', 1), { zapKw: 2.4, vypKw: 2 });
-    assert.deepEqual(posunPrahy(PRAHY, 'vypKw', -1), { zapKw: 2.3, vypKw: 1.9 });
-    // Vypnutie nahor až po zapnutie: zapnutie sa posunie s ním.
-    assert.deepEqual(posunPrahy({ zapKw: 2.3, vypKw: 2.1 }, 'vypKw', 1), { zapKw: 2.4, vypKw: 2.2 });
-    assert.deepEqual(posunPrahy({ zapKw: 2.3, vypKw: 2.1 }, 'zapKw', -1), { zapKw: 2.2, vypKw: 2 });
-    assert.deepEqual(posunPrahy({ zapKw: BOJLER.maxKw, vypKw: 2 }, 'zapKw', 1), { zapKw: BOJLER.maxKw, vypKw: 2 });
-    assert.deepEqual(posunPrahy({ zapKw: 0.7, vypKw: BOJLER.minKw }, 'zapKw', -1), { zapKw: 0.7, vypKw: BOJLER.minKw });
-    assert.deepEqual(posunPrahy({ zapKw: BOJLER.maxKw, vypKw: 4.8 }, 'vypKw', 1), { zapKw: BOJLER.maxKw, vypKw: 4.8 });
 });
 
 test('stav bojlera z Workera: kontrola tvaru, záznam dňa len s platnými behmi', () => {
@@ -146,7 +146,6 @@ test('teplomer: prepínač, adresa a riadok so stavom teploty', () => {
         ipLabel: 'Adresa teplomera v domácej sieti',
         hesloLabel: 'Heslo teplomera (meno admin)',
         pozn: 'Heslo appka neuloží, ide len do skriptu zásuvky.',
-        hranica: null,
     });
     const on = { teplomer: { on: true, ip: '10.10.10.50' } };
     assert.equal(tp({ ...on, bojler: info() }).small, 'zatiaľ bez teploty – vlož skript do zásuvky znova');
@@ -193,68 +192,92 @@ test('stav bojlera z Workera: teplota vody a dnešné body len s platným tvarom
     assert.equal(bez && 'teploty' in bez, false);
 });
 
-test('hranica teploty (H2 + D1): vypnutá, kým ju človek nenastaví; posun, krajné hodnoty a chyba uloženia', () => {
-    const h = (/** @type {object} */ o) =>
-        /** @type {any} */ (bojlerSekcia(stav({ teplomer: { on: true, ip: '10.10.10.50' }, ...o }))).teplomer.hranica;
+test('teplota vody (hranica, H2 + D1): po termostat, kým ju človek nenastaví; posun, krajné hodnoty a chyba uloženia', () => {
+    const h = (/** @type {object} */ o) => /** @type {any} */ (bojlerSekcia(stav(o))).hranica;
     const vyp = h({ bojler: info() });
-    assert.deepEqual([vyp.value, vyp.small, vyp.menej, vyp.viac], ['vypnutá', 'hreje až po termostat', false, true]);
+    assert.deepEqual(
+        [vyp.label, vyp.value, vyp.small, vyp.menej, vyp.viac],
+        ['Teplota vody', 'po termostat', BOJLER_TEXTS.hranica.bez, false, true],
+    );
     const na60 = h({ bojler: info({ hranica: 60 }) });
-    assert.deepEqual([na60.value, na60.small, na60.menej, na60.viac], ['60 °C', 'znova zapne pod 55 °C', true, true]);
+    assert.deepEqual([na60.value, na60.small, na60.menej, na60.viac], ['60 °C', BOJLER_TEXTS.hranica.small, true, true]);
     assert.equal(h({ bojler: info({ hranica: BOJLER.vodaMaxC }) }).viac, false);
     const uklada = h({ bojler: info({ hranica: 60 }), bojlerHranica: 'uklada' });
     assert.deepEqual([uklada.menej, uklada.viac], [false, false]);
     assert.equal(h({ bojler: info(), bojlerHranica: 'chyba' }).chyba, 'Hranicu sa nepodarilo uložiť, skús znova.');
+    assert.equal(h({ bojler: null }), null);
 });
 
-test('termín a objem (docs/navrhy/bojler-termin.html): riadky, krajné hodnoty, ukladanie a chyba', () => {
+test('teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnku najviac, ukladanie a chyba', () => {
     const T = BOJLER_TEXTS;
-    const tm = (/** @type {object} */ o = {}) => ({
-        min: 960,
-        objem: null,
-        rychlost: 8,
-        zdroj: 'odhad',
-        najneskor: null,
-        stvrte: [],
-        od: null,
-        dohreje: null,
-        nasilu: false,
-        nestihla: false,
-        hotova: false,
-        ...o,
-    });
     const riadky = (/** @type {object} */ o) => /** @type {any} */ (bojlerSekcia(stav(o))).termin;
     assert.equal(riadky({ bojler: null }), null, 'kým sa zásuvka neozvala');
-    // Starší Worker termín neposiela: predvolený, bez teplomera bez objemu.
+    // Starší Worker termín ani M2 neposiela: predvolené, Istota.
     const bez = riadky({ bojler: info() });
-    assert.deepEqual([bez.termin.value, bez.termin.small, bez.objem, bez.chyba], ['16:00', T.termin.bez, null, '']);
-    const sT = { teplomer: { on: true, ip: '' } };
-    const r = riadky({ ...sT, bojler: info({ termin: tm() }) });
     assert.deepEqual(
-        [r.termin.small, r.objem.value, r.objem.small, r.objem.menej, r.objem.viac],
-        [T.termin.small, 'nezadaný', T.objem.zadaj[0], false, true],
+        [bez.objem.value, bez.objem.small, bez.objem.menej, bez.termin.value, bez.termin.small, bez.slnko.value, bez.chyba],
+        ['nezadaný', T.objem.zadaj[0], false, '18:00', T.termin.small, '75 °C', ''],
     );
-    assert.equal(riadky({ ...sT, voice: 'slusny', bojler: info({ termin: tm() }) }).objem.small, T.objem.zadaj[1]);
-    const zadany = riadky({ ...sT, bojler: info({ termin: tm({ objem: 300, min: 1320 }) }) });
     assert.deepEqual(
-        [zadany.objem.value, zadany.objem.small, zadany.objem.viac, zadany.termin.viac, zadany.termin.menej],
-        ['300 l', T.objem.small, false, false, true],
+        bez.kedy.volby.map((/** @type {any} */ v) => [v.id, v.label, v.on]),
+        [
+            ['istota', 'Istota do času', true],
+            ['ucenie', 'Len učenie', false],
+        ],
     );
-    assert.equal(riadky({ ...sT, bojler: info({ termin: tm({ min: 360 }) }) }).termin.menej, false);
-    assert.equal(
-        riadky({ ...sT, bojler: info({ termin: tm({ zdroj: 'naucena', rychlost: 9.4 }) }) }).objem.small,
-        'naučené: ohrev 9,4 °C za hodinu',
+    assert.equal(riadky({ voice: 'slusny', bojler: info() }).objem.small, T.objem.zadaj[1]);
+    const zadany = riadky({ bojler: info({ termin: { ...TM, objem: 300, min: 1320 }, m2: { ...M2, slnkoC: 90 } }) });
+    assert.deepEqual(
+        [zadany.objem.value, zadany.objem.small, zadany.objem.viac, zadany.termin.viac, zadany.termin.menej, zadany.slnko.viac],
+        ['300 l', T.objem.small, false, false, true, false],
     );
-    const uklada = riadky({ ...sT, bojler: info({ termin: tm({ objem: 160 }) }), bojlerTermin: 'uklada' });
-    assert.deepEqual([uklada.termin.menej, uklada.termin.viac, uklada.objem.menej, uklada.objem.viac], [false, false, false, false]);
+    // Len učenie: čas zmizne.
+    const ucenie = riadky({ bojler: info({ termin: TM, m2: { ...M2, rezim: 'ucenie', slnkoC: 50 } }) });
+    assert.deepEqual([ucenie.termin, ucenie.slnko.menej, ucenie.kedy.volby[1].on], [null, false, true]);
+    assert.equal(riadky({ bojler: info({ termin: { ...TM, min: 360 } }) }).termin.menej, false);
+    const uklada = riadky({ bojler: info({ termin: { ...TM, objem: 160 } }), bojlerTermin: 'uklada' });
+    assert.deepEqual([uklada.termin.menej, uklada.termin.viac, uklada.objem.menej, uklada.slnko.viac], [false, false, false, false]);
     assert.equal(riadky({ bojler: info(), bojlerTermin: 'chyba' }).chyba, T.terminChyba[0]);
     // Kým Worker nepotvrdí: nové hodnoty v stave bojlera, aj od staršieho Workera.
-    assert.deepEqual(terminObjem(info()), { termin: 960, objem: null });
-    const novy = /** @type {any} */ (sTerminom(/** @type {any} */ (info()), { termin: 990, objem: 160 })).termin;
-    assert.deepEqual([novy.min, novy.objem, novy.zdroj, novy.hotova], [990, 160, 'odhad', false]);
-    const zmeneny = /** @type {any} */ (
-        sTerminom(/** @type {any} */ (info({ termin: tm({ zdroj: 'naucena' }) })), { termin: 900, objem: null })
-    ).termin;
-    assert.deepEqual([zmeneny.min, zmeneny.zdroj], [900, 'naucena']);
+    assert.deepEqual(terminObjem(info()), { termin: 1080, objem: null, rezim: 'istota', slnkoC: 75 });
+    const nove = { termin: 990, objem: 160, rezim: /** @type {const} */ ('ucenie'), slnkoC: 70 };
+    const novy = /** @type {any} */ (sTerminom(/** @type {any} */ (info()), nove));
+    assert.deepEqual([novy.termin.min, novy.termin.objem, novy.termin.hotova, novy.m2], [990, 160, false, undefined]);
+    const sM2 = /** @type {any} */ (sTerminom(/** @type {any} */ (info({ termin: TM, m2: M2 })), nove));
+    assert.deepEqual([sM2.termin.min, sM2.m2.rezim, sM2.m2.slnkoC], [990, 'ucenie', 70]);
+});
+
+test('čo sa appka naučila: zvyčajné odbery z 7 dní a priemerná energia, bez M2 nič', () => {
+    assert.equal(ucenieRiadok(null), null);
+    assert.equal(ucenieRiadok(/** @type {any} */ (info())), null);
+    const prac = [
+        { od: 1050, do: 1200, wh: 6000, f: 0.86 },
+        { od: 660, do: 840, wh: 4000, f: 0.43 },
+    ];
+    const dni = [
+        { d: '2026-11-14', wh: 7000 },
+        { d: '2026-11-15', wh: 7200 },
+    ];
+    assert.deepEqual(ucenieRiadok(/** @type {any} */ (info({ m2: { ...M2, prac }, dni }))), {
+        label: 'Čo sa appka naučila',
+        small: 'odber večer 6 zo 7 dní, na obed 3 zo 7 · priemerne 7,1 kWh denne',
+    });
+    assert.equal(ucenieRiadok(/** @type {any} */ (info({ m2: M2 })))?.small, BOJLER_TEXTS.ucenie.nic);
+    assert.deepEqual([300, 600, 960, 1100, 1350].map(menoOdberu), ['ráno', 'na obed', 'poobede', 'večer', 'v noci']);
+});
+
+test('stav bojlera z Workera: model M2 len s platnými číslami', () => {
+    /** Model M2 po kontrole tvaru. @param {object} m @returns {any} */
+    const m2 = (m) => /** @type {any} */ (bojlerInfoZ({ ...info(), m2: { ...M2, ...m } })).m2;
+    const z = m2({
+        stvrte: [56, 57, 'x', 200],
+        odbery: [{ od: 1050, do: 1200, wh: 5000, f: 0.8 }, { od: 'x' }],
+        dalsi: { min: 1050, wh: 5000, zajtra: true },
+    });
+    assert.deepEqual([z.stvrte, z.odbery.length, z.dalsi], [[56, 57], 1, { min: 1050, wh: 5000, zajtra: true }]);
+    assert.equal(m2({ pct: 'x' }), undefined);
+    const bez = m2({ rezim: 'ucenie', dalsi: { min: 'x' }, dniVik: 'x', stvrte: 'x', prac: 'x' });
+    assert.deepEqual([bez.rezim, bez.dalsi, bez.dniVik, bez.stvrte, bez.prac], ['ucenie', null, 0, [], []]);
 });
 
 test('upozornenie: teplomer neposiela teplotu (docs/navrhy/bojler-teplomer-varovanie.html, D2 + V1 + S1)', () => {

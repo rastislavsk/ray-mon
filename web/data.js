@@ -181,14 +181,15 @@ export async function ulozHranicuBojlera(pecat, hranica, fetchImpl = fetch) {
 }
 
 /**
- * Termín nahriatia a objem bojlera (Worker `/bojler-termin`, docs/navrhy/bojler-termin.html): minúta dňa a litre či null.
- * Vráti stav bojlera s nimi (`bojler` null, keď sa zásuvka ešte neozvala), alebo null, keď sa uložiť nepodarilo.
- * @param {string} pecat zapečatený prístup tejto appky @param {number} termin @param {number | null} objem
+ * Nastavenie teplej vody (Worker `/bojler-termin`, docs/navrhy/bojler-termin.html, docs/navrhy/bojler-m2.html): termín (minúta
+ * dňa), objem (litre či null), režim a Pri slnku najviac. Vráti stav bojlera s nimi (`bojler` null, keď sa zásuvka ešte
+ * neozvala), alebo null, keď sa uložiť nepodarilo.
+ * @param {string} pecat zapečatený prístup tejto appky @param {import('../shared/nastavenie-bojler.js').TeplaVoda} t
  * @param {typeof fetch} [fetchImpl] @returns {Promise<{ bojler: import('../shared/bojler.js').BojlerInfo | null } | null>}
  */
-export async function ulozTerminBojlera(pecat, termin, objem, fetchImpl = fetch) {
+export async function ulozTerminBojlera(pecat, t, fetchImpl = fetch) {
     try {
-        const res = await postWorker(WORKER_BOJLER_TERMIN_URL, JSON.stringify({ pecat, termin, objem }), fetchImpl);
+        const res = await postWorker(WORKER_BOJLER_TERMIN_URL, JSON.stringify({ pecat, ...t }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && body.ok === true ? { bojler: bojlerInfoZ(body.bojler) } : null;
     } catch {

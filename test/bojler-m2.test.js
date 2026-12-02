@@ -1,0 +1,376 @@
+// Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html): stav, kotvy, učenie, profil dňa, plán a rozhodnutie.
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { BOJLER_M2 as M } from '../shared/config.js';
+import {
+    cielTeploty,
+    dniM2Z,
+    historiaM2Z,
+    kotvaPlny,
+    krokM2,
+    nastavenieM2Z,
+    planDoLogu,
+    planM2,
+    posunSlnko,
+    pridajZaznam,
+    poziadavky,
+    profilM2,
+    rezerva,
+    rozhodniM2,
+    slnkoZ,
+    spotreba24,
+    stavM2Z,
+    stavZaciatok,
+    teploWh,
+    zaciatokM2,
+} from '../shared/bojler-m2.js';
+
+const TZ = 'Europe/Bratislava';
+const MIN = 60 * 1000;
+const HOD = 60 * MIN;
+// Utorok 1. 12. 2026, 00:00 miestneho času (UTC+1).
+const POLNOC = Date.parse('2026-12-01T00:00:00+01:00');
+const N = { objemL: 160, hranica: 65, tz: TZ };
+const PLNY = teploWh(160, 65, M.studenaC);
+
+/** Hlásenie zásuvky. @param {number} at @param {object} [o] */
+const h = (at, o = {}) => ({ at, eWh: null, w: 0, rele: false, t: null, ...o });
+
+test('teplo a cieľ: kapacita z objemu, cieľ hranica nie nad termostat, bez oboch BOJLER_M2.cielC', () => {
+    assert.equal(Math.round(teploWh(160, 65, 13)), 9676);
+    assert.equal(teploWh(160, 10, 13), 0);
+    const s = stavZaciatok(0);
+    assert.equal(cielTeploty(65, s), 65);
+    assert.equal(cielTeploty(65, { ...s, tt: 62.9 }), 62.9);
+    assert.equal(cielTeploty(null, { ...s, tt: 62.9 }), 62.9);
+    assert.equal(cielTeploty(null, s), M.cielC);
+});
+
+test('krok: E += dodané z počítadla − straty; počítadlo po reštarte či bez neho príkon × čas', () => {
+    let s = { ...stavZaciatok(POLNOC), E: 5000, e: 1000 };
+    ({ s } = krokM2(s, [], h(POLNOC + HOD, { eWh: 3200, w: 2200, rele: true }), N));
+    const str = M.kWnaC * (M.studenaC + 5000 / (160 * M.whNaLiterC) - M.okolieC);
+    assert.ok(Math.abs(s.E - (5000 + 2200 - str)) < 1);
+    // Reštart zásuvky: počítadlo od nuly -> príkon pri poslednom hlásení × čas.
+    const r = krokM2(s, [], h(POLNOC + 2 * HOD, { eWh: 10, w: 2200, rele: true }), N).s;
+    assert.ok(r.E > s.E + 2000);
+    // Bez počítadla a s vypnutým relé nič nepribudne.
+    const bez = krokM2({ ...s, w: 0, e: null }, [], h(POLNOC + 3 * HOD), N).s;
+    assert.ok(bez.E < s.E);
+});
+
+test('veľký odber: prudký pokles čidla zapíše odber (0 Wh) a E zníži na to, čo je nad čidlom; kotva dopočíta veľkosť', () => {
+    let s = stavZaciatok(POLNOC);
+    /** @type {import('../shared/bojler-m2.js').DenM2[]} */ let dni = [];
+    // Čidlo na hranici: prvé hlásenie s teplomerom je kotva „plný“.
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 17 * HOD, { t: 64.5 }), N));
+    assert.ok(s.kotva);
+    assert.ok(Math.abs(s.E - PLNY) < 1);
+    // Kúpanie 18:00: za 10 minút z 64 na 30 °C.
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 18 * HOD, { t: 64 }), N));
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 18 * HOD + 10 * MIN, { t: 30 }), N));
+    assert.equal(s.odbery.length, 1);
+    assert.ok(s.E <= (1 - M.podielPodCidlom) * teploWh(160, 64.5, M.studenaC) + 1);
+    assert.deepEqual(dni[0].o, [[18 * 60 + 10, 0]]);
+    // Druhý pokles hneď za ním nie je ďalší odber.
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 18 * HOD + 15 * MIN, { t: 14 }), N));
+    assert.equal(s.odbery.length, 1);
+    // Studená voda sa učí z najnižšej teploty do 3 h po odbere.
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 22 * HOD, { t: 20 }), N));
+    assert.ok(s.ts > M.studenaC && s.ts < 14);
+    // Ohrev 6 kWh a čidlo znova na hranici: kotva rozdelí spotrebu - drobné a zvyšok odberu.
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 26 * HOD, { t: 40, eWh: 0 }), N));
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + 28 * HOD, { t: 64.6, eWh: 6000, w: 2200, rele: true }), N));
+    assert.equal(s.odbery.length, 0);
+    const odber = dni.find((d) => d.d === '2026-12-01')?.o[0][1] ?? 0;
+    assert.ok(odber > 3000 && odber < 7000, `odber ${odber} Wh`);
+    assert.ok((dni.find((d) => d.d === '2026-12-02')?.m ?? 0) > 0);
+});
+
+test('termostat vypol pri zapnutom relé: kotva „plný“ pri teplote čidla, ktorú si zapamätá', () => {
+    let s = { ...stavZaciatok(POLNOC), E: 3000, w: 2200, kotva: { at: POLNOC - 20 * HOD, E: 9000, dod: 2000, str: 500 } };
+    let dni = /** @type {import('../shared/bojler-m2.js').DenM2[]} */ ([]);
+    ({ s, dni } = krokM2(s, dni, h(POLNOC + MIN, { t: 62.9, rele: true, w: 10, eWh: null }), { ...N, hranica: null }));
+    assert.equal(s.tt, 62.9);
+    assert.ok(Math.abs(s.E - teploWh(160, 62.9, s.ts)) < 1);
+    // Bez odberov sa spotreba od predošlej kotvy učí ako drobné.
+    assert.ok(s.drobne !== M.drobneWhH);
+    assert.ok(dni[0].m > 0);
+    // Bez teploty termostat nič nenaučí, kotva ide na cieľ.
+    let x = { ...stavZaciatok(POLNOC), w: 2200 };
+    ({ s: x } = krokM2(x, [], h(POLNOC + MIN, { rele: true, w: 0 }), N));
+    assert.deepEqual([x.tt, Math.round(x.E)], [null, Math.round(PLNY)]);
+});
+
+test('straty sa učia z pokoja pri plnom bojleri, pokles nad BOJLER_M2.stratyMaxC (drobné odbery) nie', () => {
+    const kotva = { at: POLNOC, E: PLNY, dod: 0, str: 0 };
+    let s = { ...stavZaciatok(POLNOC), E: PLNY, kotva, okno: /** @type {Array<[number, number]>} */ ([[POLNOC, 64.5]]) };
+    for (let i = 1; i <= 9; i++) ({ s } = krokM2(s, [], h(POLNOC + i * HOD, { t: 64.5 - 0.6 * i }), N));
+    assert.notEqual(s.k, M.kWnaC);
+    let r = { ...stavZaciatok(POLNOC), E: PLNY, kotva, okno: /** @type {Array<[number, number]>} */ ([[POLNOC, 64.5]]) };
+    for (let i = 1; i <= 9; i++) ({ s: r } = krokM2(r, [], h(POLNOC + i * HOD, { t: 64.5 - 1.5 * i }), N));
+    assert.equal(r.k, M.kWnaC);
+});
+
+test('kotva bez predošlej len nastaví plný; záznamy dní najviac BOJLER_M2.dni', () => {
+    const r = kotvaPlny(stavZaciatok(0), [], POLNOC, 9000, TZ);
+    assert.deepEqual([r.s.E, r.dni.length], [9000, 0]);
+    const dni = Array.from({ length: M.dni + 5 }, (_, i) => ({
+        d: `2026-0${1 + Math.floor(i / 28)}-${String((i % 28) + 1).padStart(2, '0')}`,
+        v: false,
+        o: [],
+        m: 0,
+    }));
+    const s = { ...stavZaciatok(0), kotva: { at: POLNOC - HOD, E: 9000, dod: 500, str: 100 } };
+    assert.equal(kotvaPlny(s, dni, POLNOC, 9000, TZ).dni.length, M.dni);
+});
+
+/** Deň s odbermi. @param {string} d @param {Array<[number, number]>} o */
+const den = (d, o, v = false) => ({ d, v, o, m: 300 });
+
+test('profil: odber vo väčšine dní je zvyčajný (od 10 % odberov, veľkosť na 9 z 10 dní), ojedinelý nie; víkend z pracovných', () => {
+    const dni = [
+        den('2026-11-23', [[17 * 60 + 40, 5000]]),
+        den('2026-11-24', [[18 * 60 + 10, 6000]]),
+        den('2026-11-25', [
+            [19 * 60 + 30, 4000],
+            [3 * 60, 3000],
+        ]),
+        den('2026-11-26', [[17 * 60 + 50, 5500]]),
+        den('2026-11-27', []),
+        den('2026-11-28', [[11 * 60, 2000]], true),
+    ];
+    const p = profilM2(dni, '2026-11-30');
+    assert.equal(p.prac.length, 1, 'nočný odber raz za 5 dní nie');
+    const u = p.prac[0];
+    assert.ok(u.od >= 17 * 60 && u.od <= 18 * 60, `od ${u.od}`);
+    assert.ok(u.wh >= 5500 && u.wh <= 6000);
+    assert.ok(u.f >= 0.6);
+    assert.deepEqual(p.vik, p.prac, 'jeden víkendový deň nestačí');
+    assert.deepEqual(profilM2([], '2026-11-30'), { prac: [], vik: [], dni: 0 });
+});
+
+/** Vstup plánu o `hod` hodín po polnoci 1. 12. @param {number} hod @param {object} [o] */
+const vstup = (hod, o = {}) => ({
+    now: POLNOC + hod * HOD,
+    tz: TZ,
+    s: { ...stavZaciatok(0), E: 2000 },
+    objemL: 160,
+    plny: PLNY,
+    prikonW: 2200,
+    profil: { prac: [{ od: 17 * 60 + 30, do: 20 * 60, wh: 5000, f: 0.8 }], vik: [], dni: 20 },
+    rezim: /** @type {import('../shared/config.js').RezimM2} */ ('ucenie'),
+    terminMin: 960,
+    terminDnes: false,
+    cidloMlci: false,
+    vstupy: null,
+    ...o,
+});
+
+test('požiadavky: zvyčajné odbery s rezervou, plný v termíne pri Istote, bez profilu termín aj pri učení', () => {
+    const r = poziadavky(vstup(6), 24);
+    assert.deepEqual(
+        r.map((x) => [x.q, x.druh]),
+        [
+            [70, 'odber'],
+            [166, 'odber'],
+        ],
+    );
+    assert.equal(r[0].wh, 5000 + M.rezervaWh);
+    const ist = poziadavky(vstup(6, { rezim: 'istota' }), 24);
+    assert.deepEqual(
+        ist.filter((x) => x.druh === 'termin').map((x) => x.q),
+        [64, 160],
+        'dnes aj zajtra do 36 h',
+    );
+    const nic = poziadavky(vstup(6, { profil: { prac: [], vik: [], dni: 0 } }), 24);
+    assert.deepEqual(
+        nic.map((x) => x.druh),
+        ['termin', 'termin'],
+    );
+    assert.equal(rezerva({ prac: [], vik: [], dni: 3 }, true), 2 * M.rezervaStartWh);
+    // Odber väčší než plný bojler: požiadavka je plný.
+    const velky = poziadavky(vstup(6, { profil: { prac: [{ od: 1080, do: 1200, wh: 20000, f: 1 }], vik: [], dni: 20 } }), 24);
+    assert.equal(velky[0].wh, PLNY);
+});
+
+test('plán: najlacnejšie štvrťhodiny pred odberom, pri rovnakej cene neskôr; slnko podľa hodnoty prebytku', () => {
+    const p = planM2(vstup(6));
+    const dnes = p.stvrte.filter((q) => q < 96);
+    assert.ok(dnes.length >= 6 && dnes.every((q) => q < 70), JSON.stringify(dnes));
+    assert.equal(dnes[dnes.length - 1], 69, 'čo najneskôr pred 17:30');
+    assert.deepEqual(p.nestihne, []);
+    // Lacná noc 22:00 - 6:00 (dnes do 6:00 už je preč) a slnko 10:00 - 14:00 lacnejšie ako sieť.
+    const cena = Array.from({ length: 96 }, (_, q) => (q < 24 || q >= 88 ? 0.18 : 0.21));
+    const free = Array.from({ length: 96 }, (_, q) => (q >= 40 && q < 56 ? 3 : 0));
+    const sl = planM2(vstup(6, { vstupy: { d: '2026-12-01', free, cena, slnko: 0.15 } }));
+    assert.ok(
+        sl.stvrte.filter((q) => q < 70).every((q) => q >= 40 && q < 56),
+        JSON.stringify(sl.stvrte),
+    );
+    // Prebytok bez hodnoty (výkup nič) - slnko je zadarmo.
+    const zadarmo = planM2(vstup(6, { vstupy: { d: '2026-12-01', free, cena } }));
+    assert.ok(zadarmo.stvrte.filter((q) => q < 70).every((q) => q >= 40 && q < 56));
+});
+
+test('plán: nestihnuteľný termín vzdá, zbytočné štvrťhodiny (bojler by bol pred nimi plný) nepridá', () => {
+    const p = planM2(vstup(15, { rezim: 'istota', s: { ...stavZaciatok(0), E: 0 } }));
+    assert.ok(p.nestihne.some((r) => r.druh === 'termin' && r.q === 64));
+    assert.ok(p.stvrte.includes(60) && p.stvrte.includes(63));
+    // Plný bojler dnes nič nepotrebuje - dohrieva až pred zajtrajším termínom.
+    const plny = planM2(vstup(6, { s: { ...stavZaciatok(0), E: PLNY }, profil: { prac: [], vik: [], dni: 20 }, terminMin: 420 }));
+    assert.ok(
+        plny.stvrte.every((q) => q >= 96 && q < 124),
+        JSON.stringify(plny.stvrte),
+    );
+});
+
+test('rozhodnutie: ručne nič, plán zapne pod plným, slnko navyše do stropu s hysterézou', () => {
+    const z = {
+        rucne: false,
+        rele: false,
+        planTeraz: false,
+        E: 5000,
+        plny: PLNY,
+        strop: 12000,
+        spotreba24: 6000,
+        prebytokKw: null,
+        prikonW: 2200,
+    };
+    assert.deepEqual(rozhodniM2({ ...z, rucne: true, rele: true }), { zapni: true, slnkom: false, dovod: 'rucne' });
+    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true }), { zapni: true, slnkom: false, dovod: 'plan' });
+    assert.deepEqual(rozhodniM2({ ...z, planTeraz: true, E: PLNY }), { zapni: false, slnkom: false, dovod: 'plny' });
+    assert.deepEqual(rozhodniM2({ ...z, prebytokKw: 2.0 }), { zapni: true, slnkom: false, dovod: 'slnko' });
+    assert.equal(rozhodniM2({ ...z, prebytokKw: 1.5 }).zapni, false, 'pod 90 % príkonu nezapne');
+    assert.equal(rozhodniM2({ ...z, rele: true, prebytokKw: 1.5 }).zapni, true, 'zapnutý drží do polovice');
+    assert.deepEqual(rozhodniM2({ ...z, E: PLNY + 100, prebytokKw: 3 }), { zapni: true, slnkom: true, dovod: 'slnko' });
+    assert.equal(rozhodniM2({ ...z, E: PLNY + 100, spotreba24: 50, prebytokKw: 3 }).zapni, false, 'navyše len čo sa minie');
+    assert.equal(
+        spotreba24(
+            [
+                { q: 70, wh: 6000, minie: 5000, druh: 'odber' },
+                { q: 200, wh: 1, minie: 9, druh: 'odber' },
+            ],
+            24,
+            10,
+        ),
+        5240,
+    );
+});
+
+test('prvotné učenie z teplôt a energie po dňoch: odbery, kotvy a stav', () => {
+    /** @type {Array<[number, number]>} */ const bt = [];
+    const m0 = (POLNOC - 2 * 24 * HOD) / MIN;
+    // Dva dni: ohrev 10:00 - 13:00 z 20 na 63 °C, večer kúpanie 18:00, inak pokles 0,3 °C za hodinu.
+    for (let d = 0; d < 2; d++)
+        for (let m = 0; m < 24 * 60; m += 5) {
+            const at = m0 + d * 24 * 60 + m;
+            const t =
+                m < 600
+                    ? 20
+                    : m < 780
+                      ? 20 + (43 * (m - 600)) / 180
+                      : m < 1080
+                        ? 63 - (0.3 * (m - 780)) / 60
+                        : m < 1090
+                          ? 61.5 - 3.5 * (m - 1080)
+                          : 20;
+            bt.push([at, Math.round(t * 10)]);
+        }
+    const z = zaciatokM2({
+        bt,
+        bdn: [
+            { d: '2026-11-29', wh: 8000 },
+            { d: '2026-11-30', wh: 8000 },
+        ],
+        objemL: 160,
+        hranica: 65,
+        tz: TZ,
+        now: POLNOC,
+    });
+    assert.equal(z.dni.length, 2);
+    assert.ok(
+        z.dni.every((d) => d.o.length === 1),
+        JSON.stringify(z.dni),
+    );
+    assert.ok((z.dni[0].o[0][1] ?? 0) > 0, 'veľkosť prvého odberu dopočítala kotva druhého dňa');
+    assert.equal(z.s.at, POLNOC);
+    assert.ok(z.s.tt !== null && z.s.tt > 60);
+    assert.deepEqual(zaciatokM2({ bt: [], bdn: [], objemL: 160, hranica: null, tz: TZ, now: 5 }).s, stavZaciatok(5));
+});
+
+test('z úložiska: stav, dni a nastavenie len platné; „Pri slnku najviac“ po krokoch', () => {
+    assert.equal(stavM2Z(null), null);
+    assert.equal(stavM2Z({ E: 'x' }), null);
+    const s = stavZaciatok(1);
+    assert.equal(stavM2Z(s), s);
+    assert.deepEqual(dniM2Z('x'), []);
+    assert.deepEqual(
+        dniM2Z([den('2026-11-30', [[60, 1]]), { d: 'zly', v: false, o: [], m: 0 }, { d: '2026-11-30', v: false, o: [[1]], m: 0 }]).length,
+        1,
+    );
+    assert.deepEqual(nastavenieM2Z(null), { rezim: 'istota', slnkoC: M.slnkoC });
+    assert.deepEqual(nastavenieM2Z({ rezim: 'ucenie', slnkoC: 80 }), { rezim: 'ucenie', slnkoC: 80 });
+    assert.deepEqual(nastavenieM2Z({ rezim: 'x', slnkoC: 77 }), { rezim: 'istota', slnkoC: M.slnkoC });
+    assert.equal(slnkoZ(45), null);
+    assert.equal(slnkoZ(95), null);
+    assert.equal(slnkoZ(70), 70);
+    assert.equal(posunSlnko(M.slnkoMaxC, 1), M.slnkoMaxC);
+    assert.equal(posunSlnko(75, -1), 70);
+});
+
+test('spodné čidlo je dolná hranica tepla aj po kotve (60 °C na čidle nie je poloprázdny bojler)', () => {
+    const s = { ...stavZaciatok(POLNOC), E: 3000, kotva: { at: POLNOC - 20 * HOD, E: 9000, dod: 0, str: 0 } };
+    const r = krokM2(s, [], h(POLNOC + MIN, { t: 60 }), N).s;
+    assert.ok(Math.abs(r.E - teploWh(160, 60, M.studenaC)) < 5, `E ${r.E}`);
+});
+
+test('história rozhodnutí: záznam každých 5 min alebo pri zmene, 48 h; dôvod rozhodnutia', () => {
+    /** @type {import('../shared/bojler-m2.js').ZaznamM2[]} */ let h = [];
+    h = pridajZaznam(h, [1000, 50, 600, 1, 'plan']);
+    const ista = pridajZaznam(h, [1002, 51, 601, 1, 'plan']);
+    assert.equal(ista, h, 'bez zmeny do 5 minút nič');
+    h = pridajZaznam(h, [1003, 51, 601, 0, 'caka']);
+    h = pridajZaznam(h, [1008, 52, 602, 0, 'caka']);
+    assert.equal(h.length, 3);
+    h = pridajZaznam(h, [1000 + 48 * 60, 90, 640, 0, 'plny']);
+    assert.deepEqual(
+        h.map((z) => z[0]),
+        [1003, 1008, 1000 + 48 * 60],
+        'starší než 48 h preč',
+    );
+    assert.deepEqual(historiaM2Z([[1, 2, null, 0, 'slnko'], [1, 2, 3, 2, 'plan'], [1, 2, 3, 1, 'iny'], 'x']), [[1, 2, null, 0, 'slnko']]);
+    assert.deepEqual(historiaM2Z(null), []);
+    const z = {
+        rucne: false,
+        rele: false,
+        planTeraz: false,
+        E: 5000,
+        plny: PLNY,
+        strop: 12000,
+        spotreba24: 6000,
+        prebytokKw: null,
+        prikonW: 2200,
+    };
+    assert.deepEqual(
+        [rozhodniM2({ ...z, rucne: true }).dovod, rozhodniM2({ ...z, planTeraz: true }).dovod, rozhodniM2({ ...z, prebytokKw: 3 }).dovod],
+        ['rucne', 'plan', 'slnko'],
+    );
+    assert.deepEqual([rozhodniM2(z).dovod, rozhodniM2({ ...z, E: PLNY }).dovod], ['caka', 'plny']);
+});
+
+test('plán do logu: úseky ohrevu a požiadavky slovom, zajtra s +1', () => {
+    const p = planDoLogu(
+        [50, 60, 61, 62, 120, 121, 125],
+        [
+            { q: 70, wh: 8076, minie: 7176, druh: 'odber' },
+            { q: 168, wh: 8076, minie: 0, druh: 'termin' },
+            { q: 40, wh: 1, minie: 1, druh: 'odber' },
+        ],
+        55,
+    );
+    assert.deepEqual(p, {
+        useky: ['15:00-15:45', '+1 06:00-06:30', '+1 07:15-07:30'],
+        poziadavky: ['17:30 odber 7.2/8.1 kWh', '+1 18:00 termin 0.0/8.1 kWh'],
+    });
+});

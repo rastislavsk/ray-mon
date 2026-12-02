@@ -2,13 +2,16 @@
 // zvyšku či „Nebeží“. Durable Object `Budik` (jeden na odber telefónu) si drží konce behov po spotrebičoch a alarmom
 // pošle v čase konca push s textom - presne, nie až pri štvrťhodinovom budení. Text skladá appka v chvíli zápisu; Worker
 // ho len zašifruje pre telefón. Zápisy, plán ani polohu Worker nevidí. Bez času (`at: null`) budík spotrebiča zruší.
+// Ten istý objekt drží aj ročnú pripomienku cien (POST /pripomienka-cien, docs/navrhy/tarifa-odber-pripomienka.html, O2):
+// najviac tri budíky `k:ceny0` – `k:ceny2` so značkou OZNAMENIA.ceny, nový zoznam od telefónu nahradí starý.
 
-import { BEZI, PUSH_TEXT } from '../../shared/config.js';
+import { BEZI, OZNAMENIA, PRIPOMIENKA_CIEN, PUSH_TEXT } from '../../shared/config.js';
 import { klucOdberu, platnyOdber, posliPush, vapidKlic } from './webpush.js';
 
 /**
- * Budík jedného spotrebiča: kedy (ms), kam a čo povedať.
- * @typedef {{ at: number, endpoint: string, keys: { p256dh: string, auth: string }, title: string, body: string }} Zvonenie
+ * Budík jedného spotrebiča či pripomienky cien: kedy (ms), kam a čo povedať. `tag`: značka oznámenia (pripomienka cien);
+ * bez nej `koniec-<spotrebič>`.
+ * @typedef {{ at: number, endpoint: string, keys: { p256dh: string, auth: string }, title: string, body: string, tag?: string }} Zvonenie
  */
 /** Úložisko Durable Object, ako ho Budik používa. @typedef {{ get: (k: string) => Promise<any>, put: (k: string, v: unknown) => Promise<void>, delete: (k: string) => Promise<unknown>, list: (o: { prefix: string }) => Promise<Map<string, any>>, setAlarm: (t: number) => Promise<void>, deleteAlarm: () => Promise<void> }} Uloziste */
 
@@ -59,6 +62,52 @@ function zvonenie(req, keys, now) {
     return { at, endpoint: req.endpoint, keys, title, body };
 }
 
+/** Najviac toľko pripomienok cien (týždeň pred koncom obdobia, v deň konca, týždeň po). */
+const CENY_MAX = 3;
+
+/**
+ * POST /pripomienka-cien: `{ endpoint, keys, zvonenia: [{ at, title, body }] }` - prázdny zoznam budíky zruší. Vráti stav
+ * odpovede: 200 uložené, 400 zlé údaje, 503 Worker nemá objekt budíkov alebo kľúč VAPID.
+ * @param {string | null} raw telo požiadavky @param {{ BUDIK?: any, VAPID_JWK?: string }} env @param {Date} now
+ */
+export async function ulozCeny(raw, env, now) {
+    if (!env.BUDIK || !env.VAPID_JWK) return 503;
+    const req = dopytCien(raw);
+    const keys = klucOdberu(req?.keys);
+    if (!req || !keys) return 400;
+    const ceny = req.zvonenia.map((/** @type {any} */ z) => zvonenieCien(z, req.endpoint, keys, now));
+    if (ceny.some((/** @type {Zvonenie | undefined} */ z) => !z)) return 400;
+    const stub = env.BUDIK.get(env.BUDIK.idFromName(req.endpoint));
+    const res = await stub.fetch('https://budik/', { method: 'POST', body: JSON.stringify({ ceny }) });
+    return res.ok ? 200 : 503;
+}
+
+/**
+ * Telo POST /pripomienka-cien s adresou odberu známej push služby a najviac CENY_MAX budíkmi, inak null.
+ * @param {string | null} raw @returns {any}
+ */
+function dopytCien(raw) {
+    try {
+        const req = JSON.parse(raw ?? '');
+        return req && platnyOdber(req.endpoint) && Array.isArray(req.zvonenia) && req.zvonenia.length <= CENY_MAX ? req : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Budík pripomienky cien: najviac PRIPOMIENKA_CIEN.maxDopreduDni dní dopredu (a nie viac než minútu dozadu), s textom.
+ * @param {any} z @param {string} endpoint @param {Zvonenie['keys']} keys @param {Date} now @returns {Zvonenie | undefined}
+ */
+function zvonenieCien(z, endpoint, keys, now) {
+    const at = typeof z?.at === 'string' ? Date.parse(z.at) : NaN;
+    const title = text(z?.title);
+    const body = text(z?.body);
+    const ahead = at - now.getTime();
+    if (!Number.isFinite(at) || ahead < -60000 || ahead > PRIPOMIENKA_CIEN.maxDopreduDni * 86400000 || !title || !body) return undefined;
+    return { at, endpoint, keys, title, body, tag: OZNAMENIA.ceny };
+}
+
 export class Budik {
     /** @param {{ storage: Uloziste }} state @param {{ VAPID_JWK?: string }} env @param {typeof fetch} [fetchImpl] @param {() => Date} [hodiny] */
     constructor(state, env, fetchImpl, hodiny) {
@@ -69,11 +118,17 @@ export class Budik {
         this.hodiny = hodiny ?? (() => new Date());
     }
 
-    /** Uloží či zruší budík spotrebiča a nastaví alarm na najbližší. @param {Request} request */
+    /**
+     * Uloží či zruší budík spotrebiča (`id`, `z`), alebo nahradí pripomienky cien (`ceny`), a nastaví alarm na najbližší.
+     * @param {Request} request
+     */
     async fetch(request) {
-        const { id, z } = /** @type {{ id: string, z: Zvonenie | null }} */ (await request.json());
-        if (z) await this.storage.put(`k:${id}`, z);
-        else await this.storage.delete(`k:${id}`);
+        const req = /** @type {{ id: string, z: Zvonenie | null } | { ceny: Zvonenie[] }} */ (await request.json());
+        if ('ceny' in req) {
+            for (const k of (await this.storage.list({ prefix: 'k:ceny' })).keys()) await this.storage.delete(k);
+            for (const [i, z] of req.ceny.entries()) await this.storage.put(`k:ceny${i}`, z);
+        } else if (req.z) await this.storage.put(`k:${req.id}`, req.z);
+        else await this.storage.delete(`k:${req.id}`);
         await this.nastav();
         return new Response('ok');
     }
@@ -87,9 +142,9 @@ export class Budik {
             if (zv.at > now.getTime() + 30000) continue;
             await this.storage.delete(k);
             if (!klic) continue;
-            const data = { title: zv.title, body: zv.body, tag: `koniec-${k.slice(2)}` };
+            const data = { title: zv.title, body: zv.body, tag: zv.tag ?? `koniec-${k.slice(2)}` };
             const status = await posliPush(zv.endpoint, klic, now, this.fetchImpl, { data, keys: zv.keys }).catch(() => 0);
-            console.log(`koniec: push ${status}`);
+            console.log(`${zv.tag ?? 'koniec'}: push ${status}`);
         }
         await this.nastav();
     }

@@ -9,6 +9,7 @@ import {
     CURRENCIES,
     LEVEL_TIER,
     PLANT,
+    PREBYTKY,
     PRICE_LEVELS,
     SETTINGS_LIMITS,
     SETUP,
@@ -21,7 +22,7 @@ import { checkSettings, readLink } from '../../shared/settings.js';
 import { SETUP_SECTIONS, TARIFF_STEPS } from '../../shared/setup.js';
 import { brushOf, schedIndex, setupDraft, setupReady, udajeReady, znovaModel } from '../../shared/setup-flow.js';
 import * as T from '../../shared/setup-texts.js';
-import { orientationShare } from '../../shared/solar.js';
+import { localDateKey, orientationShare } from '../../shared/solar.js';
 import {
     bandById,
     checkTariff,
@@ -34,6 +35,7 @@ import {
 import { jeBeta, polaOf, sposobOf, sposobyOf, ZNACKY, znackaOf } from '../../shared/zdroje.js';
 import { compassSvg, miniCompassSvg, panelGridSvg, panelLabelSvg, plantRoseSvg, tariffMiniSvg, tariffRingSvg, tiltSvg } from '../svg.js';
 import { okoHtml } from '../heslo-oko.js';
+import { prazdneZlozky } from '../../shared/tarifa-ceny.js';
 import { setHtml, setText, show } from './write.js';
 
 /** @typedef {import('../state.js').AppState} AppState */
@@ -503,8 +505,8 @@ function renderVynimky(draft, dom) {
     );
 }
 
-/** @param {Settings} draft @param {Dom} dom @param {boolean} refill */
-function renderCeny(draft, dom, refill) {
+/** @param {Settings} draft @param {Dom} dom @param {boolean} refill @param {string} dnes */
+function renderCeny(draft, dom, refill, dnes) {
     const t = draft.tariff;
     setHtml(
         dom.wzCurrency,
@@ -513,25 +515,77 @@ function renderCeny(draft, dom, refill) {
                 `<button type="button" class="pill" data-setup-cur="${escapeHtml(c)}" aria-pressed="${t.currency === c}">${escapeHtml(c)}</button>`,
         ).join(''),
     );
-    const rows = t.bands
-        .map(
-            (b) =>
-                `<label class="price">${sw(b.level)}<span>${escapeHtml(b.name)}</span>` +
-                `<input class="fld" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" data-setup-price="${b.id}" />` +
-                `<span>${escapeHtml(t.currency)}</span></label>`,
-        )
-        .join('');
+    /** Riadok s poľom. @param {string} znacka @param {string} meno @param {string} attr */
+    const riadok = (znacka, meno, attr) =>
+        `<label class="price">${znacka}<span>${escapeHtml(meno)}</span>` +
+        `<input class="fld" type="text" inputmode="decimal" autocomplete="off" placeholder="0,00" ${attr} />` +
+        `<span>${escapeHtml(t.currency)}</span></label>`;
+    const rows = t.bands.map((b) => riadok(sw(b.level), b.name, `data-setup-komodita="${b.id}"`)).join('');
     if (setHtml(dom.wzPrices, rows) || refill)
-        for (const input of dom.wzPrices.querySelectorAll('input[data-setup-price]')) {
+        for (const input of dom.wzPrices.querySelectorAll('input[data-setup-komodita]')) {
             const el = /** @type {HTMLInputElement} */ (input);
-            el.value = T.fieldText(bandById(t, el.dataset.setupPrice || '').price);
+            el.value = T.fieldText(bandById(t, el.dataset.setupKomodita || '').komodita ?? null);
         }
+    const v = T.vyuctovanieModel(draft, dnes);
+    renderZlozky(draft, v, dom, refill, riadok);
+    setHtml(dom.wzPriceCheck, v.vety.map((text) => msgHtml({ text })).join('') + cenyHtml(t));
+}
+
+/**
+ * Distribúcia, ročné poplatky, prebytok do siete (tarifa po zložkách, shared/tarifa-ceny.js) a vyúčtovanie: koniec zúčtovacieho
+ * obdobia, odber a dodávka za rok z faktúry (docs/navrhy/tarifa-odber-pripomienka.html).
+ * Vety k vyúčtovaniu píše renderCeny pod pole, aby ich zmena pri písaní neprepísala polia.
+ * @param {Settings} draft @param {ReturnType<typeof T.vyuctovanieModel>} v @param {Dom} dom @param {boolean} refill
+ * @param {(znacka: string, meno: string, attr: string) => string} riadok
+ */
+function renderZlozky(draft, v, dom, refill, riadok) {
+    const t = draft.tariff;
+    const z = t.zlozky ?? prazdneZlozky();
+    const bez = '<i class="sw bez"></i>';
+    const zlozka = (/** @type {'dist' | 'popDod' | 'popDist' | 'vykup'} */ k) => riadok(bez, T.ZLOZKY[k], `data-setup-zlozka="${k}"`);
+    const prebytok = PREBYTKY.map(
+        (p) => `<button type="button" class="pill" data-setup-prebytok="${p}" aria-pressed="${z.prebytok === p}">${T.PREBYTOK[p]}</button>`,
+    ).join('');
+    const rok = (/** @type {'odber' | 'dodavka'} */ k) =>
+        `<label class="price">${bez}<span>${T.VYUCTOVANIE[k]}</span>` +
+        `<input class="fld" type="text" inputmode="numeric" autocomplete="off" placeholder="0" data-setup-rok="${k}" /><span>kWh</span></label>`;
+    const datum =
+        `<label class="price datum">${bez}<span>${T.VYUCTOVANIE.zuctovanie}</span>` +
+        `<input class="fld" type="date" data-setup-zuctovanie /></label>`;
+    const html =
+        `<h3 class="flbl">Distribúcia za kWh</h3><div class="glass prices">${zlozka('dist')}</div>` +
+        `<h3 class="flbl">Ročné poplatky</h3><div class="glass prices">${zlozka('popDod')}${zlozka('popDist')}</div>` +
+        `<h3 class="flbl">Prebytok do siete</h3><div class="pills" role="group" aria-label="Prebytok do siete">${prebytok}</div>` +
+        (z.prebytok === 'vykup' ? `<div class="glass prices">${zlozka('vykup')}</div>` : '') +
+        `<h3 class="flbl">Vyúčtovanie</h3><div class="glass prices">${datum}${v.odber ? rok('odber') : ''}${v.dodavka ? rok('dodavka') : ''}</div>`;
+    if (setHtml(dom.wzZlozky, html) || refill) {
+        for (const input of dom.wzZlozky.querySelectorAll('input[data-setup-zlozka]')) {
+            const el = /** @type {HTMLInputElement} */ (input);
+            el.value = T.fieldText(z[/** @type {'dist' | 'popDod' | 'popDist' | 'vykup'} */ (el.dataset.setupZlozka)]);
+        }
+        for (const input of dom.wzZlozky.querySelectorAll('input[data-setup-rok]')) {
+            const el = /** @type {HTMLInputElement} */ (input);
+            el.value = T.fieldText(z[/** @type {'odber' | 'dodavka'} */ (el.dataset.setupRok)]);
+        }
+        const d = /** @type {HTMLInputElement | null} */ (dom.wzZlozky.querySelector('input[data-setup-zuctovanie]'));
+        if (d) d.value = t.zuctovanie ?? '';
+    }
+}
+
+/**
+ * Vety pod cenami: čo ušetrí slnko, celková cena, a keď úrovne pásiem nesedia s cenami, oprava.
+ * @param {import('../../shared/config.js').Tariff} t
+ */
+function cenyHtml(t) {
     const c = T.priceCheck(t);
+    const texty = T.cenyTexty(t);
+    const vety = [texty.stara, texty.prebytok, texty.celkom].map((text) => (text ? msgHtml({ text }) : '')).join('');
+    if (c.ok) return vety;
     const list = c.auto
         ? `<div class="glass">${c.auto.map((x) => `<p class="auto">${sw(x.level)}${escapeHtml(x.text)}</p>`).join('')}</div>`
         : '';
     const fix = c.fix ? `<button type="button" class="pbtn ghost" data-setup-autolevels>Použiť úrovne podľa cien</button>` : '';
-    setHtml(dom.wzPriceCheck, list + msgHtml({ text: c.text, ok: c.ok }) + fix);
+    return vety + list + msgHtml({ text: c.text }) + fix;
 }
 
 // ---- Hlavička, polia a tlačidlá -------------------------------------------------------
@@ -625,7 +679,7 @@ export function renderWizard(state, dom) {
         pasma: () => renderPasma(draft, dom, refill),
         rozvrh: () => renderRozvrh(state, draft, dom),
         vynimky: () => renderVynimky(draft, dom),
-        ceny: () => renderCeny(draft, dom, refill),
+        ceny: () => renderCeny(draft, dom, refill, localDateKey(state.now, draft.site.timezone)),
         suhrn: () => setHtml(dom.wzSummary, summaryHtml(state, draft)),
     };
     screens[step]?.();

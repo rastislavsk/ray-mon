@@ -45,14 +45,14 @@ function zasuvka(kod, odpoved, teplomer) {
 
 const PECAT = 'v1.abc_DEF-123.xyz';
 
-test('skript: pošle pečať, ID zariadenia, relé, príkon, počítadlo a prahy, poslúchne Worker', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+test('skript: pošle pečať, ID zariadenia, relé, príkon a počítadlo, poslúchne Worker', () => {
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT }));
     let zapni = true;
     const s = zasuvka(kod, () => ({ code: 200, body: JSON.stringify({ zapni }) }));
     assert.equal(s.dopyty.length, 1, 'hneď po spustení');
     assert.deepEqual(s.dopyty[0], {
         url: WORKER_BOJLER_URL,
-        telo: { pecat: PECAT, id: 'shellyplugmg3-abc123', rele: false, w: 0, e: 1234.5, zapKw: 2.3, vypKw: 2 },
+        telo: { pecat: PECAT, id: 'shellyplugmg3-abc123', rele: false, w: 0, e: 1234.5 },
     });
     assert.equal(s.z.output, true);
     s.minuta();
@@ -63,7 +63,7 @@ test('skript: pošle pečať, ID zariadenia, relé, príkon, počítadlo a prahy
 });
 
 test('skript: bez odpovede drží stav a po BOJLER.tichoMin minútach vypne', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT }));
     let ok = true;
     const s = zasuvka(kod, () => (ok ? { code: 200, body: '{"zapni":true}' } : null));
     assert.equal(s.z.output, true);
@@ -83,7 +83,7 @@ test('skript: bez odpovede drží stav a po BOJLER.tichoMin minútach vypne', ()
 });
 
 test('skript: v ručnom režime relé neprepne - ani na pokyn, ani pri tichu', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT }));
     let ok = true;
     const s = zasuvka(kod, () => (ok ? { code: 200, body: '{"zapni":false,"rucne":true}' } : null));
     // Človek zapol bojler v appke Shelly: skript to len nahlási.
@@ -97,20 +97,20 @@ test('skript: v ručnom režime relé neprepne - ani na pokyn, ani pri tichu', (
 });
 
 test('skript: pečať ani adresa s úvodzovkami sa do skriptu nedostanú', () => {
-    assert.equal(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: "v1.a';Shelly.call('Switch.Set')", zapKw: 2.3, vypKw: 2 }), null);
-    assert.equal(skriptBojlera({ url: "https://x.sk/'", pecat: PECAT, zapKw: 2.3, vypKw: 2 }), null);
-    assert.equal(skriptBojlera({ url: 'http://x.sk/', pecat: PECAT, zapKw: 2.3, vypKw: 2 }), null);
+    assert.equal(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: "v1.a';Shelly.call('Switch.Set')" }), null);
+    assert.equal(skriptBojlera({ url: "https://x.sk/'", pecat: PECAT }), null);
+    assert.equal(skriptBojlera({ url: 'http://x.sk/', pecat: PECAT }), null);
 });
 
 test('skript: jazyk Shelly - bez šípok, let/const, čiarok pred zátvorkou a šablón', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT }));
     assert.doesNotMatch(kod, /=>|\blet\b|\bconst\b|,\s*[)}\]]|`/);
 });
 
 const TEPLOMER = { ip: '10.10.10.50', heslo: "tajn'e @heslo" };
 
 test('skript s teplomerom: prečíta teplotu v domácej sieti a pošle ju, bez nej pošle null', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2, teplomer: TEPLOMER }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, teplomer: TEPLOMER }));
     assert.doesNotMatch(kod, /=>|let|const|,s*[)}]]|`/);
     /** @type {string[]} */ const adresy = [];
     let teplota = /** @type {{ code: number, body: string } | null} */ ({ code: 200, body: '{"id":100,"tC":60.5,"tF":140.9}' });
@@ -148,7 +148,7 @@ test('skript s teplomerom: prečíta teplotu v domácej sieti a pošle ju, bez n
 });
 
 test('skript s teplomerom: po zlom hesle či zablokovaní (401, 429) sa teplomera BOJLER.teplomerPauzaMin minút nepýta', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2, teplomer: TEPLOMER }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, teplomer: TEPLOMER }));
     let dopytov = 0;
     let teplota = { code: 429, body: '' };
     const s = zasuvka(
@@ -172,7 +172,7 @@ test('skript s teplomerom: po zlom hesle či zablokovaní (401, 429) sa teplomer
 });
 
 test('skript bez teplomera: hlásenie nemá teplotu ani dôvod - Worker spozná skript bez teplomera', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2 }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT }));
     const s = zasuvka(kod, () => ({ code: 200, body: '{"zapni":false}' }));
     assert.deepEqual(['t' in s.dopyty[0].telo, 'te' in s.dopyty[0].telo], [false, false]);
 });
@@ -187,11 +187,11 @@ test('adresa teplomera: len IP či meno a neprázdne heslo', () => {
     assert.equal(adresaTeplomera({ ip: '', heslo: 'abc' }), null);
     assert.equal(adresaTeplomera({ ip: "10.0.0.1/x'", heslo: 'abc' }), null);
     assert.equal(adresaTeplomera({ ip: 'a@b', heslo: 'abc' }), null);
-    assert.equal(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2, teplomer: { ip: '', heslo: 'x' } }), null);
+    assert.equal(skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, teplomer: { ip: '', heslo: 'x' } }), null);
 });
 
 test('skript s teplomerom: hranicu od Workera stráži sám - vypne pri nej, pustí až pod návratom, aj bez Workera', () => {
-    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, zapKw: 2.3, vypKw: 2, teplomer: TEPLOMER }));
+    const kod = /** @type {string} */ (skriptBojlera({ url: WORKER_BOJLER_URL, pecat: PECAT, teplomer: TEPLOMER }));
     assert.doesNotMatch(kod, /=>|\blet\b|\bconst\b|,\s*[)}\]]|`/);
     let t = 50;
     let worker = /** @type {{ code: number, body: string } | null} */ ({ code: 200, body: '{"zapni":true,"maxC":60,"minC":55}' });

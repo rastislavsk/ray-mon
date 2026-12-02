@@ -125,7 +125,7 @@ test('dlaždica: hreje zo slnka, hreje so sieťou, čaká, nahriata, mlčí - me
         riadi: 'caka',
         velky: '0 kW',
         meno: 'Bojler',
-        odr: ['čaká na slnko', 'zapne pri 2,3 kW'],
+        odr: ['čaká na slnko'],
         // Pod menom dnešné kWh, nie prah v kW - vyzeral ako výkon bojlera.
         mv: [{ zn: 'kwh', t: '3,9 kWh' }],
         podiel: 94,
@@ -204,7 +204,7 @@ test('ručný režim: dlaždica na skle bez rady so značkou ručne - hreje, vod
 
 test('Čo riadi bojler? (Shelly / Ray-mon): riadok pod nadpisom a prepínač s popisom', () => {
     const auto = bojlerDetail(info(), NOW, TZ);
-    assert.deepEqual(auto.rezim, { rucne: false, popis: 'Zapne pri prebytku od 2,3 kW, vypne pod 2,0 kW.' });
+    assert.deepEqual(auto.rezim, { rucne: false, popis: TERAZ_BOJLER_TEXTS.rezim.popisAppka });
     const r = bojlerDetail(info({ rucne: true }), NOW, TZ);
     // Kto bojler riadi, ukáže prepínač v tom istom paneli - riadok stavu to neopakuje; na jeho konci je príkon zásuvky.
     assert.equal(r.pod, 'Hreje od 12:30 · 2,2 kW');
@@ -465,4 +465,58 @@ test('teplomer neposiela teplotu: dlaždica s rámom a „!“ (D2), panel s upo
     const ok = info({ voda: { t: 52, at: NOW.getTime() - MIN } });
     assert.equal(bojlerDlazdica(ok, NOW, TZ).vykricnik, undefined);
     assert.equal(bojlerDetail(ok, NOW, TZ).varovanie, null);
+});
+
+test('ohrev M2 v paneli: percentá plného, čo treba a kedy dohreje, naučené odbery, oznámenie podľa režimu', () => {
+    const tm = {
+        min: 960,
+        objem: 160,
+        rychlost: 8,
+        zdroj: 'odhad',
+        najneskor: null,
+        stvrte: [],
+        od: null,
+        dohreje: null,
+        nasilu: false,
+        nestihla: false,
+        hotova: false,
+    };
+    const m2 = {
+        pct: 35,
+        plnyWh: 9000,
+        rezim: 'istota',
+        slnkoC: 75,
+        stvrte: [40, 57, 58, 59, 60, 61],
+        odbery: [
+            { od: 1050, do: 1230, wh: 6000, f: 0.8 },
+            { od: 660, do: 840, wh: 3000, f: 0.4 },
+        ],
+        dalsi: { min: 1050, wh: 6000, zajtra: false },
+        prac: [],
+        vik: [],
+        dni: 20,
+        dniVik: 6,
+    };
+    const b = /** @type {any} */ (info({ rele: false, w: 0, termin: tm, m2 }));
+    const d = bojlerDetail(b, NOW, TZ);
+    assert.equal(d.velke, '35 %');
+    assert.equal(d.veta, 'plného bojlera. Na večer treba asi 67 %, dohreje 14:15 – 15:30.');
+    assert.deepEqual(
+        d.odbery?.useky.map((u) => u.casto),
+        [true, false],
+    );
+    assert.equal(d.oznam, TERAZ_BOJLER_TEXTS.oznam.termin('16:00'));
+    assert.ok(d.termin);
+    // Len učenie: bez čiary termínu, oznámenie o odbere; zajtrajší odber bez plánu dnes.
+    const u = bojlerDetail(
+        /** @type {any} */ (info({ termin: tm, m2: { ...m2, rezim: 'ucenie', stvrte: [], dalsi: { min: 420, wh: 3000, zajtra: true } } })),
+        NOW,
+        TZ,
+    );
+    assert.deepEqual([u.termin, u.oznam, u.veta], [null, TERAZ_BOJLER_TEXTS.oznam.odber, 'plného bojlera. Zajtra na ráno treba asi 33 %.']);
+    const nic = bojlerDetail(/** @type {any} */ (info({ termin: tm, m2: { ...m2, stvrte: [], dalsi: null } })), NOW, TZ);
+    assert.equal(nic.veta, 'plného bojlera.');
+    // Ručný režim: veta plánu, bez odberov a oznámenia.
+    const r = bojlerDetail(/** @type {any} */ (info({ rucne: true, termin: tm, m2 })), NOW, TZ);
+    assert.deepEqual([r.odbery, r.oznam, r.velke], [null, null, '35 %']);
 });

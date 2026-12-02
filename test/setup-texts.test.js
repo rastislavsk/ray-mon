@@ -336,3 +336,62 @@ test('sprievodca nespomína ciferník ani prstenec - žiadna appka ho nemá, tar
     assert.doesNotMatch(T.priceCheck(one).text, dial);
     assert.match(T.textsFor(s, draft, 'tarifa').lead, /pás plánu dňa/);
 });
+
+/** Tarifa s cenami, po zložkách s virtuálnou batériou. @param {object} [z] @param {object} [x] */
+const poZlozkach = (z = {}, x = {}) => ({
+    ...TARIFF,
+    bands: TARIFF.bands.map((b) => ({ ...b, komodita: 0.13, price: 0.2 })),
+    zlozky: { dist: 0.05, popDod: 135, popDist: 138, prebytok: /** @type {const} */ ('vb'), vykup: null, odber: null, dodavka: null, ...z },
+    ...x,
+});
+const NB_ZDROJ = { sposob: 'huawei-northbound', pecat: ZDROJ.pecat, nazov: 'Dvorany' };
+
+test('prehľad: pripomienka cien pri Tarife a v podnadpise, jantárová počas, červená po poslednej', () => {
+    // FIXED_NOW je 5. 9. 2026; zúčtovanie 10. 9. -> prvá pripomienka 3. 9., tretia 17. 9.
+    const tariff = poZlozkach({}, { zuctovanie: '2025-09-10', potvrdene: '2025-12-01' });
+    const m = nastavenieModel(state({ tariff }));
+    const tarifa = m.elektraren.rows[4];
+    assert.deepEqual(
+        [tarifa.value, tarifa.extra, tarifa.status],
+        ['', '', { tone: 'stale', text: 'Blíži sa zúčtovanie 10. 9., skontroluj ceny' }],
+    );
+    assert.deepEqual([m.elektraren.hint, m.elektraren.hintErr, m.elektraren.hintStale], ['Skontroluj ceny v tarife', false, true]);
+    const po = nastavenieModel(state({ tariff: { ...tariff, zuctovanie: '2025-08-25' } }));
+    assert.deepEqual(po.elektraren.rows[4].status, { tone: 'off', text: 'Ceny nie sú nové po zúčtovaní 25. 8.' });
+    assert.deepEqual([po.elektraren.hint, po.elektraren.hintErr], ['Ceny v tarife nie sú po zúčtovaní nové', true]);
+    const bez = nastavenieModel(state({ tariff: { ...tariff, potvrdene: '2026-09-04' } }));
+    assert.equal(bez.elektraren.rows[4].status, null);
+    assert.equal(nastavenieRows(state({ tariff, now: undefined }))[4].status, null);
+});
+
+test('Vyúčtovanie na obrazovke Ceny: meranie, faktúra, po prechode zo zdroja s meraním', () => {
+    const dnes = '2026-12-02';
+    const merane = poZlozkach(
+        { odber: 7892, dodavka: 5310, odberZ: 'huawei-northbound', odberD: '2026-11-30' },
+        { potvrdene: dnes, zuctovanie: '2026-03-31' },
+    );
+    const a = T.vyuctovanieModel({ ...OWNER, tariff: merane, zdroj: NB_ZDROJ }, dnes);
+    assert.deepEqual(a, {
+        odber: false,
+        dodavka: false,
+        vety: [
+            'Za posledný rok 7 892 kWh zo siete a 5 310 kWh do siete, z merania Huawei.',
+            'Najbližšie zúčtovanie je 31. 3. 2027, appka ti 24. 3. pripomenie skontrolovať ceny.',
+        ],
+    });
+    const bezDodavky = T.vyuctovanieModel(
+        { ...OWNER, tariff: { ...merane, zlozky: { ...merane.zlozky, dodavka: null } }, zdroj: NB_ZDROJ },
+        dnes,
+    );
+    assert.equal(bezDodavky.vety[0], 'Za posledný rok 7 892 kWh zo siete, z merania Huawei.');
+    const prechod = T.vyuctovanieModel({ ...OWNER, tariff: merane, zdroj: ZDROJ }, dnes);
+    assert.deepEqual(
+        [prechod.odber, prechod.dodavka, prechod.vety[0]],
+        [true, true, 'Naposledy z merania Huawei 30. 11. 2026, skontroluj podľa faktúry.'],
+    );
+    const nic = T.vyuctovanieModel({ ...OWNER, tariff: poZlozkach({ prebytok: 'nic' }), zdroj: null }, dnes);
+    assert.deepEqual(nic, { odber: true, dodavka: false, vety: ['Odber za rok nájdeš na vyúčtovaní.'] });
+    const vb = T.vyuctovanieModel({ ...OWNER, tariff: poZlozkach(), zdroj: null }, dnes);
+    assert.deepEqual(vb.vety, ['Odber a dodávku za rok nájdeš na vyúčtovaní.']);
+    assert.deepEqual(T.vyuctovanieModel({ ...OWNER, tariff: TARIFF, zdroj: null }, dnes).vety, ['Odber za rok nájdeš na vyúčtovaní.']);
+});

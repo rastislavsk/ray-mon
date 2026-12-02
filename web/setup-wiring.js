@@ -11,7 +11,9 @@ import { SEARCH_DEBOUNCE_MS, TARIFF_LIMITS } from '../shared/config.js';
 import { checkSettings, typicalSettings } from '../shared/settings.js';
 import * as flow from '../shared/setup-flow.js';
 import { pripojZdroj, searchPlaces } from './data.js';
-import { dalsiRytmus, novePripojenie } from '../shared/zdroje.js';
+import { dalsiRytmus, novePripojenie, odberZoZdroja } from '../shared/zdroje.js';
+import { localDateKey } from '../shared/solar.js';
+import { potvrdCeny } from '../shared/tarifa-pripomienka.js';
 import { loadRytmus, savePripojPamat, saveRytmus, saveSettings, saveSite } from './storage.js';
 
 /** @typedef {import('../shared/setup-flow.js').SetupState} SetupState */
@@ -110,7 +112,16 @@ export function runSetupAction(store, app, action) {
     if (action.type === 'back') app.back(action.patch);
     else if (action.type === 'patch') store.setState(action.patch);
     else if (action.type === 'site') applySite(store, action.site, app.refresh, action.extra);
-    else applySettings(store, action.settings, app.refresh, action.extra);
+    else applySettings(store, action.ceny ? sPotvrdenymiCenami(action.settings) : action.settings, app.refresh, action.extra);
+}
+
+/**
+ * Uloženie obrazovky Ceny potvrdí ceny dnešným dňom - ročná pripomienka cien začne odznova
+ * (docs/navrhy/tarifa-odber-pripomienka.html). @param {Settings} s @returns {Settings}
+ */
+function sPotvrdenymiCenami(s) {
+    const dnes = localDateKey(new Date(), s.site.timezone);
+    return { ...s, tariff: potvrdCeny(s.tariff, dnes, odberZoZdroja(s.tariff, s.zdroj, dnes)) };
 }
 
 /** Vyhľadávanie lokality: až keď človek chvíľu nepíše, a počíta sa len posledná odpoveď. @param {SetupStore} store */
@@ -295,6 +306,7 @@ function clickActions(store, app, f) {
         ['[data-setup-exc]', (el, s) => flow.toggleException(s, el.dataset.setupExc || '')],
         ['[data-setup-month]', (el, s) => flow.toggleMonth(s, num(el.dataset.setupMonth))],
         ['[data-setup-cur]', (el, s) => flow.setCurrency(s, el.dataset.setupCur || '')],
+        ['[data-setup-prebytok]', (el, s) => flow.setPrebytok(s, el.dataset.setupPrebytok || '')],
         ['[data-setup-autolevels]', (_, s) => flow.applyAutoLevels(s)],
     ];
 }
@@ -331,7 +343,15 @@ function inputActions(f, search) {
 function tariffInput(t, s) {
     if (t.dataset.setupPole) return flow.setPole(s, t.dataset.setupPole, t.value);
     if (t.dataset.setupBandName) return flow.setBandName(s, t.dataset.setupBandName, t.value);
-    if (t.dataset.setupPrice) return flow.setBandPrice(s, t.dataset.setupPrice, numberOf(t));
+    if (t.dataset.setupKomodita) return flow.setKomodita(s, t.dataset.setupKomodita, numberOf(t));
+    if (t.dataset.setupZlozka)
+        return flow.setZlozka(s, /** @type {'dist' | 'popDod' | 'popDist' | 'vykup'} */ (t.dataset.setupZlozka), numberOf(t));
+    // Odber a dodávka za rok z faktúry („7 892“ aj s medzerou) a koniec zúčtovacieho obdobia.
+    if (t.dataset.setupRok) {
+        const text = t.value.replace(/\s/g, '').replace(',', '.');
+        return flow.setOdberRok(s, /** @type {'odber' | 'dodavka'} */ (t.dataset.setupRok), text === '' ? NaN : Number(text));
+    }
+    if ('setupZuctovanie' in t.dataset) return flow.setZuctovanie(s, t.value);
     return null;
 }
 

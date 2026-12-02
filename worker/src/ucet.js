@@ -28,37 +28,34 @@
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch`, ktorú
 // Cloudflare podporuje ďalej. Telo dopytu je JSON od Workera, nie od používateľa.
 
-import { BOJLER, BOJLER_TERMIN, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT } from '../../shared/config.js';
+import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT } from '../../shared/config.js';
 import { autoTiche, krokAuta } from '../../shared/auto-nabija.js';
+import { bojlerStav, prahyZ, prebytokBezBojlera, zaznamenaj, zariadenieBojlera, zmenaOhrevu } from '../../shared/bojler.js';
+import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
 import {
-    bojlerStav,
-    prahyZ,
-    prebytokBezBojlera,
-    rozhodni,
-    PAMAT_ZACIATOK,
-    zaznamenaj,
-    zariadenieBojlera,
-    zmenaOhrevu,
-} from '../../shared/bojler.js';
-import {
-    krokRychlosti,
-    objemZ,
-    potrebaMin,
-    prikonBojlera,
-    rozhodniTermin,
-    RYCHLOSTI_ZACIATOK,
-    rychlostOhrevu,
-    terminZ,
-    vodaNahriata,
-    vstupyZ,
-} from '../../shared/bojler-termin.js';
+    cielTeploty,
+    dniM2Z,
+    historiaM2Z,
+    krokM2,
+    nastavenieM2Z,
+    planM2,
+    planDoLogu,
+    pridajZaznam,
+    profilM2,
+    rozhodniM2,
+    spotreba24,
+    stavM2Z,
+    teploWh,
+    vikend,
+    zaciatokM2,
+} from '../../shared/bojler-m2.js';
 import { behyVeci, parseBezi, pocetBehov, zapisZmeny } from '../../shared/bezi.js';
-import { dovodTicha, hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna, vodaTeraz } from '../../shared/bojler-voda.js';
+import { dovodTicha, hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna } from '../../shared/bojler-voda.js';
 import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
-import { localDateKey, localMinutes } from '../../shared/solar.js';
-import { naucene, potrebaBojlera, spolocneOd } from '../../shared/ucenie.js';
+import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
+import { naucene, spolocneOd } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
 import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
 import { posliPush, vapidKlic } from './webpush.js';
@@ -85,37 +82,110 @@ const cislo = (v) => (typeof v === 'number' && Number.isFinite(v) ? v : 0);
 /** @param {Record<string, unknown>} o @param {string[]} kluce */
 const bez = (o, kluce) => Object.fromEntries(Object.entries(o).filter(([k]) => !kluce.includes(k)));
 
-/**
- * Hrial bojler dnes (záznam dňa `d` má beh)? Len vtedy si termín zapamätá nahriatu vodu (DenTerminu `nahriata`).
- * @param {import('../../shared/bojler.js').Den} den @param {string} d
- */
-const hrialDnes = (den, d) => den.den === d && den.behy.length > 0;
+const STVRTI = MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin;
 
 /**
- * Je voda pre termín nahriata? Dnes už po ohreve nahriata, alebo na cieli.
- * @param {import('../../shared/bojler-termin.js').DenTerminu} den @param {Parameters<typeof potrebaMin>[0]} voda
+ * Štvrťhodina plánu, ktorú zastavila hranica teploty, má v histórii rozhodnutí vlastný dôvod.
+ * @param {ReturnType<typeof rozhodniM2>} r @param {boolean} vPlane @param {boolean} nahriata
+ * @returns {ReturnType<typeof rozhodniM2>}
  */
-const vodaHotova = (den, voda) => den.nahriata === true || potrebaMin(voda) === 0;
+const sHranicou = (r, vPlane, nahriata) => (vPlane && nahriata && !r.zapni && r.dovod !== 'rucne' ? { ...r, dovod: 'hranica' } : r);
+const MIN = 60 * 1000;
 
 /**
- * Termín pre appku (TerminInfo) z rozhodnutia Workera: termín a objem z Nastavenia, rýchlosť ohrevu a plán.
- * @param {{ min: number, objem: number | null, rychlost: ReturnType<typeof rychlostOhrevu>,
- *   r: ReturnType<typeof rozhodniTermin>, hotova: boolean }} o
+ * Prebytok bez bojlera (kW) z merania, ktoré nie je staršie než BOJLER.tichoMin; inak null - zo slnka sa vtedy nehreje.
+ * @param {number | null} sietKw @param {number} meranieAt @param {Date} now @param {boolean} rele @param {number} w
+ */
+const prebytokZ = (sietKw, meranieAt, now, rele, w) =>
+    sietKw === null || now.getTime() - meranieAt > BOJLER.tichoMin * MIN ? null : prebytokBezBojlera(sietKw, rele, w);
+
+/**
+ * Uložený plán M2 (`bmp:`): kľúč vstupov, z ktorých je (pri zmene sa prepočíta), deň, štvrťhodiny (od polnoci dňa `d`),
+ * požiadavky a profil dňa.
+ * @typedef {{ kluc: string, d: string, stvrte: number[], poziadavky: import('../../shared/bojler-m2.js').Poziadavka[],
+ *   profil: import('../../shared/bojler-m2.js').ProfilM2 }} PlanM2
+ */
+/** @typedef {import('../../shared/bojler-m2.js').StavM2} StavM2 */
+
+/**
+ * Nový plán M2: profil z denných záznamov a najlacnejšie štvrťhodiny.
+ * @param {{ kluc: string, d: string, at: number, s: StavM2, dni: import('../../shared/bojler-m2.js').DenM2[], objemL: number,
+ *   plny: number, prikonW: number, nast: ReturnType<typeof nastavenieM2Z>, terminMin: number, cidloMlci: boolean,
+ *   vstupy: import('../../shared/bojler-termin.js').Vstupy | null }} o
+ * @returns {PlanM2}
+ */
+function novyPlanM2(o) {
+    const profil = profilM2(o.dni, o.d);
+    const p = planM2({
+        now: o.at,
+        tz: NB.pasmo,
+        s: o.s,
+        objemL: o.objemL,
+        plny: o.plny,
+        prikonW: o.prikonW,
+        profil,
+        rezim: o.nast.rezim,
+        terminMin: o.terminMin,
+        terminDnes: false,
+        cidloMlci: o.cidloMlci,
+        vstupy: o.vstupy,
+    });
+    return { kluc: o.kluc, d: o.d, stvrte: p.stvrte, poziadavky: p.poziadavky, profil };
+}
+
+/**
+ * Termín pre appku (TerminInfo) z plánu M2: termín a objem z Nastavenia, dnešné štvrťhodiny plánu, prvá ďalšia (`od`), či
+ * teraz hreje podľa plánu (`nasilu`) a či je bojler plný (`hotova`). Panel a Plán dňa ho čítajú ako doteraz.
+ * @param {{ terminMin: number, objemL: number, plan: PlanM2, q0: number, zapni: boolean, hotova: boolean }} o
  * @returns {import('../../shared/bojler.js').TerminInfo}
  */
-const terminInfo = ({ min, objem, rychlost, r, hotova }) => ({
-    min,
-    objem,
-    rychlost: rychlost.cZaH,
-    zdroj: rychlost.zdroj,
-    najneskor: r.najneskor,
-    stvrte: r.stvrte,
-    od: r.od,
-    dohreje: r.dohreje,
-    nasilu: r.nasilu,
-    nestihla: r.nestihla,
-    hotova,
-});
+function terminM2({ terminMin, objemL, plan, q0, zapni, hotova }) {
+    const posun = q0 >= STVRTI ? STVRTI : 0;
+    const dnes = plan.stvrte.map((q) => q - posun).filter((q) => q >= 0 && q < STVRTI);
+    const dalsia = dnes.find((q) => q > q0 - posun);
+    return {
+        min: terminMin,
+        objem: objemL,
+        rychlost: BOJLER_TERMIN.rychlostC,
+        zdroj: 'odhad',
+        najneskor: null,
+        stvrte: dnes,
+        od: dalsia === undefined ? null : dalsia * BOJLER_TERMIN.stvrtMin,
+        dohreje: null,
+        nasilu: zapni && dnes.includes(q0 - posun),
+        nestihla: false,
+        hotova,
+    };
+}
+
+/**
+ * Čo appka ukáže z modelu M2 (BojlerM2): percentá plného bojlera, plán dnes, zvyčajné odbery dnešného typu dňa, najbližší
+ * odber a čo sa naučila.
+ * @param {{ s: StavM2, plny: number, plan: PlanM2, q0: number, nast: ReturnType<typeof nastavenieM2Z>,
+ *   dni: import('../../shared/bojler-m2.js').DenM2[] }} o
+ * @returns {import('../../shared/bojler.js').BojlerM2}
+ */
+function infoM2({ s, plny, plan, q0, nast, dni }) {
+    const posun = q0 >= STVRTI ? STVRTI : 0;
+    const dnesD = posun ? addDays(plan.d, 1) : plan.d;
+    const odbery = vikend(dnesD) ? plan.profil.vik : plan.profil.prac;
+    const dalsi = plan.poziadavky.find((p) => p.q > q0 && p.druh === 'odber');
+    return {
+        pct: plny > 0 ? Math.round((100 * s.E) / plny) : 0,
+        plnyWh: Math.round(plny),
+        rezim: nast.rezim,
+        slnkoC: nast.slnkoC,
+        stvrte: plan.stvrte.map((q) => q - posun).filter((q) => q >= 0 && q < STVRTI),
+        odbery,
+        dalsi: dalsi
+            ? { min: ((dalsi.q - posun) % STVRTI) * BOJLER_TERMIN.stvrtMin, wh: dalsi.minie, zajtra: dalsi.q - posun >= STVRTI }
+            : null,
+        prac: plan.profil.prac,
+        vik: plan.profil.vik,
+        dni: dni.filter((x) => !x.v).length,
+        dniVik: dni.filter((x) => x.v).length,
+    };
+}
 
 /**
  * Meranie, ktoré sa Workeru vráti: meranie a prístup, ktorý si má volajúci zapečatiť (keď sa líši
@@ -151,7 +221,6 @@ export class UcetHuawei {
                 '/plan': () => this.planBojlera(req),
                 '/termin-oznam': () => this.terminOznam(req),
                 '/stav': () => this.stav(req, now),
-                '/export': () => this.export(req),
                 '/oznam': () => this.oznam(req),
                 '/historia': () => this.historia(req),
                 '/bezi': () => this.behy(req),
@@ -459,31 +528,28 @@ export class UcetHuawei {
         const rele = req.rele === true;
         const w = cislo(req.w);
         const prahy = prahyZ(req.prahy);
-        const pamat = /** @type {import('../../shared/bojler.js').Pamat | undefined} */ (await this.storage.get(`bp:${plant}`));
         const rucne = (await this.storage.get(`br:${plant}`)) === true;
         const stary = /** @type {BojlerInfo | undefined} */ (await this.storage.get(`b:${plant}`));
         const v = await this.voda(plant, req.t, stary, now);
         const vodaTicho = dovodTicha(req);
         const energiaWh = cislo(req.e);
         const den = zaznamenaj(stary?.den ?? null, { now, tz: NB.pasmo, rele, w, energiaWh, sietKw });
-        const tm = await this.terminBojlera(plant, { now, rele, w, rucne, v, den, sietKw });
-        const r = rozhodni(pamat ?? PAMAT_ZACIATOK, {
+        const m = await this.riadenieM2(plant, {
+            now,
             rele,
             w,
-            sietKw,
-            meranieAt,
-            now: now.getTime(),
-            prahy,
+            eWh: typeof req.e === 'number' && Number.isFinite(req.e) ? req.e : null,
+            prebytokKw: prebytokZ(sietKw, meranieAt, now, rele, w),
+            t: teplotaZ(req.t),
+            v,
+            sTeplomerom: stary?.voda != null,
             rucne,
-            nahriata: v.nahriata,
-            nasilu: tm.info.nasilu,
-            poTermine: tm.poTermine,
         });
         /** @type {BojlerInfo} */ const info = {
             kontaktAt: now.getTime(),
             rele,
             w,
-            prebytokKw: r.prebytokKw,
+            prebytokKw: m.prebytokKw,
             prahy,
             den,
             rucne,
@@ -491,97 +557,199 @@ export class UcetHuawei {
             ...(vodaTicho ? { vodaTicho } : {}),
             hranica: v.hranica,
             nahriata: v.nahriata,
-            termin: tm.info,
+            termin: m.termin,
+            m2: m.info,
         };
         await this.storage.put({
-            [`bp:${plant}`]: r.pamat,
             [`b:${plant}`]: info,
             ...v.zapis,
-            ...tm.zapis,
+            ...m.zapis,
             ...(await this.koniecDna(plant, stary, den)),
         });
         const zmena = zmenaOhrevu(stary ?? null, info);
         if (zmena) await this.oznamZmenu(plant, bojlerZmenaText(zmena), now);
-        if (tm.oznam) await this.oznamTermin(plant, tm.oznam, now);
-        await this.budikTerminu(plant, tm.info, now);
-        const minC = v.hranica === null ? null : v.hranica - BOJLER.vodaHystC;
-        return { zapni: r.zapni, rucne, prebytokKw: r.prebytokKw, tichoMin: BOJLER.tichoMin, maxC: v.hranica, minC };
+        if (m.oznam) await this.oznamTermin(plant, m.oznam, now);
+        await this.budikTerminu(plant, m.termin, now);
+        return { zapni: m.zapni, rucne, prebytokKw: m.prebytokKw, tichoMin: BOJLER.tichoMin, maxC: m.maxC, minC: m.minC };
     }
 
     /**
-     * Termín bojlera (docs/navrhy/bojler-termin.html) pri hlásení zásuvky: úseky ohrevu pre naučenú rýchlosť (`bk:`), termín
-     * (`bc:`, inak BOJLER_TERMIN.predvolenyMin) a objem (`bv:`) z Nastavenia, vstupy dňa od telefónu (`bq:`) a deň termínu
-     * (`tm:`). S teplomerom ráta z teploty k hranici (bez nej BOJLER_TERMIN.cielC), bez neho z toho, čo dnes chýba z naučenej
-     * potreby (zostavaBojlera). Vráti, čo appke ukázať, čo zapísať, aké oznámenie poslať a či termín už bol (`poTermine`:
-     * prebytok potom nič nové nezapne, docs/navrhy/bojler-po-termine.html).
+     * Riadenie ohrevu M2 (docs/navrhy/bojler-m2.html, shared/bojler-m2.js) pri hlásení zásuvky: krok modelu (`bm:`, denné
+     * záznamy `bmd:` - prvý raz z dát, ktoré objekt už má: `bt:`, `bdn:`), plán najlacnejších štvrťhodín (`bmp:`, prepočíta sa
+     * len pri zmene vstupov, odbere či kotve, inak raz za hodinu - bezplatný Worker má 10 ms procesora) a rozhodnutie. Nastavenie:
+     * objem (`bv:`), termín (`bc:`), režim a „Pri slnku najviac“ (`bn:`), vstupy dňa od telefónu (`bq:`). Oznámenie raz za
+     * deň (`bmo:`): pri „Istote“, keď plný bojler v termíne už nestihne, pri „Len učení“, keď nestihne najbližší odber.
      * @param {string} plant
-     * @param {{ now: Date, rele: boolean, w: number, rucne: boolean, v: { voda: { t: number, at: number } | null, hranica: number | null,
-     *   nahriata: boolean }, den: import('../../shared/bojler.js').Den, sietKw: number | null }} x
+     * @param {{ now: Date, rele: boolean, w: number, eWh: number | null, t: number | null, sTeplomerom: boolean, rucne: boolean,
+     *   prebytokKw: number | null, v: { voda: { t: number, at: number } | null, hranica: number | null, nahriata: boolean } }} x
      */
-    async terminBojlera(plant, x) {
-        const d = localDateKey(x.now, NB.pasmo);
-        const terminMin = terminZ(await this.storage.get(`bc:${plant}`)) ?? BOJLER_TERMIN.predvolenyMin;
-        const hreje = x.rele && x.w >= BOJLER.hotovoW;
-        const { voda, rychlosti, stare, rychlost, objem } = await this.vodaTerminu(plant, x, hreje, d);
-        const bq = vstupyZ(await this.storage.get(`bq:${plant}`));
-        const denT = /** @type {import('../../shared/bojler-termin.js').DenTerminu | undefined} */ (await this.storage.get(`tm:${plant}`));
-        const r = rozhodniTermin({
-            d,
-            nowMin: localMinutes(x.now, NB.pasmo),
-            terminMin,
-            den: denT ?? null,
-            rucne: x.rucne,
-            voda,
-            vstupy: bq?.d === d ? bq : null,
-            prebytokKw: x.sietKw === null ? null : prebytokBezBojlera(x.sietKw, x.rele, x.w),
-            hreje,
-            hrialDnes: hrialDnes(x.den, d),
-        });
-        const text = (/** @type {unknown} */ o) => JSON.stringify(o ?? null);
-        /** @type {Record<string, unknown>} */ const zapis = {
-            ...(text(rychlosti) !== text(stare) ? { [`bk:${plant}`]: rychlosti } : {}),
-            ...(text(r.den) !== text(denT) ? { [`tm:${plant}`]: r.den } : {}),
-        };
-        const info = terminInfo({ min: terminMin, objem, rychlost, r, hotova: vodaHotova(r.den, voda) });
-        const poTermine = localMinutes(x.now, NB.pasmo) >= terminMin;
-        return { info, zapis, poTermine, oznam: r.oznam ? { druh: r.oznam, info, t: x.v.voda?.t ?? null } : null };
-    }
-
-    /**
-     * Voda pre termín: úseky ohrevu doplnené o toto hlásenie (`bk:`), rýchlosť ohrevu (z úsekov, z objemu `bv:`, či odhad),
-     * cieľ (hranica, bez nej BOJLER_TERMIN.cielC), či je nahriata (vodaNahriata) a bez teplomera, koľko dnes chýba.
-     * @param {string} plant @param {Parameters<UcetHuawei['terminBojlera']>[1]} x @param {boolean} hreje @param {string} d
-     */
-    async vodaTerminu(plant, x, hreje, d) {
+    async riadenieM2(plant, x) {
         const at = x.now.getTime();
-        const objem = objemZ(await this.storage.get(`bv:${plant}`));
-        const stare = /** @type {import('../../shared/bojler-termin.js').Rychlosti | undefined} */ (await this.storage.get(`bk:${plant}`));
-        const t = vodaTeraz({ voda: x.v.voda }, at)?.t ?? null;
-        const rychlosti = krokRychlosti(stare ?? RYCHLOSTI_ZACIATOK, { hreje, t, w: x.w, at });
-        const rychlost = rychlostOhrevu(rychlosti, objem);
-        const voda = {
-            t,
-            ciel: x.v.hranica ?? BOJLER_TERMIN.cielC,
-            rychlost: rychlost.cZaH,
-            nahriata: vodaNahriata({ naHranici: x.v.nahriata, rele: x.rele, hreje, t, hotovoDnes: x.den.hotovo !== null }),
-            zostavaWh: t === null ? await this.zostavaBojlera(plant, x.den, d) : 0,
-            prikonW: prikonBojlera(rychlosti),
+        const nowMin = localMinutes(x.now, NB.pasmo);
+        const objemL = objemZ(await this.storage.get(`bv:${plant}`)) ?? BOJLER_TERMIN.objemStartL;
+        const terminMin = terminZ(await this.storage.get(`bc:${plant}`)) ?? BOJLER_TERMIN.predvolenyMin;
+        const nast = nastavenieM2Z(await this.storage.get(`bn:${plant}`));
+        const m = await this.modelM2(plant, x, objemL);
+        const { s, dni } = m;
+        const plny = teploWh(objemL, cielTeploty(x.v.hranica, s), s.ts);
+        const { prikonW, zapis: zapisR } = await this.prikonM2(plant, x);
+        const cidloMlci = x.sTeplomerom && x.t === null;
+        const p = await this.ulozenyPlanM2(plant, {
+            at,
+            d: localDateKey(x.now, NB.pasmo),
+            s,
+            dni,
+            objemL,
+            plny,
+            prikonW,
+            nast,
+            terminMin,
+            cidloMlci,
+            hranica: x.v.hranica,
+        });
+        const { plan } = p;
+        const q0 = (p.d === plan.d ? 0 : STVRTI) + Math.floor(nowMin / BOJLER_TERMIN.stvrtMin);
+        const krokWh = (prikonW * BOJLER_TERMIN.stvrtMin) / 60;
+        const vPlane = plan.stvrte.includes(q0);
+        const rozh = rozhodniM2({
+            rucne: x.rucne,
+            rele: x.rele,
+            planTeraz: vPlane && !x.v.nahriata,
+            E: s.E,
+            plny,
+            strop: teploWh(objemL, Math.min(nast.slnkoC, s.tt ?? nast.slnkoC), s.ts),
+            spotreba24: spotreba24(plan.poziadavky, q0, s.drobne),
+            prebytokKw: x.prebytokKw,
+            prikonW,
+        });
+        const r = sHranicou(rozh, vPlane, x.v.nahriata);
+        const termin = terminM2({ terminMin, objemL, plan, q0, zapni: r.zapni, hotova: s.E >= plny - krokWh });
+        const oznam = await this.oznamM2(plant, { d: p.d, s, plan, q0, plny, krokWh, nast, rucne: x.rucne, termin, t: x.t });
+        const hranica = r.slnkom ? nast.slnkoC : x.v.hranica;
+        return {
+            zapni: r.zapni,
+            prebytokKw: x.prebytokKw,
+            termin,
+            info: infoM2({ s, plny, plan, q0, nast, dni }),
+            oznam: oznam.oznam,
+            maxC: hranica,
+            minC: hranica === null ? null : hranica - BOJLER.vodaHystC,
+            zapis: {
+                ...m.zapis,
+                ...p.zapis,
+                ...zapisR,
+                ...oznam.zapis,
+                ...(await this.historiaM2(plant, { at, s, plny, t: x.t, r, q0, plan, x })),
+            },
         };
-        return { voda, rychlosti, stare, rychlost, objem };
     }
 
     /**
-     * Koľko Wh bojler dnes ešte potrebuje bez teplomera (R3): naučená potreba pri teplote dňa (teplota zo snímky predpovede
-     * `hs:`, model `um:`) mínus to, čo dnes už nahrial.
-     * @param {string} plant @param {import('../../shared/bojler.js').Den} den @param {string} d
+     * História rozhodnutí (`bdg:`, docs/navrhy/bojler-historia.html) a jeden riadok do Workers Logs pri každom hlásení zásuvky -
+     * na vyšetrenie, prečo bojler hrial či nie (logy sa držia 3 dni, história v objekte BOJLER_M2.historiaH hodín).
+     * @param {string} plant
+     * @param {{ at: number, s: StavM2, plny: number, t: number | null, r: ReturnType<typeof rozhodniM2>, q0: number, plan: PlanM2,
+     *   x: Parameters<UcetHuawei['riadenieM2']>[1] }} o
      */
-    async zostavaBojlera(plant, den, d) {
-        const um = /** @type {{ model: import('../../shared/ucenie.js').Naucene } | null | undefined} */ (
-            await this.storage.get(`um:${plant}`)
+    async historiaM2(plant, { at, s, plny, t, r, q0, plan, x }) {
+        const pct = plny > 0 ? Math.round((100 * s.E) / plny) : 0;
+        console.log(
+            JSON.stringify({
+                bojler: { E: Math.round(s.E), plny: Math.round(plny), pct, t, zapni: r.zapni, dovod: r.dovod, slnkom: r.slnkom, q: q0 },
+                vstup: { rele: x.rele, w: x.w, prebytokKw: x.prebytokKw, nahriata: x.v.nahriata, hranica: x.v.hranica },
+                plan: planDoLogu(plan.stvrte, plan.poziadavky, q0),
+                model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
+            }),
         );
-        const snimky = /** @type {Array<{ d: string, t: number | null }> | undefined} */ (await this.storage.get(`hs:${plant}`)) ?? [];
-        const teplota = snimky.find((s) => s.d === d)?.t ?? null;
-        return potrebaBojlera(um?.model ?? null, teplota) - den.behy.reduce((sum, b) => sum + b.wh, 0);
+        const stara = historiaM2Z(await this.storage.get(`bdg:${plant}`));
+        const nova = pridajZaznam(stara, [Math.floor(at / 60000), pct, t === null ? null : Math.round(t * 10), r.zapni ? 1 : 0, r.dovod]);
+        return nova === stara ? {} : { [`bdg:${plant}`]: nova };
+    }
+
+    /**
+     * Príkon bojlera pri ohreve z úsekov ohrevu (`bk:`, krokRychlosti) - z neho je energia štvrťhodiny plánu.
+     * @param {string} plant @param {Parameters<UcetHuawei['riadenieM2']>[1]} x
+     */
+    async prikonM2(plant, x) {
+        const stare = /** @type {import('../../shared/bojler-termin.js').Rychlosti | undefined} */ (await this.storage.get(`bk:${plant}`));
+        const at = x.now.getTime();
+        const r = krokRychlosti(stare ?? RYCHLOSTI_ZACIATOK, { hreje: x.rele && x.w >= BOJLER.hotovoW, t: x.t, w: x.w, at });
+        return { prikonW: prikonBojlera(r), zapis: JSON.stringify(r) !== JSON.stringify(stare ?? null) ? { [`bk:${plant}`]: r } : {} };
+    }
+
+    /**
+     * Krok modelu M2 pri hlásení zásuvky: stav `bm:` a denné záznamy `bmd:` - prvý raz z dát, ktoré objekt už má (zaciatokM2).
+     * @param {string} plant @param {Parameters<UcetHuawei['riadenieM2']>[1]} x @param {number} objemL
+     */
+    async modelM2(plant, x, objemL) {
+        const at = x.now.getTime();
+        const ulozenyS = stavM2Z(await this.storage.get(`bm:${plant}`));
+        const ulozeneDni = dniM2Z(await this.storage.get(`bmd:${plant}`));
+        const zac = ulozenyS ? null : await this.zaciatokM2(plant, objemL, x.v.hranica, at);
+        const h = { at, eWh: x.eWh, w: x.w, rele: x.rele, t: x.t };
+        const n = { objemL, hranica: x.v.hranica, tz: NB.pasmo };
+        const { s, dni } = krokM2(zac?.s ?? /** @type {StavM2} */ (ulozenyS), zac?.dni ?? ulozeneDni, h, n);
+        const noveDni = zac !== null || JSON.stringify(dni) !== JSON.stringify(ulozeneDni);
+        return { s, dni, zapis: { [`bm:${plant}`]: s, ...(noveDni ? { [`bmd:${plant}`]: dni } : {}) } };
+    }
+
+    /**
+     * Plán M2 (`bmp:`): uložený, kým sa nezmenia vstupy (deň, hodina, kotva, odbery, nastavenie, vstupy dňa `bq:` od telefónu),
+     * inak nový - bezplatný Worker má 10 ms procesora, plán každú minútu by ich minul.
+     * @param {string} plant
+     * @param {{ at: number, d: string, s: StavM2, dni: import('../../shared/bojler-m2.js').DenM2[], objemL: number, plny: number,
+     *   prikonW: number, nast: ReturnType<typeof nastavenieM2Z>, terminMin: number, cidloMlci: boolean, hranica: number | null }} o
+     */
+    async ulozenyPlanM2(plant, o) {
+        const bq = vstupyZ(await this.storage.get(`bq:${plant}`));
+        const vstupy = bq?.d === o.d ? bq : null;
+        const sucet = vstupy ? [...vstupy.free, ...vstupy.cena, vstupy.slnko ?? 0].reduce((a, b) => a + b, 0) : null;
+        const hodina = Math.floor(localMinutes(new Date(o.at), NB.pasmo) / 60);
+        const kluc = JSON.stringify([
+            o.d,
+            hodina,
+            o.s.kotva?.at ?? 0,
+            o.s.odbery.length,
+            o.dni.length,
+            o.objemL,
+            o.hranica,
+            o.nast,
+            o.terminMin,
+            o.cidloMlci,
+            sucet,
+        ]);
+        const stary = /** @type {PlanM2 | undefined} */ (await this.storage.get(`bmp:${plant}`));
+        if (stary?.kluc === kluc) return { d: o.d, plan: stary, zapis: {} };
+        const plan = novyPlanM2({ ...o, kluc, vstupy });
+        return { d: o.d, plan, zapis: { [`bmp:${plant}`]: plan } };
+    }
+
+    /**
+     * Prvotné učenie M2 z dát, ktoré objekt už má (docs/navrhy/bojler-m2.html, časť 4): teploty `bt:` a energia po dňoch `bdn:`.
+     * @param {string} plant @param {number} objemL @param {number | null} hranica @param {number} now
+     */
+    async zaciatokM2(plant, objemL, hranica, now) {
+        const bt = /** @type {Array<[number, number]> | undefined} */ (await this.storage.get(`bt:${plant}`)) ?? [];
+        const bdn = /** @type {Array<{ d: string, wh: number }> | undefined} */ (await this.storage.get(`bdn:${plant}`)) ?? [];
+        return zaciatokM2({ bt, bdn, objemL, hranica, tz: NB.pasmo, now });
+    }
+
+    /**
+     * Oznámenie M2 raz za deň (`bmo:`): pri „Istote“, keď plný bojler do termínu už nestihne ani pri ohreve hneď, pri „Len
+     * učení“, keď tak nestihne najbližší dnešný odber. V ručnom režime nič.
+     * @param {string} plant
+     * @param {{ d: string, s: StavM2, plan: PlanM2, q0: number, plny: number, krokWh: number, nast: ReturnType<typeof nastavenieM2Z>,
+     *   rucne: boolean, termin: import('../../shared/bojler.js').TerminInfo, t: number | null }} o
+     * @returns {Promise<{ oznam: import('../../shared/messages-oznamenia.js').TerminOznam | null, zapis: Record<string, unknown> }>}
+     */
+    async oznamM2(plant, o) {
+        const druh = o.nast.rezim === 'istota' ? 'termin' : 'odber';
+        const r = o.plan.poziadavky.find((p) => p.q > o.q0 && p.q < STVRTI && p.druh === druh);
+        if (o.rucne || !r || o.s.E + (r.q - o.q0) * o.krokWh >= Math.min(r.wh, o.plny - o.krokWh)) return { oznam: null, zapis: {} };
+        const bylo = /** @type {{ d: string } | undefined} */ (await this.storage.get(`bmo:${plant}`));
+        if (bylo?.d === o.d) return { oznam: null, zapis: {} };
+        const info = { ...o.termin, min: (r.q % STVRTI) * BOJLER_TERMIN.stvrtMin };
+        return { oznam: { druh: r.druh === 'termin' ? 'nestihne' : 'odber', info, t: o.t }, zapis: { [`bmo:${plant}`]: { d: o.d } } };
     }
 
     /**
@@ -632,16 +800,27 @@ export class UcetHuawei {
     }
 
     /**
-     * Termín a objem bojlera z Nastavenia (docs/navrhy/bojler-termin.html): uloží ich a vráti stav bojlera s nimi.
-     * @param {{ pristup: Record<string, unknown>, termin: number, objem: number | null }} req @param {Date} now
+     * Termín a objem bojlera z Nastavenia (docs/navrhy/bojler-termin.html), režim a „Pri slnku najviac“ ohrevu M2 (`bn:`, chýbajú
+     * od staršej appky - ostávajú): uloží ich a vráti stav bojlera s nimi.
+     * @param {{ pristup: Record<string, unknown>, termin: number, objem: number | null, rezim?: unknown, slnkoC?: unknown }} req @param {Date} now
      */
     async nastavTermin(req, now) {
         const plant = String(req.pristup.plant ?? '');
         const stary = /** @type {BojlerInfo | undefined} */ (await this.storage.get(`b:${plant}`));
+        const nast = nastavenieM2Z({ ...nastavenieM2Z(await this.storage.get(`bn:${plant}`)), ...vyber(req, ['rezim', 'slnkoC']) });
         await this.storage.put({
             [`bc:${plant}`]: req.termin,
             [`bv:${plant}`]: req.objem,
-            ...(stary?.termin ? { [`b:${plant}`]: { ...stary, termin: { ...stary.termin, min: req.termin, objem: req.objem } } } : {}),
+            [`bn:${plant}`]: nast,
+            ...(stary?.termin
+                ? {
+                      [`b:${plant}`]: {
+                          ...stary,
+                          termin: { ...stary.termin, min: req.termin, objem: req.objem },
+                          ...(stary.m2 ? { m2: { ...stary.m2, rezim: nast.rezim, slnkoC: nast.slnkoC } } : {}),
+                      },
+                  }
+                : {}),
         });
         return { bojler: await this.sTeplotami(plant, now) };
     }
@@ -780,19 +959,8 @@ export class UcetHuawei {
     }
 
     /**
-     * DOČASNÉ (návrh nového riadenia ohrevu, 1. 12. 2026): všetko, čo objekt drží o bojleri a histórii elektrárne, na
-     * overenie modelu. Po overení zmazať aj s cestou /bojler-export vo worker/src/index.js.
-     * @param {{ pristup: Record<string, unknown> }} req
-     */
-    async export(req) {
-        const plant = String(req.pristup.plant ?? '');
-        const kluce = ['b', 'bt', 'hd', 'bdn', 'bk', 'tm', 'bh', 'bc', 'bv', 'bq', 'br', 'um', 'hs'];
-        const hodnoty = await Promise.all(kluce.map((k) => this.storage.get(`${k}:${plant}`)));
-        return { export: Object.fromEntries(kluce.map((k, i) => [k, hodnoty[i] ?? null])) };
-    }
-
-    /**
-     * Stav bojlera pre telefón: posledné hlásenie zásuvky a dnešné body teploty vody (null, keď sa ešte neozvala).
+     * Stav bojlera pre telefón: posledné hlásenie zásuvky, dnešné body teploty vody a história rozhodnutí (null, keď sa ešte
+     * neozvala).
      * @param {string} plant @param {Date} now @returns {Promise<BojlerInfo | null>}
      */
     async sTeplotami(plant, now) {
@@ -800,7 +968,14 @@ export class UcetHuawei {
         if (!bojler) return null;
         const body = /** @type {import('../../shared/bojler-voda.js').BodyVody | undefined} */ (await this.storage.get(`bt:${plant}`));
         const dni = await this.dniBojlera(plant);
-        return { ...bojler, dni, ...(body?.length ? { teploty: teplotyDna(body, now, NB.pasmo) } : {}) };
+        // História rozhodnutí za 48 h pre časť Prečo v paneli (docs/navrhy/bojler-historia.html, H1).
+        const historia = historiaM2Z(await this.storage.get(`bdg:${plant}`));
+        return {
+            ...bojler,
+            dni,
+            ...(body?.length ? { teploty: teplotyDna(body, now, NB.pasmo) } : {}),
+            ...(historia.length ? { historia } : {}),
+        };
     }
 
     /**

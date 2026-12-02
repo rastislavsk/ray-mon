@@ -2,7 +2,7 @@
 // cez render (render/index.js). Polia o elektrárni a dátach sú tie isté,
 // takže ich plní ten istý kód (web/refresh.js, web/storage.js).
 
-import { BOJLER, LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
+import { LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { domaDefault } from '../shared/doma.js';
 import { NS_OKNA } from '../shared/nastavenie-doma.js';
@@ -86,8 +86,8 @@ import { setupInit } from '../shared/setup-flow.js';
  *   koniecOznam: { id: string, stav: 'ok' | 'zakazane' | 'chyba' } | null,
  *   vecNavrh: { id: string, min: number } | null,
  *   vecBublina: VecBublina | null,
+ *   cenyBublina: boolean,
  *   bojler: import('../shared/bojler.js').BojlerInfo | null,
- *   bojlerPrahy: import('../shared/bojler.js').Prahy,
  *   bojlerSkript: import('../shared/nastavenie-bojler.js').BojlerSkript,
  *   bojlerRezim: 'uklada' | 'chyba' | 'ulozene' | null,
  *   bojlerHranica: 'uklada' | 'chyba' | null,
@@ -138,10 +138,10 @@ export const NS_FOLDS = /** @type {Exclude<(typeof NASTAVENIE_SEKCIE)[number], '
 
 /**
  * Voľby telefónu: ranné oznámenie, čo s oznámeniami telefón vie,
- * spotrebiče doma (Nastavenie › Čo máš doma) - s nimi ráta Plán dňa aj ranné oznámenie -, prahy
- * bojlera na prebytky (do skriptu zásuvky) a čo človek zapol („Už beží“ v detaile spotrebiča, shared/bezi.js).
+ * spotrebiče doma (Nastavenie › Čo máš doma) - s nimi ráta Plán dňa aj ranné oznámenie - a čo
+ * človek zapol („Už beží“ v detaile spotrebiča, shared/bezi.js).
  * @param {{ oznamenia?: import('../shared/oznamenia.js').Oznamenia, oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[],
- *   bojlerPrahy?: import('../shared/bojler.js').Prahy, bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean,
+ *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean,
  *   bojlerTerminOznam?: boolean, teplomer?: import('../shared/nastavenie-bojler.js').Teplomer, autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string },
  *   zasuvkaOznam?: boolean }} o
  */
@@ -149,7 +149,6 @@ const telefon = ({
     oznamenia = oznameniaDefault(),
     oznamStav = /** @type {import('./oznamenia.js').OznamStav} */ ('ok'),
     doma = domaDefault(),
-    bojlerPrahy = { zapKw: BOJLER.zapKw, vypKw: BOJLER.vypKw },
     bezi = [],
     bojlerOznam = false,
     bojlerTerminOznam = false,
@@ -161,7 +160,6 @@ const telefon = ({
     oznamenia,
     oznamStav,
     doma,
-    bojlerPrahy,
     bezi,
     // Či príde oznámenie o konci behu, ktorý človek práve zapísal (web/koniec.js) - len do obnovenia stránky.
     koniecOznam: /** @type {{ id: string, stav: 'ok' | 'zakazane' | 'chyba' } | null} */ (null),
@@ -170,6 +168,8 @@ const telefon = ({
     vecNavrh: /** @type {{ id: string, min: number } | null} */ (null),
     // Bublina po „Nastaviť“ a „Nebeží“ (P1): spotrebič, deň, jeho behy pred zmenou (pre „Vrátiť“) a koniec po nej.
     vecBublina: /** @type {VecBublina | null} */ (null),
+    // Ročná pripomienka cien (docs/navrhy/tarifa-odber-pripomienka.html, B1): bublina na karte Teraz, raz ku každej pripomienke.
+    cenyBublina: false,
     // Stav bojlera hlási Worker pri meraní; skript do zásuvky appka pripraví až na požiadanie.
     bojler: null,
     // Čo sa appka naučila z histórie (web/ucenie.js, shared/ucenie.js) - prepočíta sa raz za deň.
@@ -238,7 +238,7 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
  *   pristup?: import('../shared/pristup.js').Odmietnutie | null,
  *   incoming?: import('../shared/settings.js').Settings | null, linkError?: import('../shared/settings.js').LinkError | null, look?: import('../shared/settings.js').Look,
  *   radarOblaky?: boolean, rychlost?: import('../shared/prehravanie.js').Rychlost, layout?: Layout, oznamenia?: import('../shared/oznamenia.js').Oznamenia,
- *   oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[], bojlerPrahy?: import('../shared/bojler.js').Prahy,
+ *   oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[],
  *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, bojlerTerminOznam?: boolean,
  *   teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
  *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean,

@@ -1,0 +1,842 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Riadenie ohrevu vody od nuly</title>
+        <style>
+            /* Návrh (1. 12. 2026): model riadenia ohrevu TUV Ray-monom od nuly, z dát 24. 11. – 1. 12. 2026. */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --yes: #b9f28c;
+                --no: #ff9b85;
+                --amber: #ffd27a;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main > * {
+                min-width: 0;
+            }
+            main {
+                max-width: 920px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 28px;
+            }
+            h1 {
+                margin: 0;
+                font-size: 2rem;
+            }
+            h2 {
+                margin: 0 0 8px;
+                font-size: 1.25rem;
+            }
+            h3 {
+                margin: 0 0 6px;
+                font-size: 1.05rem;
+            }
+            p,
+            li,
+            td {
+                color: var(--dim);
+            }
+            code {
+                background: rgba(255, 255, 255, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                color: #fff;
+            }
+            section {
+                border-top: 1px solid var(--line);
+                padding-top: 20px;
+            }
+            .mapa {
+                display: grid;
+                gap: 4px;
+                overflow-x: auto;
+            }
+            .den {
+                display: grid;
+                grid-template-columns: 70px 1fr;
+                align-items: center;
+                gap: 8px;
+            }
+            .den b {
+                font-weight: 500;
+                font-size: 0.85rem;
+                color: var(--dim);
+            }
+            .pas {
+                display: grid;
+                grid-template-columns: repeat(48, 1fr);
+                gap: 1px;
+            }
+            .pas i {
+                height: 22px;
+                border-radius: 2px;
+            }
+            .pas i.o {
+                outline: 2px solid #fff;
+                outline-offset: -2px;
+            }
+            .os {
+                display: grid;
+                grid-template-columns: 70px 1fr;
+                gap: 8px;
+
+                font-size: 0.75rem;
+                color: var(--dim);
+            }
+            .os span {
+                display: flex;
+                justify-content: space-between;
+            }
+            .legenda {
+                display: flex;
+                gap: 14px;
+                flex-wrap: wrap;
+                font-size: 0.85rem;
+                color: var(--dim);
+                align-items: center;
+            }
+            .stupnica {
+                width: 160px;
+                height: 12px;
+                border-radius: 3px;
+                background: linear-gradient(90deg, hsl(220 70% 38%), hsl(110 70% 44%), hsl(0 70% 50%));
+            }
+            .ramik {
+                display: inline-block;
+                width: 14px;
+                height: 14px;
+                outline: 2px solid #fff;
+                outline-offset: -2px;
+                background: hsl(160 70% 42%);
+                vertical-align: middle;
+            }
+            .karty {
+                display: grid;
+                gap: 14px;
+            }
+            .karta {
+                border: 1px solid var(--line);
+                border-radius: 14px;
+                padding: 16px 18px;
+                background: rgba(255, 255, 255, 0.03);
+            }
+            .karta.odpor {
+                border-color: var(--yes);
+            }
+            .pz {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 12px;
+            }
+            .pz ul {
+                margin: 4px 0 0;
+                padding-left: 18px;
+            }
+            .plus {
+                color: var(--yes);
+            }
+            .minus {
+                color: var(--no);
+            }
+            .tag {
+                display: inline-block;
+                font-size: 0.75rem;
+                padding: 1px 8px;
+                border-radius: 999px;
+                border: 1px solid var(--line);
+                color: var(--dim);
+                margin-left: 6px;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+            }
+            td,
+            th {
+                text-align: left;
+                padding: 6px 8px;
+                border-bottom: 1px solid var(--line);
+                vertical-align: top;
+            }
+            th {
+                font-weight: 600;
+            }
+            .pozn {
+                font-size: 0.85rem;
+                color: var(--amber);
+            }
+            @media (max-width: 640px) {
+                .pz {
+                    grid-template-columns: 1fr;
+                }
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Riadenie ohrevu vody od nuly</h1>
+                <p>
+                    Zadanie: voda v bojleri nahriata vtedy, keď ju naozaj používate, za čo najnižšiu cenu. Ty nastavíš teplotu, buď čas
+                    istoty, alebo „len učenie“, a najvyššiu teplotu pri slnku (75 °C). O nič iné sa nestaráš. Dáta: Worker 24. 11. – 1. 12.
+                    2026 (teplota čidla po 5 min, energia zásuvky, výroba a spotreba domu po hodinách).
+                </p>
+            </header>
+
+            <section>
+                <h2>1. Čo hovoria dáta</h2>
+                <div class="mapa">
+                    <div class="den">
+                        <b>ut 24. 11.</b>
+                        <div class="pas">
+                            <i style="background: transparent" title="00:00 bez dát"></i
+                            ><i style="background: transparent" title="00:30 bez dát"></i
+                            ><i style="background: transparent" title="01:00 bez dát"></i
+                            ><i style="background: transparent" title="01:30 bez dát"></i
+                            ><i style="background: transparent" title="02:00 bez dát"></i
+                            ><i style="background: transparent" title="02:30 bez dát"></i
+                            ><i style="background: transparent" title="03:00 bez dát"></i
+                            ><i style="background: transparent" title="03:30 bez dát"></i
+                            ><i style="background: transparent" title="04:00 bez dát"></i
+                            ><i style="background: transparent" title="04:30 bez dát"></i
+                            ><i style="background: transparent" title="05:00 bez dát"></i
+                            ><i style="background: transparent" title="05:30 bez dát"></i
+                            ><i style="background: transparent" title="06:00 bez dát"></i
+                            ><i style="background: transparent" title="06:30 bez dát"></i
+                            ><i style="background: transparent" title="07:00 bez dát"></i
+                            ><i style="background: transparent" title="07:30 bez dát"></i
+                            ><i style="background: transparent" title="08:00 bez dát"></i
+                            ><i style="background: transparent" title="08:30 bez dát"></i
+                            ><i style="background: transparent" title="09:00 bez dát"></i
+                            ><i style="background: transparent" title="09:30 bez dát"></i
+                            ><i style="background: transparent" title="10:00 bez dát"></i
+                            ><i style="background: transparent" title="10:30 bez dát"></i
+                            ><i style="background: transparent" title="11:00 bez dát"></i
+                            ><i style="background: transparent" title="11:30 bez dát"></i
+                            ><i style="background: transparent" title="12:00 bez dát"></i
+                            ><i style="background: transparent" title="12:30 bez dát"></i
+                            ><i style="background: transparent" title="13:00 bez dát"></i
+                            ><i style="background: transparent" title="13:30 bez dát"></i
+                            ><i style="background: transparent" title="14:00 bez dát"></i
+                            ><i style="background: transparent" title="14:30 bez dát"></i
+                            ><i style="background: hsl(12 70% 49%)" title="15:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="15:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="16:00 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="16:30 60 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="17:00 59 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" class="o" title="17:30 58 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="18:00 33 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="18:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="19:00 16 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="19:30 14 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="20:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="20:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="21:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="21:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="22:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="22:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="23:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="23:30 15 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>st 25. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(208 70% 39%)" title="00:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="00:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="01:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="01:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="02:00 15 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="02:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="03:00 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="03:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="04:00 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="04:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="05:00 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="05:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="06:00 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="06:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="07:00 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="07:30 16 °C"></i
+                            ><i style="background: hsl(203 70% 39%)" title="08:00 16 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="08:30 19 °C"></i
+                            ><i style="background: hsl(141 70% 42%)" title="09:00 31 °C"></i
+                            ><i style="background: hsl(112 70% 44%)" title="09:30 38 °C"></i
+                            ><i style="background: hsl(108 70% 44%)" title="10:00 39 °C"></i
+                            ><i style="background: hsl(100 70% 45%)" title="10:30 41 °C"></i
+                            ><i style="background: hsl(71 70% 46%)" title="11:00 48 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="11:30 54 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="12:00 60 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="12:30 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="13:00 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" class="o" title="13:30 62 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="14:00 57 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="14:30 19 °C"></i
+                            ><i style="background: hsl(141 70% 42%)" title="15:00 31 °C"></i
+                            ><i style="background: hsl(100 70% 45%)" title="15:30 41 °C"></i
+                            ><i style="background: hsl(62 70% 47%)" title="16:00 50 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="16:30 58 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="17:00 62 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="17:30 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="18:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="18:30 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="19:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="19:30 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="20:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="20:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="21:00 61 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="21:30 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="22:00 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="22:30 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="23:00 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="23:30 60 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>št 26. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(25 70% 49%)" title="00:00 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="00:30 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="01:00 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="01:30 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="02:00 59 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="02:30 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="03:00 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="03:30 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="04:00 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="04:30 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="05:00 58 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="05:30 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="06:00 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="06:30 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="07:00 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="07:30 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="08:00 57 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="08:30 59 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="09:00 64 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="09:30 65 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="10:00 65 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" class="o" title="10:30 64 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="11:00 55 °C"></i
+                            ><i style="background: hsl(183 70% 40%)" title="11:30 21 °C"></i
+                            ><i style="background: hsl(129 70% 43%)" title="12:00 34 °C"></i
+                            ><i style="background: hsl(79 70% 46%)" title="12:30 46 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="13:00 56 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="13:30 63 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="14:00 64 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" class="o" title="14:30 64 °C"></i
+                            ><i style="background: hsl(87 70% 45%)" title="15:00 44 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="15:30 62 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="16:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="16:30 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="17:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="17:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="18:00 61 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="18:30 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="19:00 60 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="19:30 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" class="o" title="20:00 59 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="20:30 33 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="21:00 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="21:30 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="22:00 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="22:30 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="23:00 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="23:30 13 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>pi 27. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(212 70% 38%)" title="00:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="00:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="01:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="01:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="02:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="02:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="03:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="03:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="04:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="04:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="05:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="05:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="06:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="06:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="07:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="07:30 14 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="08:00 15 °C"></i
+                            ><i style="background: hsl(199 70% 39%)" title="08:30 17 °C"></i
+                            ><i style="background: hsl(162 70% 41%)" title="09:00 26 °C"></i
+                            ><i style="background: hsl(141 70% 42%)" title="09:30 31 °C"></i
+                            ><i style="background: hsl(145 70% 42%)" title="10:00 30 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="10:30 32 °C"></i
+                            ><i style="background: hsl(108 70% 44%)" title="11:00 39 °C"></i
+                            ><i style="background: hsl(83 70% 45%)" title="11:30 45 °C"></i
+                            ><i style="background: hsl(58 70% 47%)" title="12:00 51 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="12:30 57 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="13:00 63 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="13:30 64 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" class="o" title="14:00 64 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="14:30 32 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="15:00 36 °C"></i
+                            ><i style="background: hsl(50 70% 47%)" title="15:30 53 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="16:00 63 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="16:30 64 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="17:00 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="17:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="18:00 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="18:30 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" class="o" title="19:00 60 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="19:30 33 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="20:00 32 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="20:30 32 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="21:00 32 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="21:30 33 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="22:00 33 °C"></i
+                            ><i style="background: hsl(129 70% 43%)" title="22:30 34 °C"></i
+                            ><i style="background: hsl(129 70% 43%)" title="23:00 34 °C"></i
+                            ><i style="background: hsl(129 70% 43%)" title="23:30 34 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>so 28. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(125 70% 43%)" title="00:00 35 °C"></i
+                            ><i style="background: hsl(125 70% 43%)" title="00:30 35 °C"></i
+                            ><i style="background: hsl(125 70% 43%)" title="01:00 35 °C"></i
+                            ><i style="background: hsl(125 70% 43%)" title="01:30 35 °C"></i
+                            ><i style="background: hsl(125 70% 43%)" title="02:00 35 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="02:30 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="03:00 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="03:30 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="04:00 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="04:30 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="05:00 36 °C"></i
+                            ><i style="background: hsl(120 70% 43%)" title="05:30 36 °C"></i
+                            ><i style="background: hsl(116 70% 44%)" title="06:00 37 °C"></i
+                            ><i style="background: hsl(116 70% 44%)" title="06:30 37 °C"></i
+                            ><i style="background: hsl(116 70% 44%)" title="07:00 37 °C"></i
+                            ><i style="background: hsl(116 70% 44%)" title="07:30 37 °C"></i
+                            ><i style="background: hsl(116 70% 44%)" title="08:00 37 °C"></i
+                            ><i style="background: hsl(100 70% 45%)" title="08:30 41 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="09:00 56 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="09:30 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="10:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="10:30 62 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="11:00 64 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="11:30 63 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="12:00 61 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="12:30 65 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="13:00 65 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="13:30 65 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="14:00 64 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="14:30 64 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:30 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="16:00 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="16:30 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" class="o" title="17:00 62 °C"></i
+                            ><i style="background: hsl(133 70% 43%)" title="17:30 33 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="18:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="18:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="19:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="19:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="20:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="20:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="21:00 15 °C"></i
+                            ><i style="background: hsl(199 70% 39%)" title="21:30 17 °C"></i
+                            ><i style="background: hsl(199 70% 39%)" title="22:00 17 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="22:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="23:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="23:30 18 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>ne 29. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(195 70% 39%)" title="00:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="00:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="01:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="01:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="02:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="02:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="03:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="03:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="04:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="04:30 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="05:00 18 °C"></i
+                            ><i style="background: hsl(195 70% 39%)" title="05:30 18 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="06:00 19 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="06:30 19 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="07:00 19 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="07:30 19 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="08:00 19 °C"></i
+                            ><i style="background: hsl(191 70% 40%)" title="08:30 19 °C"></i
+                            ><i style="background: transparent" title="09:00 bez dát"></i
+                            ><i style="background: transparent" title="09:30 bez dát"></i
+                            ><i style="background: transparent" title="10:00 bez dát"></i
+                            ><i style="background: transparent" title="10:30 bez dát"></i
+                            ><i style="background: transparent" title="11:00 bez dát"></i
+                            ><i style="background: transparent" title="11:30 bez dát"></i
+                            ><i style="background: transparent" title="12:00 bez dát"></i
+                            ><i style="background: transparent" title="12:30 bez dát"></i
+                            ><i style="background: transparent" title="13:00 bez dát"></i
+                            ><i style="background: hsl(33 70% 48%)" title="13:30 57 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="14:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="14:30 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:30 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="16:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="16:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="17:00 61 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="17:30 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="18:00 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="18:30 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="19:00 60 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="19:30 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="20:00 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="20:30 59 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="21:00 59 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="21:30 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="22:00 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="22:30 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="23:00 58 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="23:30 58 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>po 30. 11.</b>
+                        <div class="pas">
+                            <i style="background: hsl(33 70% 48%)" title="00:00 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="00:30 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="01:00 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="01:30 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="02:00 57 °C"></i
+                            ><i style="background: hsl(33 70% 48%)" title="02:30 57 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="03:00 56 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="03:30 56 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="04:00 56 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="04:30 56 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="05:00 56 °C"></i
+                            ><i style="background: hsl(37 70% 48%)" title="05:30 56 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="06:00 55 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="06:30 55 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="07:00 55 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="07:30 55 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="08:00 55 °C"></i
+                            ><i style="background: hsl(42 70% 48%)" title="08:30 55 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="09:00 54 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="09:30 54 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="10:00 54 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="10:30 54 °C"></i
+                            ><i style="background: hsl(46 70% 48%)" title="11:00 54 °C"></i
+                            ><i style="background: hsl(50 70% 47%)" title="11:30 53 °C"></i
+                            ><i style="background: hsl(75 70% 46%)" title="12:00 47 °C"></i
+                            ><i style="background: hsl(71 70% 46%)" title="12:30 48 °C"></i
+                            ><i style="background: hsl(29 70% 48%)" title="13:00 58 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" title="13:30 61 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="14:00 60 °C"></i
+                            ><i style="background: hsl(21 70% 49%)" title="14:30 60 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:00 63 °C"></i
+                            ><i style="background: hsl(8 70% 50%)" title="15:30 63 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="16:00 62 °C"></i
+                            ><i style="background: hsl(12 70% 49%)" title="16:30 62 °C"></i
+                            ><i style="background: hsl(17 70% 49%)" class="o" title="17:00 61 °C"></i
+                            ><i style="background: hsl(137 70% 43%)" title="17:30 32 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="18:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="18:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="19:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="19:30 14 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="20:00 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="20:30 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="21:00 13 °C"></i
+                            ><i style="background: hsl(216 70% 38%)" title="21:30 13 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="22:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="22:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="23:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="23:30 14 °C"></i>
+                        </div>
+                    </div>
+                    <div class="den">
+                        <b>ut 1. 12.</b>
+                        <div class="pas">
+                            <i style="background: hsl(212 70% 38%)" title="00:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="00:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="01:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="01:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="02:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="02:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="03:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="03:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="04:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="04:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="05:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="05:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="06:00 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="06:30 14 °C"></i
+                            ><i style="background: hsl(212 70% 38%)" title="07:00 14 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="07:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="08:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="08:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="09:00 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="09:30 15 °C"></i
+                            ><i style="background: hsl(208 70% 39%)" title="10:00 15 °C"></i
+                            ><i style="background: hsl(199 70% 39%)" title="10:30 17 °C"></i
+                            ><i style="background: hsl(162 70% 41%)" title="11:00 26 °C"></i
+                            ><i style="background: hsl(125 70% 43%)" title="11:30 35 °C"></i
+                            ><i style="background: hsl(100 70% 45%)" title="12:00 41 °C"></i
+                            ><i style="background: hsl(71 70% 46%)" title="12:30 48 °C"></i
+                            ><i style="background: hsl(50 70% 47%)" title="13:00 53 °C"></i
+                            ><i style="background: hsl(25 70% 49%)" title="13:30 59 °C"></i
+                            ><i style="background: hsl(4 70% 50%)" title="14:00 64 °C"></i
+                            ><i style="background: hsl(0 70% 50%)" title="14:30 65 °C"></i
+                            ><i style="background: transparent" title="15:00 bez dát"></i
+                            ><i style="background: transparent" title="15:30 bez dát"></i
+                            ><i style="background: transparent" title="16:00 bez dát"></i
+                            ><i style="background: transparent" title="16:30 bez dát"></i
+                            ><i style="background: transparent" title="17:00 bez dát"></i
+                            ><i style="background: transparent" title="17:30 bez dát"></i
+                            ><i style="background: transparent" title="18:00 bez dát"></i
+                            ><i style="background: transparent" title="18:30 bez dát"></i
+                            ><i style="background: transparent" title="19:00 bez dát"></i
+                            ><i style="background: transparent" title="19:30 bez dát"></i
+                            ><i style="background: transparent" title="20:00 bez dát"></i
+                            ><i style="background: transparent" title="20:30 bez dát"></i
+                            ><i style="background: transparent" title="21:00 bez dát"></i
+                            ><i style="background: transparent" title="21:30 bez dát"></i
+                            ><i style="background: transparent" title="22:00 bez dát"></i
+                            ><i style="background: transparent" title="22:30 bez dát"></i
+                            ><i style="background: transparent" title="23:00 bez dát"></i
+                            ><i style="background: transparent" title="23:30 bez dát"></i>
+                        </div>
+                    </div>
+
+                    <div class="os">
+                        <span></span
+                        ><span><em>0</em><em>3</em><em>6</em><em>9</em><em>12</em><em>15</em><em>18</em><em>21</em><em>24</em></span>
+                    </div>
+                </div>
+                <div class="legenda">
+                    <span>Teplota spodného čidla po pol hodinách:</span>
+                    <span>12 °C</span><span class="stupnica"></span><span>65 °C</span>
+                    <span><span class="ramik"></span> veľký odber (čidlo kleslo o 15 °C a viac do 30 minút)</span>
+                </div>
+                <ul>
+                    <li>
+                        <b>Čidlo meria spodok.</b> Je 25 cm nad prítokom studenej vody. Po kúpaní ukazuje 13 – 16 °C a v noci len pomaly
+                        stúpa, hoci z kohútika ide ešte teplá voda. Nehovorí teda, akú vodu máš na kohútiku, ale či už do bojlera natieklo
+                        veľa studenej - pri 160 l je 25 cm približne 50 l.
+                    </li>
+                    <li>
+                        <b>Veľké odbery</b> (aspoň asi 50 l): 9 za 7 dní. Večer 17:10 – 20:10 v 6 dňoch, na obed 10:50 – 14:40 v 3 dňoch.
+                        29. 11. žiadny.
+                    </li>
+                    <li>
+                        <b>Ohrev celého zásobníka</b> (spodok z 15 na 63 °C) trvá 4 – 5 hodín a berie 7 – 8 kWh. Dnes 10:31 – 14:13 8,0 kWh,
+                        z toho 7,8 kWh zo siete: termín 16:00 s cieľom 65 °C na spodnom čidle chce zakaždým plný bojler.
+                    </li>
+                    <li>
+                        <b>Bojler za deň</b> 2,1 – 14,8 kWh, za posledných 7 dní priemerne 7,1 kWh. Dom bez bojlera berie v týchto dňoch 20
+                        – 49 kWh denne, výroba bola 0,9 – 26 kWh.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>2. Čo vlastne stojí peniaze</h2>
+                <p>
+                    Tarifa: NT 0,2057 €, VT 0,215 € za kWh, VT len 4 × hodinu denne. Rozdiel je necelý cent - čas ohrevu podľa tarify takmer
+                    nič neušetrí.
+                </p>
+                <p>
+                    Virtuálna batéria Max: prebytok neprepadá a späť ho berieš len za distribúciu. Keď 1 kWh slnka dáš rovno do bojlera,
+                    ušetríš nákup zo siete, ale tú istú kWh by si inak mal v batérii.
+                    <b>Priamy ohrev zo slnka teda ušetrí len distribučný poplatok za 1 kWh</b>, nie celú cenu. Platí to bez ohľadu na
+                    zostatok v batérii, kým ju za rok minieš (pri spotrebe domu 20 – 49 kWh denne v zime je to tak).
+                </p>
+                <p>Z toho poradie pák, od najväčšej:</p>
+                <ol>
+                    <li>
+                        <b>Koľko energie bojler celkovo zoberie.</b> Teplá voda, ktorú minieš, stojí rovnako za každú cenu; navyše sú straty
+                        do okolia - čím teplejší zásobník a čím dlhšie stojí, tým viac. Plný zásobník na 65 °C ráno pre kúpanie večer je
+                        zbytočná strata aj zbytočná energia, keď sa celý nespotrebuje.
+                    </li>
+                    <li><b>Ohrev zo slnka priamo</b> - každá kWh ušetrí distribúciu.</li>
+                    <li><b>NT namiesto VT</b> - necelý cent na kWh.</li>
+                </ol>
+                <p class="pozn">
+                    Distribučný poplatok za kWh a tepelnú stratu bojlera zatiaľ nepoznám presne. Stratu vie model zmerať z nočného
+                    chladnutia, poplatok je na faktúre. Na voľbe modelu to nič nemení, len na tom, ako veľmi sa oplatí sklad slnka do 75 °C.
+                </p>
+            </section>
+
+            <section>
+                <h2>3. Modely</h2>
+                <div class="karty">
+                    <div class="karta">
+                        <h3>M1 · Plný bojler pred odberom <span class="tag">najjednoduchší</span></h3>
+                        <p>
+                            Ako dnešný termín, ale čas nie je pevný: appka sa z veľkých odberov naučí, kedy sa voda míňa (napr. všedný deň
+                            17:00, víkend inak), a celý bojler nahreje na tvoju teplotu najneskôr tesne pred tým. Dovtedy prednostne zo
+                            slnka, zvyšok čo najneskôr. Po odbere dohrieva až pred ďalším.
+                        </p>
+                        <div class="pz">
+                            <div>
+                                <span class="plus">Výhody</span>
+                                <ul>
+                                    <li>Blízko dnešku, málo nového kódu, ľahko overiteľné.</li>
+                                    <li>Voda stojí horúca kratšie ako dnes - menej strát.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <span class="minus">Nevýhody</span>
+                                <ul>
+                                    <li>Vždy celý zásobník (7 – 8 kWh), aj keď večer minieš polovicu.</li>
+                                    <li>Obedné odbery v pláne nemá, len jeden hlavný čas.</li>
+                                    <li>Teplota v Nastavení je teplota spodku, nie kohútika - mätúce.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="karta">
+                        <h3>M2 · Energia v zásobníku <span class="tag">bez nového hardvéru</span></h3>
+                        <p>
+                            Worker si vedie, koľko kWh tepla je v bojleri: pripočíta, čo zmerala zásuvka, odpočíta naučené straty a odbery.
+                            Odber spozná z poklesu spodného čidla; jeho veľkosť dopočíta spätne pri najbližšom dohriatí - vie, koľko kWh
+                            bolo treba. Z toho sa naučí profil dňa (kedy a koľko kWh sa míňa, zvlášť všedný deň a víkend) a ráta plán na 24
+                            h dopredu po štvrťhodinách: pred každým naučeným odberom musí byť v bojleri aspoň jeho energia + rezerva.
+                            Nahrieva len toľko, koľko treba, a tam, kde je to najlacnejšie (slnko, potom NT, čo najneskôr kvôli stratám).
+                            Pri „Istote“ je tvoj čas tvrdá podmienka navyše.
+                        </p>
+                        <div class="pz">
+                            <div>
+                                <span class="plus">Výhody</span>
+                                <ul>
+                                    <li>Hreje len toľko, koľko naozaj miniete - najväčšia páka z časti 2.</li>
+                                    <li>Pozná aj obedné odbery a víkend.</li>
+                                    <li>Funguje s tým, čo máš.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <span class="minus">Nevýhody</span>
+                                <ul>
+                                    <li>Spodné čidlo vidí len odber nad asi 50 l; menšie odbery sa ukážu až pri dohriatí.</li>
+                                    <li>Čiastočný ohrev nevie overiť teplotou - spolieha sa na účtovanie kWh.</li>
+                                    <li>Najviac kódu a učenia, prvé týždne opatrnejší (väčšia rezerva).</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="karta odpor">
+                        <h3>M3 · M2 + druhé čidlo hore <span class="tag">najrobustnejší</span></h3>
+                        <p>
+                            Ako M2, ale s druhým DS18B20 na výstupe teplej vody (na rúrke nad bojlerom pod izoláciou). Add-on pri Shelly 1
+                            Gen3 berie viac čidiel na tú istú zbernicu. Horné čidlo povie, akú vodu máš na kohútiku - to je teplota, ktorú
+                            nastavíš v Nastavení („teplá voda 50 °C“). Spodné povie, koľko studenej natieklo. Z oboch je energia v bojleri
+                            presná, odbery aj malé a model sa učí rýchlo.
+                        </p>
+                        <div class="pz">
+                            <div>
+                                <span class="plus">Výhody</span>
+                                <ul>
+                                    <li>Teplota v Nastavení znamená to, čo cítiš na kohútiku.</li>
+                                    <li>Čiastočný ohrev je overiteľný, nie odhad.</li>
+                                    <li>Lacný hardvér, ten istý Shelly a skript.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <span class="minus">Nevýhody</span>
+                                <ul>
+                                    <li>Treba namontovať čidlo (rúrka, páska, izolácia) a zapojiť.</li>
+                                    <li>Čidlo na rúrke meria presne len pri odbere; v pokoji chladne - model to musí vedieť.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+
+                    <div class="karta">
+                        <h3>Doplnok S · Sklad slnka do 75 °C <span class="tag">k M1 – M3</span></h3>
+                        <p>
+                            V deň s prebytkom nad plánom ohreje až do 75 °C, ak predpoveď na zajtra slnko nesľubuje a energia sa do zajtra
+                            minie. Oplatí sa len vtedy, keď ušetrená distribúcia prevýši straty navyše pri vyššej teplote - model to
+                            porovná, nehreje na 75 °C automaticky.
+                        </p>
+                        <div class="pz">
+                            <div>
+                                <span class="plus">Výhody</span>
+                                <ul>
+                                    <li>Na jar a v lete ušetrí ďalší deň ohrevu zo siete.</li>
+                                </ul>
+                            </div>
+                            <div>
+                                <span class="minus">Nevýhody</span>
+                                <ul>
+                                    <li>Pri virtuálnej batérii úspora malá (len distribúcia).</li>
+                                    <li>Termostat musí byť nad 75 °C, viac vodného kameňa.</li>
+                                </ul>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                <p>
+                    Pri každom modeli: keď je tvoja teplota pod 60 °C, raz za týždeň nahreje na 60 °C a viac (legionela), prednostne v
+                    slnečný deň.
+                </p>
+            </section>
+
+            <section>
+                <h2>4. Čo nastavíš</h2>
+                <table>
+                    <tr>
+                        <th>Nastavenie</th>
+                        <th>M1, M2</th>
+                        <th>M3</th>
+                    </tr>
+                    <tr>
+                        <td>Teplota</td>
+                        <td>Na spodnom čidle (dnes 65 °C)</td>
+                        <td>Teplá voda na kohútiku (napr. 50 °C)</td>
+                    </tr>
+                    <tr>
+                        <td>Kedy</td>
+                        <td colspan="2">„Istota do …“ (čas, ktorý platí vždy, a učenie navyše) alebo „Len učenie“</td>
+                    </tr>
+                    <tr>
+                        <td>Pri slnku najviac</td>
+                        <td colspan="2">75 °C (Doplnok S)</td>
+                    </tr>
+                </table>
+            </section>
+
+            <section>
+                <h2>5. Odporúčanie</h2>
+                <p>
+                    <b>M3</b>, ak druhé čidlo namontuješ - jediný model, v ktorom „teplota“ v Nastavení znamená to, čo cítiš, a v ktorom
+                    appka vie, koľko teplej vody naozaj máš. Kým čidlo nebude, M2 s tým istým kódom; čidlo ho neskôr len spresní. M1 len ako
+                    rýchly medzikrok, keby si chcel zmenu do pár dní.
+                </p>
+                <p>Pred kódovaním potrebujem:</p>
+                <ul>
+                    <li>Ktorý model (a či Doplnok S).</li>
+                    <li>Či namontuješ druhé čidlo (pri M3).</li>
+                    <li>Distribučný poplatok za kWh z faktúry (ak ho nájdeš; inak model ráta s parametrom).</li>
+                </ul>
+            </section>
+        </main>
+    </body>
+</html>
