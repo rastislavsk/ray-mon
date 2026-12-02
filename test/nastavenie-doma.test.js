@@ -204,7 +204,7 @@ test('okno veci bojler: aj oznámenie o termíne, keď sa zásuvka ozvala (docs/
         b.prepinace.map((p) => [p.key, p.label, p.on]),
         [
             ['bojler', 'Oznámiť zapnutie a vypnutie', false],
-            ['bojlerTermin', 'Oznámiť, keď voda nestihne 16:00', true],
+            ['bojlerTermin', 'Oznámiť, keď voda nestihne 18:00', true],
         ],
     );
     assert.equal(b.chyba, 'Nepodarilo sa to uložiť, skús znova.');

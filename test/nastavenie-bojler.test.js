@@ -216,7 +216,7 @@ test('teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnk
     const bez = riadky({ bojler: info() });
     assert.deepEqual(
         [bez.objem.value, bez.objem.small, bez.objem.menej, bez.termin.value, bez.termin.small, bez.slnko.value, bez.chyba],
-        ['nezadaný', T.objem.zadaj[0], false, '16:00', T.termin.small, '75 °C', ''],
+        ['nezadaný', T.objem.zadaj[0], false, '18:00', T.termin.small, '75 °C', ''],
     );
     assert.deepEqual(
         bez.kedy.volby.map((/** @type {any} */ v) => [v.id, v.label, v.on]),
@@ -239,7 +239,7 @@ test('teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnk
     assert.deepEqual([uklada.termin.menej, uklada.termin.viac, uklada.objem.menej, uklada.slnko.viac], [false, false, false, false]);
     assert.equal(riadky({ bojler: info(), bojlerTermin: 'chyba' }).chyba, T.terminChyba[0]);
     // Kým Worker nepotvrdí: nové hodnoty v stave bojlera, aj od staršieho Workera.
-    assert.deepEqual(terminObjem(info()), { termin: 960, objem: null, rezim: 'istota', slnkoC: 75 });
+    assert.deepEqual(terminObjem(info()), { termin: 1080, objem: null, rezim: 'istota', slnkoC: 75 });
     const nove = { termin: 990, objem: 160, rezim: /** @type {const} */ ('ucenie'), slnkoC: 70 };
     const novy = /** @type {any} */ (sTerminom(/** @type {any} */ (info()), nove));
     assert.deepEqual([novy.termin.min, novy.termin.objem, novy.termin.hotova, novy.m2], [990, 160, false, undefined]);
