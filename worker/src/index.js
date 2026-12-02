@@ -60,8 +60,10 @@ import {
     WORKER_UCENIE_PATH,
     WORKER_ZDIELAJ_PATH,
     ZDIELANIE,
+    REZIMY_M2,
 } from '../../shared/config.js';
 import { objemZ, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
+import { slnkoZ } from '../../shared/bojler-m2.js';
 import { hranicaZ } from '../../shared/bojler-voda.js';
 import { kioskApiUrl } from '../../shared/kiosk.js';
 import { isObj } from '../../shared/valid.js';
@@ -343,33 +345,6 @@ function cezUcet(path, dopyt, odpoved, max = MAX_BODY) {
     };
 }
 
-/** DOČASNÉ: cesta exportu dát bojlera (handleBojlerExport). */
-const BOJLER_EXPORT_PATH = '/bojler-export';
-
-/**
- * DOČASNÉ (návrh nového riadenia ohrevu, 1. 12. 2026): POST /bojler-export `{ pecat }` -> `{ export }`, všetko, čo objekt účtu
- * drží o bojleri a histórii elektrárne. Len na čítanie, berie aj pečať zo zdieľaného odkazu (platnú), aby sa dáta dali
- * stiahnuť z iného prehliadača. Po overení modelu zmazať aj s `export` vo worker/src/ucet.js.
- * @param {Request} request @param {Env} env @param {Date} now
- */
-export async function handleBojlerExport(request, env, now) {
-    const key = pecatKey(env.PECAT_KLUC);
-    if (!key || !env.UCTY) return json(503, { chyba: 'server' });
-    /** @type {any} */ let req = null;
-    try {
-        req = JSON.parse((await telo(request)) ?? '');
-    } catch {
-        return json(400, { chyba: 'udaje' });
-    }
-    const obsah = isObj(req) && typeof req.pecat === 'string' ? await otvor(key, req.pecat, now) : null;
-    if (!obsah || obsah.sposob !== 'huawei-northbound') return json(400, { chyba: 'udaje' });
-    try {
-        return json(200, await ucet(env.UCTY, obsah.pristup, '/export', now));
-    } catch (err) {
-        return chyba(err);
-    }
-}
-
 /** Dopyt bez ničoho navyše - stačí pečať. */
 const lenPecat = () => ({});
 /** Odpoveď po zápise. */
@@ -498,15 +473,20 @@ export const handleBojlerHranica = cezUcet(
 );
 
 /**
- * POST /bojler-termin: `{ pecat, termin, objem }` od appky (pečať telefónu) -> `{ ok, bojler }`. Termín nahriatia (minúta dňa
- * po BOJLER_TERMIN.krokMin v rozsahu) a objem bojlera v litroch či null (docs/navrhy/bojler-termin.html).
+ * POST /bojler-termin: `{ pecat, termin, objem, rezim?, slnkoC? }` od appky (pečať telefónu) -> `{ ok, bojler }`. Termín (minúta
+ * dňa po BOJLER_TERMIN.krokMin v rozsahu), objem bojlera v litroch či null (docs/navrhy/bojler-termin.html) a pri ohreve M2
+ * (docs/navrhy/bojler-m2.html) režim (`istota` / `ucenie`) a „Pri slnku najviac“ (°C) - staršia appka ich neposiela.
  */
 export const handleBojlerTermin = cezUcet(
     '/termin',
-    (req) =>
-        terminZ(req.termin) !== null && (req.objem === null || objemZ(req.objem) !== null)
-            ? { termin: req.termin, objem: req.objem }
-            : null,
+    (req) => {
+        const ok =
+            terminZ(req.termin) !== null &&
+            (req.objem === null || objemZ(req.objem) !== null) &&
+            (req.rezim === undefined || REZIMY_M2.includes(req.rezim)) &&
+            (req.slnkoC === undefined || slnkoZ(req.slnkoC) !== null);
+        return ok ? { termin: req.termin, objem: req.objem, rezim: req.rezim, slnkoC: req.slnkoC } : null;
+    },
     okSBojlerom,
 );
 
@@ -586,8 +566,6 @@ const oznam = async (uloz, request) => oznamOdpoved(await uloz(await telo(reques
  * @type {Record<string, { limit: boolean, run: (request: Request, env: Env, now: Date, fetchImpl: typeof fetch) => Promise<Response> }>}
  */
 const CESTY = {
-    // DOČASNÉ: export dát bojlera na overenie modelu (handleBojlerExport).
-    [BOJLER_EXPORT_PATH]: { limit: true, run: handleBojlerExport },
     [WORKER_PV_PATH]: { limit: false, run: handlePv },
     [WORKER_PRIPOJ_PATH]: { limit: true, run: handlePripoj },
     [WORKER_ZDIELAJ_PATH]: { limit: true, run: handleZdielaj },

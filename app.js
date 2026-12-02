@@ -7,7 +7,6 @@ import { createStore } from './web/store.js';
 import {
     dropOldStored,
     loadDayLog,
-    loadBojlerPrahy,
     loadTeplomer,
     loadKlimaNast,
     loadDoma,
@@ -76,7 +75,6 @@ const store = createStore(
         oznamenia: loadOznamenia(),
         oznamStav: oznamStav(),
         doma: loadDoma(),
-        bojlerPrahy: loadBojlerPrahy(),
         // Čo človek dnes zapol („Už beží“) - Plán dňa s tým ráta.
         bezi: loadBezi(),
         bojlerOznam: loadBojlerOznam(),

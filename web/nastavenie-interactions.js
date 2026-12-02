@@ -5,9 +5,9 @@
 // Vzhľad a Appka: spotrebiče, ranný plán dňa, tón hlášok, živá obloha, Zdieľať appku a Vymazať údaje.
 
 import { VOICES, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
-import { posunPrahy } from '../shared/bojler.js';
 import { posunHranicu } from '../shared/bojler-voda.js';
 import { posunObjem, posunTermin } from '../shared/bojler-termin.js';
+import { posunSlnko } from '../shared/bojler-m2.js';
 import { sTerminom, terminObjem } from '../shared/nastavenie-bojler.js';
 import { ADRESA_V_SIETI, adresaTeplomera, skriptBojlera } from '../shared/bojler-skript.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
@@ -22,7 +22,7 @@ import { zmenOznamZasuvky } from './zasuvka-oznam.js';
 import { bojlerPecat, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
 import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { zacniOdznova } from './ucenie.js';
-import { clearStored, saveBojlerPrahy, saveDoma, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
+import { clearStored, saveDoma, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { NS_FOLDS, panelChange } from './state.js';
@@ -144,19 +144,20 @@ function initOkno(store, dom) {
 }
 
 /**
- * Termín nahriatia a objem bojlera v okne Bojler (docs/navrhy/bojler-termin.html): drží ich Worker, rozhoduje s nimi pri
- * hlásení zásuvky. Kým sa ukladá, ďalšie ťuknutie nič nerobí; keď sa uložiť nepodarí, vráti sa pôvodná hodnota.
+ * Teplá voda v okne Bojler (docs/navrhy/bojler-termin.html, docs/navrhy/bojler-m2.html): objem, režim, Istota do a Pri slnku
+ * najviac drží Worker a rozhoduje s nimi pri hlásení zásuvky. Kým sa ukladá, ďalšie ťuknutie nič nerobí; keď sa uložiť
+ * nepodarí, vráti sa pôvodná hodnota.
  * @param {Store} store @param {Dom} dom
  */
 function initTermin(store, dom) {
-    /** @param {(t: { termin: number, objem: number | null }) => Partial<{ termin: number, objem: number | null }>} zmena */
+    /** @param {(t: import('../shared/nastavenie-bojler.js').TeplaVoda) => Partial<import('../shared/nastavenie-bojler.js').TeplaVoda>} zmena */
     const zmenTermin = async (zmena) => {
         const { zdroj, bojler, bojlerTermin } = store.get();
         if (!zdroj || !bojler || bojlerTermin === 'uklada') return;
         const pred = terminObjem(bojler);
         const nove = { ...pred, ...zmena(pred) };
         store.setState({ bojler: sTerminom(bojler, nove), bojlerTermin: 'uklada' });
-        const r = await ulozTerminBojlera(zdroj.pecat, nove.termin, nove.objem);
+        const r = await ulozTerminBojlera(zdroj.pecat, nove);
         const teraz = store.get().bojler;
         store.setState(
             r ? { bojler: r.bojler ?? teraz, bojlerTermin: null } : { bojler: teraz && sTerminom(teraz, pred), bojlerTermin: 'chyba' },
@@ -168,12 +169,17 @@ function initTermin(store, dom) {
         return btn instanceof HTMLElement ? (btn.dataset[kluc] === '-1' ? -1 : 1) : null;
     };
     dom.nsTermin.addEventListener('click', (e) => {
-        const s = smer(e, 'termin');
-        if (s) void zmenTermin((t) => ({ termin: posunTermin(t.termin, s) }));
-    });
-    dom.nsObjem.addEventListener('click', (e) => {
-        const s = smer(e, 'objem');
-        if (s) void zmenTermin((t) => ({ objem: posunObjem(t.objem, s) }));
+        const rezim = e.target instanceof Element ? e.target.closest('[data-bojler-kedy]') : null;
+        if (rezim instanceof HTMLElement) {
+            void zmenTermin(() => ({ rezim: rezim.dataset.bojlerKedy === 'ucenie' ? 'ucenie' : 'istota' }));
+            return;
+        }
+        const t = smer(e, 'termin');
+        const o = smer(e, 'objem');
+        const sl = smer(e, 'slnko');
+        if (t) void zmenTermin((x) => ({ termin: posunTermin(x.termin, t) }));
+        else if (o) void zmenTermin((x) => ({ objem: posunObjem(x.objem, o) }));
+        else if (sl) void zmenTermin((x) => ({ slnkoC: posunSlnko(x.slnkoC, sl) }));
     });
 }
 
@@ -194,21 +200,12 @@ function initUcenie(store, dom) {
 }
 
 /**
- * Bojler na prebytky: prahy (uložia sa, bojler-v1), teplomer (prepínač a adresa, teplomer-v1; heslo sa len prečíta
+ * Bojler: teplomer (prepínač a adresa, teplomer-v1; heslo sa len prečíta
  * z poľa) a „Skopíruj skript“ - appka si od Workera vypýta pečať pre zásuvku, poskladá skript a dá ho do schránky.
  * Kde schránka nie je, skript ukáže v poli na ručné skopírovanie.
  * @param {Store} store @param {Dom} dom
  */
 function initBojler(store, dom) {
-    dom.nsBojlerPrahy.addEventListener('click', (e) => {
-        const btn = e.target instanceof Element ? e.target.closest('[data-bojler-prah]') : null;
-        if (!(btn instanceof HTMLElement)) return;
-        const ktory = btn.dataset.bojlerPrah === 'vypKw' ? 'vypKw' : 'zapKw';
-        const bojlerPrahy = posunPrahy(store.get().bojlerPrahy, ktory, btn.dataset.smer === '-1' ? -1 : 1);
-        saveBojlerPrahy(bojlerPrahy);
-        // Starý skript má staré prahy - pole s ním zmizne.
-        store.setState({ bojlerPrahy, bojlerSkript: { stav: 'nic', text: '', schranka: false } });
-    });
     /** Starý skript nemá nový teplomer - pole s ním zmizne. @param {import('../shared/nastavenie-bojler.js').Teplomer} teplomer */
     const ulozTeplomer = (teplomer) => {
         saveTeplomer(teplomer);
@@ -238,7 +235,7 @@ function initBojler(store, dom) {
         );
     });
     dom.nsBojlerSkript.addEventListener('click', async () => {
-        const { zdroj, bojlerPrahy, teplomer } = store.get();
+        const { zdroj, teplomer } = store.get();
         if (!zdroj) return;
         const sTeplomerom = teplomer.on ? { ip: dom.nsTeplomerIp.value, heslo: dom.nsTeplomerHeslo.value } : null;
         if (sTeplomerom && !adresaTeplomera(sTeplomerom)) {
@@ -247,7 +244,7 @@ function initBojler(store, dom) {
         }
         store.setState({ bojlerSkript: { stav: 'robim', text: '', schranka: false } });
         const pecat = await bojlerPecat(zdroj.pecat);
-        const text = pecat && skriptBojlera({ url: WORKER_BOJLER_URL, pecat, ...bojlerPrahy, teplomer: sTeplomerom });
+        const text = pecat && skriptBojlera({ url: WORKER_BOJLER_URL, pecat, teplomer: sTeplomerom });
         if (!text) {
             store.setState({ bojlerSkript: { stav: 'chyba', text: '', schranka: false } });
             return;

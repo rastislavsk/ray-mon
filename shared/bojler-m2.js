@@ -1,0 +1,556 @@
+// Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html, časť 2; rozhodnuté 2. 12. 2026). Worker si vedie, koľko
+// kWh tepla je v bojleri nad teplotou studenej vody (E): pripočíta, čo zmerala zásuvka, odpočíta naučené straty. Kotvy
+// opravujú odhad - plný (čidlo na cieli, termostat vypol) a prudký pokles spodného čidla (veľký odber). Koľko kWh odber vzal,
+// dopočíta pri ďalšej kotve „plný“. Z denných záznamov odberov sa učí profil dňa (pracovný deň / víkend) a plán vyberie
+// najlacnejšie štvrťhodiny na `horizontH` hodín dopredu tak, aby pred každým zvyčajným odberom bolo v bojleri dosť.
+// Čisté funkcie - čas, merania aj nastavenie prichádzajú ako parametre. Volá ich Durable Object účtu (worker/src/ucet.js).
+
+import { BOJLER, BOJLER_M2, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
+import { addDays, localDateKey, localMinutes } from './solar.js';
+import { weekdayOf } from './tariff.js';
+import { DATE_RE, isObj } from './valid.js';
+
+const M = BOJLER_M2;
+const MIN = 60 * 1000;
+const HOD = 60 * MIN;
+const STVRT = BOJLER_TERMIN.stvrtMin;
+const STVRTI = MINUTES_PER_DAY / STVRT;
+
+/** Veľký odber v dni: minúta dňa a Wh. @typedef {[number, number]} Odber */
+/** Záznam dňa: dátum, či je víkend, veľké odbery a drobné (Wh). @typedef {{ d: string, v: boolean, o: Odber[], m: number }} DenM2 */
+/**
+ * Stav modelu medzi hláseniami zásuvky: teplo `E` (Wh nad studenou vodou), čas a počítadlo energie zásuvky pri poslednom
+ * hlásení (`at`, `e`, Wh) a jej príkon (`w`), straty `k` (W/°C), teplota studenej vody `ts` a termostatu `tt` (°C, null kým
+ * nevypol pri čidle), posledná kotva „plný“ (`kotva`: kedy, E, dodané a straty od nej), veľké odbery od nej (`odbery`, ms),
+ * teploty za posledných BOJLER_M2.odberMin minút (`okno`), najnižšia teplota po odbere (`poOdbere`, učenie `ts`), začiatok
+ * pokoja bez ohrevu a odberu (`pokoj`, učenie `k`), drobné odbery Wh za hodinu (`drobne`) a kedy prišla posledná teplota (`tAt`).
+ * @typedef {{ E: number, at: number, e: number | null, w: number, k: number, ts: number, tt: number | null,
+ *   kotva: { at: number, E: number, dod: number, str: number } | null, odbery: number[], okno: Array<[number, number]>,
+ *   poOdbere: { at: number, min: number } | null, pokoj: { at: number, t: number } | null, drobne: number, tAt: number }} StavM2
+ */
+/** Zvyčajný odber v profile dňa: od a do (minúty dňa), Wh a ako často býva (podiel dní). @typedef {{ od: number, do: number, wh: number, f: number }} Udalost */
+/** Profil dňa. @typedef {{ prac: Udalost[], vik: Udalost[], dni: number }} ProfilM2 */
+
+/** @param {number} x @param {number} a @param {number} b */
+const orez = (x, a, b) => Math.min(b, Math.max(a, x));
+/** @param {number} x */
+const r1 = (x) => Math.round(x * 10) / 10;
+
+/** Tepelná kapacita bojlera vo Wh na °C. @param {number} objemL */
+export const kapacita = (objemL) => objemL * M.whNaLiterC;
+
+/** Wh nad studenou vodou pri teplote `tC`. @param {number} objemL @param {number} tC @param {number} ts */
+export const teploWh = (objemL, tC, ts) => Math.max(0, kapacita(objemL) * (tC - ts));
+
+/** Stav na začiatku: prázdny bojler s predvolenými stratami a studenou vodou. @param {number} at @returns {StavM2} */
+export const stavZaciatok = (at) => ({
+    E: 0,
+    at,
+    e: null,
+    w: 0,
+    k: M.kWnaC,
+    ts: M.studenaC,
+    tt: null,
+    kotva: null,
+    odbery: [],
+    okno: [],
+    poOdbere: null,
+    pokoj: null,
+    drobne: M.drobneWhH,
+    tAt: 0,
+});
+
+/** Je deň víkend? @param {string} d */
+export const vikend = (d) => weekdayOf(d) >= 6;
+
+/**
+ * Teplota plného bojlera: hranica z Nastavenia, nie nad teplotu, pri ktorej termostat vypína (na čidle), bez hranice tá,
+ * inak BOJLER_M2.cielC.
+ * @param {number | null} hranica @param {StavM2} s
+ */
+export const cielTeploty = (hranica, s) => (hranica !== null && s.tt !== null ? Math.min(hranica, s.tt) : (hranica ?? s.tt ?? M.cielC));
+
+/**
+ * Energia dodaná zásuvkou od posledného hlásenia (Wh): z počítadla, keď dáva zmysel, inak príkon × čas.
+ * @param {StavM2} s @param {{ at: number, eWh: number | null, w: number }} h @param {number} hod
+ */
+function dodane(s, h, hod) {
+    const zPrikonu = Math.max(0, s.w) * hod;
+    if (h.eWh === null || s.e === null) return zPrikonu;
+    const d = h.eWh - s.e;
+    // Počítadlo po reštarte zásuvky začína od nuly - vtedy príkon × čas.
+    return d >= 0 && d <= M.maxW * hod + 50 ? d : zPrikonu;
+}
+
+/**
+ * Straty za `hod` hodín pri teple `E` (Wh): k × (priemerná teplota vody − okolie).
+ * @param {StavM2} s @param {number} E @param {number} objemL @param {number} hod
+ */
+export const straty = (s, E, objemL, hod) => s.k * Math.max(0, s.ts + E / kapacita(objemL) - M.okolieC) * hod;
+
+/**
+ * Kotva „plný“: E je plný bojler. Čo sa od predošlej kotvy minulo navyše proti odhadu, rozdelí: drobné podľa naučenej
+ * rýchlosti (bez veľkých odberov sa ňou učí), zvyšok rovným dielom veľkým odberom, ktoré čidlo videlo. Veľkosť odberov
+ * dopíše do záznamov ich dňa (zapísané sú od chvíle, keď ich čidlo videlo, s 0 Wh), drobné do dňa kotvy.
+ * @param {StavM2} s @param {DenM2[]} dni @param {number} at @param {number} plny @param {string} tz
+ * @returns {{ s: StavM2, dni: DenM2[] }}
+ */
+export function kotvaPlny(s, dni, at, plny, tz) {
+    let nove = dni;
+    let drobne = s.drobne;
+    if (s.kotva) {
+        const spotreba = Math.max(0, s.kotva.E + s.kotva.dod - s.kotva.str - plny);
+        const hod = (at - s.kotva.at) / HOD;
+        const n = s.odbery.length;
+        const m = n ? Math.min(spotreba, s.drobne * hod) : spotreba;
+        if (!n && hod >= 3) drobne = orez(s.drobne + M.ucenie * (spotreba / hod - s.drobne), 0, 300);
+        const kazdy = n ? (spotreba - m) / n : 0;
+        for (const o of s.odbery) {
+            const min = localMinutes(new Date(o), tz);
+            nove = pripis(nove, o, tz, (d) => ({ ...d, o: d.o.map(([m, w]) => (m === min ? [m, Math.round(kazdy)] : [m, w])) }));
+        }
+        nove = pripis(nove, at, tz, (d) => ({ ...d, m: Math.round(d.m + m) }));
+    }
+    return { s: { ...s, E: plny, drobne, kotva: { at, E: plny, dod: 0, str: 0 }, odbery: [] }, dni: nove };
+}
+
+/**
+ * Záznamy dní s upraveným dňom okamihu `at` (chýbajúci pribudne), najviac BOJLER_M2.dni najnovších.
+ * @param {DenM2[]} dni @param {number} at @param {string} tz @param {(d: DenM2) => DenM2} fn
+ */
+function pripis(dni, at, tz, fn) {
+    const d = localDateKey(new Date(at), tz);
+    const stary = dni.find((x) => x.d === d) ?? { d, v: vikend(d), o: [], m: 0 };
+    return [...dni.filter((x) => x.d !== d), fn(stary)].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-M.dni);
+}
+
+/**
+ * Hlásenie zásuvky do modelu (každú minútu): E += dodané − straty, kotvy a učenie. `t` je teplota spodného čidla (null bez
+ * teplomera či keď mlčí), `hranica` z Nastavenia (null - po termostat). Vracia nový stav a záznamy dní.
+ * @param {StavM2} s @param {DenM2[]} dni
+ * @param {{ at: number, eWh: number | null, w: number, rele: boolean, t: number | null }} h
+ * @param {{ objemL: number, hranica: number | null, tz: string }} n
+ * @returns {{ s: StavM2, dni: DenM2[] }}
+ */
+export function krokM2(s, dni, h, n) {
+    const hod = orez((h.at - s.at) / HOD, 0, 24);
+    const dod = dodane(s, h, hod);
+    const str = straty(s, s.E, n.objemL, hod);
+    const cielT = cielTeploty(n.hranica, s);
+    const plny = teploWh(n.objemL, cielT, s.ts);
+    const x = {
+        ...s,
+        E: orez(s.E + dod - str, 0, Math.max(plny, s.E)),
+        at: h.at,
+        e: h.eWh,
+        w: h.rele ? h.w : 0,
+        kotva: s.kotva ? { ...s.kotva, dod: s.kotva.dod + dod, str: s.kotva.str + str } : null,
+    };
+    const r = h.t === null ? { s: x, dni } : sTeplotou(x, dni, { at: h.at, t: h.t }, { ...n, cielT, dod });
+    // Termostat vypol (relé ostalo zapnuté, príkon klesol): bojler je plný pri teplote termostatu.
+    return s.w >= BOJLER.hotovoW && h.rele && h.w < BOJLER.hotovoW ? poVypnuti(r.s, r.dni, h, n) : r;
+}
+
+/**
+ * Krok s teplotou čidla: deň je pozorovaný (aj bez odberu sa ráta do toho, ako často odber býva), bez kotvy je teplota
+ * spodného čidla dolná hranica tepla, veľký odber sa do dňa zapíše hneď (veľkosť dopíše kotva „plný“) a čidlo na cieli je kotva.
+ * @param {StavM2} s @param {DenM2[]} dni @param {{ at: number, t: number }} h
+ * @param {{ objemL: number, tz: string, cielT: number, dod: number }} n @returns {{ s: StavM2, dni: DenM2[] }}
+ */
+function sTeplotou(s, dni, h, n) {
+    let nove = pripis(dni, h.at, n.tz, (d) => d);
+    const x = s.kotva ? s : { ...s, E: Math.max(s.E, teploWh(n.objemL, Math.min(h.t, n.cielT), s.ts)) };
+    const r = teplota(x, h, n);
+    if (r.odber) nove = pripis(nove, h.at, n.tz, (d) => ({ ...d, o: [...d.o, [localMinutes(new Date(h.at), n.tz), 0]] }));
+    return r.plny ? kotvaPlny(r.s, nove, h.at, teploWh(n.objemL, n.cielT, r.s.ts), n.tz) : { s: r.s, dni: nove };
+}
+
+/**
+ * Termostat vypol: kotva „plný“ pri teplote čidla, ktorú si zapamätá ako teplotu termostatu (pri plnom bojleri ju čidlo ukazuje).
+ * @param {StavM2} s @param {DenM2[]} dni @param {{ at: number, t: number | null }} h
+ * @param {{ objemL: number, hranica: number | null, tz: string }} n @returns {{ s: StavM2, dni: DenM2[] }}
+ */
+function poVypnuti(s, dni, h, n) {
+    const x = { ...s, tt: h.t !== null && h.t >= BOJLER.vodaMinC ? h.t : s.tt };
+    return kotvaPlny(x, dni, h.at, teploWh(n.objemL, cielTeploty(n.hranica, x), x.ts), n.tz);
+}
+
+/**
+ * Teplota čidla v kroku: veľký odber (prudký pokles - E najviac to, čo je nad čidlom), učenie studenej vody a strát
+ * a či čidlo práve dosiahlo cieľ (kotva „plný“).
+ * @param {StavM2} s @param {{ at: number, t: number }} h @param {{ cielT: number, objemL: number, dod: number }} n
+ * @returns {{ s: StavM2, plny: boolean, odber: boolean }}
+ */
+function teplota(s, { at, t }, { cielT, objemL, dod }) {
+    const okno = [...s.okno.filter(([a]) => at - a <= M.odberMin * MIN), /** @type {[number, number]} */ ([at, t])];
+    const predtym = s.okno.length ? s.okno[s.okno.length - 1][1] : null;
+    const hore = Math.max(...okno.map(([, x]) => x));
+    const nedavno = s.odbery.some((o) => at - o <= M.odberMin * MIN) || (s.poOdbere !== null && at - s.poOdbere.at <= M.odberMin * MIN);
+    const odber = hore - t >= M.odberC && !nedavno;
+    let x = { ...s, okno, tAt: at };
+    x = { ...x, ...ucStudenu(x, t, at), ...ucStraty(x, { at, t }, { cielT, objemL }, dod > 5 || odber) };
+    if (odber) {
+        const zvysok = (1 - M.podielPodCidlom) * teploWh(objemL, hore, x.ts);
+        x = { ...x, E: Math.min(x.E, zvysok), odbery: [...x.odbery, at], poOdbere: { at, min: t } };
+    }
+    // Čidlo práve dosiahlo cieľ - alebo je na ňom a kotva ešte nebola (prvé hlásenie s teplomerom).
+    const plny = t >= cielT - M.kotvaC && ((predtym !== null && predtym < cielT - M.kotvaC) || !s.kotva);
+    return { s: x, plny, odber };
+}
+
+/**
+ * Učenie teploty studenej vody: najnižšia teplota čidla do 3 hodín po veľkom odbere.
+ * @param {StavM2} s @param {number} t @param {number} at @returns {Partial<StavM2>}
+ */
+function ucStudenu(s, t, at) {
+    if (!s.poOdbere) return {};
+    if (at - s.poOdbere.at <= 3 * HOD) return { poOdbere: { ...s.poOdbere, min: Math.min(s.poOdbere.min, t) } };
+    return { poOdbere: null, ts: r1(orez(s.ts + M.ucenie * (s.poOdbere.min - s.ts), M.studenaRozsah[0], M.studenaRozsah[1])) };
+}
+
+/**
+ * Učenie strát z pokoja (bez ohrevu a odberu aspoň BOJLER_M2.pokojMinH hodín, bojler blízko plného - spodné čidlo vtedy
+ * ukazuje priemernú teplotu): k = pokles za hodinu × kapacita / (teplota − okolie). Pokoj dlhší než 8 h sa vyhodnotí a začne znova.
+ * @param {StavM2} s @param {{ at: number, t: number }} h @param {{ cielT: number, objemL: number }} n @param {boolean} rusi
+ * @returns {Partial<StavM2>}
+ */
+function ucStraty(s, { at, t }, { cielT, objemL }, rusi) {
+    const p = s.pokoj;
+    const hod = p ? (at - p.at) / HOD : 0;
+    const k = p && (rusi || hod >= 8) ? kZPokoja(s.k, p, { t, hod, cielT, objemL }) : s.k;
+    if (rusi) return { k, pokoj: null };
+    return { k, pokoj: !p || hod >= 8 ? { at, t } : p };
+}
+
+/**
+ * Straty z jedného pokoja, keď sa dajú merať: aspoň BOJLER_M2.pokojMinH hodín, začal blízko plného a čidlo klesalo
+ * 0,1 °C až BOJLER_M2.stratyMaxC za hodinu (spodné čidlo klesá aj pri drobných odberoch - rýchlejší pokles nie sú straty).
+ * @param {number} k @param {{ at: number, t: number }} p @param {{ t: number, hod: number, cielT: number, objemL: number }} m
+ */
+function kZPokoja(k, p, { t, hod, cielT, objemL }) {
+    const pokles = (p.t - t) / Math.max(hod, 1e-9);
+    if (hod < M.pokojMinH || p.t < cielT - 5 || pokles < 0.1 || pokles > M.stratyMaxC) return k;
+    const zMerania = (pokles * kapacita(objemL)) / Math.max(1, (p.t + t) / 2 - M.okolieC);
+    return r1(orez(k + M.ucenie * (zMerania - k), M.kRozsah[0], M.kRozsah[1]));
+}
+
+/** Vážený kvantil. @param {Array<[number, number]>} hodnoty [hodnota, váha] @param {number} q */
+function kvantil(hodnoty, q) {
+    const s = [...hodnoty].sort((a, b) => a[0] - b[0]);
+    const spolu = s.reduce((a, [, w]) => a + w, 0);
+    let acc = 0;
+    for (const [x, w] of s) {
+        acc += w;
+        if (acc >= q * spolu - 1e-9) return x;
+    }
+    return s[s.length - 1][0];
+}
+
+/**
+ * Profil dňa z denných záznamov (BOJLER_M2): pre každú polhodinu podiel dní (vážený vekom), v ktorých bol veľký odber do
+ * `oknoMin` od nej; súvislé polhodiny aspoň `pohodlie` sú jeden zvyčajný odber - od (10 % odberov skôr nebýva) do, Wh, ktoré
+ * stačia v `kvantil` dní, a ako často. Víkend z pracovných dní, kým víkendových nie je `minVikend`.
+ * @param {DenM2[]} dni @param {string} dnes @returns {ProfilM2}
+ */
+export function profilM2(dni, dnes) {
+    const vaha = (/** @type {string} */ d) => 0.5 ** ((Date.parse(dnes) - Date.parse(d)) / 86400000 / M.polcasDni);
+    const pre = (/** @type {boolean} */ v) => {
+        const vlastne = dni.filter((x) => x.v === v && x.d <= dnes);
+        return udalosti(v && vlastne.length < M.minVikend ? dni.filter((x) => !x.v && x.d <= dnes) : vlastne, vaha);
+    };
+    return { prac: pre(false), vik: pre(true), dni: dni.length };
+}
+
+/**
+ * Zvyčajné odbery z dní jedného typu. @param {DenM2[]} dni @param {(d: string) => number} vaha @returns {Udalost[]}
+ */
+function udalosti(dni, vaha) {
+    const spolu = dni.reduce((a, x) => a + vaha(x.d), 0);
+    if (!spolu) return [];
+    const blizko = (/** @type {DenM2} */ x, /** @type {number} */ c) => x.o.some(([m]) => Math.abs(m - c) <= M.oknoMin);
+    const f = Array.from({ length: 48 }, (_, i) => dni.reduce((a, x) => a + (blizko(x, i * 30 + 15) ? vaha(x.d) : 0), 0) / spolu);
+    return useky(f).flatMap(([i, j]) => udalost(dni, vaha, f, i, j));
+}
+
+/**
+ * Úseky polhodín, v ktorých odber býva aspoň v BOJLER_M2.pohodlie dní; polhodina pod hranicou medzi dvoma častými patrí
+ * do toho istého úseku (časy sa deň čo deň trochu líšia). @param {number[]} f @returns {Array<[number, number]>}
+ */
+function useky(f) {
+    const casto = (/** @type {number} */ i) => i >= 0 && i < f.length && f[i] >= M.pohodlie - 1e-9;
+    /** @type {Array<[number, number]>} */ const out = [];
+    for (let i = 0; i < f.length; i++) {
+        if (!casto(i) || casto(i - 1) || casto(i - 2)) continue;
+        let j = i;
+        while (casto(j + 1) || casto(j + 2)) j++;
+        out.push([i, j]);
+    }
+    return out;
+}
+
+/**
+ * Zvyčajný odber z úseku polhodín `i` až `j`: od, do, Wh a ako často; bez odberov v okne nič.
+ * @param {DenM2[]} dni @param {(d: string) => number} vaha @param {number[]} f @param {number} i @param {number} j @returns {Udalost[]}
+ */
+function udalost(dni, vaha, f, i, j) {
+    const od = i * 30 + 15 - M.oknoMin;
+    const doM = j * 30 + 15 + M.oknoMin;
+    const casy = dni.flatMap((x) =>
+        x.o.filter(([m]) => m >= od && m <= doM).map(([m]) => /** @type {[number, number]} */ ([m, vaha(x.d)])),
+    );
+    const sucty = dni.flatMap((x) => {
+        const wh = x.o.filter(([m]) => m >= od && m <= doM).reduce((a, [, w]) => a + w, 0);
+        return wh > 0 ? [/** @type {[number, number]} */ ([wh, vaha(x.d)])] : [];
+    });
+    if (!casy.length) return [];
+    return [
+        {
+            od: Math.floor(kvantil(casy, 0.1) / STVRT) * STVRT,
+            do: Math.min(MINUTES_PER_DAY, Math.ceil((kvantil(casy, 0.9) + 30) / STVRT) * STVRT),
+            wh: sucty.length ? Math.round(kvantil(sucty, M.kvantil)) : 0,
+            f: Math.round(Math.max(...f.slice(i, j + 1)) * 100) / 100,
+        },
+    ];
+}
+
+/**
+ * Požiadavka plánu: štvrťhodina (od dnešnej polnoci), koľko Wh musí byť v bojleri pred ňou, koľko sa v nej minie a odkiaľ je.
+ * @typedef {{ q: number, wh: number, minie: number, druh: 'odber' | 'termin' }} Poziadavka
+ */
+
+/**
+ * Vstup plánu. `now` (ms) a `tz`, stav, objem a teplota plného (`plny` Wh), príkon (W), profil, režim a termín (minúta dňa,
+ * `terminDnes`: dnes už splnený), vstupy dňa od telefónu (prebytok bez bojlera kW, cena siete po štvrťhodinách, hodnota kWh
+ * prebytku `slnko`) a či čidlo mlčí (rezerva dvojnásobná).
+ * @typedef {{ now: number, tz: string, s: StavM2, objemL: number, plny: number, prikonW: number, profil: ProfilM2,
+ *   rezim: import('./config.js').RezimM2, terminMin: number, terminDnes: boolean, cidloMlci: boolean,
+ *   vstupy: { d: string, free: number[], cena: number[], slnko?: number } | null }} VstupPlanu
+ */
+
+/** Rezerva pred odberom (Wh). @param {ProfilM2} p @param {boolean} cidloMlci */
+export const rezerva = (p, cidloMlci) => (p.dni < M.istychDni ? M.rezervaStartWh : M.rezervaWh) * (cidloMlci ? 2 : 1);
+
+/**
+ * Požiadavky na `horizontH` hodín: zvyčajné odbery z profilu podľa typu dňa a pri „Istote“ plný bojler v termíne (dnešný,
+ * keď ešte nie je splnený). Pri „Len učení“ bez jediného naučeného odberu drží plný bojler v termíne, kým sa nenaučí.
+ * @param {VstupPlanu} v @param {number} q0 štvrťhodina teraz @returns {Poziadavka[]}
+ */
+export function poziadavky(v, q0) {
+    const dnes = localDateKey(new Date(v.now), v.tz);
+    const koniec = q0 + (M.horizontH * 60) / STVRT;
+    const rez = rezerva(v.profil, v.cidloMlci);
+    const nic = !v.profil.prac.length && !v.profil.vik.length;
+    const termin = v.rezim === 'istota' || nic;
+    /** @type {Poziadavka[]} */ const out = [];
+    for (let off = 0; off * STVRTI < koniec; off++) {
+        // Viac než plný bojler mať nejde - väčší odber dostane plný.
+        for (const u of vikend(addDays(dnes, off)) ? v.profil.vik : v.profil.prac)
+            if (u.wh > 0)
+                out.push({
+                    q: off * STVRTI + u.od / STVRT,
+                    wh: Math.min(u.wh + rez, v.plny),
+                    minie: Math.min(u.wh, v.plny),
+                    druh: 'odber',
+                });
+        if (termin && !(off === 0 && v.terminDnes))
+            out.push({ q: off * STVRTI + v.terminMin / STVRT, wh: v.plny, minie: 0, druh: 'termin' });
+    }
+    return out.filter((r) => r.q > q0 && r.q < koniec).sort((a, b) => a.q - b.q);
+}
+
+/**
+ * Plán ohrevu (docs/navrhy/bojler-m2.html, 2.3): od prvej požiadavky, ktorej chýba energia, vyberá najlacnejšiu štvrťhodinu
+ * pred ňou (cena = podiel slnka × hodnota prebytku + zvyšok × cena siete, zaťažená stratami do požiadavky; pri rovnakej cene
+ * neskoršiu), kým sú všetky splnené. Plný bojler sa už nehreje zo siete. Čo sa stihnúť nedá, je v `nestihne`.
+ * @param {VstupPlanu} v
+ * @returns {{ q0: number, stvrte: number[], nestihne: Poziadavka[], poziadavky: Poziadavka[], E: number[] }}
+ */
+export function planM2(v) {
+    const q0 = Math.floor(localMinutes(new Date(v.now), v.tz) / STVRT);
+    const N = (M.horizontH * 60) / STVRT;
+    const p = { v, q0, N, req: poziadavky(v, q0), krokWh: (v.prikonW * STVRT) / 60 };
+    const ceny = cenyPlanu(v, q0, N);
+    /** @type {Set<number>} */ const vybrate = new Set();
+    /** @type {Set<Poziadavka>} */ const vzdane = new Set();
+    /** @type {Map<Poziadavka, Set<number>>} */ const zbytocne = new Map();
+    let sim = simuluj(p, vybrate);
+    for (let krok = 0; krok < 4 * N; krok++) {
+        // Plný je bojler do jednej štvrťhodiny ohrevu pod plným - ohrev sa pri ňom zastaví, dohreje termostat.
+        const chyba = p.req.find((r) => !vzdane.has(r) && (sim.pred.get(r) ?? 0) < Math.min(r.wh, v.plny - p.krokWh) - 1);
+        if (!chyba) break;
+        const preskoc = zbytocne.get(chyba) ?? new Set();
+        const naj = najlacnejsia(p, ceny, chyba.q - q0, (i) => vybrate.has(i) || preskoc.has(i) || sim.E[i] > v.plny - p.krokWh / 2);
+        if (naj < 0) {
+            vzdane.add(chyba);
+            continue;
+        }
+        vybrate.add(naj);
+        const nova = simuluj(p, vybrate);
+        const krokWh = p.krokWh;
+        // Štvrťhodina, po ktorej by bojler pred požiadavkou aj tak narazil na plný (napr. pred iným odberom), nepomôže.
+        if ((nova.pred.get(chyba) ?? 0) - (sim.pred.get(chyba) ?? 0) < krokWh * 0.3) {
+            vybrate.delete(naj);
+            zbytocne.set(chyba, preskoc.add(naj));
+        } else sim = nova;
+    }
+    return { q0, stvrte: [...vybrate].map((i) => q0 + i).sort((x, y) => x - y), nestihne: [...vzdane], poziadavky: p.req, E: sim.E };
+}
+
+/**
+ * Cena kWh ohrevu v každej štvrťhodine plánu: podiel slnka × hodnota prebytku + zvyšok × cena siete. Slnko len dnes
+ * (vstupy sú na deň), bez vstupov všade rovnako.
+ * @param {VstupPlanu} v @param {number} q0 @param {number} N
+ */
+function cenyPlanu(v, q0, N) {
+    const pKw = v.prikonW / 1000;
+    return Array.from({ length: N }, (_, i) => {
+        const a = q0 + i;
+        if (!v.vstupy) return 1;
+        const slnko = a < STVRTI ? Math.min(1, (v.vstupy.free[a % STVRTI] * BOJLER_TERMIN.neistota) / pKw) : 0;
+        return slnko * (v.vstupy.slnko ?? 0) + (1 - slnko) * v.vstupy.cena[a % STVRTI];
+    });
+}
+
+/**
+ * Najlacnejšia štvrťhodina pred požiadavkou `r` (index v pláne), ktorú `vynechaj` nevylúči - cena zaťažená stratami do
+ * požiadavky, pri rovnakej neskoršia. Žiadna -1.
+ * @param {{ v: VstupPlanu }} p @param {number[]} ceny @param {number} r @param {(i: number) => boolean} vynechaj
+ */
+function najlacnejsia({ v }, ceny, r, vynechaj) {
+    const lambda = v.s.k / kapacita(v.objemL);
+    const cenaPre = (/** @type {number} */ i) => ceny[i] * (1 + (lambda * (r - i) * STVRT) / 60);
+    let naj = -1;
+    for (let i = 0; i < r; i++) if (!vynechaj(i) && (naj < 0 || cenaPre(i) <= cenaPre(naj) + 1e-9)) naj = i;
+    return naj;
+}
+
+/**
+ * Teplo v bojleri na začiatku každej štvrťhodiny plánu a pred každou požiadavkou.
+ * @param {{ v: VstupPlanu, q0: number, N: number, req: Poziadavka[], krokWh: number }} p @param {Set<number>} vybrate
+ */
+function simuluj({ v, q0, N, req, krokWh }, vybrate) {
+    let E = v.s.E;
+    /** @type {number[]} */ const out = [];
+    /** @type {Map<Poziadavka, number>} */ const pred = new Map();
+    const hod = STVRT / 60;
+    for (let i = 0; i < N; i++) {
+        for (const r of req) if (r.q === q0 + i) pred.set(r, E);
+        out.push(E);
+        for (const r of req) if (r.q === q0 + i) E -= r.minie;
+        if (vybrate.has(i)) E = Math.min(Math.max(E, v.plny), E + krokWh);
+        E = Math.max(0, E - straty(v.s, E, v.objemL, hod) - v.s.drobne * hod);
+    }
+    return { E: out, pred };
+}
+
+/**
+ * Má byť bojler zapnutý (2.4)? V ručnom režime relé, ako je. Inak keď je táto štvrťhodina v pláne a bojler nie je plný,
+ * alebo zo slnka navyše: prebytok bez bojlera aspoň `slnkoPodiel` príkonu (zapnutý drží do `slnkoVypPodiel`) a teplo pod
+ * stropom pri slnku - najviac toľko nad plný, koľko sa do 24 h minie. Vracia aj, či hreje zo slnka nad plný (zásuvke vtedy
+ * ide hranica „Pri slnku najviac“).
+ * @param {{ rucne: boolean, rele: boolean, planTeraz: boolean, E: number, plny: number, strop: number, spotreba24: number,
+ *   prebytokKw: number | null, prikonW: number }} v
+ * @returns {{ zapni: boolean, slnkom: boolean }}
+ */
+export function rozhodniM2(v) {
+    if (v.rucne) return { zapni: v.rele, slnkom: false };
+    const pKw = v.prikonW / 1000;
+    const prah = (v.rele ? M.slnkoVypPodiel : M.slnkoPodiel) * pKw;
+    const strop = Math.min(v.strop, v.plny + v.spotreba24);
+    const slnko = v.prebytokKw !== null && v.prebytokKw >= prah - 1e-9 && v.E < strop;
+    if (v.planTeraz && v.E < v.plny) return { zapni: true, slnkom: false };
+    return { zapni: slnko, slnkom: slnko && v.E >= v.plny - (v.prikonW * STVRT) / 60 };
+}
+
+/** Koľko Wh sa podľa profilu minie do 24 h od štvrťhodiny `q0` (odbery + drobné). @param {Poziadavka[]} req @param {number} q0 @param {number} drobne */
+export const spotreba24 = (req, q0, drobne) =>
+    req.filter((r) => r.q - q0 < (24 * 60) / STVRT).reduce((a, r) => a + r.minie, 0) + drobne * 24;
+
+/**
+ * Stav modelu z úložiska (nedôveryhodný), alebo null. @param {unknown} raw @returns {StavM2 | null}
+ */
+export function stavM2Z(raw) {
+    if (!isObj(raw)) return null;
+    const o = /** @type {Record<string, unknown>} */ (raw);
+    const num = (/** @type {unknown} */ x) => typeof x === 'number' && Number.isFinite(x);
+    if (!num(o.E) || !num(o.at) || !num(o.k) || !num(o.ts) || !num(o.drobne)) return null;
+    return /** @type {StavM2} */ (raw);
+}
+
+/** Záznamy dní z úložiska (nedôveryhodné) - len platné. @param {unknown} raw @returns {DenM2[]} */
+export function dniM2Z(raw) {
+    if (!Array.isArray(raw)) return [];
+    const num = (/** @type {unknown} */ x) => typeof x === 'number' && Number.isFinite(x);
+    return raw.filter(
+        (x) =>
+            isObj(x) &&
+            typeof x.d === 'string' &&
+            DATE_RE.test(x.d) &&
+            typeof x.v === 'boolean' &&
+            num(x.m) &&
+            Array.isArray(x.o) &&
+            x.o.every((/** @type {unknown} */ p) => Array.isArray(p) && p.length === 2 && p.every(num)),
+    );
+}
+
+/**
+ * Prvotné učenie z dát, ktoré Worker už má (docs/navrhy/bojler-m2.html, časť 4): teploty čidla po 5 minútach (`bt:`,
+ * [minúta od epochy, desatiny °C]) a energia bojlera po dňoch (`bdn:`). Energiu dňa rozloží na 5-minútové úseky, v ktorých
+ * teplota stúpala (vtedy hrial), a koniec ohrevu nad BOJLER.vodaMinC berie ako vypnutie termostatom. Potom pustí tie isté
+ * kroky ako živé hlásenia (krokM2) - odbery, ich veľkosť pri kotvách, studenú vodu aj straty sa naučí rovnako.
+ * @param {{ bt: Array<[number, number]>, bdn: Array<{ d: string, wh: number }>, objemL: number, hranica: number | null, tz: string, now: number }} v
+ * @returns {{ s: StavM2, dni: DenM2[] }}
+ */
+export function zaciatokM2(v) {
+    const body = v.bt
+        .filter((b) => Array.isArray(b) && b.length === 2 && Number.isFinite(b[0]) && Number.isFinite(b[1]))
+        .map(([m, t]) => /** @type {[number, number]} */ ([m * MIN, t / 10]))
+        .sort((a, b) => a[0] - b[0]);
+    if (!body.length) return { s: stavZaciatok(v.now), dni: [] };
+    const hreje = body.map(([, t], i) => i > 0 && t - body[i - 1][1] >= 0.3 && body[i][0] - body[i - 1][0] <= 10 * MIN);
+    /** @type {Map<string, number>} */ const krokov = new Map();
+    body.forEach(([at], i) => {
+        if (hreje[i]) krokov.set(localDateKey(new Date(at), v.tz), (krokov.get(localDateKey(new Date(at), v.tz)) ?? 0) + 1);
+    });
+    const whDna = new Map(v.bdn.map((x) => [x.d, x.wh]));
+    let s = stavZaciatok(body[0][0]);
+    /** @type {DenM2[]} */ let dni = [];
+    let e = 0;
+    body.forEach(([at, t], i) => {
+        const d = localDateKey(new Date(at), v.tz);
+        const wh = hreje[i] ? (whDna.get(d) ?? 0) / (krokov.get(d) ?? 1) : 0;
+        e += wh;
+        // Koniec ohrevu (aspoň dva úseky rastu - jeden môže byť šum čidla) nad BOJLER.vodaMinC: termostat vypol (krokM2 to
+        // spozná z príkonu pri zapnutom relé).
+        const koniec = !hreje[i] && i > 1 && hreje[i - 1] && hreje[i - 2] && t >= BOJLER.vodaMinC;
+        const w = hreje[i] ? (wh * HOD) / Math.max(MIN, at - body[i - 1][0]) : 0;
+        if (koniec) s = { ...s, w: Math.max(s.w, BOJLER.hotovoW) };
+        ({ s, dni } = krokM2(s, dni, { at, eWh: e, w, rele: hreje[i] || koniec, t }, { objemL: v.objemL, hranica: v.hranica, tz: v.tz }));
+    });
+    return { s: { ...s, e: null, w: 0, at: v.now }, dni };
+}
+
+/** „Pri slnku najviac“ (°C) z Nastavenia: po BOJLER_M2.slnkoKrokC v rozsahu, inak null. @param {unknown} c @returns {number | null} */
+export const slnkoZ = (c) =>
+    typeof c === 'number' && Number.isInteger(c) && c >= M.slnkoMinC && c <= M.slnkoMaxC && c % M.slnkoKrokC === 0 ? c : null;
+
+/** „Pri slnku najviac“ o krok vyššie či nižšie, v rozsahu. @param {number} c @param {1 | -1} smer */
+export const posunSlnko = (c, smer) => Math.min(M.slnkoMaxC, Math.max(M.slnkoMinC, c + smer * M.slnkoKrokC));
+
+/**
+ * Nastavenie M2 z úložiska (nedôveryhodné): režim a „Pri slnku najviac“, inak predvolené (Istota, BOJLER_M2.slnkoC).
+ * @param {unknown} raw @returns {{ rezim: import('./config.js').RezimM2, slnkoC: number }}
+ */
+export function nastavenieM2Z(raw) {
+    const o = isObj(raw) ? /** @type {Record<string, unknown>} */ (raw) : {};
+    return { rezim: o.rezim === 'ucenie' ? 'ucenie' : 'istota', slnkoC: slnkoZ(o.slnkoC) ?? M.slnkoC };
+}
+
+/** Meno odberu podľa času, keď začína. @param {number} min */
+export function menoOdberu(min) {
+    if (min < 9 * 60) return 'ráno';
+    if (min < 15 * 60) return 'na obed';
+    if (min < 17 * 60) return 'poobede';
+    if (min < 22 * 60) return 'večer';
+    return 'v noci';
+}
