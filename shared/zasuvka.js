@@ -14,8 +14,9 @@ const ID_ZARIADENIA = /^[A-Za-z0-9-]{1,64}$/;
 
 /**
  * Beh, ktorý práve beží: začiatok (ms), počítadlo energie na začiatku (Wh), miestny deň a minúta začiatku, posledná
- * chvíľa s príkonom (ms) a prvá chvíľa pod prahom (ms), kým príkon znova nestúpne.
- * @typedef {{ at: number, e0: number, d: string, m: number, nad: number, pod: number | null }} BehZasuvky
+ * chvíľa s príkonom (ms) a prvá chvíľa pod prahom (ms), kým príkon znova nestúpne; počas pauzy hlásenia nad prahom za
+ * sebou (`np`) a či už nameral energiu na potvrdenie (`ok`, beh spred 3. 12. 2026 ho nemá a platí ako potvrdený).
+ * @typedef {{ at: number, e0: number, d: string, m: number, nad: number, pod: number | null, np?: number, ok?: boolean }} BehZasuvky
  */
 /**
  * Stav jednej zásuvky: zariadenie, posledné hlásenie (čas, príkon W, energia Wh), hlásenia nad prahom za sebou pred
@@ -66,22 +67,39 @@ export function typickaDlzka(vec, behy) {
 const minut = (od, po) => Math.round((po - od) / MIN);
 
 /**
+ * Najmenšia energia behu (Wh): ZASUVKA.minPodielWh energie programu z MOZEM_ITEMS. Menej je falošný beh (otvorenie
+ * dvierok, krátky ohrev bez programu). @param {string} vec
+ */
+export const minEnergia = (vec) => Math.round((MOZEM_ITEMS.find((i) => i.id === vec)?.runKwh ?? 1) * 1000 * ZASUVKA.minPodielWh);
+
+/** Je beh potvrdený energiou? Beh bez `ok` (spred 3. 12. 2026) áno. @param {BehZasuvky} beh */
+const potvrdeny = (beh) => beh.ok !== false;
+
+/** Beh s `ok` podľa energie od začiatku po `e`. @param {string} vec @param {BehZasuvky} beh @param {number} e */
+const sPotvrdenim = (vec, beh, e) => ({ ...beh, ok: potvrdeny(beh) || e - beh.e0 >= minEnergia(vec) });
+
+/**
  * Výsledok kroku: nový stav, beh na zápis do spoločných behov (beží alebo práve skončil), beh na zmazanie (príliš
- * krátky) a skončený beh na oznámenie (dĺžka v min, energia Wh).
+ * krátky, už zapísaný), skončený beh na oznámenie (dĺžka v min, energia Wh) a zahodený falošný beh (príliš krátky
+ * alebo s malou energiou, `falosny`).
  * @typedef {{ stav: StavZasuvky, zapis: import('./bezi.js').Zapis | null, zrus: import('./bezi.js').Zapis | null,
- *   skoncil: { min: number, wh: number } | null }} KrokZasuvky
+ *   skoncil: { min: number, wh: number } | null, falosny?: { min: number, wh: number } | null }} KrokZasuvky
  */
 
 /**
- * Uzavrie beh v chvíli `koniec` s energiou `e` (Wh): skutočný zápis, alebo pri behu kratšom než ZASUVKA.minBehMin jeho
- * zmazanie. @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh @param {number} koniec @param {number} e
+ * Uzavrie beh v chvíli `koniec` s energiou `e` (Wh): skutočný zápis, alebo pri behu kratšom než ZASUVKA.minBehMin či
+ * s energiou pod `minEnergia` zahodenie - zapísaný (potvrdený) beh sa zo spoločných behov zmaže.
+ * @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh @param {number} koniec @param {number} e
  * @returns {Omit<KrokZasuvky, 'stav'> & { behy: StavZasuvky['behy'] }}
  */
 function uzavri(vec, s, beh, koniec, e) {
     const min = minut(beh.at, koniec);
+    const wh = Math.round(Math.max(0, e - beh.e0));
     const zapis = { id: vec, d: beh.d, m: beh.m, k: beh.m + Math.min(MINUTES_PER_DAY, Math.max(1, min)) };
-    if (min < ZASUVKA.minBehMin) return { zapis: null, zrus: zapis, skoncil: null, behy: s.behy };
-    const hotovy = { min, wh: Math.round(Math.max(0, e - beh.e0)), d: beh.d, m: beh.m };
+    if (min < ZASUVKA.minBehMin || wh < minEnergia(vec)) {
+        return { zapis: null, zrus: potvrdeny(beh) ? zapis : null, skoncil: null, falosny: { min, wh }, behy: s.behy };
+    }
+    const hotovy = { min, wh, d: beh.d, m: beh.m };
     return { zapis, zrus: null, skoncil: hotovy, behy: [...s.behy, hotovy].slice(-ZASUVKA.typBehov) };
 }
 
@@ -89,15 +107,16 @@ function uzavri(vec, s, beh, koniec, e) {
  * Jedno hlásenie zásuvky spotrebiča `vec` (K2). Bez behu: príkon aspoň ZASUVKA.zapW v ZASUVKA.potvrdenie hláseniach za
  * sebou začne beh od prvého z nich. Počas behu: príkon pod prahom aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval
  * aspoň ZASUVKA.podielTyp typickej dĺžky (inak je to pauza programu), po ZASUVKA.dlhaPauzaMin minútach vždy; koniec je
- * prvá chvíľa pod prahom. Medzera v hláseniach nad ZASUVKA.tichoMin beh uzavrie poslednou chvíľou s príkonom. Bežiaci beh
- * sa zapisuje s koncom podľa typickej dĺžky, najskôr o minútu po teraz.
+ * prvá chvíľa pod prahom. Pauzu preruší až ZASUVKA.drzanie hlásení nad prahom za sebou. Medzera v hláseniach nad
+ * ZASUVKA.tichoMin beh uzavrie poslednou chvíľou s príkonom. Bežiaci beh sa zapisuje, až keď nameral `minEnergia`,
+ * s koncom podľa typickej dĺžky, najskôr o minútu po teraz.
  * @param {string} vec @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz @returns {KrokZasuvky}
  */
 export function krokZasuvky(vec, stary, h, tz) {
     const { s: poTichu, out } = poMedzere(vec, stary, h);
     const s = { ...poTichu, id: h.id, at: h.at, w: h.w, e: h.e };
-    const r = s.beh ? vBehu(vec, s, s.beh, h) : bezBehu(s, stary, h, tz);
-    if (!r.beh) return { ...out, ...r.vysledok, stav: r.stav };
+    const r = s.beh ? vBehu(vec, s, s.beh, h) : bezBehu(vec, s, stary, h, tz);
+    if (!r.beh || !potvrdeny(r.beh)) return { ...out, ...r.vysledok, stav: r.stav };
     const k = r.beh.m + Math.min(MINUTES_PER_DAY, Math.max(typickaDlzka(vec, r.stav.behy), minut(r.beh.at, h.at) + 1));
     return { ...out, stav: r.stav, zapis: { id: vec, d: r.beh.d, m: r.beh.m, k } };
 }
@@ -119,27 +138,34 @@ function poMedzere(vec, stary, h) {
 
 /**
  * Krok bez behu: hlásenia nad prahom za sebou; po ZASUVKA.potvrdenie z nich beh od prvého.
- * @param {StavZasuvky} s @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz
+ * @param {string} vec @param {StavZasuvky} s @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz
  * @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
  */
-function bezBehu(s, stary, h, tz) {
+function bezBehu(vec, s, stary, h, tz) {
     if (h.w < ZASUVKA.zapW) return { stav: { ...s, nad: 0, od: null }, beh: null };
     const od = s.od ?? h.at;
     const e0 = s.od === null ? (stary?.e ?? h.e) : s.e0;
     if (s.nad + 1 < ZASUVKA.potvrdenie) return { stav: { ...s, nad: s.nad + 1, od, e0 }, beh: null };
-    const beh = { at: od, e0, d: localDateKey(new Date(od), tz), m: localMinutes(new Date(od), tz), nad: h.at, pod: null };
+    const beh = sPotvrdenim(
+        vec,
+        { at: od, e0, d: localDateKey(new Date(od), tz), m: localMinutes(new Date(od), tz), nad: h.at, pod: null, ok: false },
+        h.e,
+    );
     return { stav: { ...s, nad: 0, od: null, e0: h.e, beh }, beh };
 }
 
 /**
- * Krok počas behu (K2): príkon nad prahom beh drží; pod ním aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval aspoň
- * ZASUVKA.podielTyp typickej dĺžky, po ZASUVKA.dlhaPauzaMin minútach vždy - koniec je prvá chvíľa pod prahom.
- * @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh @param {Hlasenie} h
+ * Krok počas behu (K2): príkon nad prahom beh drží, počas pauzy až ZASUVKA.drzanie hlásení za sebou (jeden skok čerpadla
+ * pauzu nepreruší); pod ním aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval aspoň ZASUVKA.podielTyp typickej dĺžky,
+ * po ZASUVKA.dlhaPauzaMin minútach vždy - koniec je prvá chvíľa pod prahom.
+ * @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh0 @param {Hlasenie} h
  * @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
  */
-function vBehu(vec, s, beh, h) {
+function vBehu(vec, s, beh0, h) {
+    const beh = sPotvrdenim(vec, beh0, h.e);
     if (h.w >= ZASUVKA.zapW) {
-        const dalej = { ...beh, nad: h.at, pod: null };
+        const np = (beh.np ?? 0) + 1;
+        const dalej = beh.pod === null || np >= ZASUVKA.drzanie ? { ...beh, nad: h.at, pod: null, np: 0 } : { ...beh, np };
         return { stav: { ...s, beh: dalej }, beh: dalej };
     }
     const pod = beh.pod ?? h.at;
@@ -149,7 +175,7 @@ function vBehu(vec, s, beh, h) {
         const { behy, ...vysledok } = uzavri(vec, s, beh, pod, h.e);
         return { stav: { ...s, beh: null, behy }, beh: null, vysledok };
     }
-    const pauza = { ...beh, pod };
+    const pauza = { ...beh, pod, np: 0 };
     return { stav: { ...s, beh: pauza }, beh: pauza };
 }
 
@@ -171,7 +197,7 @@ export const infoZasuviek = (zasuvky, d) =>
             {
                 at: s.at,
                 w: s.w,
-                bezi: !!s.beh,
+                bezi: !!s.beh && potvrdeny(s.beh),
                 wh: s.beh ? Math.round(Math.max(0, s.e - s.beh.e0)) : 0,
                 dnes: s.behy.flatMap((b) => (b.d === d && typeof b.m === 'number' ? [{ m: b.m, wh: b.wh }] : [])),
             },

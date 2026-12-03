@@ -191,6 +191,25 @@ function infoM2({ s, plny, plan, q0, nast, dni }) {
  * @typedef {{ pv: PvData, pristup?: Record<string, unknown>, bojler?: BojlerInfo | null } | { chyba: { druh: 'udaje' | 'vyrobca', kod: string } }} Odpoved
  */
 
+/**
+ * DOČASNÉ (3. 12. 2026, s `priebehZasuvky`): riadok `zasuvka` do Workers Logs pri každom hlásení zásuvky spotrebiča.
+ * @param {string} vec @param {import('../../shared/zasuvka.js').Hlasenie} h @param {import('../../shared/zasuvka.js').KrokZasuvky} r
+ */
+function logZasuvky(vec, h, r) {
+    const beh = r.stav.beh;
+    const zasuvka = {
+        vec,
+        w: h.w,
+        e: h.e,
+        beh: !!beh,
+        pod: beh?.pod ?? null,
+        skoncil: r.skoncil,
+        zrus: !!r.zrus,
+        falosny: r.falosny ?? null,
+    };
+    console.log(JSON.stringify({ zasuvka }));
+}
+
 export class UcetHuawei {
     /** @param {{ storage: Uloziste }} state @param {{ VAPID_JWK?: string, ODBERY?: { put: (k: string, v: string, o?: object) => Promise<void> } }} env @param {typeof fetch} [fetchImpl] */
     constructor(state, env, fetchImpl) {
@@ -986,18 +1005,17 @@ export class UcetHuawei {
      */
     async priebehZasuvky(plant, vec, h, r) {
         const beh = r.stav.beh;
-        console.log(
-            JSON.stringify({ zasuvka: { vec, w: h.w, e: h.e, beh: !!beh, pod: beh?.pod ?? null, skoncil: r.skoncil, zrus: !!r.zrus } }),
-        );
+        const falosny = r.falosny ?? null;
+        logZasuvky(vec, h, r);
         const kluc = `zpb:${plant}:${vec}`;
         const stary = /** @type {{ od: number, b: number[][] } | undefined} */ (await this.storage.get(kluc));
         const zbiera = !!stary || h.w >= ZASUVKA.zapW;
         if (!zbiera) return {};
         const p = stary ?? { od: h.at, b: [] };
         const b = [...p.b, [Math.round((h.at - p.od) / 60000), Math.round(h.w * 10) / 10]].slice(-600);
-        if (r.skoncil || r.zrus) {
+        if (r.skoncil || r.zrus || falosny) {
             const od = new Date(p.od).toISOString();
-            const hodnota = { vec, od, skoncil: r.skoncil, zrus: r.zrus, b };
+            const hodnota = { vec, od, skoncil: r.skoncil, zrus: r.zrus, falosny, b };
             await this.env.ODBERY?.put(`zp:${vec}:${od}`, JSON.stringify(hodnota), { expirationTtl: 21 * 24 * 3600 });
             return { [kluc]: null };
         }

@@ -881,7 +881,10 @@ export const BEZI_STORAGE_KEY = 'bezi-v1';
  * Beh začne, keď je príkon aspoň `zapW` W v `potvrdenie` hláseniach za sebou (od prvého z nich). Skončí (K2), keď je
  * príkon pod `zapW` aspoň `pauzaMin` minút a beh trval aspoň `podielTyp` typickej dĺžky, alebo vždy po `dlhaPauzaMin`
  * minútach pod prahom; koniec je prvá chvíľa pod prahom. Typická dĺžka je medián posledných `typBehov` behov, od
- * `typMinBehov` behov, dovtedy `runMin` z MOZEM_ITEMS. Beh kratší než `minBehMin` sa zahodí. Zásuvka bez hlásenia
+ * `typMinBehov` behov, dovtedy `runMin` z MOZEM_ITEMS. Počas pauzy beh drží až `drzanie` hlásení nad prahom za sebou -
+ * jedno samé (krátky skok čerpadla) pauzu nepreruší. Beh sa appke ukáže, až keď od začiatku zmeria aspoň `minPodielWh`
+ * energie programu (`runKwh` z MOZEM_ITEMS); beh kratší než `minBehMin` alebo s menšou energiou sa zahodí (falošný beh
+ * umývačky 3. 12. 2026: 2 min 866 W, 39 Wh). Zásuvka bez hlásenia
  * `tichoMin` minút uzavrie beh poslednou chvíľou s príkonom. Kým sa ozvala pred najviac `ozyvaMin` minútami, appka pri
  * spotrebiči „Už beží“ nemá (U1) a jej príkon sa nepočíta do domu.
  */
@@ -889,6 +892,8 @@ export const ZASUVKA = {
     veci: ['pracka', 'susicka', 'umyvacka'],
     zapW: 10,
     potvrdenie: 2,
+    drzanie: 2,
+    minPodielWh: 0.1,
     pauzaMin: 5,
     dlhaPauzaMin: 30,
     podielTyp: 0.7,

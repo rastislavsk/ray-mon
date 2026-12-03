@@ -103,6 +103,8 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   (`priebehZasuvky` vo `worker/src/ucet.js`: riadok `zasuvka` v logu, priebehy behov v KV `ODBERY` pod `zp:` na 21 dní,
   `npx wrangler kv key list --binding ODBERY --prefix zp: --remote`). Po pár praniach podľa pauz vybrať možnosť
   (1 bez podmienky, 2a–2d iná hranica, 3 predbežný koniec, 4 vypnutie) a dočasný zber aj s `zpb:` zmazať.
+  Od 3. 12. 2026 jeden skok nad prahom pauzu nepreruší (`ZASUVKA.drzanie`) a beh bez `minEnergia` sa zahodí
+  (`falosny` v `zp:`) - pri vyhodnotení overiť aj prah 10 % `runKwh` (studené pranie, krátky program umývačky).
 - **Mapa Radaru na širokej obrazovke prekrýva navigáciu** (zistené pri audite, neopravené).
 
 ## Overiť na telefóne alebo na skutočných dňoch
