@@ -1554,7 +1554,10 @@ test('klimatizácia: skript na Shelly hlási odpovede adaptéra, telefón dostan
 });
 
 test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri konci push tomu, kto chce', async () => {
-    const { s, env, telefon, zasuvka } = await sBojlerom({ pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+    // Dočasný zber priebehu príkonu (priebehZasuvky): skončený beh ide do KV pod zp:.
+    /** @type {Map<string, string>} */ const kv = new Map();
+    const ODBERY = { put: async (/** @type {string} */ k, /** @type {string} */ v) => void kv.set(k, v) };
+    const { s, env, telefon, zasuvka } = await sBojlerom({ pushStatus: () => 201 }, { VAPID_JWK: await vapidTest(), ODBERY });
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/pracka1';
     const oznam = (/** @type {object} */ o) =>
@@ -1598,6 +1601,14 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     // Skončila o 14:31 (prvá chvíľa pod prahom), push s textom konca programu.
     assert.deepEqual((await bezi(97)).bezi, [{ id: 'pracka', d: '2026-09-05', m: 781, k: 871 }]);
     assert.equal(s.pushe.length, 1);
+    const priebeh = JSON.parse(kv.get(`zp:pracka:${po(1).toISOString()}`) ?? 'null');
+    assert.deepEqual(priebeh.b.slice(0, 3), [
+        [0, 2000],
+        [1, 2000],
+        [2, 500],
+    ]);
+    assert.equal(priebeh.b.length, 96);
+    assert.deepEqual(priebeh.skoncil.min, 90);
     const push = JSON.parse(await rozsifruj(s.pushe[0].init.body, ua, keys.auth));
     assert.deepEqual(push, { title: 'Práčka dobehla', body: 'Pranie je hotové.', tag: 'koniec-pracka' });
     // Vypnuté oznámenie: ďalší beh bez pushu.

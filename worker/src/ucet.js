@@ -28,7 +28,7 @@
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch`, ktorú
 // Cloudflare podporuje ďalej. Telo dopytu je JSON od Workera, nie od používateľa.
 
-import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT } from '../../shared/config.js';
+import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT, ZASUVKA } from '../../shared/config.js';
 import { autoTiche, krokAuta } from '../../shared/auto-nabija.js';
 import { bojlerStav, prahyZ, prebytokBezBojlera, zaznamenaj, zariadenieBojlera, zmenaOhrevu } from '../../shared/bojler.js';
 import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
@@ -192,7 +192,7 @@ function infoM2({ s, plny, plan, q0, nast, dni }) {
  */
 
 export class UcetHuawei {
-    /** @param {{ storage: Uloziste }} state @param {{ VAPID_JWK?: string }} env @param {typeof fetch} [fetchImpl] */
+    /** @param {{ storage: Uloziste }} state @param {{ VAPID_JWK?: string, ODBERY?: { put: (k: string, v: string, o?: object) => Promise<void> } }} env @param {typeof fetch} [fetchImpl] */
     constructor(state, env, fetchImpl) {
         this.storage = state.storage;
         /** Alarm objektu (budík termínu bojlera), keď ho prostredie má. @type {{ setAlarm?: (at: number) => Promise<void> }} */
@@ -970,9 +970,40 @@ export class UcetHuawei {
         if (!prijmiZasuvku(zasuvky[vec] ?? null, h)) return { odmietnute: true };
         const r = krokZasuvky(vec, zasuvky[vec] ?? null, h, NB.pasmo);
         /** @type {Record<string, unknown>} */ const zapis = { [kluc]: { ...zasuvky, [vec]: r.stav } };
-        await this.storage.put({ ...zapis, ...(await this.behZasuvky(plant, vec, r, now)) });
+        const priebeh = await this.priebehZasuvky(plant, vec, h, r);
+        await this.storage.put({ ...zapis, ...(await this.behZasuvky(plant, vec, r, now)), ...priebeh });
         if (r.skoncil) await this.oznamKoniec(plant, vec, now);
         return { ok: true };
+    }
+
+    /**
+     * DOČASNÉ (3. 12. 2026, na overenie pauzy pri konci behu, docs/to do later.md): riadok `zasuvka` do Workers Logs pri
+     * každom hlásení a priebeh príkonu behu po minútach. Priebeh sa zbiera v objekte (`zpb:`) od prvého hlásenia nad prahom
+     * do uzavretia behu a potom ide do KV `ODBERY` pod `zp:<spotrebič>:<začiatok>` na 21 dní (logy sa držia len 3 dni).
+     * Po vyhodnotení zmazať aj s kľúčmi `zp:`.
+     * @param {string} plant @param {string} vec @param {import('../../shared/zasuvka.js').Hlasenie} h
+     * @param {import('../../shared/zasuvka.js').KrokZasuvky} r @returns {Promise<Record<string, unknown>>}
+     */
+    async priebehZasuvky(plant, vec, h, r) {
+        const beh = r.stav.beh;
+        console.log(
+            JSON.stringify({ zasuvka: { vec, w: h.w, e: h.e, beh: !!beh, pod: beh?.pod ?? null, skoncil: r.skoncil, zrus: !!r.zrus } }),
+        );
+        const kluc = `zpb:${plant}:${vec}`;
+        const stary = /** @type {{ od: number, b: number[][] } | undefined} */ (await this.storage.get(kluc));
+        const zbiera = !!stary || h.w >= ZASUVKA.zapW;
+        if (!zbiera) return {};
+        const p = stary ?? { od: h.at, b: [] };
+        const b = [...p.b, [Math.round((h.at - p.od) / 60000), Math.round(h.w * 10) / 10]].slice(-600);
+        if (r.skoncil || r.zrus) {
+            const od = new Date(p.od).toISOString();
+            const hodnota = { vec, od, skoncil: r.skoncil, zrus: r.zrus, b };
+            await this.env.ODBERY?.put(`zp:${vec}:${od}`, JSON.stringify(hodnota), { expirationTtl: 21 * 24 * 3600 });
+            return { [kluc]: null };
+        }
+        // Hlásenia nad prahom, ktoré beh nezačali (jedno samé), sa zahodia.
+        if (!beh && !r.stav.nad) return { [kluc]: null };
+        return { [kluc]: { od: p.od, b } };
     }
 
     /**
