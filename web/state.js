@@ -17,7 +17,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * `mzHra` posuvník dňa sa prehráva (Play, web/mozem-hrac.js; docs/navrhy/dnes-prehravanie.html) - s kartou zastane,
  * `tzDen` deň zvolený v hrebeni týždňa karty Teraz (poradie od dneška, 0 = dnes; docs/navrhy/teraz-vyhlad-alternativy.html),
  * `tzOziv` na čo sa ťuklo v oznámení, kým čaká alebo beží oživená ikona dlaždice (docs/navrhy/oznamenia-animacie.html, web/oznamenia-klik.js),
- * `tzChip` otvorený panel Elektrina teraz zo scény či poľa toku energie karty Teraz (`tok`),
+ * `tzChip` otvorený panel Elektrina teraz zo scény či poľa toku energie karty Teraz (`tok`) alebo panel Svetlo z domu v scéne (`svetlo`),
  * `mzChip` otvorená bublina poľa dlaždice na karte Dnes: vysvetlenie triedy dňa (`dnes`, večer `zajtra`; docs/navrhy/dnes-upravy.html)
  *   alebo bublina iného poľa (BUBLINY, docs/navrhy/dnes-bubliny-poli.html),
  * `weekDetail` otvorený detail karty 7 dní (deň, týždeň,
@@ -36,7 +36,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * @typedef {'nacitavam' | 'ok' | 'chyba' | 'ticho' | 'mimo' | 'bezpolohy'} RadarStav
  * @typedef {'day' | 'week'} WeekDetail
  * @typedef {'share' | 'reset' | 'odznova' | import('../shared/nastavenie-doma.js').NsOkno} AppSheet
- * @typedef {'tok'} TzChip
+ * @typedef {'tok' | 'svetlo'} TzChip
  * @typedef {{ id: string, d: string, behy: import('../shared/bezi.js').Zapis[], k: number | null }} VecBublina
  * @typedef {'dnes' | 'zajtra' | import('../shared/dnes-bubliny.js').Bublina} MzChip
  * @typedef {(typeof NS_FOLDS)[number]} NsFold
@@ -111,6 +111,10 @@ import { setupInit } from '../shared/setup-flow.js';
  *   zasuvkaOznam: boolean,
  *   zasuvkaOznamStav: 'uklada' | 'zakazane' | 'chyba' | null,
  *   zasuvkaSkript: import('../shared/nastavenie-klima.js').KlimaSkript,
+ *   svetlo: import('../shared/svetlo.js').SvetloStav | null,
+ *   svetloAdresa: string,
+ *   svetloChyba: boolean,
+ *   svetloKopia: import('../shared/svetlo.js').SvetloKopia,
  * }} AppState
  * @typedef {ReturnType<typeof import('./store.js').createStore<AppState>>} Store
  */
@@ -208,6 +212,12 @@ const telefon = ({
     zasuvkaOznam,
     zasuvkaOznamStav: /** @type {'uklada' | 'zakazane' | 'chyba' | null} */ (null),
     zasuvkaSkript: /** @type {import('../shared/nastavenie-klima.js').KlimaSkript} */ ({ stav: 'nic', text: '', schranka: false }),
+    // Svetlo Shelly (docs/navrhy/svetlo-shelly.html): stav žiarovky z Workera (web/svetlo.js), adresa s kľúčom, ktorú si
+    // žiarovka nastaví ako Outbound WebSocket (Nastavenie › Čo máš doma), a či sa posledná zmena farby nedostala k svetlu.
+    svetlo: /** @type {import('../shared/svetlo.js').SvetloStav | null} */ (null),
+    svetloAdresa: '',
+    svetloChyba: false,
+    svetloKopia: /** @type {import('../shared/svetlo.js').SvetloKopia} */ ('nic'),
 });
 
 /**
@@ -469,11 +479,11 @@ const nsFoldOf = (panel, fold) => (panel === 'nastavenie' && NS_FOLDS.find((f) =
 const tzVecOf = (panel, dash, vec) => ((panel === 'terazky' || dash) && MOZEM_ITEMS.find((i) => i.id === vec)?.id) || null;
 
 /**
- * Otvorený panel Elektrina teraz z položky histórie. Patrí karte Teraz ako Plán dňa; položka zo skoršej verzie
+ * Otvorený panel Elektrina teraz či Svetlo z položky histórie. Patrí karte Teraz ako Plán dňa; položka zo skoršej verzie
  * ho nemá a panel vysvetlenia riadku nad dlaždicami (`stav`, `siet`) už nie je. @param {Panel} panel @param {boolean} dash
  * @param {unknown} chip @returns {TzChip | null}
  */
-const tzChipOf = (panel, dash, chip) => ((panel === 'terazky' || dash) && chip === 'tok' ? chip : null);
+const tzChipOf = (panel, dash, chip) => ((panel === 'terazky' || dash) && (chip === 'tok' || chip === 'svetlo') ? chip : null);
 
 /**
  * Otvorená bublina poľa karty Dnes z položky histórie. Patrí karte Dnes (v prehľade ktorémukoľvek

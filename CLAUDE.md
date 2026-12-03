@@ -187,6 +187,19 @@ farbe rámu; zapnutá má vpravo hore ventilátor (`vent`, `.dl-vent`: päť st�
 a odčítanie z odhadu nabíjania auta sú v `docs/to do later.md`. Aktualizácia firmvéru adaptéra (appka Onecta) môže lokálne
 API zrušiť - potom ostáva cloud Onecta (200 volaní za deň) alebo ESP32 Faikin.
 
+## Svetlo Shelly
+
+Návrh a rozhodnutie: `docs/navrhy/svetlo-shelly.html` (možnosť B, U1 + O1, 3. 12. 2026). Žiarovka Shelly Multicolor Bulb Gen3
+(komponent `rgbcct:0`, biela 2700 – 6500 K, prechod najmenej 0,5 s - overené na žiarovke) má Outbound WebSocket na `/svetlo-ws`
+s kľúčom (pečať so serverom a menom účtu, bez hesla) a drží ju Durable Object `Svetlo` (`worker/src/svetlo.js`, hibernácia, to isté
+meno ako `UcetHuawei`). Jadro je `shared/svetlo.js`. Appka **mení len farbu, bielu a jas** (`RGBCCT.Set` bez `on`) - zapína
+a vypína ju vypínač a cloud Shelly, aby sa to nebilo; zhasnutému či odpojenému svetlu sa nepošle nič (Worker aj appka).
+Na karte Teraz je dom v scéne samostatné tlačidlo `#tz-dom` nad kresbou (poloha z container query v `css/teraz.css`, obal
+`#tz-scena-obal`), keď Worker žiarovku pozná; otvorí panel Svetlo (`tzChip` 'svetlo'), zvyšok scény ďalej Elektrinu teraz.
+Svietiace svetlo zafarbí okná domu (`oknaSvetla` vo `web/render/teraz-scena.js`, maska z `img/dom-okna.png`, žiara len v tme).
+Zmeny idú jedna po druhej, pošle sa len posledná (`web/svetlo.js`), otvorený panel sa pýta na stav každých `SVETLO.obnovaMs`.
+Adresu pre žiarovku dáva Nastavenie › Čo máš doma › Svetlo; pripojená žiarovka sa vypnúť nedá (L5b).
+
 ## Nastavenie › Čo máš doma
 
 Návrh a rozhodnutie: `docs/navrhy/nastavenie-co-mas-doma.html` (A + L5b + P1 + P3, 27. 11. 2026). Sekcia je zoznam vecí

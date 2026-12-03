@@ -725,6 +725,23 @@ export const KLIMA = {
 };
 
 /**
+ * Svetlo Shelly (docs/navrhy/svetlo-shelly.html, U1 + O1, 3. 12. 2026): žiarovka Shelly Multicolor Bulb Gen3 (komponent
+ * `rgbcct:0`) sa sama pripojí k Workeru cez WebSocket a appka jej mení len farbu, bielu a jas - zapína a vypína ju cloud
+ * Shelly a vypínač na stene, aby sa to nebilo. Teplota bielej `ctMin` až `ctMax` K a prechod `prechodS` s (najmenej, čo
+ * žiarovka prijme; jej vlastný prechod 3 s by pri ťahaní zaostával) - overené na žiarovke 3. 12. 2026. Jas od `jasMin` %
+ * (0 by svetlo zhaslo). Počas ťahania ide príkaz najviac raz za `posielanieMs`, otvorený panel sa pýta na stav každých
+ * `obnovaMs`.
+ */
+export const SVETLO = {
+    ctMin: 2700,
+    ctMax: 6500,
+    prechodS: 0.5,
+    jasMin: 1,
+    posielanieMs: 150,
+    obnovaMs: 2000,
+};
+
+/**
  * Skupiny vecí: každá je jedna dlaždica s jednou odpoveďou. `size` je jej miesto
  * (`wide` cez celú šírku s pásom dňa, `half` polovica). Mená sú v messages.
  * @type {Array<{ id: string, items: string[], size: 'wide' | 'half' }>}
@@ -1126,6 +1143,13 @@ export const WORKER_SPOTREBIC_PATH = '/spotrebic';
 export const WORKER_SPOTREBIC_URL = new URL(WORKER_SPOTREBIC_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_OZNAM_PATH = '/spotrebic-oznamenia';
 export const WORKER_SPOTREBIC_OZNAM_URL = new URL(WORKER_SPOTREBIC_OZNAM_PATH, WORKER_URL).href;
+// Svetlo Shelly (docs/navrhy/svetlo-shelly.html): žiarovka sa pripojí WebSocketom na `/svetlo-ws` (adresu s jej kľúčom dá
+// `/svetlo-stav`), appka si stav berie cez `/svetlo-stav` a farbu mení cez `/svetlo`.
+export const WORKER_SVETLO_PATH = '/svetlo';
+export const WORKER_SVETLO_URL = new URL(WORKER_SVETLO_PATH, WORKER_URL).href;
+export const WORKER_SVETLO_STAV_PATH = '/svetlo-stav';
+export const WORKER_SVETLO_STAV_URL = new URL(WORKER_SVETLO_STAV_PATH, WORKER_URL).href;
+export const WORKER_SVETLO_WS_PATH = '/svetlo-ws';
 /**
  * História elektrárne z Durable Objectu účtu Huawei (docs/navrhy/plan-dna-ucenie.html). Model učenia z nej počíta Worker
  * (WORKER_UCENIE_PATH); appka si ju stiahne raz za deň po západe slnka - dnešné hodiny domu na večerný prepis auta zo

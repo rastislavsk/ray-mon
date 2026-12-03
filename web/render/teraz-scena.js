@@ -199,10 +199,27 @@ export function tokPoleHtml(s, { jednotka = 'kW', stoji = false } = {}) {
 }
 
 /**
- * Kresba scény ako SVG. `noc` stmaví krajinu a dom, `okna` rozsvieti okná domu.
- * @param {Scena} s @param {boolean} noc @param {boolean} okna
+ * Okná domu vo farbe svetla Shelly (docs/navrhy/svetlo-shelly.html, O1): tabuľky okien z img/dom-okna.png ako maska,
+ * vyplnené farbou svetla, krytie podľa jasu, žiara len v tme.
+ * @param {number[]} rgb @param {number} jas @param {boolean} noc @param {string} obraz
  */
-export function scenaSvg(s, noc, okna) {
+function oknaSvetla(rgb, jas, noc, obraz) {
+    const farba = `rgb(${rgb.map(Math.round).join(' ')})`;
+    const okna = `<rect x="${DOM.x}" y="0" width="${SCENA.w}" height="${SCENA.h}" fill="${farba}" mask="url(#sc-okna-m)"/>`;
+    return (
+        `<mask id="sc-okna-m" mask-type="alpha" maskUnits="userSpaceOnUse"><image href="img/dom-okna.png" ${obraz}/></mask>` +
+        `<g class="sc-okna" data-svetlo style="opacity:${r1(0.45 + (0.55 * jas) / 100)}">` +
+        (noc ? `<g class="sc-ziara" filter="url(#sc-ziara)">${okna}</g>` : '') +
+        `${okna}</g>`
+    );
+}
+
+/**
+ * Kresba scény ako SVG. `noc` stmaví krajinu a dom, `okna` rozsvieti okná domu, `svetlo` (svietiace svetlo Shelly)
+ * ich zafarbí jeho farbou aj cez deň.
+ * @param {Scena} s @param {boolean} noc @param {boolean} okna @param {{ rgb: number[], jas: number } | null} [svetlo]
+ */
+export function scenaSvg(s, noc, okna, svetlo = null) {
     const r2 = ramena(238, 198, 40);
     const hlavna = vedenie([doKrajiny(T(PRIPOJKA)), [206, 156], r2[0], [262, 172]]);
     const druha = vedenie([[206, 156], [216, 156], r2[1], [270, 168]]);
@@ -234,10 +251,12 @@ export function scenaSvg(s, noc, okna) {
         '</g>' +
         // Dom: výplň, svietiace okná so žiarou (v tme), lesk panelov (keď svieti slnko) a navrchu čiarová kresba.
         `<image class="sc-vypln" href="img/dom-vypln.png" ${obraz}/>` +
-        (okna
-            ? `<g class="sc-okna"><image class="sc-ziara" href="img/dom-okna.png" filter="url(#sc-ziara)" ${obraz}/>` +
-              `<image href="img/dom-okna.png" ${obraz}/></g>`
-            : '') +
+        (svetlo
+            ? oknaSvetla(svetlo.rgb, svetlo.jas, noc, obraz)
+            : okna
+              ? `<g class="sc-okna"><image class="sc-ziara" href="img/dom-okna.png" filter="url(#sc-ziara)" ${obraz}/>` +
+                `<image href="img/dom-okna.png" ${obraz}/></g>`
+              : '') +
         (s.luce ? `<polygon class="sc-lesk" points="${panely}"/>` : '') +
         `<image class="sc-dom" href="img/dom.png" ${obraz}/>` +
         luce(s) +

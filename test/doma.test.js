@@ -7,7 +7,7 @@ const DEVICES = [...PLAN_DNA.devices, 'auto'];
 
 test('parseDoma: predvolené spotrebiče plánu, neznáme a dvojité zahodí, poškodené nahradí', () => {
     assert.deepEqual(domaDefault(), DEVICES);
-    assert.deepEqual(DOMA_DEVICES, ['pracka', 'umyvacka', 'susicka', 'auto', 'bojler', 'klima']);
+    assert.deepEqual(DOMA_DEVICES, ['pracka', 'umyvacka', 'susicka', 'auto', 'bojler', 'klima', 'svetlo']);
     assert.deepEqual(parseDoma(null), DEVICES);
     assert.deepEqual(parseDoma('{zle'), DEVICES);
     assert.deepEqual(parseDoma('"text"'), DEVICES);

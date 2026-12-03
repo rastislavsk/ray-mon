@@ -49,3 +49,13 @@ class_name = "Budik"
 [[migrations]]
 tag = "v2"
 new_sqlite_classes = ["Budik"]
+
+# Svetlo Shelly (worker/src/svetlo.js, docs/navrhy/svetlo-shelly.html): žiarovka sa pripojí WebSocketom, objekt ho drží
+# s hibernáciou a posiela jej farbu z appky. Jeden objekt na účet Huawei Northbound. Len SQLite (bezplatný plán).
+[[durable_objects.bindings]]
+name = "SVETLA"
+class_name = "Svetlo"
+
+[[migrations]]
+tag = "v3"
+new_sqlite_classes = ["Svetlo"]

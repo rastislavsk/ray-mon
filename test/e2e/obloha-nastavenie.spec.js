@@ -14,6 +14,9 @@ import {
     KLIMA_STORAGE_KEY,
     WORKER_KLIMA_STAV_URL,
     WORKER_KLIMA_URL,
+    WORKER_SVETLO_STAV_URL,
+    WORKER_SVETLO_URL,
+    SVETLO,
     WORKER_SPOTREBIC_URL,
     AUTO_OZNAM_STORAGE_KEY,
     DOMA_STORAGE_KEY,
@@ -47,6 +50,7 @@ import { klimaStavZ, zHlasenia } from '../../shared/klima.js';
 import { DOMA_TEXTS } from '../../shared/nastavenie-doma.js';
 import { skriptKlimy } from '../../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS } from '../../shared/nastavenie-klima.js';
+import { SVETLO_NAST_TEXTS, SVETLO_TEXTS, stavSvetla, svetloZ } from '../../shared/svetlo.js';
 import { ZASUVKA_NAST_TEXTS } from '../../shared/nastavenie-zasuvka.js';
 import { TERAZ_BEZI } from '../../shared/messages-teraz.js';
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
@@ -1236,7 +1240,7 @@ test.describe('bojler na prebytky', () => {
         const errors = await openObloha(page);
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
-        await expect(page.locator('#ns-doma [data-device]')).toHaveCount(6);
+        await expect(page.locator('#ns-doma [data-device]')).toHaveCount(DOMA_DEVICES.length);
         await expect(page.locator('#ns-doma [data-ns-okno]')).toHaveCount(0);
         expect(errors).toEqual([]);
     });
@@ -1259,7 +1263,9 @@ test.describe('bojler na prebytky', () => {
         await page.locator('#nav-nastavenie').click();
         const hlavy = page.locator('#ns-home .fold-head');
         await expect(hlavy).toHaveCount(5);
-        await expect(page.locator('#ns-doma-hint')).toHaveText(`${DOMA_TEXTS.pocet(6)} · ${DOMA_TEXTS.neozyva('práčka')}`);
+        await expect(page.locator('#ns-doma-hint')).toHaveText(
+            `${DOMA_TEXTS.pocet(DOMA_DEVICES.length)} · ${DOMA_TEXTS.neozyva('práčka')}`,
+        );
         const vysky = await hlavy.evaluateAll((els) => els.map((e) => Math.round(e.getBoundingClientRect().height)));
         expect(new Set(vysky).size, `výšky ${vysky}`).toBe(1);
         // P1: podnadpis je jeden riadok.
@@ -1269,7 +1275,7 @@ test.describe('bojler na prebytky', () => {
         expect(hint[0]).toBeLessThan(hint[1] * 1.5);
         // R2: zoznam má len veci, pripojenia sú až v okne.
         await page.locator('#ns-fold-doma').click();
-        await expect(page.locator('#ns-doma [data-device]')).toHaveCount(6);
+        await expect(page.locator('#ns-doma [data-device]')).toHaveCount(DOMA_DEVICES.length);
         await expect(page.locator('#ns-doma')).not.toContainText(DOMA_TEXTS.pripojenie.zasuvka);
         await expect(page.locator('#ns-doma [data-ns-okno="pracka"]')).toContainText(ZASUVKA_NAST_TEXTS.mlci(''));
         await page.locator('section.fold:has(#ns-fold-doma)').screenshot({ path: test.info().outputPath('co-mas-doma.png') });
@@ -2090,6 +2096,138 @@ test.describe('pripomienka cien', () => {
         await dalej(page);
         const t = (await ulozene(page)).tariff;
         expect([t.potvrdene, t.zlozky.odber, t.zlozky.odberZ]).toEqual(['2026-09-05', 7892, 'faktura']);
+        expect(errors).toEqual([]);
+    });
+});
+
+// Svetlo Shelly (docs/navrhy/svetlo-shelly.html, U1 + O1): dom v scéne otvorí panel Svetlo, okná majú farbu svetla.
+test.describe('svetlo Shelly', () => {
+    const NB_ZDROJ = { sposob: 'huawei-northbound', pecat: 'v1.TestPecat0123456789abcdefgh', nazov: 'Dvorany' };
+    const SVIETI = {
+        at: FIXED_NOW.getTime() - 60e3,
+        id: 'shellycolorblbg3-abc',
+        output: true,
+        mode: 'rgb',
+        rgb: [255, 0, 0],
+        ct: 2700,
+        jas: 80,
+        w: 3,
+        spojene: true,
+    };
+    const ADRESA = 'wss://ray-mon.test/svetlo-ws?k=v1.kluc';
+
+    /**
+     * Worker so svetlom: začne stavom `zaciatok`, zmena ho prepíše (ako objekt vo Workeri), zmeny si zapíše.
+     * @param {import('@playwright/test').Page} page @param {object | null} zaciatok
+     */
+    async function sWorkerom(page, zaciatok) {
+        /** @type {any[]} */
+        const prikazy = [];
+        let svetlo = zaciatok;
+        await page.route(WORKER_SVETLO_STAV_URL, (route) => route.fulfill({ json: { svetlo, adresa: ADRESA } }));
+        await page.route(WORKER_SVETLO_URL, (route) => {
+            const telo = JSON.parse(route.request().postData() ?? '{}');
+            prikazy.push(telo.prikaz);
+            svetlo = svetlo && { ...svetlo, ...telo.prikaz };
+            return route.fulfill({ json: { ok: true, svetlo } });
+        });
+        return prikazy;
+    }
+
+    test('dom otvorí panel Svetlo: kruh farieb, biela, jas, okná vo farbe svetla; scéna mimo domu Elektrinu teraz', async ({ page }) => {
+        const prikazy = await sWorkerom(page, SVIETI);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const dom = page.locator('#tz-dom');
+        await expect(dom).toBeVisible();
+        await expect(dom).toHaveAccessibleName(SVETLO_TEXTS.dom);
+        // O1: okná domu svietia farbou svetla aj cez deň.
+        await expect(page.locator('#tz-scena-kresba .sc-okna[data-svetlo] rect').first()).toHaveAttribute('fill', 'rgb(255 0 0)');
+        // Dom leží na kresbe domu (CSS ráta polohu z rozmerov scény).
+        const b = await dom.boundingBox();
+        const k = await page.locator('#tz-scena-kresba .sc-dom').boundingBox();
+        expect(b && k && Math.abs(b.x - k.x) < 3 && Math.abs(b.y - k.y) < 3, JSON.stringify({ b, k })).toBe(true);
+        await page.screenshot({ path: test.info().outputPath('svetlo-scena.png') });
+        await dom.click();
+        const sheet = page.locator('#tz-svetlo-sheet');
+        await expect(sheet).toBeVisible();
+        await expect(page.locator('#tz-svetlo-ttl')).toHaveText(SVETLO_TEXTS.nazov);
+        await expect(page.locator('#tz-svetlo-pod')).toHaveText(stavSvetla(/** @type {any} */ (svetloZ(SVIETI))));
+        await expect(page.locator('#tz-svetlo-kruh')).toBeVisible();
+        await expect(page.locator('#tz-svetlo-ct-r')).toBeHidden();
+        await expect(page.locator('#tz-svetlo-jas-txt')).toHaveText('80 %');
+        await page.screenshot({ path: test.info().outputPath('svetlo-panel.png') });
+        // Ťuk na pravý kraj kruhu: odtieň 90° (žltozelená), plná sýtosť, jas ostáva.
+        const kruh = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+            await page.locator('#tz-svetlo-kruh').boundingBox()
+        );
+        await page.mouse.click(kruh.x + kruh.width - 2, kruh.y + kruh.height / 2);
+        await expect.poll(() => prikazy.at(-1)).toMatchObject({ mode: 'rgb', jas: 80 });
+        expect(prikazy.at(-1).rgb[0]).toBeGreaterThan(100);
+        expect(prikazy.at(-1).rgb[1]).toBe(255);
+        expect(prikazy.at(-1).rgb[2]).toBeLessThan(20);
+        expect(
+            prikazy.every((p) => !('on' in p)),
+            'appka nezapína',
+        ).toBe(true);
+        // Biela s teplotou.
+        await page.locator('[data-svetlo-rezim="cct"]').click();
+        await expect(page.locator('#tz-svetlo-ct-r')).toBeVisible();
+        await expect(page.locator('#tz-svetlo-kruh')).toBeHidden();
+        await page.locator('#tz-svetlo-ct').fill(String(SVETLO.ctMax));
+        await expect.poll(() => prikazy.at(-1)).toMatchObject({ mode: 'cct', ct: SVETLO.ctMax });
+        await page.locator('#tz-svetlo-jas').fill('30');
+        await expect.poll(() => prikazy.at(-1)).toMatchObject({ mode: 'cct', jas: 30 });
+        await expect(page.locator('#tz-svetlo-jas-txt')).toHaveText('30 %');
+        expect((await new AxeBuilder({ page }).include('#tz-svetlo-sheet').analyze()).violations).toEqual([]);
+        // Späť zatvorí panel a vráti fokus na dom.
+        await page.goBack();
+        await expect(sheet).toBeHidden();
+        // Scéna mimo domu ďalej otvára Elektrinu teraz.
+        await page.locator('#tz-scena').click({ position: { x: 40, y: 40 } });
+        await expect(page.locator('#tz-svetlo-sheet')).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('zhasnuté svetlo: panel povie, že nesvieti, ovládanie je vypnuté a nič sa nepošle', async ({ page }) => {
+        const prikazy = await sWorkerom(page, { ...SVIETI, output: false });
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await expect(page.locator('#tz-scena-kresba .sc-okna[data-svetlo]')).toHaveCount(0);
+        await page.locator('#tz-dom').click();
+        await expect(page.locator('#tz-svetlo-pod')).toHaveText(SVETLO_TEXTS.nesvieti);
+        await expect(page.locator('#tz-svetlo-msg')).toHaveText(SVETLO_TEXTS.ked[0]);
+        await expect(page.locator('#tz-svetlo-jas')).toBeDisabled();
+        await expect(page.locator('[data-svetlo-rezim="cct"]')).toBeDisabled();
+        const kruh = /** @type {{ x: number, y: number, width: number, height: number }} */ (
+            await page.locator('#tz-svetlo-kruh').boundingBox()
+        );
+        await page.mouse.click(kruh.x + kruh.width / 2, kruh.y + 5);
+        await page.waitForTimeout(300);
+        expect(prikazy).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+
+    test('bez žiarovky dom nie je tlačidlo; Nastavenie dá adresu pre žiarovku do schránky', async ({ page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: (/** @type {string} */ x) => /** @type {any} */ ((window.__schranka = x), Promise.resolve()) },
+            });
+        });
+        await sWorkerom(page, null);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await expect(page.locator('#tz-scena')).toBeVisible();
+        await expect(page.locator('#tz-dom')).toBeHidden();
+        await page.locator('#nav-nastavenie').click();
+        await page.locator('#ns-fold-doma').click();
+        const svetlo = page.locator('#ns-doma [data-device="svetlo"]');
+        await expect(svetlo).toHaveAttribute('aria-checked', 'false');
+        await svetlo.click();
+        await page.locator('#ns-doma [data-ns-okno="svetlo"]').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Svetlo');
+        await expect(page.locator('#ns-svetlo-stav')).toHaveText(SVETLO_NAST_TEXTS.nikdy);
+        await expect(page.locator('#ns-svetlo-adresa')).toHaveValue(ADRESA);
+        await page.locator('#ns-svetlo-kopia').click();
+        await expect(page.locator('#ns-svetlo-sprava')).toHaveText(SVETLO_NAST_TEXTS.hotovo);
+        expect(await page.evaluate(() => /** @type {any} */ (window).__schranka)).toBe(ADRESA);
         expect(errors).toEqual([]);
     });
 });

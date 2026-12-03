@@ -4,12 +4,12 @@
 // shared/messages.js - tu sa len zapisuje do DOM.
 
 import { AUTO_NABIJA_TEXTS, autoDetail } from '../../shared/auto-nabija.js';
-import { BEZI, HVIEZDY } from '../../shared/config.js';
+import { BEZI, HVIEZDY, SVETLO } from '../../shared/config.js';
 import { dayPlan } from '../../shared/day-plan.js';
 import { escapeHtml } from '../../shared/format.js';
 import { hlavickaModel, stavRiadok } from '../../shared/hlavicka.js';
 import { klimaUkaz } from '../../shared/klima.js';
-import { PLAN_DNA_NOTE, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, vetaDlazdice, voiceTexts } from '../../shared/messages-core.js';
+import { PLAN_DNA_NOTE, polite, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, vetaDlazdice, voiceTexts } from '../../shared/messages-core.js';
 import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
@@ -17,6 +17,7 @@ import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/tera
 import { localDateKey, localMinutes } from '../../shared/solar.js';
 import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
+import { farbaSvetla, rgbNaHs, stavSvetla, svieti, SVETLO_TEXTS } from '../../shared/svetlo.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { hviezdySvg, mesiacSvg, pocasieHtml, pocasieStav } from '../pocasie.js';
 import { dashboard, shows } from '../state.js';
@@ -640,12 +641,20 @@ function meranieToku(state) {
  */
 function renderScena(state, m, dom) {
     const ok = m.kind === 'ok';
+    show(dom.tzScenaObal, ok);
     show(dom.tzScena, ok);
+    // Dom je tlačidlo panela Svetlo, keď Worker žiarovku pozná (docs/navrhy/svetlo-shelly.html, U1).
+    // `?? null`: starý web/state.js z cache po nasadení pole svetlo nemá (CLAUDE.md, Nasadenie a cache).
+    const sv = state.svetlo ?? null;
+    show(dom.tzDom, ok && !!sv);
+    dom.tzDom.setAttribute('aria-label', SVETLO_TEXTS.dom);
     if (!ok) return null;
     const siet = meranieToku(state)?.sietKw;
     const s = scenaModel({ vyrobaKw: m.vykon, odhad: m.odhadVykonu, sietKw: typeof siet === 'number' ? siet : null });
     const noc = m.pocasie?.noc === true;
-    setHtml(dom.tzScenaKresba, scenaSvg(s, noc, oknaSvietia(noc, state.now, state.site.timezone)));
+    // Okná vo farbe svietiaceho svetla (O1), inak ako doteraz.
+    const farba = sv && svieti(sv) ? { rgb: farbaSvetla(sv), jas: sv.jas } : null;
+    setHtml(dom.tzScenaKresba, scenaSvg(s, noc, oknaSvietia(noc, state.now, state.site.timezone), farba));
     dom.tzScena.setAttribute('aria-label', s.popis);
     dom.tzScena.toggleAttribute('data-tok', !!s.siet);
     return s;
@@ -956,6 +965,7 @@ export function renderTeraz(state, dom) {
         dialog(dom.tzAutoSheet, false, () => null);
         dialog(dom.tzKlimaSheet, false, () => null);
         dialog(dom.tzTokSheet, false, () => null);
+        dialog(dom.tzSvetloSheet, false, () => null);
         return;
     }
     const m = terazModel(
@@ -993,6 +1003,61 @@ export function renderTeraz(state, dom) {
     renderAutoSheet(state, dom);
     renderKlimaSheet(state, dom);
     renderTokSheet(state, dom);
+    renderSvetloSheet(state, dom);
+}
+
+/**
+ * Panel Svetlo (docs/navrhy/svetlo-shelly.html, U1): otvorený, kým je v stave tzChip 'svetlo' a Worker žiarovku pozná.
+ * Hlava podľa kostry panelov (meno, stav s príkonom), Farba / Biela, kruh farieb alebo teplota bielej a jas. Kým svetlo
+ * nesvieti, ovládanie je vypnuté - zapína ho vypínač a appka Shelly.
+ * @param {import('../state.js').AppState} state @param {Dom} dom
+ */
+function renderSvetloSheet(state, dom) {
+    const s = state.tzChip === 'svetlo' ? (state.svetlo ?? null) : null;
+    if (s) {
+        const T = SVETLO_TEXTS;
+        const zap = svieti(s);
+        const [r, g, b] = farbaSvetla(s);
+        const farba = `rgb(${r} ${g} ${b})`;
+        dom.tzSvetloSheet.style.setProperty('--svetlo', farba);
+        dom.tzSvetloSheet.toggleAttribute('data-svieti', zap);
+        setHtml(dom.tzSvetloIco, vecIcon('svetlo'));
+        setText(dom.tzSvetloTtl, T.nazov);
+        setText(dom.tzSvetloPod, stavSvetla(s));
+        for (const btn of dom.tzSvetloRezim.querySelectorAll('button')) {
+            const rgb = btn.dataset.svetloRezim === 'rgb';
+            setText(btn, rgb ? T.farba : T.biela);
+            btn.setAttribute('aria-pressed', String(rgb === (s.mode === 'rgb')));
+            btn.disabled = !zap;
+        }
+        const hs = rgbNaHs(s.rgb);
+        show(dom.tzSvetloKruh, s.mode === 'rgb');
+        dom.tzSvetloKruh.setAttribute('aria-label', T.kruh);
+        dom.tzSvetloKruh.setAttribute('aria-valuenow', String(Math.round(hs.h)));
+        dom.tzSvetloKruh.setAttribute('aria-disabled', String(!zap));
+        dom.tzSvetloKruh.tabIndex = zap ? 0 : -1;
+        // Bežec: odtieň je uhol od vrchu v smere hodín, sýtosť vzdialenosť od stredu (ako kruh v css/teraz.css).
+        const uhol = (hs.h * Math.PI) / 180;
+        dom.tzSvetloBezec.style.left = `${50 + 50 * hs.s * Math.sin(uhol)}%`;
+        dom.tzSvetloBezec.style.top = `${50 - 50 * hs.s * Math.cos(uhol)}%`;
+        show(dom.tzSvetloCtR, s.mode === 'cct');
+        setText(dom.tzSvetloCtL, T.teplota);
+        setText(dom.tzSvetloCtTxt, T.kelvin(s.ct));
+        dom.tzSvetloCt.min = String(SVETLO.ctMin);
+        dom.tzSvetloCt.max = String(SVETLO.ctMax);
+        dom.tzSvetloCt.value = String(s.ct);
+        dom.tzSvetloCt.disabled = !zap;
+        setText(dom.tzSvetloJasL, T.jas);
+        setText(dom.tzSvetloJasTxt, T.percent(s.jas));
+        dom.tzSvetloJas.min = String(SVETLO.jasMin);
+        dom.tzSvetloJas.value = String(s.jas);
+        dom.tzSvetloJas.disabled = !zap;
+        const v = polite(state.voice) ? 1 : 0;
+        const msg = !zap ? T.ked[v] : state.svetloChyba ? T.neulozene[v] : '';
+        show(dom.tzSvetloMsg, !!msg);
+        setText(dom.tzSvetloMsg, msg);
+    }
+    dialog(dom.tzSvetloSheet, !!s, () => (shows(state, 'terazky') ? dom.tzDom : null));
 }
 
 /**

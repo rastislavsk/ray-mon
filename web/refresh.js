@@ -32,6 +32,7 @@ import { obnovUcenie } from './ucenie.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
+import { obnovSvetlo } from './svetlo.js';
 
 /**
  * Polia stavu, ktoré obnova číta a zapisuje.
@@ -56,6 +57,9 @@ import { obnovKlimu } from './klima.js';
  *   autoDen: import('../shared/auto-slnko.js').AutoDen | null,
  *   autoNabija?: import('../shared/auto-nabija.js').AutoInfo | null,
  *   klima?: import('../shared/klima.js').KlimaStav | null,
+ *   svetlo?: import('../shared/svetlo.js').SvetloStav | null,
+ *   svetloAdresa?: string,
+ *   svetloChyba?: boolean,
  * }} RefreshState
  * @typedef {{ get: () => RefreshState, setState: (patch: Partial<RefreshState>) => void }} RefreshStore
  */
@@ -289,6 +293,8 @@ export function createRefresh(store) {
         void obnovAuto(store);
         // Klimatizácia Daikin zo skriptu na Shelly (web/klima.js, docs/navrhy/klima-daikin.html).
         void obnovKlimu(store);
+        // Svetlo Shelly, ktoré sa pripojilo k Workeru (web/svetlo.js, docs/navrhy/svetlo-shelly.html).
+        void obnovSvetlo(store);
     };
     return ({ skus = false } = {}) => {
         // Kým appka nepozná polohu, nie je pre čo sťahovať.

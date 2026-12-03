@@ -12,17 +12,18 @@ import { TERAZ_BEZI } from './messages-teraz.js';
 import { AUTO_NABIJA_TEXTS } from './auto-nabija.js';
 import { bojlerSekcia, stavRiadenia, teplomerRiadok, terminObjem } from './nastavenie-bojler.js';
 import { klimaSekcia, stavKlimy } from './nastavenie-klima.js';
+import { pripojenieSvetla, SVETLO_NAST_TEXTS, svetloSekcia } from './svetlo.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
 
-/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, auto a každý spotrebič so zásuvkou. */
-export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'auto', ...ZASUVKA.veci]);
+/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, auto a každý spotrebič so zásuvkou. */
+export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'auto', ...ZASUVKA.veci]);
 /** @typedef {(typeof NS_OKNA)[number]} NsOkno */
 
 export const DOMA_TEXTS = {
     /** V Čo máš doma sa auto volá celým menom, inde v appke ostáva „Auto“. @type {Record<string, string>} */
-    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia' },
+    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo' },
     nic: 'zatiaľ nič',
     /** Podnadpis (P1): počet zapnutých vecí, pri jednej jej meno - musí sa zmestiť na jeden riadok. */
     pocet: (/** @type {number} */ n) => `${n} ${n < 5 ? 'veci' : 'vecí'}`,
@@ -30,12 +31,13 @@ export const DOMA_TEXTS = {
     neozyvaju: (/** @type {number} */ n) => `${n} sa neozývajú`,
     note: 'Plán dňa a ranné oznámenie rátajú len so zapnutým.',
     /** Prečo sa vec vypnúť nedá (L5b): kým sa jej zariadenie ozýva, karta Teraz ju ukazuje. */
-    zamknute: { bojler: 'riadi ho zásuvka', klima: 'číta ju Shelly' },
+    zamknute: { bojler: 'riadi ho zásuvka', klima: 'číta ju Shelly', svetlo: 'žiarovka je pripojená' },
     pripojenie: {
         zasuvka: 'Zásuvka Shelly',
         bojler: 'Riadenie zo zásuvky',
         teplomer: 'Teplomer',
         klima: 'Shelly, ktoré ju číta',
+        svetlo: 'Žiarovka Shelly',
         auto: 'Oznámenia o nabíjaní',
     },
     /** Nadpis prepínačov oznámení v okne veci. */
@@ -50,7 +52,7 @@ export const DOMA_TEXTS = {
 };
 
 /** @typedef {{ tone: string, text: string }} Stav */
-/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'auto'} Cast */
+/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'auto'} Cast */
 /** @typedef {{ cast: Cast, label: string, stav: Stav }} Pripojenie */
 /** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
@@ -65,18 +67,20 @@ export const DOMA_TEXTS = {
  *   klima?: { at: number } | null, klimaNast?: { ip: string }, klimaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, zasuvkaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvkaOznam?: boolean, zasuvkaOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
- *   autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null }} DomaState
+ *   autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
+ *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia }} DomaState
  */
 
 /**
- * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, a klimatizácia, ktorej Shelly sa ozval - karta Teraz
- * ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
+ * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, klimatizácia, ktorej Shelly sa ozval, a svetlo, ktoré sa
+ * pripojilo - karta Teraz ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
  */
 export function zamknuteVeci(s) {
     const T = DOMA_TEXTS.zamknute;
     return {
         ...(bojlerRiadeny(s.bojler ?? null, s.now) ? { bojler: T.bojler } : {}),
         ...(klimaUkaz(s.klima ?? null, s.now.getTime()) ? { klima: T.klima } : {}),
+        ...(s.svetlo ? { svetlo: T.svetlo } : {}),
     };
 }
 
@@ -101,6 +105,20 @@ function riadokZasuvky(s, vec) {
     return stav.tone === 'ok' && z.bezi ? { tone: 'ok', text: DOMA_TEXTS.bezi(z.w) } : stav;
 }
 
+/** Riadok žiarovky Shelly: pripojená, bez spojenia od, alebo ešte sa nepripojila. @param {DomaState} s @returns {Stav} */
+const riadokSvetla = (s) =>
+    s.svetlo ? pripojenieSvetla(s.svetlo, s.now, s.site.timezone) : { tone: 'wait', text: SVETLO_NAST_TEXTS.nikdy };
+
+/**
+ * Veci s jediným pripojením rovnakého mena: jeho riadok.
+ * @type {Record<string, (s: DomaState) => Stav>}
+ */
+const JEDNO_PRIPOJENIE = {
+    klima: (s) => (s.klima ? stavKlimy(s.klima, s.now, s.site.timezone) : { tone: 'wait', text: DOMA_TEXTS.nepripojena }),
+    svetlo: riadokSvetla,
+    auto: (s) => stavAuta(s.autoOznam ?? { z: false, k: false }),
+};
+
 /**
  * Pripojenia zapnutej veci (len Huawei Northbound).
  * @param {DomaState} s @param {string} id @returns {Pripojenie[]}
@@ -122,12 +140,8 @@ function pripojenia(s, id) {
             },
         ];
     }
-    if (id === 'klima') {
-        const k = s.klima ?? null;
-        return [{ cast: 'klima', label: P.klima, stav: k ? stavKlimy(k, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojena } }];
-    }
-    if (id === 'auto') return [{ cast: 'auto', label: P.auto, stav: stavAuta(s.autoOznam ?? { z: false, k: false }) }];
-    return [];
+    const jedno = JEDNO_PRIPOJENIE[id];
+    return jedno ? [{ cast: /** @type {Cast} */ (id), label: P[/** @type {Cast} */ (id)], stav: jedno(s) }] : [];
 }
 
 /**
@@ -203,6 +217,7 @@ function oknoModel(s, veci) {
         ...oznam,
         bojler: id === 'bojler' ? bojlerSekcia(ucinne) : null,
         klima: id === 'klima' ? klimaSekcia(s) : null,
+        svetlo: id === 'svetlo' && s.zdroj?.sposob === 'huawei-northbound' ? svetloSekcia(s) : null,
         zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : null,
     };
 }
