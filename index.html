@@ -153,9 +153,14 @@
                 <!-- Scéna toku energie (docs/navrhy/teraz-tok-energie.html, návrh 1): slnko a elektráreň vľavo, náš dom
                      vpravo. Čísla nemá, sú v poli toku pod pásom dní (#tz-tok); ťuknutie otvorí panel Elektrina teraz
                      (s elektromerom). Kreslí render/teraz-scena.js, čo kresliť, počíta shared/teraz-scena.js. -->
-                <button type="button" id="tz-scena" class="scena hidden">
-                    <span id="tz-scena-kresba"></span>
-                </button>
+                <!-- Dom v scéne je tlačidlo panela Svetlo (docs/navrhy/svetlo-shelly.html, U1), keď Worker pozná žiarovku Shelly;
+                     zvyšok scény otvorí Elektrinu teraz. Polohu domu ráta CSS z rozmerov obalu (css/teraz.css). -->
+                <div id="tz-scena-obal" class="scena-obal hidden">
+                    <button type="button" id="tz-scena" class="scena hidden">
+                        <span id="tz-scena-kresba"></span>
+                    </button>
+                    <button type="button" id="tz-dom" class="scena-dom hidden"></button>
+                </div>
                 <!-- Kým appka čaká na prvé dáta, v strede obrazovky obiehajú slnko a mesiac okolo obzoru
                      (docs/navrhy/nacitanie-stred.html, variant C). Je viditeľné už v statickom HTML, skryje ho
                      render (web/render/teraz.js), pri zlyhaní štartu boot.js. Len CSS, žiadny skript. -->
@@ -1312,6 +1317,36 @@
             </div>
         </dialog>
 
+        <!-- Svetlo (docs/navrhy/svetlo-shelly.html, U1 + O1): otvorí ho ťuknutie na dom v scéne karty Teraz. Appka mení len farbu,
+             bielu a jas žiarovky Shelly - zapína ju vypínač a appka Shelly. Kruh farieb ťahá prst aj myš. -->
+        <dialog id="tz-svetlo-sheet" class="sheet vec-sheet svetlo-sheet" aria-labelledby="tz-svetlo-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-svetlo-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-svetlo-ttl"></h2>
+                        <p id="tz-svetlo-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-svetlo-rezim" class="sv-rezim" role="group">
+                    <button type="button" data-svetlo-rezim="rgb"></button>
+                    <button type="button" data-svetlo-rezim="cct"></button>
+                </div>
+                <div id="tz-svetlo-kruh" class="sv-kruh" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="359">
+                    <span id="tz-svetlo-bezec" class="sv-bezec"></span>
+                </div>
+                <label id="tz-svetlo-ct-r" class="sv-riadok">
+                    <span class="sv-pop"><span id="tz-svetlo-ct-l"></span><b id="tz-svetlo-ct-txt"></b></span>
+                    <input type="range" id="tz-svetlo-ct" class="sv-ct" step="100" />
+                </label>
+                <label class="sv-riadok">
+                    <span class="sv-pop"><span id="tz-svetlo-jas-l"></span><b id="tz-svetlo-jas-txt"></b></span>
+                    <input type="range" id="tz-svetlo-jas" class="sv-jas" max="100" />
+                </label>
+                <p id="tz-svetlo-msg" class="sv-msg" role="status"></p>
+            </div>
+        </dialog>
+
         <!-- Vymazať údaje: potvrdenie pred vymazaním všetkého uloženého. Nie je to krok, ktorý sa dá vrátiť. -->
         <!-- Okno veci z Čo máš doma (docs/navrhy/nastavenie-doma-cisto.html, R2): oznámenia a všetky pripojenia jednej veci
              s nadpisom časti - riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča či oznámenia auta. Časti vyberá render. -->
@@ -1411,6 +1446,22 @@
                             aria-labelledby="ns-klima-sprava"
                         ></textarea>
                         <ol id="ns-klima-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <!-- Svetlo Shelly (docs/navrhy/svetlo-shelly.html): či je žiarovka pripojená a adresa s kľúčom pre jej
+                     Outbound WebSocket. Len pri meraní Huawei Northbound. -->
+                    <div id="ns-svetlo" class="ns-okno-cast hidden">
+                        <h3 id="ns-svetlo-h" class="ns-okno-h"></h3>
+                        <p id="ns-svetlo-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-svetlo-stav-l"></b><small id="ns-svetlo-stav"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-svetlo-adresa-l"></span>
+                            <textarea id="ns-svetlo-adresa" class="ns-bojler-text" readonly rows="3"></textarea>
+                        </label>
+                        <div class="btns"><button type="button" id="ns-svetlo-kopia" class="pbtn"></button></div>
+                        <p id="ns-svetlo-sprava" class="wz-msg hidden" role="status"></p>
+                        <ol id="ns-svetlo-kroky" class="ns-kroky"></ol>
                     </div>
                     <!-- Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html, A + S2): kedy sa zásuvka ozvala a skript do nej.
                      Len pri meraní Huawei Northbound. -->

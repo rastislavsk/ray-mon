@@ -141,6 +141,7 @@ function renderOkno(o, dom) {
         [dom.nsBojlerRiadenieH, o.casti.bojler ?? ''],
         [dom.nsBojlerTeplH, o.casti.teplomer ?? ''],
         [dom.nsKlimaH, o.casti.klima ?? ''],
+        [dom.nsSvetloH, o.casti.svetlo ?? ''],
         [dom.nsZasuvkaH, o.casti.zasuvka ?? ''],
     ];
     for (const [el, text] of nadpisy) {
@@ -164,7 +165,28 @@ function renderOkno(o, dom) {
     show(dom.nsBojlerRiadenie, !!o.casti.bojler);
     show(dom.nsBojlerTepl, !!o.casti.teplomer);
     renderKlima(o.klima, dom);
+    renderSvetlo(o.svetlo, dom);
     renderZasuvka(o.zasuvka, dom);
+}
+
+/**
+ * Svetlo Shelly (docs/navrhy/svetlo-shelly.html): či je žiarovka pripojená, adresa pre jej Outbound WebSocket a kroky.
+ * Tlačidlo obsluhuje web/nastavenie-interactions.js.
+ * @param {NonNullable<Model['doma']['okno']>['svetlo']} v @param {Dom} dom
+ */
+function renderSvetlo(v, dom) {
+    show(dom.nsSvetlo, !!v);
+    if (!v) return;
+    setText(dom.nsSvetloIntro, v.intro);
+    setText(dom.nsSvetloStavL, v.stavLabel);
+    setHtml(dom.nsSvetloStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsSvetloAdresaL, v.adresaLabel);
+    if (dom.nsSvetloAdresa.value !== v.adresa) dom.nsSvetloAdresa.value = v.adresa;
+    setText(dom.nsSvetloKopia, v.tlacidlo);
+    dom.nsSvetloKopia.disabled = !v.adresa;
+    show(dom.nsSvetloSprava, !!v.sprava);
+    setText(dom.nsSvetloSprava, v.sprava);
+    setHtml(dom.nsSvetloKroky, v.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
 }
 
 /**

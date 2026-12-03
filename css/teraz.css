@@ -619,12 +619,34 @@
 /* Medzi hlavičkou a hrebeňom dní: spolu s hlavičkou 40 % výšky obrazovky. Je to jedno tlačidlo cez celú šírku -
    ťuknutie ukáže čísla (render/teraz-scena.js). Kresba siaha až do kraja obrazovky; do strán sa oreže, hore
    z nej lúče zo slnka siahajú až pod hlavičku. Čísla sú biele ako všetok text na holej oblohe. */
+/* Obal scény: dom v nej je samostatné tlačidlo panela Svetlo (docs/navrhy/svetlo-shelly.html, U1). Kresba má viewBox
+   330 × 234 s preserveAspectRatio xMidYMax slice, takže mierka je väčší z pomerov šírky a výšky obalu; z nej CSS ráta,
+   kde dom leží (v kresbe x 243 – 330, y 114 – 234, web/render/teraz-scena.js). */
+.scena-obal {
+    position: relative;
+    height: var(--scena-h);
+    margin: 8px 0 10px;
+    container-type: size;
+}
+.scena-dom {
+    --k: max(100cqw / 330, 100cqh / 234);
+    position: absolute;
+    left: calc(50cqw + 78 * var(--k));
+    top: calc(100cqh - 120 * var(--k));
+    width: min(87 * var(--k), 100cqw - (50cqw + 78 * var(--k)));
+    height: calc(120 * var(--k));
+    padding: 0;
+    border: 0;
+    border-radius: 14px;
+    background: none;
+    cursor: pointer;
+}
 .scena {
     position: relative;
     display: block;
     width: 100%;
     height: var(--scena-h);
-    margin: 8px 0 10px;
+    margin: 0;
     padding: 0;
     border: 0;
     background: none;
@@ -2152,4 +2174,116 @@
 }
 .pn-dni {
     margin-bottom: 12px;
+}
+
+/* Panel Svetlo (docs/navrhy/svetlo-shelly.html, U1): kruh ikony vo farbe svetla, Farba / Biela, kruh farieb s bežcom,
+   teplota bielej a jas. Zhasnuté svetlo má ovládanie stlmené - zapína ho vypínač a appka Shelly. */
+.svetlo-sheet[data-svieti] .vec-ico {
+    background: var(--svetlo);
+    color: #0a1026;
+    box-shadow: 0 0 18px var(--svetlo);
+}
+.sv-rezim {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    padding: 3px;
+    border-radius: 25px;
+    background: rgba(255, 255, 255, 0.1);
+}
+.sv-rezim button {
+    min-height: 44px;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: #fff;
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+}
+.sv-rezim button[aria-pressed='true'] {
+    background: #fff;
+    color: var(--ink);
+}
+.sv-rezim button:disabled {
+    cursor: default;
+}
+/* Odtieň ide od vrchu v smere hodín, sýtosť od bieleho stredu ku kraju (ako hsNaRgb v shared/svetlo.js). */
+.sv-kruh {
+    position: relative;
+    justify-self: center;
+    width: min(240px, 70vw);
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: radial-gradient(closest-side, #fff, rgba(255, 255, 255, 0)), conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+    touch-action: none;
+    cursor: crosshair;
+}
+.sv-bezec {
+    position: absolute;
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+    border: 3px solid #fff;
+    border-radius: 50%;
+    background: var(--svetlo);
+    box-shadow:
+        0 0 0 2px rgba(10, 16, 38, 0.8),
+        0 2px 6px rgba(0, 0, 0, 0.4);
+    pointer-events: none;
+}
+.sv-kruh[aria-disabled='true'],
+.svetlo-sheet:not([data-svieti]) .sv-riadok,
+.svetlo-sheet:not([data-svieti]) .sv-rezim {
+    opacity: 0.35;
+}
+.sv-kruh[aria-disabled='true'] {
+    cursor: default;
+}
+.sv-riadok {
+    display: grid;
+    gap: 6px;
+}
+.sv-pop {
+    display: flex;
+    justify-content: space-between;
+    font-size: 0.9375rem;
+    color: var(--dim);
+}
+.sv-pop b {
+    color: #fff;
+}
+.sv-riadok input {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 32px;
+    margin: 0;
+    border-radius: 16px;
+    cursor: pointer;
+}
+.sv-ct {
+    background: linear-gradient(90deg, #ffa757, #fff1dc 45%, #f2f6ff);
+}
+.sv-jas {
+    background: linear-gradient(90deg, #1a1f2e, var(--svetlo));
+}
+.sv-riadok input::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 30px;
+    height: 30px;
+    border: 3px solid #0a1026;
+    border-radius: 50%;
+    background: #fff;
+}
+.sv-riadok input::-moz-range-thumb {
+    width: 24px;
+    height: 24px;
+    border: 3px solid #0a1026;
+    border-radius: 50%;
+    background: #fff;
+}
+.sv-msg {
+    margin: 0;
+    font-size: 0.9375rem;
+    color: var(--dim);
 }

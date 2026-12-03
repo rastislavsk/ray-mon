@@ -48,6 +48,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['auto', 'Elektromobil', true],
             ['bojler', 'Bojler', true],
             ['klima', 'Klimatizácia', true],
+            ['svetlo', 'Svetlo', false],
         ],
     );
     // P1: podnadpis je počet, aby sa zmestil na jeden riadok.
@@ -65,6 +66,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['auto', 'auto', null],
             ['bojler', 'bojler', null],
             ['klima', 'klima', null],
+            ['svetlo', null, null],
         ],
     );
     assert.deepEqual(
@@ -209,4 +211,37 @@ test('okno veci bojler: aj oznámenie o termíne, keď sa zásuvka ozvala (docs/
     );
     assert.equal(b.chyba, 'Nepodarilo sa to uložiť, skús znova.');
     assert.equal(okno({ appSheet: 'bojler', bojler: null }).prepinace.length, 1, 'bez zásuvky len zapnutie a vypnutie');
+});
+
+test('svetlo Shelly: pripojená žiarovka sa vypnúť nedá, okno má stav a adresu pre žiarovku', () => {
+    const svetlo = {
+        at: NOW.getTime() - 5 * MIN,
+        id: 'x',
+        output: true,
+        mode: 'rgb',
+        rgb: [255, 0, 0],
+        ct: 2700,
+        jas: 50,
+        w: 3,
+        spojene: false,
+    };
+    assert.deepEqual(zamknuteVeci(stav({ svetlo })), { svetlo: DOMA_TEXTS.zamknute.svetlo });
+    const m = domaSekcia(stav({ svetlo }), 'Čo máš doma');
+    assert.deepEqual(
+        [vec(m, 'svetlo').on, vec(m, 'svetlo').okno, vec(m, 'svetlo').suhrn],
+        [true, 'svetlo', { tone: '', text: DOMA_TEXTS.zamknute.svetlo }],
+    );
+    assert.equal(vec(m, 'svetlo').pripojenia[0].stav.text, 'bez spojenia od 10:25');
+    const o = okno({ appSheet: 'svetlo', svetlo, svetloAdresa: 'wss://w/svetlo-ws?k=v1.abc', svetloKopia: 'rucne', voice: 'slusny' });
+    assert.deepEqual([o.title, o.casti], ['Svetlo', { svetlo: 'Žiarovka Shelly' }]);
+    assert.deepEqual(
+        [o.svetlo?.adresa, o.svetlo?.sprava, o.svetlo?.stav.tone, o.svetlo?.kroky.length],
+        ['wss://w/svetlo-ws?k=v1.abc', 'Schránka nie je dostupná. Skopírujte adresu z poľa.', 'wait', 3],
+    );
+    // Zapnutá vec bez žiarovky: ešte sa nepripojila, adresa príde od Workera.
+    const n = okno({ doma: ['svetlo'], appSheet: 'svetlo', svetloKopia: 'hotovo' });
+    assert.deepEqual([n.svetlo?.stav.text, n.svetlo?.adresa, n.svetlo?.sprava], ['ešte sa nepripojila', '', 'Adresa je v schránke.']);
+    assert.equal(okno({ doma: ['svetlo'], appSheet: 'svetlo' }).svetlo?.sprava, '');
+    // Pri inom meraní okno nie je.
+    assert.equal(domaSekcia(stav({ doma: ['svetlo'], appSheet: 'svetlo', zdroj: { sposob: 'huawei-kiosk' } }), 'x').okno, null);
 });

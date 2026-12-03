@@ -1,0 +1,854 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Svetlo Shelly v Ray-mone</title>
+        <meta name="claude:viewport-fit-sides" content="cover" />
+        <style>
+            /* Návrh: kde ovládať žiarovku Shelly (Multicolor Bulb E27 Gen3) a ako vyzerá panel Svetlo. Náhľady v šírke 360 px a písme appky. */
+            :root {
+                --bg: #eef2f7;
+                --karta: #ffffff;
+                --fg: #17212e;
+                --tlmene: #5b6878;
+                --linka: #d5dde8;
+                --akcent: #2f6fb8;
+                --dobre: #2e7d4f;
+                --pismo: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #11161d;
+                    --karta: #1a222c;
+                    --fg: #e6ecf3;
+                    --tlmene: #9aa7b6;
+                    --linka: #2c3744;
+                    --akcent: #7cb4f0;
+                    --dobre: #6fcf97;
+                    color-scheme: dark;
+                }
+            }
+            @font-face {
+                font-family: 'Archivo';
+                src:
+                    url('../../fonts/archivo-obloha.woff2') format('woff2'),
+                    url('fonts/archivo-obloha.woff2') format('woff2');
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            [hidden] {
+                display: none !important;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font: 15px/1.5 var(--pismo);
+            }
+            main {
+                max-width: 820px;
+                margin: 0 auto;
+                display: grid;
+                gap: 28px;
+                padding: 24px max(16px, env(safe-area-inset-right, 0px)) 64px max(16px, env(safe-area-inset-left, 0px));
+            }
+            h1 {
+                font-size: 1.6rem;
+                line-height: 1.2;
+                margin: 0;
+                font-variation-settings: 'wdth' 108;
+                text-wrap: balance;
+            }
+            h2 {
+                font-size: 1.2rem;
+                margin: 0;
+                text-wrap: balance;
+            }
+            h3 {
+                font-size: 1.02rem;
+                margin: 0;
+            }
+            p {
+                margin: 0;
+            }
+            .tlm {
+                color: var(--tlmene);
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            .karta {
+                background: var(--karta);
+                border: 1px solid var(--linka);
+                border-radius: 14px;
+                padding: 16px;
+                display: grid;
+                gap: 10px;
+            }
+            .karta.odp {
+                border-color: var(--dobre);
+                border-width: 2px;
+            }
+            .stitok {
+                display: inline-block;
+                font-size: 0.78rem;
+                font-weight: 700;
+                padding: 1px 8px;
+                border-radius: 99px;
+                background: var(--dobre);
+                color: #fff;
+                margin-left: 6px;
+                vertical-align: 2px;
+            }
+            .mriezka {
+                display: grid;
+                gap: 16px;
+                grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+                align-items: start;
+            }
+            ul {
+                margin: 0;
+                padding-left: 20px;
+            }
+            li + li {
+                margin-top: 2px;
+            }
+            .plus::marker {
+                content: '+  ';
+                color: var(--dobre);
+                font-weight: 800;
+            }
+            .minus::marker {
+                content: '−  ';
+                color: #c0563c;
+                font-weight: 800;
+            }
+            code {
+                font-size: 0.88em;
+                background: color-mix(in srgb, var(--linka) 55%, transparent);
+                padding: 0 4px;
+                border-radius: 4px;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                font-size: 0.92rem;
+            }
+            td,
+            th {
+                text-align: left;
+                padding: 6px 8px;
+                border-bottom: 1px solid var(--linka);
+                vertical-align: top;
+            }
+
+            /* Telefón 360 px: obloha, scéna s domom, pole toku. */
+            .tel {
+                width: 360px;
+                max-width: 100%;
+                justify-self: center;
+                border-radius: 22px;
+                overflow: hidden;
+                position: relative;
+                background: linear-gradient(#24477d, #4f7fb8 55%, #86a9cf);
+                color: #fff;
+                font-family: 'Archivo', sans-serif;
+            }
+            .scena {
+                position: relative;
+                height: 255px;
+            }
+            .scena .zem {
+                position: absolute;
+                inset: auto 0 0 0;
+                height: 46px;
+                background: #2c4a6e;
+                border-radius: 60% 60% 0 0 / 30px 30px 0 0;
+            }
+            .scena img {
+                position: absolute;
+                right: -14px;
+                bottom: 6px;
+                width: 108px;
+            }
+            .scena .okna {
+                mix-blend-mode: normal;
+                transition: filter 0.3s;
+            }
+            .scena .zona {
+                position: absolute;
+                border: 2px dashed rgba(255, 255, 255, 0.85);
+                border-radius: 12px;
+            }
+            .scena .zona.dom {
+                right: 2px;
+                bottom: 4px;
+                width: 104px;
+                height: 140px;
+            }
+            .scena .zona.tok {
+                left: 6px;
+                bottom: 4px;
+                right: 112px;
+                top: 20px;
+                border-color: rgba(255, 255, 255, 0.4);
+            }
+            .scena .zona span {
+                position: absolute;
+                left: 6px;
+                top: 4px;
+                font-size: 0.72rem;
+                font-weight: 700;
+                background: rgba(0, 0, 0, 0.35);
+                padding: 0 6px;
+                border-radius: 6px;
+            }
+            .scena .elektraren {
+                position: absolute;
+                left: 30px;
+                bottom: 30px;
+                width: 70px;
+                height: 52px;
+                border: 2px solid #fff;
+                border-radius: 3px 3px 0 0;
+                opacity: 0.8;
+            }
+            .scena .stlp {
+                position: absolute;
+                left: 150px;
+                bottom: 30px;
+                width: 2px;
+                height: 80px;
+                background: #fff;
+                opacity: 0.7;
+            }
+            .tok-pole {
+                display: flex;
+                justify-content: space-around;
+                padding: 10px 12px 14px;
+                font-weight: 800;
+                font-size: 1.25rem;
+                font-variation-settings: 'wdth' 110;
+            }
+            .tok-pole small {
+                display: block;
+                font-size: 0.7rem;
+                font-weight: 600;
+                opacity: 0.75;
+                text-align: center;
+            }
+            .dlazdice {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+                padding: 0 10px 12px;
+            }
+            .dl {
+                background: rgba(20, 40, 75, 0.38);
+                border-radius: 14px;
+                padding: 8px 10px;
+                min-height: 64px;
+                font-size: 0.8rem;
+            }
+            .dl b {
+                display: block;
+                font-size: 1.2rem;
+            }
+            .dl.nove {
+                outline: 2px dashed #fff;
+            }
+
+            /* Panel Svetlo ako okno appky zdola. */
+            .sheet {
+                width: 360px;
+                max-width: 100%;
+                justify-self: center;
+                border-radius: 26px;
+                background: rgba(10, 16, 38, 0.95);
+                color: #fff;
+                padding: 18px 18px 22px;
+                display: grid;
+                gap: 14px;
+                font-family: 'Archivo', sans-serif;
+            }
+            .hlava {
+                display: grid;
+                grid-template-columns: 44px 1fr auto;
+                gap: 12px;
+                align-items: center;
+            }
+            .ico {
+                width: 44px;
+                height: 44px;
+                border-radius: 50%;
+                display: grid;
+                place-items: center;
+                background: rgba(255, 255, 255, 0.12);
+                transition:
+                    background 0.2s,
+                    box-shadow 0.2s;
+            }
+            .ico svg {
+                width: 26px;
+                height: 26px;
+            }
+            .sheet h2 {
+                font-size: 1.5rem;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 115;
+                line-height: 1.1;
+            }
+            .stav {
+                font-size: 0.92rem;
+                opacity: 0.8;
+            }
+            .vyp {
+                width: 52px;
+                height: 30px;
+                border-radius: 99px;
+                border: 0;
+                background: rgba(255, 255, 255, 0.25);
+                position: relative;
+                cursor: pointer;
+            }
+            .vyp::after {
+                content: '';
+                position: absolute;
+                top: 3px;
+                left: 3px;
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                background: #fff;
+                transition: left 0.15s;
+            }
+            .vyp[aria-pressed='true'] {
+                background: #fff;
+            }
+            .vyp[aria-pressed='true']::after {
+                left: 25px;
+                background: #0a1026;
+            }
+            .seg {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                background: rgba(255, 255, 255, 0.1);
+                border-radius: 99px;
+                padding: 3px;
+            }
+            .seg button {
+                border: 0;
+                background: none;
+                color: #fff;
+                font:
+                    700 0.95rem 'Archivo',
+                    sans-serif;
+                padding: 7px;
+                border-radius: 99px;
+                cursor: pointer;
+            }
+            .seg button[aria-pressed='true'] {
+                background: #fff;
+                color: #0a1026;
+            }
+            .kruh-obal {
+                display: grid;
+                place-items: center;
+                padding: 4px 0;
+            }
+            canvas {
+                width: 240px;
+                height: 240px;
+                touch-action: none;
+                cursor: crosshair;
+                border-radius: 50%;
+            }
+            .riadok {
+                display: grid;
+                gap: 6px;
+            }
+            .riadok .pop {
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.9rem;
+                opacity: 0.85;
+            }
+            .riadok .pop b {
+                font-size: 1rem;
+                opacity: 1;
+            }
+            input[type='range'] {
+                -webkit-appearance: none;
+                appearance: none;
+                width: 100%;
+                height: 30px;
+                border-radius: 99px;
+                margin: 0;
+                cursor: pointer;
+            }
+            input[type='range']::-webkit-slider-thumb {
+                -webkit-appearance: none;
+                width: 28px;
+                height: 28px;
+                border-radius: 50%;
+                background: #fff;
+                border: 3px solid #0a1026;
+                box-shadow: 0 0 0 1px #fff;
+            }
+            input[type='range']::-moz-range-thumb {
+                width: 22px;
+                height: 22px;
+                border-radius: 50%;
+                background: #fff;
+                border: 3px solid #0a1026;
+            }
+            #jas {
+                background: linear-gradient(90deg, #222, var(--farba, #fff));
+            }
+            #ct {
+                background: linear-gradient(90deg, #ffb04a, #fff1dc 45%, #cfe0ff);
+            }
+            .sheet.vyp-off .ovl {
+                opacity: 0.35;
+                pointer-events: none;
+            }
+            .sheet.offline .ovl {
+                opacity: 0.35;
+                pointer-events: none;
+            }
+            .sheet .tok-link {
+                font-size: 0.85rem;
+                opacity: 0.7;
+                text-align: center;
+            }
+            .prepinac {
+                display: flex;
+                gap: 8px;
+                flex-wrap: wrap;
+                justify-content: center;
+            }
+            .prepinac button {
+                font: 600 0.85rem var(--pismo);
+                border: 1px solid var(--linka);
+                background: var(--karta);
+                color: var(--fg);
+                padding: 4px 10px;
+                border-radius: 99px;
+                cursor: pointer;
+            }
+            .prepinac button[aria-pressed='true'] {
+                background: var(--akcent);
+                color: #fff;
+                border-color: var(--akcent);
+            }
+            .tok-diag {
+                display: grid;
+                grid-template-columns: repeat(5, auto);
+                align-items: center;
+                justify-content: center;
+                gap: 6px;
+                font-size: 0.85rem;
+                text-align: center;
+            }
+            .tok-diag .uz {
+                border: 1px solid var(--linka);
+                background: var(--karta);
+                border-radius: 10px;
+                padding: 8px 10px;
+            }
+            .tok-diag .s {
+                color: var(--tlmene);
+                font-size: 0.8rem;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header style="display: grid; gap: 8px">
+                <h1>Svetlo Shelly v Ray-mone</h1>
+                <p class="tlm">
+                    Návrh 3. 12. 2026. Žiarovka Shelly Multicolor Bulb E27 Gen3 (firmvér 2.2.1, komponent <code>rgbcct:0</code>), spojenie
+                    možnosťou B: žiarovka sa sama pripojí k Workeru cez WebSocket. Ovládanie: zapnúť, jas, farba z kruhu, teplota bielej.
+                </p>
+                <p>
+                    <b>Rozhodnuté 3. 12. 2026: U1 + O1, bez vypínača.</b> Zapína a vypína svetlo vypínač na stene a cloud Shelly, aby sa to
+                    nebilo - Ray-mon mení len farbu, bielu a jas, keď svetlo svieti. Vypínač v náhľade panela nižšie preto v appke nie je.
+                    Rozsah bielej overený na žiarovke: 2700 – 6500 K.
+                </p>
+            </header>
+
+            <!-- 1. Umiestnenie -->
+            <section>
+                <h2>1. Kde bude svetlo v appke</h2>
+                <div class="mriezka">
+                    <div class="karta odp">
+                        <h3>U1: Ťuk na dom <span class="stitok">odporúčam</span></h3>
+                        <div class="tel" aria-hidden="true">
+                            <div class="scena">
+                                <div class="elektraren"></div>
+                                <div class="stlp"></div>
+                                <div class="zem"></div>
+                                <img data-src="img/dom-vypln.png" alt="" />
+                                <img data-src="img/dom-okna.png" class="okna" alt="" />
+                                <img data-src="img/dom.png" alt="" />
+                                <div class="zona tok"><span>Elektrina teraz</span></div>
+                                <div class="zona dom"><span>Svetlo</span></div>
+                            </div>
+                            <div class="tok-pole">
+                                <div>2,4<small>slnko</small></div>
+                                <div>0,6<small>dom</small></div>
+                                <div>1,8<small>sieť</small></div>
+                            </div>
+                        </div>
+                        <p>
+                            Scéna dostane dve tlačidlá: dom (pravá štvrtina scény, asi 95 × 130 px) otvorí panel Svetlo, zvyšok scény a pole
+                            toku ako doteraz Elektrinu teraz. Bez žiarovky sa nemení nič.
+                        </p>
+                        <ul>
+                            <li class="plus">Žiadne nové miesto, dlaždice ostanú ako sú. Ťuk na dom dáva zmysel („svetlo v dome“).</li>
+                            <li class="plus">Jedno tlačidlo navyše v HTML a jeden panel. Najmenej kódu.</li>
+                            <li class="minus">Nikde nevidno, že dom je tlačidlo. Pomôže otázka 2 (okná vo farbe svetla).</li>
+                            <li class="minus">Pri viacerých svetlách by to nestačilo. Pre jedno je to v poriadku.</li>
+                        </ul>
+                    </div>
+
+                    <div class="karta">
+                        <h3>U2: Dlaždica Svetlo na karte Teraz</h3>
+                        <div class="tel" aria-hidden="true">
+                            <div class="dlazdice" style="padding-top: 12px">
+                                <div class="dl"><b>14:20</b>Práčka</div>
+                                <div class="dl"><b>62 %</b>Bojler</div>
+                                <div class="dl"><b>8 kWh</b>Auto</div>
+                                <div class="dl"><b>1,1 kW</b>Kúrenie</div>
+                                <div class="dl nove"><b>100 %</b>Svetlo</div>
+                            </div>
+                        </div>
+                        <p>Vlastná dlaždica ako Klíma, panel rovnaký ako pri U1.</p>
+                        <ul>
+                            <li class="plus">Je vidno, že svetlo tam je, aj či svieti.</li>
+                            <li class="minus">Dlaždice sú o energii a pláne dňa. Svetlo s 3 W k nim nepatrí a posunie ostatné nižšie.</li>
+                            <li class="minus">Dlaždica potrebuje model s číslami, odznakmi a kostrou panela, takže je to viac kódu.</li>
+                        </ul>
+                    </div>
+
+                    <div class="karta">
+                        <h3>U3: Len Nastavenie › Čo máš doma</h3>
+                        <p>Vec „Svetlo“ v zozname a ovládanie v okne veci.</p>
+                        <ul>
+                            <li class="plus">Nič sa na karte Teraz nemení.</li>
+                            <li class="minus">Tri ťuknutia, kým rozsvietiš. Na každodenné ovládanie je to zlé miesto.</li>
+                        </ul>
+                        <p class="tlm">
+                            Vec Svetlo do Čo máš doma patrí pri U1 aj U2 tak či tak: je tam pripojenie (stav spojenia, adresa pre žiarovku).
+                            Ovládanie by som tam ale nedával.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 2. Okná -->
+            <section>
+                <h2>2. Okná domu vo farbe svetla</h2>
+                <div class="karta">
+                    <p>
+                        Keď žiarovka svieti, okná na štíte domu by svietili jej farbou a jasom (dnes svietia v tme žltou, ak je niekto
+                        doma). Zároveň je to nápoveda, že dom je tlačidlo.
+                    </p>
+                    <div class="prepinac" role="group" aria-label="Okná">
+                        <button type="button" data-okna="ano" aria-pressed="true">O1: áno, keď svieti</button>
+                        <button type="button" data-okna="nie" aria-pressed="false">O2: nie, okná ostanú ako sú</button>
+                    </div>
+                    <p class="tlm">
+                        Náhľad je scéna U1 hore. Farbu meníš v paneli nižšie. Okná sú malé, preto je to len jemný nádych farby. Cez deň by
+                        bolo vidno len tónovanie, žiaru iba v tme.
+                    </p>
+                </div>
+            </section>
+
+            <!-- 3. Panel -->
+            <section>
+                <h2>3. Panel Svetlo</h2>
+                <div class="mriezka">
+                    <div class="sheet" id="panel">
+                        <div class="hlava">
+                            <span class="ico" id="ico" aria-hidden="true">
+                                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">
+                                    <path
+                                        d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3Z"
+                                    />
+                                </svg>
+                            </span>
+                            <div>
+                                <h2>Svetlo</h2>
+                                <p class="stav" id="stav">Svieti · 3 W</p>
+                            </div>
+                            <button type="button" class="vyp" id="vyp" aria-pressed="true" aria-label="Svetlo"></button>
+                        </div>
+                        <div class="seg ovl" role="group" aria-label="Režim">
+                            <button type="button" data-rezim="rgb" aria-pressed="true">Farba</button>
+                            <button type="button" data-rezim="biela" aria-pressed="false">Biela</button>
+                        </div>
+                        <div class="kruh-obal ovl" id="kruh-obal">
+                            <canvas id="kruh" width="480" height="480" aria-label="Farba"></canvas>
+                        </div>
+                        <div class="riadok ovl" id="ct-riadok" hidden>
+                            <div class="pop"><span>Teplota bielej</span><b id="ct-txt">2700 K</b></div>
+                            <input type="range" id="ct" min="2700" max="6500" step="100" value="2700" aria-label="Teplota bielej" />
+                        </div>
+                        <div class="riadok ovl">
+                            <div class="pop"><span>Jas</span><b id="jas-txt">100 %</b></div>
+                            <input type="range" id="jas" min="1" max="100" value="100" aria-label="Jas" />
+                        </div>
+                    </div>
+                    <div class="karta">
+                        <h3>Ako sa správa</h3>
+                        <ul>
+                            <li>
+                                Všetko ide hneď počas ťahania, najviac asi 10 príkazov za sekundu. Príkaz nesie krátky prechod (0,3 s), lebo
+                                žiarovka má nastavený prechod 3 s a ťahanie by inak zaostávalo.
+                            </li>
+                            <li>Stav v paneli je zo žiarovky: zmena vypínačom, v Shelly appke či časovačom v nej sa ukáže hneď.</li>
+                            <li>
+                                Hlava podľa kostry panelov: meno, stav normálnym písmom s príkonom za bodkou. Kruh ikony má farbu svetla.
+                            </li>
+                            <li>Vypnuté: ovládanie zošedne, ťuk na kruh alebo jas svetlo zapne (ako v Shelly appke).</li>
+                            <li>Žiarovka sa neozýva: „Neozýva sa od 12:40“ v jantárovej farbe, ovládanie zošedne.</li>
+                        </ul>
+                        <p><b>Stav na skúšku:</b></p>
+                        <div class="prepinac" role="group" aria-label="Stav">
+                            <button type="button" data-stav="ok" aria-pressed="true">Spojené</button>
+                            <button type="button" data-stav="offline" aria-pressed="false">Neozýva sa</button>
+                        </div>
+                        <p class="tlm">
+                            Rozsah teploty bielej 2700 – 6500 K je predpoklad. Žiarovka teraz hlási 2700 K, presný rozsah overím na nej pred
+                            kódom.
+                        </p>
+                    </div>
+                </div>
+            </section>
+
+            <!-- 4. Technicky -->
+            <section>
+                <h2>4. Ako to bude fungovať (možnosť B)</h2>
+                <div class="karta">
+                    <div class="tok-diag">
+                        <div class="uz">Telefón<br /><span class="s">appka</span></div>
+                        <div class="s">POST /svetlo →<br />← stav</div>
+                        <div class="uz">
+                            Worker<br /><span class="s">objekt <code>Svetlo</code></span>
+                        </div>
+                        <div class="s">WebSocket ⇄<br />RGBCCT.Set</div>
+                        <div class="uz">Žiarovka<br /><span class="s">doma</span></div>
+                    </div>
+                    <table>
+                        <tr>
+                            <th>Čo</th>
+                            <th>Ako</th>
+                        </tr>
+                        <tr>
+                            <td>Spojenie</td>
+                            <td>
+                                Žiarovka má v nastavení <code>ws.server</code> = <code>wss://…/svetlo-ws?k=…</code>. Drží ho nový Durable
+                                Object s hibernáciou (spojenie nebeží za peniaze, kým sa nič nedeje).
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Zabezpečenie</td>
+                            <td>
+                                Tajný kľúč v adrese spojenia patrí len žiarovke. Telefón posiela pečať ako pri bojleri. Kľúč od účtu Shelly
+                                sa nikde nepoužije.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Telefón</td>
+                            <td>
+                                Príkaz cez <code>POST /svetlo</code>. Stav číta pri otvorení panela a kým je otvorený, raz za 2 s
+                                (<code>/svetlo-stav</code>). WebSocket do telefónu nie je potrebný (KISS).
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Nastavenie žiarovky</td>
+                            <td>
+                                Zapnem ho ja jedným príkazom z tvojho počítača v domácej sieti (<code>WS.SetConfig</code>). V appke je pri
+                                veci Svetlo stav spojenia a adresa na skopírovanie, keby sa žiarovka resetovala.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Bezplatný Cloudflare</td>
+                            <td>
+                                Žiarovka posiela stav pri každej zmene. Ťahanie 10 príkazov za sekundu je zanedbateľné voči dennému limitu.
+                                Spojenie samo osebe požiadavky neráta.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td>Cloud Shelly</td>
+                            <td>Ostáva zapnutý a Shelly appka funguje ďalej. Odchádzajúci WebSocket je samostatné spojenie.</td>
+                        </tr>
+                    </table>
+                </div>
+            </section>
+        </main>
+        <script>
+            // Obrázky domu: z repozitára (docs/navrhy) alebo vedľa stránky (zverejnený náhľad).
+            for (const img of document.querySelectorAll('img[data-src]')) {
+                const cesta = img.dataset.src;
+                img.onerror = () => {
+                    img.onerror = null;
+                    img.src = cesta;
+                };
+                img.src = '../../' + cesta;
+            }
+
+            const st = { zap: true, rezim: 'rgb', h: 4, s: 1, jas: 100, ct: 2700, okna: true, offline: false };
+            const $ = (id) => document.getElementById(id);
+            const kruh = $('kruh');
+            const c = kruh.getContext('2d');
+
+            /** HSV → RGB, h v stupňoch. */
+            const hsv = (h, s, v) => {
+                const f = (n) => {
+                    const k = (n + h / 60) % 6;
+                    return v - v * s * Math.max(0, Math.min(k, 4 - k, 1));
+                };
+                return [f(5), f(3), f(1)].map((x) => Math.round(x * 255));
+            };
+            /** Približná farba bielej pri teplote v kelvinoch. */
+            const biela = (k) => {
+                const t = (k - 2700) / 3800;
+                const mix = (a, b) => a.map((x, i) => Math.round(x + (b[i] - x) * t));
+                return mix([255, 180, 95], [210, 225, 255]);
+            };
+
+            function kresliKruh() {
+                const r = 240;
+                const img = c.createImageData(480, 480);
+                for (let y = 0; y < 480; y++)
+                    for (let x = 0; x < 480; x++) {
+                        const dx = x - r,
+                            dy = y - r,
+                            d = Math.hypot(dx, dy);
+                        if (d > r) continue;
+                        const h = (Math.atan2(dy, dx) * 180) / Math.PI + 180;
+                        const [R, G, B] = hsv(h, d / r, 1);
+                        const i = (y * 480 + x) * 4;
+                        img.data.set([R, G, B, 255], i);
+                    }
+                c.putImageData(img, 0, 0);
+                // Bežec na zvolenej farbe.
+                const a = ((st.h - 180) * Math.PI) / 180;
+                const bx = r + Math.cos(a) * st.s * r,
+                    by = r + Math.sin(a) * st.s * r;
+                c.lineWidth = 8;
+                c.strokeStyle = '#fff';
+                c.beginPath();
+                c.arc(bx, by, 22, 0, 7);
+                c.stroke();
+                c.lineWidth = 3;
+                c.strokeStyle = '#0a1026';
+                c.beginPath();
+                c.arc(bx, by, 27, 0, 7);
+                c.stroke();
+            }
+
+            function farba() {
+                return st.rezim === 'rgb' ? hsv(st.h, st.s, 1) : biela(st.ct);
+            }
+
+            function prekresli() {
+                const [R, G, B] = farba();
+                const css = `rgb(${R} ${G} ${B})`;
+                const panel = $('panel');
+                panel.classList.toggle('vyp-off', !st.zap);
+                panel.classList.toggle('offline', st.offline);
+                $('vyp').setAttribute('aria-pressed', String(st.zap));
+                $('vyp').disabled = st.offline;
+                const ico = $('ico');
+                ico.style.background = st.zap && !st.offline ? css : 'rgba(255,255,255,0.12)';
+                ico.style.color = st.zap && !st.offline ? '#0a1026' : '#fff';
+                ico.style.boxShadow = st.zap && !st.offline ? `0 0 18px ${css}` : 'none';
+                const stav = $('stav');
+                stav.textContent = st.offline
+                    ? 'Neozýva sa od 12:40'
+                    : st.zap
+                      ? `Svieti · ${Math.max(1, Math.round(st.jas * 0.09))} W`
+                      : 'Vypnuté';
+                stav.style.color = st.offline ? '#f2b33d' : '';
+                for (const b of document.querySelectorAll('[data-rezim]'))
+                    b.setAttribute('aria-pressed', String(b.dataset.rezim === st.rezim));
+                $('kruh-obal').hidden = st.rezim !== 'rgb';
+                $('ct-riadok').hidden = st.rezim !== 'biela';
+                $('jas').style.setProperty('--farba', css);
+                $('jas-txt').textContent = `${st.jas} %`;
+                $('ct-txt').textContent = `${st.ct} K`;
+                // Okná domu vo farbe svetla.
+                const okna = document.querySelector('.okna');
+                if (okna) {
+                    const svieti = st.okna && st.zap && !st.offline;
+                    okna.style.filter = svieti
+                        ? `drop-shadow(0 0 6px ${css}) drop-shadow(0 0 3px ${css}) opacity(${0.5 + st.jas / 200})`
+                        : 'opacity(0.25) grayscale(1)';
+                }
+                kresliKruh();
+            }
+
+            function vyberFarbu(e) {
+                const b = kruh.getBoundingClientRect();
+                const dx = ((e.clientX - b.left) / b.width) * 2 - 1,
+                    dy = ((e.clientY - b.top) / b.height) * 2 - 1;
+                st.h = (Math.atan2(dy, dx) * 180) / Math.PI + 180;
+                st.s = Math.min(1, Math.hypot(dx, dy));
+                st.zap = true;
+                prekresli();
+            }
+            let tahaj = false;
+            kruh.addEventListener('pointerdown', (e) => {
+                tahaj = true;
+                kruh.setPointerCapture(e.pointerId);
+                vyberFarbu(e);
+            });
+            kruh.addEventListener('pointermove', (e) => {
+                if (tahaj) vyberFarbu(e);
+            });
+            kruh.addEventListener('pointerup', () => {
+                tahaj = false;
+            });
+            $('vyp').addEventListener('click', () => {
+                st.zap = !st.zap;
+                prekresli();
+            });
+            $('jas').addEventListener('input', (e) => {
+                st.jas = +e.target.value;
+                st.zap = true;
+                prekresli();
+            });
+            $('ct').addEventListener('input', (e) => {
+                st.ct = +e.target.value;
+                st.zap = true;
+                prekresli();
+            });
+            for (const b of document.querySelectorAll('[data-rezim]'))
+                b.addEventListener('click', () => {
+                    st.rezim = b.dataset.rezim;
+                    prekresli();
+                });
+            for (const b of document.querySelectorAll('[data-okna]'))
+                b.addEventListener('click', () => {
+                    st.okna = b.dataset.okna === 'ano';
+                    for (const x of document.querySelectorAll('[data-okna]')) x.setAttribute('aria-pressed', String(x === b));
+                    prekresli();
+                });
+            for (const b of document.querySelectorAll('[data-stav]'))
+                b.addEventListener('click', () => {
+                    st.offline = b.dataset.stav === 'offline';
+                    for (const x of document.querySelectorAll('[data-stav]')) x.setAttribute('aria-pressed', String(x === b));
+                    prekresli();
+                });
+            prekresli();
+        </script>
+    </body>
+</html>

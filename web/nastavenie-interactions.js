@@ -61,6 +61,7 @@ export function initNastavenie(store, dom, refresh) {
     initUcenie(store, dom);
     initTermin(store, dom);
     initKlima(store, dom);
+    initSvetlo(store, dom);
     initZasuvka(store, dom);
     initOkno(store, dom);
     initLook(store, dom);
@@ -254,6 +255,23 @@ function initBojler(store, dom) {
             () => false,
         );
         store.setState({ bojlerSkript: { stav: 'hotovo', text, schranka: schranka === true } });
+    });
+}
+
+/**
+ * Svetlo Shelly (docs/navrhy/svetlo-shelly.html): „Skopíruj adresu“ dá adresu s kľúčom pre Outbound WebSocket žiarovky
+ * do schránky; kde schránka nie je, ostáva v poli na ručné skopírovanie.
+ * @param {Store} store @param {Dom} dom
+ */
+function initSvetlo(store, dom) {
+    dom.nsSvetloKopia.addEventListener('click', async () => {
+        const adresa = store.get().svetloAdresa;
+        if (!adresa) return;
+        const ok = await navigator.clipboard?.writeText(adresa).then(
+            () => true,
+            () => false,
+        );
+        store.setState({ svetloKopia: ok === true ? 'hotovo' : 'rucne' });
     });
 }
 

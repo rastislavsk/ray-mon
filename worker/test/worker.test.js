@@ -25,7 +25,10 @@ import {
     handlePv,
     handleRequest,
     handleUcenie,
+    handleSvetlo,
+    handleSvetloStav,
 } from '../src/index.js';
+import { Svetlo } from '../src/svetlo.js';
 import { naucene } from '../../shared/ucenie.js';
 import { autoTiche } from '../../shared/auto-nabija.js';
 import { NB } from '../../shared/huawei-nb.js';
@@ -1871,4 +1874,122 @@ test('spoločné behy: telefón zapíše „Už beží“, druhý telefón ho do
     const zdielana = await zapecat(key, { sposob: 'huawei-northbound', pristup: obsah.pristup, platiDo: po(60).getTime() });
     assert.equal((await handleBezi(post('/bezi', JSON.stringify({ pecat: zdielana, d: D })), env, po(1))).status, 400);
     assert.equal((await handleBezi(post('/bezi', JSON.stringify({ pecat: telefon, d: D })), ENV, NOW)).status, 503);
+});
+
+// ---- Svetlo Shelly (docs/navrhy/svetlo-shelly.html) ----------------------------------------
+
+/** Spojenie so žiarovkou v pamäti: čo jej objekt poslal. */
+function spojenie() {
+    /** @type {any[]} */ const poslane = [];
+    return { poslane, readyState: 1, send: (/** @type {string} */ d) => void poslane.push(JSON.parse(d)), close() {} };
+}
+
+/** Menný priestor objektov svetla; `spojenia` sú otvorené WebSockety objektu (pripojenie WebSocketPair Node nevie). */
+function svetla() {
+    /** @type {ReturnType<typeof spojenie>[]} */ const spojenia = [];
+    const u = uloziste();
+    const o = new Svetlo({ storage: u, acceptWebSocket() {}, getWebSockets: () => spojenia });
+    /** @type {string[]} */ const mena = [];
+    return {
+        o,
+        u,
+        spojenia,
+        mena,
+        idFromName: (/** @type {string} */ n) => (mena.push(n), n),
+        get: () => ({ fetch: (/** @type {any} */ url, /** @type {RequestInit} */ init) => o.fetch(new Request(url, init)) }),
+    };
+}
+
+const STAV_ZIAROVKY = {
+    src: 'shellycolorblbg3-abc',
+    method: 'NotifyFullStatus',
+    params: { ts: 1, 'rgbcct:0': { id: 0, mode: 'rgb', output: true, brightness: 80, rgb: [255, 9, 0], ct: 2700, apower: 2.9 } },
+};
+
+test('svetlo: žiarovka hlási stav cez WebSocket, appka mení farbu, zhasnuté svetlo nezapína', async () => {
+    const { env, telefon } = await sBojlerom();
+    const sv = svetla();
+    const envS = { ...env, SVETLA: sv };
+    const stav = async () => await (await handleSvetloStav(post('/svetlo-stav', JSON.stringify({ pecat: telefon })), envS, po(1))).json();
+    const prvy = await stav();
+    assert.equal(prvy.svetlo, null, 'kým sa žiarovka nepripojila');
+    assert.match(prvy.adresa, /^wss:\/\/w\.test\/svetlo-ws\?k=v1\./);
+    assert.deepEqual(sv.mena, ['eu5.fusionsolar.huawei.com|api-dvorany'], 'objekt toho istého účtu ako UcetHuawei');
+    // Kľúč v adrese nesie len server a meno, nie heslo.
+    const kluc = new URL(prvy.adresa).searchParams.get('k') ?? '';
+    assert.deepEqual((await otvor(pecatKey(ENV.PECAT_KLUC), kluc, NOW))?.pristup, {
+        server: 'eu5.fusionsolar.huawei.com',
+        meno: 'api-dvorany',
+    });
+
+    const ws = spojenie();
+    sv.spojenia.push(ws);
+    await sv.o.webSocketMessage(ws, JSON.stringify(STAV_ZIAROVKY));
+    await sv.o.webSocketMessage(
+        ws,
+        JSON.stringify({ src: 'shellycolorblbg3-abc', method: 'NotifyStatus', params: { 'rgbcct:0': { brightness: 60 } } }),
+    );
+    await sv.o.webSocketMessage(ws, 'nezmysel');
+    await sv.o.webSocketMessage(ws, new ArrayBuffer(2));
+    const s = (await stav()).svetlo;
+    assert.deepEqual(
+        { ...s, at: 0 },
+        { at: 0, id: 'shellycolorblbg3-abc', output: true, mode: 'rgb', rgb: [255, 9, 0], ct: 2700, jas: 60, w: 2.9, spojene: true },
+    );
+
+    const nastav = async (/** @type {unknown} */ prikaz) =>
+        await (await handleSvetlo(post('/svetlo', JSON.stringify({ pecat: telefon, prikaz })), envS, po(2))).json();
+    const r = await nastav({ mode: 'cct', ct: 4000, jas: 0 });
+    assert.equal(r.ok, true);
+    assert.deepEqual(
+        ws.poslane.at(-1),
+        {
+            id: 1,
+            src: 'ray-mon',
+            method: 'RGBCCT.Set',
+            params: { id: 0, mode: 'cct', ct: 4000, brightness: 1, transition_duration: 0.5 },
+        },
+        'bez on, jas aspoň 1 %',
+    );
+    assert.equal(r.svetlo.mode, 'cct');
+    assert.equal(r.svetlo.spojene, true);
+    assert.equal((await nastav({ mode: 'rgb', rgb: [0, 0, 255], jas: 50 })).ok, true);
+    assert.equal((await nastav({ mode: 'cct', ct: 9000, jas: 50 })).ok, false, 'mimo rozsahu žiarovky');
+
+    // Zhasnuté vypínačom či v appke Shelly: nič sa nepošle.
+    await sv.o.webSocketMessage(ws, JSON.stringify({ method: 'NotifyStatus', params: { 'rgbcct:0': { output: false } } }));
+    const pocet = ws.poslane.length;
+    assert.equal((await nastav({ mode: 'rgb', rgb: [0, 255, 0], jas: 50 })).ok, false);
+    assert.equal(ws.poslane.length, pocet);
+    // Bez spojenia tiež nie a stav povie, že spojená nie je.
+    ws.readyState = 3;
+    assert.equal((await stav()).svetlo.spojene, false);
+    sv.o.webSocketClose(ws, 1006);
+
+    // Zlé dopyty.
+    assert.equal((await handleSvetlo(post('/svetlo', JSON.stringify({ pecat: telefon })), envS, po(3))).status, 400);
+    assert.equal((await handleSvetloStav(post('/svetlo-stav', JSON.stringify({ pecat: 'x' })), envS, po(3))).status, 400);
+    assert.equal((await handleSvetloStav(post('/svetlo-stav', JSON.stringify({ pecat: telefon })), env, po(3))).status, 503);
+    assert.equal((await handleRequest(post('/svetlo-stav', JSON.stringify({ pecat: telefon })), envS, po(3))).status, 200);
+});
+
+test('svetlo: WebSocket žiarovky len s platným kľúčom svetla', async () => {
+    const { env, telefon } = await sBojlerom();
+    /** @type {Request[]} */ const prislo = [];
+    const SVETLA = {
+        idFromName: (/** @type {string} */ n) => n,
+        get: () => ({ fetch: async (/** @type {any} */ r) => (prislo.push(r), new Response('ok')) }),
+    };
+    const envS = { ...env, SVETLA };
+    const { adresa } = await (
+        await handleSvetloStav(post('/svetlo-stav', JSON.stringify({ pecat: telefon })), { ...envS, SVETLA: svetla() }, po(1))
+    ).json();
+    const ws = (/** @type {string} */ url, upgrade = 'websocket') => new Request(url.replace(/^ws/, 'http'), { headers: { upgrade } });
+    assert.equal((await handleRequest(ws(adresa), envS, po(1))).status, 200);
+    assert.equal(new URL(prislo[0].url).pathname, '/ws');
+    assert.equal((await handleRequest(ws(adresa, 'h2c'), envS, po(1))).status, 426);
+    assert.equal((await handleRequest(ws('https://w.test/svetlo-ws?k=v1.zle'), envS, po(1))).status, 403);
+    // Pečať telefónu nie je kľúč svetla.
+    assert.equal((await handleRequest(ws(`https://w.test/svetlo-ws?k=${telefon}`), envS, po(1))).status, 403);
+    assert.equal((await handleRequest(ws(adresa), env, po(1))).status, 503);
 });

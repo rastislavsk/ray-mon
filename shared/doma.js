@@ -5,10 +5,11 @@ import { MOZEM_ITEMS, PLAN_DNA } from './config.js';
 import { isObj } from './valid.js';
 
 /**
- * Čo sa dá vybrať: veci karty Môžem?, ktoré majú spotrebič, a klimatizácia - tá v Pláne dňa nie je, appka ju len sleduje
- * (docs/navrhy/klima-daikin.html, docs/navrhy/nastavenie-co-mas-doma.html).
+ * Čo sa dá vybrať: veci karty Môžem?, ktoré majú spotrebič, klimatizácia - tá v Pláne dňa nie je, appka ju len sleduje
+ * (docs/navrhy/klima-daikin.html, docs/navrhy/nastavenie-co-mas-doma.html) - a svetlo Shelly, ktorému appka mení farbu
+ * (docs/navrhy/svetlo-shelly.html).
  */
-export const DOMA_DEVICES = [...MOZEM_ITEMS.filter((i) => i.device).map((i) => i.id), 'klima'];
+export const DOMA_DEVICES = [...MOZEM_ITEMS.filter((i) => i.device).map((i) => i.id), 'klima', 'svetlo'];
 
 /** Verzia uloženej voľby: od 2 pozná klimatizáciu (staršia ju nemohla mať, appka ju raz doplní podľa adresy). */
 const DOMA_VERZIA = 2;

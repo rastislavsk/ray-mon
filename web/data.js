@@ -20,12 +20,15 @@ import {
     WORKER_HISTORIA_URL,
     WORKER_PRIPOJ_URL,
     WORKER_PV_URL,
+    WORKER_SVETLO_STAV_URL,
+    WORKER_SVETLO_URL,
     WORKER_TRASY_URL,
     WORKER_UCENIE_URL,
     WORKER_ZDIELAJ_URL,
 } from '../shared/config.js';
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
+import { svetloZ } from '../shared/svetlo.js';
 import { pocetBehovZ } from '../shared/bezi.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
@@ -255,6 +258,38 @@ export async function stavKlimy(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_KLIMA_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'klima' in body ? { klima: klimaStavZ(body.klima) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Svetlo Shelly (Worker `/svetlo-stav`, docs/navrhy/svetlo-shelly.html): `{ svetlo, adresa }` - stav žiarovky (null, kým sa
+ * nepripojila) a adresa s kľúčom pre jej Outbound WebSocket, alebo null, keď ho Worker nedá.
+ * @param {string} pecat zapečatený prístup tejto appky @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ svetlo: import('../shared/svetlo.js').SvetloStav | null, adresa: string } | null>}
+ */
+export async function svetloZWorkera(pecat, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_SVETLO_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) && 'svetlo' in body ? { svetlo: svetloZ(body.svetlo), adresa: textOf(body.adresa) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Zmena farby, bielej či jasu svetla (Worker `/svetlo`): `{ ok, svetlo }` - `ok` false, keď svetlo nesvieti či nie je
+ * pripojené -, alebo null, keď Worker neodpovedal.
+ * @param {string} pecat @param {import('../shared/svetlo.js').Prikaz} prikaz @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ ok: boolean, svetlo: import('../shared/svetlo.js').SvetloStav | null } | null>}
+ */
+export async function nastavSvetlo(pecat, prikaz, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_SVETLO_URL, JSON.stringify({ pecat, prikaz }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) ? { ok: body.ok === true, svetlo: svetloZ(body.svetlo) } : null;
     } catch {
         return null;
     }

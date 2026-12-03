@@ -29,6 +29,8 @@
 // POST /klima-stav: pečať telefónu -> stav klimatizácie s dnešnými bodmi a zdrojmi hodín (worker/src/ucet.js).
 // POST /spotrebic: skript v zásuvke Shelly so spotrebičom posiela príkon a energiu (docs/navrhy/pracka-zasuvka.html).
 // POST /spotrebic-oznamenia: telefón si zapne či vypne oznámenie o konci behu zo zásuvky (worker/src/ucet.js).
+// GET /svetlo-ws?k=<kľúč>: WebSocket žiarovky Shelly (docs/navrhy/svetlo-shelly.html, worker/src/svetlo.js).
+// POST /svetlo-stav: pečať telefónu -> stav svetla a adresa s kľúčom pre žiarovku. POST /svetlo: farba, biela a jas.
 //
 // Huawei Northbound meria cez Durable Object účtu (worker/src/ucet.js): telefón a zásuvka by sa inak
 // navzájom odhlasovali. Ten si pamätá aj reláciu a stav bojlera; heslo nie.
@@ -58,6 +60,9 @@ import {
     WORKER_RADAR_PATH,
     WORKER_SPOTREBIC_OZNAM_PATH,
     WORKER_SPOTREBIC_PATH,
+    WORKER_SVETLO_PATH,
+    WORKER_SVETLO_STAV_PATH,
+    WORKER_SVETLO_WS_PATH,
     WORKER_TRASY_PATH,
     WORKER_UCENIE_PATH,
     WORKER_ZDIELAJ_PATH,
@@ -79,6 +84,7 @@ import { ZdrojChyba, ZDROJE } from './zdroje.js';
 
 export { Budik } from './budik.js';
 export { UcetHuawei } from './ucet.js';
+export { Svetlo } from './svetlo.js';
 
 /**
  * `LIMIT`: obmedzenie počtu volaní z jednej adresy (väzba `ratelimits` vo wrangler.toml).
@@ -86,7 +92,9 @@ export { UcetHuawei } from './ucet.js';
  * meria priamo a bojler nevie riadiť.
  * @typedef {{ idFromName: (n: string) => unknown, get: (id: unknown) => { fetch: (url: string, init: RequestInit) => Promise<Response> } }} UctyNs
  * `BUDIK`: Durable Objects budíkov konca programu (worker/src/budik.js), jeden na odber telefónu.
- * @typedef {{ PECAT_KLUC?: string, LIMIT?: { limit: (o: { key: string }) => Promise<{ success: boolean }> }, UCTY?: UctyNs, BUDIK?: UctyNs } & import('./oznamenia.js').OznamEnv} Env
+ * `SVETLA`: Durable Objects svetla Shelly (worker/src/svetlo.js), jeden na účet Huawei Northbound.
+ * @typedef {{ PECAT_KLUC?: string, LIMIT?: { limit: (o: { key: string }) => Promise<{ success: boolean }> }, UCTY?: UctyNs, BUDIK?: UctyNs,
+ *   SVETLA?: { idFromName: (n: string) => unknown, get: (id: unknown) => { fetch: (input: string | Request, init?: RequestInit) => Promise<Response> } } } & import('./oznamenia.js').OznamEnv} Env
  */
 
 const HEADERS = {
@@ -149,6 +157,9 @@ async function novaPecat(key, obsah, zmeneny) {
     return pristup ? zapecat(key, { sposob: obsah.sposob, pristup }) : undefined;
 }
 
+/** Meno objektu účtu a svetla: server a meno účtu Huawei. @param {Record<string, unknown>} pristup */
+const menoUctu = (pristup) => `${String(pristup.server)}|${String(pristup.meno)}`;
+
 /**
  * Dopyt na Durable Object účtu Huawei, do ktorého prístup patrí (server a meno). Chybu zdroja
  * vráti ako ZdrojChyba, akoby merala sama.
@@ -156,7 +167,7 @@ async function novaPecat(key, obsah, zmeneny) {
  * @returns {Promise<any>}
  */
 async function ucet(ucty, pristup, path, now, navyse = {}) {
-    const stub = ucty.get(ucty.idFromName(`${String(pristup.server)}|${String(pristup.meno)}`));
+    const stub = ucty.get(ucty.idFromName(menoUctu(pristup)));
     const res = await stub.fetch(`https://ucet${path}`, {
         method: 'POST',
         body: JSON.stringify({ ...navyse, pristup, now: now.toISOString() }),
@@ -561,6 +572,67 @@ const oznamOdpoved = (status) => json(status, status === 200 ? { ok: true } : { 
  */
 const oznam = async (uloz, request) => oznamOdpoved(await uloz(await telo(request)).catch(() => 503));
 
+/** Spôsob v pečati žiarovky: nesie len server a meno účtu (bez hesla), nič nemeria. */
+const SPOSOB_SVETLA = 'svetlo';
+
+/**
+ * GET /svetlo-ws?k=<kľúč>: žiarovka Shelly sa pripojí WebSocketom (docs/navrhy/svetlo-shelly.html). Kľúč je pečať
+ * so serverom a menom účtu - podľa nich ide spojenie do objektu svetla tej domácnosti.
+ * @param {Request} request @param {Env} env @param {Date} now
+ */
+export async function handleSvetloWs(request, env, now) {
+    const key = pecatKey(env.PECAT_KLUC);
+    if (!key || !env.SVETLA) return json(503, { chyba: 'server' });
+    if (request.headers.get('upgrade')?.toLowerCase() !== 'websocket') return json(426, { chyba: 'udaje' });
+    const k = new URL(request.url).searchParams.get('k') ?? '';
+    const obsah = k ? await otvor(key, k, now) : null;
+    if (!obsah || obsah.sposob !== SPOSOB_SVETLA) return json(403, { chyba: 'udaje' });
+    const stub = env.SVETLA.get(env.SVETLA.idFromName(menoUctu(obsah.pristup)));
+    return stub.fetch(new Request('https://svetlo/ws', request));
+}
+
+/**
+ * Cesta svetla pre appku (pečať telefónu Huawei Northbound): `cesta` v objekte svetla a jeho odpoveď.
+ * @param {string} cesta @param {(req: any) => object | null} dopyt @param {(r: any, adresa: () => Promise<string>) => Promise<Response>} odpoved
+ * @returns {(request: Request, env: Env, now: Date) => Promise<Response>}
+ */
+function cezSvetlo(cesta, dopyt, odpoved) {
+    return async (request, env, now) => {
+        const key = pecatKey(env.PECAT_KLUC);
+        if (!key || !env.SVETLA) return json(503, { chyba: 'server' });
+        const { req, obsah } = await dopytBojlera(request, key, now);
+        const navyse = obsah ? dopyt(req) : null;
+        if (!obsah || !navyse) return json(400, { chyba: 'udaje' });
+        const pristup = { server: obsah.pristup.server, meno: obsah.pristup.meno };
+        const stub = env.SVETLA.get(env.SVETLA.idFromName(menoUctu(pristup)));
+        const res = await stub.fetch(`https://svetlo${cesta}`, { method: 'POST', body: JSON.stringify(navyse) });
+        const adresa = async () => {
+            const u = new URL(WORKER_SVETLO_WS_PATH, request.url.replace(/^http/, 'ws'));
+            u.searchParams.set('k', await zapecat(key, { sposob: SPOSOB_SVETLA, pristup }));
+            return u.href;
+        };
+        return odpoved(await res.json(), adresa);
+    };
+}
+
+/**
+ * POST /svetlo-stav: `{ pecat }` od appky -> `{ svetlo, adresa }`, stav svetla (null, kým sa žiarovka nepripojila) a adresa
+ * s kľúčom, ktorú si žiarovka nastaví ako Outbound WebSocket.
+ */
+export const handleSvetloStav = cezSvetlo('/stav', lenPecat, async (r, adresa) =>
+    json(200, { svetlo: r.svetlo ?? null, adresa: await adresa() }),
+);
+
+/**
+ * POST /svetlo: `{ pecat, prikaz }` od appky (prikaz: `{ mode, rgb | ct, jas }`, shared/svetlo.js) -> `{ ok, svetlo }`.
+ * `ok` false, keď svetlo nesvieti či nie je pripojené - zapnúť ho appka nevie.
+ */
+export const handleSvetlo = cezSvetlo(
+    '/nastav',
+    (req) => (isObj(req.prikaz) ? { prikaz: req.prikaz } : null),
+    async (r) => json(200, { ok: r.ok === true, svetlo: r.svetlo ?? null }),
+);
+
 /**
  * Cesty POST. `limit`: počet volaní z jednej adresy je obmedzený - pripojenie by sa inak dalo
  * použiť na skúšanie cudzích hesiel u výrobcov a odbery na zapĺňanie úložiska. Meranie (/pv)
@@ -596,6 +668,9 @@ const CESTY = {
     [WORKER_KLIMA_STAV_PATH]: { limit: false, run: handleKlimaStav },
     [WORKER_SPOTREBIC_PATH]: { limit: false, run: handleSpotrebic },
     [WORKER_SPOTREBIC_OZNAM_PATH]: { limit: true, run: handleSpotrebicOznam },
+    // Počas ťahania po kruhu farieb niekoľko príkazov za sekundu; bez platnej pečate nič nespraví (ako meranie).
+    [WORKER_SVETLO_PATH]: { limit: false, run: handleSvetlo },
+    [WORKER_SVETLO_STAV_PATH]: { limit: false, run: handleSvetloStav },
     [WORKER_HISTORIA_PATH]: { limit: true, run: handleHistoria },
     // Appka sa pýta pri každej obnove dát, bez platnej pečate nič nespraví (ako meranie).
     [WORKER_BEZI_PATH]: { limit: false, run: handleBezi },
@@ -628,6 +703,7 @@ async function vLimite(request, env, path) {
 export async function handleRequest(request, env = {}, now = new Date(), fetchImpl = fetch) {
     if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: HEADERS });
     const path = new URL(request.url).pathname;
+    if (path === WORKER_SVETLO_WS_PATH) return handleSvetloWs(request, env, now);
     const cesta = Object.hasOwn(CESTY, path) ? CESTY[path] : null;
     if (!cesta) return json(404, { error: 'neznáma cesta' });
     if (request.method !== 'POST') return json(405, { error: 'nepovolená metóda' });

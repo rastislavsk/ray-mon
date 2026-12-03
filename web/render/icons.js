@@ -52,6 +52,8 @@ const VECI = {
     klima:
         '<rect x="2.5" y="4.5" width="19" height="8.5" rx="2"/><path d="M6 10h12"/>' +
         '<path d="M8 15.5c.7 1.1-.7 2.2 0 3.3M12 15.5c.7 1.1-.7 2.2 0 3.3M16 15.5c.7 1.1-.7 2.2 0 3.3"/>',
+    // Žiarovka (docs/navrhy/svetlo-shelly.html).
+    svetlo: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
 };
 
 /** Ikona spotrebiča podľa id veci (MOZEM_ITEMS); neznámy spotrebič ikonu nemá. @param {string} id */

@@ -91,9 +91,32 @@ function mozemDom() {
     };
 }
 
+/** Karta Teraz: dom v scéne a panel Svetlo (docs/navrhy/svetlo-shelly.html). */
+function svetloDom() {
+    return {
+        tzDom: /** @type {HTMLButtonElement} */ (byId('tz-dom')),
+        tzSvetloSheet: /** @type {HTMLDialogElement} */ (byId('tz-svetlo-sheet')),
+        tzSvetloIco: byId('tz-svetlo-ico'),
+        tzSvetloTtl: byId('tz-svetlo-ttl'),
+        tzSvetloPod: byId('tz-svetlo-pod'),
+        tzSvetloRezim: byId('tz-svetlo-rezim'),
+        tzSvetloKruh: byId('tz-svetlo-kruh'),
+        tzSvetloBezec: byId('tz-svetlo-bezec'),
+        tzSvetloCtR: byId('tz-svetlo-ct-r'),
+        tzSvetloCtL: byId('tz-svetlo-ct-l'),
+        tzSvetloCtTxt: byId('tz-svetlo-ct-txt'),
+        tzSvetloCt: /** @type {HTMLInputElement} */ (byId('tz-svetlo-ct')),
+        tzSvetloJasL: byId('tz-svetlo-jas-l'),
+        tzSvetloJasTxt: byId('tz-svetlo-jas-txt'),
+        tzSvetloJas: /** @type {HTMLInputElement} */ (byId('tz-svetlo-jas')),
+        tzSvetloMsg: byId('tz-svetlo-msg'),
+    };
+}
+
 /** Karta Teraz: scéna toku energie, panel Elektrina teraz a panel Bojler dnes (bojler na prebytky). */
 function terazBojlerDom() {
     return {
+        tzScenaObal: byId('tz-scena-obal'),
         tzScena: /** @type {HTMLButtonElement} */ (byId('tz-scena')),
         tzScenaKresba: byId('tz-scena-kresba'),
         tzTokSheet: /** @type {HTMLDialogElement} */ (byId('tz-tok-sheet')),
@@ -507,6 +530,7 @@ function nastavenieSekcieDom() {
         nsBojlerRiadenieH: byId('ns-bojler-riadenie-h'),
         nsBojlerTeplH: byId('ns-bojler-tepl-h'),
         nsKlimaH: byId('ns-klima-h'),
+        nsSvetloH: byId('ns-svetlo-h'),
         nsZasuvkaH: byId('ns-zasuvka-h'),
         nsOknoOznamChyba: byId('ns-okno-oznam-chyba'),
     };
@@ -655,6 +679,15 @@ function klimaDom() {
         nsKlimaSprava: byId('ns-klima-sprava'),
         nsKlimaText: /** @type {HTMLTextAreaElement} */ (byId('ns-klima-text')),
         nsKlimaKroky: byId('ns-klima-kroky'),
+        nsSvetlo: byId('ns-svetlo'),
+        nsSvetloIntro: byId('ns-svetlo-intro'),
+        nsSvetloStavL: byId('ns-svetlo-stav-l'),
+        nsSvetloStav: byId('ns-svetlo-stav'),
+        nsSvetloAdresaL: byId('ns-svetlo-adresa-l'),
+        nsSvetloAdresa: /** @type {HTMLTextAreaElement} */ (byId('ns-svetlo-adresa')),
+        nsSvetloKopia: /** @type {HTMLButtonElement} */ (byId('ns-svetlo-kopia')),
+        nsSvetloSprava: byId('ns-svetlo-sprava'),
+        nsSvetloKroky: byId('ns-svetlo-kroky'),
         nsZasuvka: byId('ns-zasuvka'),
         nsZasuvkaIntro: byId('ns-zasuvka-intro'),
         nsZasuvkaStavL: byId('ns-zasuvka-stav-l'),
@@ -671,6 +704,7 @@ export function collectDom() {
         ...mozemDom(),
         ...terazDom(),
         ...terazBojlerDom(),
+        ...svetloDom(),
         ...terazAutoDom(),
         ...klimaDom(),
         ...terazZapisDom(),

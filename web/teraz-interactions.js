@@ -16,6 +16,8 @@ import { zmenOznamAuta } from './auto-nabija.js';
 import { objednajKoniec } from './koniec.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
+import { hsNaRgb, rgbNaHs } from '../shared/svetlo.js';
+import { obnovSvetlo, sledujSvetlo, zmenSvetlo } from './svetlo.js';
 import { panelChange } from './state.js';
 import { loadRytmus, saveBezi, saveRytmus } from './storage.js';
 
@@ -30,6 +32,7 @@ export function initTeraz(store, dom, refresh) {
     // zatvorenie (Escape, ťuknutie vedľa) ten istý krok ako tlačidlo Späť.
     dom.tzScena.addEventListener('click', () => otvorTok(store, dom));
     dom.tzTok.addEventListener('click', () => otvorTok(store, dom));
+    initSvetlo(store, dom);
     // Hrebeň týždňa: ťuknutie na deň ukáže jeho plán. Nie je to krok navigácie - Späť z karty odíde.
     dom.tzHrebenDni.addEventListener('click', (e) => {
         const btn = e.target instanceof Element ? e.target.closest('[data-den]') : null;
@@ -225,6 +228,70 @@ function zapis(store, id, zmena, pytaj = false) {
  */
 function otvorTok(store, dom) {
     store.setState(dom.tzScena.hasAttribute('data-tok') ? { tzChip: 'tok', panel: 'terazky' } : { panel: 'terazky' });
+}
+
+/**
+ * Panel Svetlo (docs/navrhy/svetlo-shelly.html, U1): dom v scéne ho otvorí (krok navigácie ako Elektrina teraz), Farba /
+ * Biela, kruh farieb (prst, myš aj šípky na klávesnici), teplota bielej a jas. Každá zmena ide hneď do stavu, Workeru
+ * podľa web/svetlo.js. Zapnúť ani vypnúť svetlo appka nevie.
+ * @param {Store} store @param {Dom} dom
+ */
+function initSvetlo(store, dom) {
+    dom.tzDom.addEventListener('click', () => {
+        store.setState({ tzChip: 'svetlo', panel: 'terazky', svetloChyba: false });
+        void obnovSvetlo(store);
+    });
+    initSheet(dom.tzSvetloSheet, () => stepBack(store, { tzChip: null }));
+    sledujSvetlo(store);
+    const sv = () => store.get().svetlo ?? null;
+    /** Farba z kruhu s terajším jasom. @param {number} h @param {number} sat */
+    const farba = (h, sat) => {
+        const s = sv();
+        if (s) zmenSvetlo(store, { mode: 'rgb', rgb: hsNaRgb((h + 360) % 360, Math.min(1, Math.max(0, sat))), jas: s.jas });
+    };
+    dom.tzSvetloRezim.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-svetlo-rezim]') : null;
+        const s = sv();
+        if (!(btn instanceof HTMLElement) || !s) return;
+        zmenSvetlo(
+            store,
+            btn.dataset.svetloRezim === 'cct' ? { mode: 'cct', ct: s.ct, jas: s.jas } : { mode: 'rgb', rgb: s.rgb, jas: s.jas },
+        );
+    });
+    // Kruh je úchytka na ťahanie (touch-action: none v css/teraz.css): pointer udalosti obslúžia prst, pero aj myš rovnako.
+    const kruh = dom.tzSvetloKruh;
+    /** @param {PointerEvent} e */
+    const zKruhu = (e) => {
+        const b = kruh.getBoundingClientRect();
+        const dx = ((e.clientX - b.left) / b.width) * 2 - 1;
+        const dy = ((e.clientY - b.top) / b.height) * 2 - 1;
+        farba((Math.atan2(dx, -dy) * 180) / Math.PI, Math.hypot(dx, dy));
+    };
+    kruh.addEventListener('pointerdown', (e) => {
+        if (kruh.getAttribute('aria-disabled') === 'true') return;
+        kruh.setPointerCapture(e.pointerId);
+        zKruhu(e);
+    });
+    kruh.addEventListener('pointermove', (e) => {
+        if (kruh.hasPointerCapture(e.pointerId)) zKruhu(e);
+    });
+    kruh.addEventListener('keydown', (e) => {
+        const s = sv();
+        const krok = { ArrowRight: [10, 0], ArrowLeft: [-10, 0], ArrowUp: [0, 0.1], ArrowDown: [0, -0.1] }[e.key];
+        if (!s || !krok || kruh.getAttribute('aria-disabled') === 'true') return;
+        e.preventDefault();
+        const hs = rgbNaHs(s.rgb);
+        farba(hs.h + krok[0], hs.s + krok[1]);
+    });
+    dom.tzSvetloCt.addEventListener('input', () => {
+        const s = sv();
+        if (s) zmenSvetlo(store, { mode: 'cct', ct: Number(dom.tzSvetloCt.value), jas: s.jas });
+    });
+    dom.tzSvetloJas.addEventListener('input', () => {
+        const s = sv();
+        const jas = Number(dom.tzSvetloJas.value);
+        if (s) zmenSvetlo(store, s.mode === 'cct' ? { mode: 'cct', ct: s.ct, jas } : { mode: 'rgb', rgb: s.rgb, jas });
+    });
 }
 
 /** Čakanie na zhasnutie „Uložené“ pod prepínačom režimu bojlera. @type {ReturnType<typeof setTimeout> | undefined} */

@@ -186,6 +186,25 @@ Prečo ranné oznámenie nebudí Durable Object s alarmom: migráciu Durable Obj
 programu (nižšie) to treba, preto sa Worker s novou migráciou nasadí ručne (`npx wrangler deploy`) ešte
 pred pull requestom; potom už migrácia nová nie je a `versions upload` prejde.
 
+## Svetlo Shelly: WebSocket žiarovky
+
+Návrh: `docs/navrhy/svetlo-shelly.html` (možnosť B, U1 + O1). Žiarovka Shelly (Multicolor Bulb Gen3, komponent `rgbcct:0`)
+má v nastavení **Outbound WebSocket** adresu `wss://…/svetlo-ws?k=<kľúč>` a pripojí sa sama. Kľúč je pečať so serverom
+a menom účtu Huawei Northbound (bez hesla, spôsob `svetlo`) – podľa nich ide spojenie do Durable Objectu `Svetlo`
+(`src/svetlo.js`, väzba `SVETLA`, migrácia `v3`) s tým istým menom ako `UcetHuawei`. Objekt spojenie drží cez hibernáciu,
+z jej správ (NotifyFullStatus, NotifyStatus) skladá stav (`st`) a príkazy appky jej pošle ako JSON-RPC `RGBCCT.Set`.
+
+`POST /svetlo-stav` s `{ pecat }` (pečať telefónu) vráti `{ svetlo, adresa }` – stav a adresu s kľúčom pre žiarovku
+(appka ju ukáže v Nastavení › Čo máš doma › Svetlo). `POST /svetlo` s `{ pecat, prikaz }` zmení farbu (`mode: 'rgb'`,
+`rgb`), bielu (`mode: 'cct'`, `ct`) a jas (`jas`). Príkaz nikdy nenesie `on` a zhasnutému či odpojenému svetlu sa nepošle –
+zapína ho vypínač a cloud Shelly. Obe cesty sú bez obmedzenia počtu (ťahanie po kruhu farieb), bez platnej pečate nič
+nespravia. Žiarovku nastaví aj príkaz z domácej siete:
+
+```bash
+curl -X POST http://<adresa-žiarovky>/rpc -d '{"id":1,"method":"WS.SetConfig","params":{"config":{"enable":true,"server":"<adresa z appky>"}}}'
+curl -X POST http://<adresa-žiarovky>/rpc -d '{"id":2,"method":"Shelly.Reboot"}'
+```
+
 ## Koniec programu a bojler: push s textom
 
 Návrh: `docs/navrhy/spotrebic-koniec-opakovanie.html`. Tieto oznámenia nesú text – Worker ho zašifruje
