@@ -1,0 +1,269 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <base href="../../" />
+        <title>Prirovnanie namiesto mobilov</title>
+        <!-- Návrh 1. 12. 2026. Náhľady používajú štýly appky (css/), čísla sú ilustračné: november 310 kWh,
+             dnes 14 kWh, rok 9 800 kWh, naučená spotreba domu 11 kWh za deň. -->
+        <link rel="stylesheet" href="css/zaklad.css" />
+        <link rel="stylesheet" href="css/statistika.css" />
+        <link rel="stylesheet" href="css/dnes.css" />
+        <style>
+            body {
+                background: #1b1f27;
+                color: #fff;
+                padding: 16px;
+                font-family: var(--font);
+                max-width: 1100px;
+            }
+            h1 {
+                font-size: 1.3rem;
+                margin: 0 0 6px;
+            }
+            h2.v {
+                font-size: 1.1rem;
+                margin: 34px 0 4px;
+            }
+            p.pozn,
+            ul.pozn {
+                margin: 0 0 12px;
+                opacity: 0.82;
+                font-size: 0.9rem;
+                max-width: 92ch;
+                line-height: 1.45;
+            }
+            .riadok {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 16px;
+                align-items: flex-start;
+            }
+            .tel {
+                width: 360px;
+            }
+            .tel .pc {
+                margin: 0;
+            }
+            .lbl {
+                font-size: 0.78rem;
+                opacity: 0.65;
+                margin: 0 0 6px;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+            .nebo {
+                width: 360px;
+                padding: 14px 14px 18px;
+                border-radius: 24px;
+                background: linear-gradient(180deg, #3a5a9a, #7d97c9);
+            }
+            .nebo .karty {
+                display: flex;
+                gap: 10px;
+                overflow: visible;
+            }
+            .nebo .karta {
+                flex: 0 0 calc(50% - 5px);
+            }
+            .pro {
+                font-size: 0.86rem;
+                line-height: 1.45;
+                max-width: 340px;
+            }
+            .pro b {
+                display: block;
+                margin-top: 6px;
+            }
+            .zvyrazni {
+                outline: 2px dashed #ffd36e;
+                outline-offset: 2px;
+            }
+        </style>
+    </head>
+    <body>
+        <h1>Čím nahradiť „nabitia mobilu“</h1>
+        <p class="pozn">
+            Mobil je dnes na troch miestach: <b>Štatistika</b> – prvý riadok plagátu (aj pri odhade dneška z predpovede),
+            <b>Dnes</b> – dlaždica Ako keby (ikona mobilu) a jej bublina („jedno nabitie je asi 15 Wh“), a v kóde ešte
+            hlavička starej karty Môžem? („strecha za hodinu nabije ~N mobilov“), ktorú už appka nikde nekreslí – tá
+            pôjde preč pri každej možnosti. Čísla v náhľadoch sú ilustračné (november 310 kWh, dnes 14 kWh, naučený dom
+            11 kWh za deň), nie z tvojej elektrárne. Prerušovaný rámik = čo sa mení.
+        </p>
+
+        <!-- ===================== TERAZ ===================== -->
+        <h2 class="v">Teraz – mobily</h2>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow zvyrazni"><b>01</b><span>20 667 nabití mobilu<small>ako 689 mobilov nabitých každý deň</small></span></p>
+                        <p class="prow"><b>02</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <p class="lbl">Dnes · Ako keby</p>
+                <div class="nebo">
+                    <div class="karty">
+                        <section class="karta glass"><div class="cast" data-kind="eq"><h2 class="glass-ttl">Ako keby</h2>
+                            <ul class="eq">
+                                <li class="zvyrazni"><svg class="vi" viewBox="0 0 24 24"><rect x="7" y="2.5" width="10" height="19" rx="2.2"/><path d="M11 18.5h2"/></svg><b>~930</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M3.5 15.5v-3.2L5.6 7.6a1.5 1.5 0 0 1 1.4-1h10a1.5 1.5 0 0 1 1.4 1l2.1 4.7v3.2a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 12.3h17"/><circle cx="7.5" cy="16.5" r="1.7"/><circle cx="16.5" cy="16.5" r="1.7"/></svg><b>~80 km</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M5 19.5c0-8.5 5.5-14 14.5-15-1 9-6.5 14.5-14.5 15z"/><path d="M5 19.5l7.5-7.5"/></svg><b>~4,1 kg CO2</b></li>
+                            </ul></div></section>
+                        <section class="karta glass"><div class="cast" data-kind="strecha"><h2 class="glass-ttl">Zo strechy</h2><p class="k-val">14 <small>kWh</small></p></div></section>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- ===================== A ===================== -->
+        <h2 class="v">A · Dni celého domu</h2>
+        <p class="pozn">
+            Výroba vydelená tým, čo tvoj dom spotrebuje za deň (naučený profil domu bez bojlera z učenia; kým ho appka nemá,
+            typický dom 0,4 kW × 24 h = 9,6 kWh). Rok: „2,4 roka celého domu“, dnes: „1,3 dňa celého domu“.
+        </p>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow zvyrazni"><b>01</b><span>28 dní celého domu<small>toľko tvoj dom spotrebuje za 28 dní</small></span></p>
+                        <p class="prow"><b>02</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <p class="lbl">Dnes · Ako keby</p>
+                <div class="nebo">
+                    <div class="karty">
+                        <section class="karta glass"><div class="cast" data-kind="eq"><h2 class="glass-ttl">Ako keby</h2>
+                            <ul class="eq">
+                                <li class="zvyrazni"><svg class="vi" viewBox="0 0 24 24"><path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/></svg><b>~1,3 dňa</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M3.5 15.5v-3.2L5.6 7.6a1.5 1.5 0 0 1 1.4-1h10a1.5 1.5 0 0 1 1.4 1l2.1 4.7v3.2a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 12.3h17"/><circle cx="7.5" cy="16.5" r="1.7"/><circle cx="16.5" cy="16.5" r="1.7"/></svg><b>~80 km</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M5 19.5c0-8.5 5.5-14 14.5-15-1 9-6.5 14.5-14.5 15z"/><path d="M5 19.5l7.5-7.5"/></svg><b>~4,1 kg CO2</b></li>
+                            </ul></div></section>
+                        <section class="karta glass"><div class="cast" data-kind="strecha"><h2 class="glass-ttl">Zo strechy</h2><p class="k-val">14 <small>kWh</small></p></div></section>
+                    </div>
+                </div>
+            </div>
+            <div class="pro">
+                <b>+ osobné</b>číslo o tvojom dome, nie o cudzom mobile; pri roku silné („2,4 roka“).
+                <b>+ dáta appka má</b>učenie už profil domu počíta.
+                <b>− dá sa prečítať zle</b>znie ako „dom žil zo slnka 28 dní“, hoci časť výroby išla do siete.
+                <b>− mení sa</b>keď sa učenie upraví, to isté obdobie ukáže iné číslo.
+            </div>
+        </div>
+
+        <!-- ===================== B ===================== -->
+        <h2 class="v">B · Teplé sprchy</h2>
+        <p class="pozn">
+            Jedna sprcha ≈ 1,5 kWh (asi 40 l vody ohriatej z 10 °C na 40 °C, rovnaký prepočet ako pri bojleri – 1,163 Wh na liter a
+            stupeň). Rok: „6 530 spŕch · ako 18 spŕch každý deň“, dnes: „~9 spŕch“. Bublina: „jedna sprcha je asi 1,5 kWh“.
+        </p>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow zvyrazni"><b>01</b><span>207 teplých spŕch<small>ako 7 spŕch každý deň</small></span></p>
+                        <p class="prow"><b>02</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div>
+                <p class="lbl">Dnes · Ako keby</p>
+                <div class="nebo">
+                    <div class="karty">
+                        <section class="karta glass"><div class="cast" data-kind="eq"><h2 class="glass-ttl">Ako keby</h2>
+                            <ul class="eq">
+                                <li class="zvyrazni"><svg class="vi" viewBox="0 0 24 24"><path d="M5 20V8a4 4 0 0 1 4-4h0a4 4 0 0 1 4 4"/><path d="M10 9h6"/><path d="M11 13v1.5M14 13v2.5M17 13v1.5M12.5 17.5v1.5M15.5 17.5v1.5"/></svg><b>~9 spŕch</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M3.5 15.5v-3.2L5.6 7.6a1.5 1.5 0 0 1 1.4-1h10a1.5 1.5 0 0 1 1.4 1l2.1 4.7v3.2a1 1 0 0 1-1 1h-15a1 1 0 0 1-1-1z"/><path d="M3.5 12.3h17"/><circle cx="7.5" cy="16.5" r="1.7"/><circle cx="16.5" cy="16.5" r="1.7"/></svg><b>~80 km</b></li>
+                                <li><svg class="vi" viewBox="0 0 24 24"><path d="M5 19.5c0-8.5 5.5-14 14.5-15-1 9-6.5 14.5-14.5 15z"/><path d="M5 19.5l7.5-7.5"/></svg><b>~4,1 kg CO2</b></li>
+                            </ul></div></section>
+                        <section class="karta glass"><div class="cast" data-kind="strecha"><h2 class="glass-ttl">Zo strechy</h2><p class="k-val">14 <small>kWh</small></p></div></section>
+                    </div>
+                </div>
+            </div>
+            <div class="pro">
+                <b>+ každý si to predstaví</b>a číslo má ľudskú mierku (7 za deň = rodina).
+                <b>+ súvisí s domom</b>bojler je v appke veľká téma.
+                <b>+ jednoduché</b>jedna konštanta namiesto 15 Wh, žiadne nové dáta.
+                <b>− odhad</b>sprcha je každému iná; 1,5 kWh je priemer, nie meranie.
+            </div>
+        </div>
+
+        <!-- ===================== C ===================== -->
+        <h2 class="v">C · Prania</h2>
+        <p class="pozn">Jedno pranie ≈ 1 kWh (program 40 °C). Mesiac „310 praní · ako 10 praní každý deň“, dnes „~14 praní“.</p>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow zvyrazni"><b>01</b><span>310 praní<small>ako 10 praní každý deň</small></span></p>
+                        <p class="prow"><b>02</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div class="pro">
+                <b>+ jednoduché</b>a práčka je v appke tiež.
+                <b>− mätie</b>Plán dňa radí, kedy prať – „14 praní dnes“ znie ako rada, nie prirovnanie.
+                <b>− rovnako nudné</b>ako mobil, len väčšia jednotka.
+            </div>
+        </div>
+
+        <!-- ===================== D ===================== -->
+        <h2 class="v">D · Koľko z domu pokrylo slnko (nie prirovnanie)</h2>
+        <p class="pozn">
+            Namiesto prirovnania skutočný podiel: koľko percent spotreby domu za obdobie bolo zo strechy. Najužitočnejšie, ale
+            Worker drží hodinové súhrny len za posledných ~60 dní, takže <b>rok a celý čas by riadok nemali</b> (alebo by
+            Worker musel začať držať mesačné súčty).
+        </p>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow zvyrazni"><b>01</b><span>Slnko pokrylo 41 % domu<small>zo siete 245 kWh, do siete 140 kWh</small></span></p>
+                        <p class="prow"><b>02</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div class="pro">
+                <b>+ skutočné meranie</b>nie odhad, hovorí niečo o tvojej domácnosti.
+                <b>− najviac práce</b>nové dáta pre Štatistiku, pri roku a celom čase nič alebo zmena Workera.
+                <b>− na Dnes nesedí</b>ráno je to len predpoveď, dlaždica Ako keby by mala iný druh čísla ako zvyšok.
+            </div>
+        </div>
+
+        <!-- ===================== E ===================== -->
+        <h2 class="v">E · Riadok zrušiť</h2>
+        <p class="pozn">Štatistika začne km autom, Ako keby má dve položky (auto, CO2) a bublina len riadok o aute.</p>
+        <div class="riadok">
+            <div class="tel">
+                <p class="lbl">Štatistika · mesiac</p>
+                <div class="pc">
+                    <div class="prows">
+                        <p class="prow"><b>01</b><span>1 860 km autom<small>ako z domu do Paríža</small></span></p>
+                        <p class="prow"><b>02</b><span>Najlepší deň: 3. 11.<small>21,4 kWh za jediný deň</small></span></p>
+                    </div>
+                </div>
+            </div>
+            <div class="pro">
+                <b>+ najjednoduchšie</b>menej kódu, nič na vysvetľovanie.
+                <b>− Ako keby zchudne</b>dlaždica s dvoma riadkami bude pôsobiť prázdno.
+            </div>
+        </div>
+
+        <h2 class="v">Odporúčanie</h2>
+        <p class="pozn">
+            <b>B – teplé sprchy.</b> Najmenej práce (jedna konštanta, nová ikona), čísla majú ľudskú mierku na každom období
+            a nič sa nedá prečítať ako sľub. A je zaujímavejšie, ale ľahko sa číta ako „dom žil zo slnka“, čo nie je pravda;
+            D je najpoctivejšie, ale pri roku a celom čase nefunguje bez zmeny Workera.
+        </p>
+    </body>
+</html>

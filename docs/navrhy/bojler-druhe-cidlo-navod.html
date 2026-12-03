@@ -1,0 +1,224 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Druhé čidlo bojlera – návod</title>
+        <style>
+            /* Návod (1. 12. 2026): druhé čidlo DS18B20 na výstup teplej vody bojlera Dražice OKHE 160 (model M3). */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --hot: #ff7a6b;
+                --cold: #6bb5ff;
+                --amber: #ffd27a;
+                --ok: #b9f28c;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 32px 16px 80px;
+                display: grid;
+                gap: 26px;
+            }
+            main > * {
+                min-width: 0;
+            }
+            h1 {
+                margin: 0;
+                font-size: 1.9rem;
+            }
+            h2 {
+                margin: 0 0 8px;
+                font-size: 1.2rem;
+            }
+            p,
+            li {
+                color: var(--dim);
+            }
+            section {
+                border-top: 1px solid var(--line);
+                padding-top: 18px;
+            }
+            svg {
+                width: 100%;
+                height: auto;
+                max-width: 520px;
+                display: block;
+                margin: 10px auto;
+            }
+            .pozor {
+                border: 1px solid var(--amber);
+                border-radius: 12px;
+                padding: 12px 16px;
+                color: var(--amber);
+            }
+            .pozor p,
+            .pozor li {
+                color: var(--amber);
+            }
+            ol li {
+                margin-bottom: 6px;
+            }
+            code {
+                background: rgba(255, 255, 255, 0.08);
+                padding: 1px 5px;
+                border-radius: 4px;
+                color: #fff;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Druhé čidlo na výstup teplej vody</h1>
+                <p>Bojler Dražice OKHE 160, čidlo DS18B20, ten istý Shelly 1 Gen3 s Add-onom, ktorý už meria spodok bojlera.</p>
+            </header>
+
+            <div class="pozor">
+                <p><b>Skontroluj si najprv dve veci na svojom bojleri</b> (z hlavy si ich nie som istý na 100 %):</p>
+                <ul>
+                    <li>
+                        OKHE majú obe pripojenia vody <b>dole</b> - studená (modrý krúžok) a teplá (červený krúžok), závit G ½". Teplá voda
+                        sa vnútri berie rúrkou až spod vrchu nádoby, von ide dole. „Horný vývod“ teda zvonka nie je - čidlo pôjde na
+                        <b>teplú rúrku hneď pod bojlerom</b>. Ak má tvoj kus pripojenie inde, napíš mi a návod upravím.
+                    </li>
+                    <li>Typ Add-onu na Shelly (Shelly Plus Add-on): čidlá DS18B20 sa na neho zapájajú paralelne, až 5 kusov.</li>
+                </ul>
+            </div>
+
+            <section>
+                <h2>1. Čo kúpiť</h2>
+                <ul>
+                    <li>
+                        DS18B20 vo vodotesnom puzdre s káblom (3 vodiče: červený VCC, čierny GND, žltý/biely DATA), dĺžka podľa vzdialenosti
+                        k Shelly.
+                    </li>
+                    <li>Hliníková páska a 2 sťahovacie pásky (alebo hadicová spona).</li>
+                    <li>Kúsok izolácie na rúrku (návlek z penového PE, 15 – 18 mm), cca 20 cm.</li>
+                    <li>Teplovodivá pasta (nepovinné, zlepší reakciu).</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>2. Kam ho dať</h2>
+                <svg viewBox="0 0 400 470" role="img" aria-label="Bojler OKHE 160 s pripojením dole a miestom čidla na teplej rúrke">
+                    <rect x="110" y="20" width="180" height="330" rx="40" fill="#1c2747" stroke="#fff" stroke-width="2" />
+                    <text x="200" y="60" fill="#fff" font-size="15" text-anchor="middle">OKHE 160</text>
+                    <line x1="225" y1="320" x2="225" y2="70" stroke="#ff7a6b" stroke-width="3" stroke-dasharray="6 5" />
+                    <text x="232" y="110" fill="#ff7a6b" font-size="12">odber teplej</text>
+                    <text x="232" y="125" fill="#ff7a6b" font-size="12">zhora (vnútri)</text>
+                    <rect x="150" y="285" width="100" height="40" rx="6" fill="#2b3a66" stroke="#fff" stroke-width="1" />
+                    <text x="200" y="309" fill="#fff" font-size="11" text-anchor="middle">príruba, termostat</text>
+                    <circle cx="140" cy="250" r="7" fill="#6bb5ff" />
+                    <text x="72" y="236" fill="#6bb5ff" font-size="11">dnešné čidlo</text>
+                    <text x="72" y="250" fill="#6bb5ff" font-size="11">(jímka, dole)</text>
+                    <line x1="175" y1="350" x2="175" y2="450" stroke="#6bb5ff" stroke-width="10" />
+                    <line x1="225" y1="350" x2="225" y2="450" stroke="#ff7a6b" stroke-width="10" />
+                    <text x="120" y="460" fill="#6bb5ff" font-size="12">studená</text>
+                    <text x="240" y="460" fill="#ff7a6b" font-size="12">teplá</text>
+                    <rect x="215" y="362" width="20" height="34" rx="4" fill="#b9f28c" />
+                    <text x="245" y="378" fill="#b9f28c" font-size="13">NOVÉ ČIDLO</text>
+                    <text x="245" y="394" fill="#b9f28c" font-size="11">čo najbližšie k bojleru,</text>
+                    <text x="245" y="408" fill="#b9f28c" font-size="11">pred poistným ventilom</text>
+                </svg>
+                <ul>
+                    <li><b>Na teplú (červenú) rúrku</b>, čo najbližšie k bojleru - do 5 – 10 cm od vývodu.</li>
+                    <li>Na kovovú časť (rúrka, mosadzný nátrubok), nie na plastovú hadicu.</li>
+                    <li>Nie na studenú rúrku a nie za zmiešavač.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>3. Montáž na rúrku</h2>
+                <svg viewBox="0 0 420 220" role="img" aria-label="Detail: čidlo priložené na rúrku, páska, izolácia">
+                    <rect x="30" y="90" width="360" height="40" rx="8" fill="#ff7a6b" opacity="0.85" />
+                    <text x="40" y="80" fill="#ff7a6b" font-size="12">teplá rúrka</text>
+                    <rect x="170" y="70" width="60" height="22" rx="6" fill="#b9f28c" />
+                    <text x="200" y="60" fill="#b9f28c" font-size="12" text-anchor="middle">čidlo pozdĺž rúrky</text>
+                    <rect x="150" y="66" width="100" height="70" fill="none" stroke="#ccc" stroke-width="2" stroke-dasharray="3 3" />
+                    <text x="200" y="152" fill="#ccc" font-size="11" text-anchor="middle">hliníková páska okolo</text>
+                    <line x1="160" y1="60" x2="160" y2="140" stroke="#fff" stroke-width="3" />
+                    <line x1="240" y1="60" x2="240" y2="140" stroke="#fff" stroke-width="3" />
+                    <text x="290" y="60" fill="#fff" font-size="11">2 sťahovacie pásky</text>
+                    <rect x="120" y="160" width="160" height="30" rx="14" fill="none" stroke="#ffd27a" stroke-width="2" />
+                    <text x="200" y="210" fill="#ffd27a" font-size="11" text-anchor="middle">navrch izolácia 15 – 20 cm</text>
+                </svg>
+                <ol>
+                    <li>Rúrku v mieste čidla očisti (bez farby, ak sa dá).</li>
+                    <li>Na kovovú hlavičku čidla daj kvapku teplovodivej pasty.</li>
+                    <li>Čidlo polož <b>pozdĺž</b> rúrky, hlavičkou na rúrku.</li>
+                    <li>Omotaj 2 – 3 vrstvami hliníkovej pásky.</li>
+                    <li>Pritiahni dvoma sťahovacími páskami (nie cez samotnú hlavičku príliš silno).</li>
+                    <li>Navlečie izoláciu na rúrku aj s čidlom - bez nej by meralo vzduch v kúpeľni.</li>
+                    <li>Kábel prichyť tak, aby neťahal za čidlo, a veď ho k Shelly.</li>
+                </ol>
+            </section>
+
+            <section>
+                <h2>4. Zapojenie do Add-onu</h2>
+                <div class="pozor">
+                    <p><b>Pred otvorením krabice so Shelly vypni istič.</b> Shelly 1 Gen3 je na 230 V.</p>
+                </div>
+                <svg viewBox="0 0 440 230" role="img" aria-label="Zapojenie dvoch čidiel DS18B20 paralelne do Add-onu">
+                    <rect x="250" y="30" width="160" height="170" rx="10" fill="#1c2747" stroke="#fff" />
+                    <text x="330" y="55" fill="#fff" font-size="13" text-anchor="middle">Shelly Add-on</text>
+                    <text x="270" y="95" fill="#ff7a6b" font-size="13">VCC</text>
+                    <text x="270" y="135" fill="#ffd27a" font-size="13">DATA</text>
+                    <text x="270" y="175" fill="#ccc" font-size="13">GND</text>
+                    <circle cx="255" cy="90" r="5" fill="#ff7a6b" />
+                    <circle cx="255" cy="130" r="5" fill="#ffd27a" />
+                    <circle cx="255" cy="170" r="5" fill="#ccc" />
+                    <text x="20" y="40" fill="#6bb5ff" font-size="12">čidlo 1 (dnešné, dole)</text>
+                    <text x="20" y="215" fill="#b9f28c" font-size="12">čidlo 2 (nové, teplá rúrka)</text>
+                    <path d="M40 50 C 120 60, 180 85, 250 90" stroke="#ff7a6b" fill="none" stroke-width="2" />
+                    <path d="M40 58 C 120 90, 180 125, 250 130" stroke="#ffd27a" fill="none" stroke-width="2" />
+                    <path d="M40 66 C 120 120, 180 165, 250 170" stroke="#ccc" fill="none" stroke-width="2" />
+                    <path d="M40 200 C 120 180, 180 100, 250 90" stroke="#ff7a6b" fill="none" stroke-width="2" stroke-dasharray="5 4" />
+                    <path d="M40 192 C 120 175, 180 140, 250 130" stroke="#ffd27a" fill="none" stroke-width="2" stroke-dasharray="5 4" />
+                    <path d="M40 184 C 120 178, 180 175, 250 170" stroke="#ccc" fill="none" stroke-width="2" stroke-dasharray="5 4" />
+                </svg>
+                <ol>
+                    <li>Nové čidlo zapoj <b>k tým istým svorkám</b> ako dnešné: červený k VCC, žltý/biely k DATA, čierny ku GND.</li>
+                    <li>Dva vodiče do jednej svorky - stočiť spolu alebo cez dutinku na dva vodiče.</li>
+                    <li>Farby vodičov over na obale čidla - niektoré lacné majú iné farby.</li>
+                    <li>Zatvor krabicu, zapni istič.</li>
+                </ol>
+            </section>
+
+            <section>
+                <h2>5. Nastavenie v Shelly</h2>
+                <ol>
+                    <li>Otvor webové rozhranie Shelly s teplomerom (10.10.10.50) alebo appku Shelly.</li>
+                    <li><b>Add-on → Peripherals → Scan DS18B20</b> (alebo „Pridať periférie“). Nájde dve čidlá.</li>
+                    <li>Dnešné nechaj ako <code>temperature:100</code>, nové pridaj - dostane <code>temperature:101</code>.</li>
+                    <li>
+                        Overenie, ktoré je ktoré: pusti na chvíľu teplú vodu v kúpeľni. Čidlo, ktoré do minúty stúpne, je nové (teplá
+                        rúrka).
+                    </li>
+                    <li>Pomenuj ho napr. „Bojler hore“. Pošli mi, aké ID dostalo - Ray-mon ho zatiaľ nečíta, doplním to v M3.</li>
+                </ol>
+            </section>
+
+            <section>
+                <h2>6. Čo čakať od merania</h2>
+                <ul>
+                    <li>Pri odbere teplej vody ukáže takmer to, čo ide z kohútika (o 2 – 5 °C menej cez stenu rúrky).</li>
+                    <li>
+                        V pokoji rúrka chladne - čidlo ukáže menej, ako je hore v bojleri. Model to bude vedieť (platí hodnota pri odbere).
+                    </li>
+                    <li>Ak čidlo pri odbere stúpa pomaly (viac ako 1 – 2 minúty), pridaj pastu alebo ho pritiahni bližšie k bojleru.</li>
+                </ul>
+            </section>
+        </main>
+    </body>
+</html>
