@@ -232,8 +232,10 @@ Návrh a rozhodnutie: `docs/navrhy/pracka-zasuvka.html` (A + U1 + K2 + S2, 26. 1
 vlastnú zásuvku Shelly so skriptom z Nastavenia (`shared/zasuvka-skript.js`, spotrebič je v skripte): každú minútu pošle
 `POST /spotrebic` s príkonom a počítadlom energie, relé **nikdy neprepína**. Beh rozoznáva Durable Object `UcetHuawei`
 (`krokZasuvky` v `shared/zasuvka.js`, stav `zs:`, prahy `ZASUVKA`): začne po dvoch hláseniach nad prahom, skončí po krátkej
-pauze, len keď trval aspoň 0,7 typickej dĺžky (medián posledných behov zásuvky), po dlhej pauze vždy (K2). Beh ide do
-spoločných behov `bz:` ako „Už beží“ - kým beží, s koncom podľa typickej dĺžky. Kým sa zásuvka ozýva (`ZASUVKA.ozyvaMin`,
+pauze, len keď trval aspoň 0,7 typickej dĺžky (medián posledných behov zásuvky), po dlhej pauze vždy (K2). Pauzu preruší
+až `ZASUVKA.drzanie` hlásení nad prahom za sebou - jeden skok čerpadla nie. Beh sa ukáže, až keď nameria `minEnergia`
+(10 % `runKwh` programu), s menšou energiou sa zahodí (`falosny`): 3. 12. 2026 umývačka bez programu 2 min brala 866 W
+a appka hlásila beh 57 min. Beh ide do spoločných behov `bz:` ako „Už beží“ - kým beží, s koncom podľa typickej dĺžky. Kým sa zásuvka ozýva (`ZASUVKA.ozyvaMin`,
 stav chodí s odpoveďou `/bezi`), detail spotrebiča nemá „Už beží“ ani nastavenie času, len zmeraný príkon a vypínač
 oznámenia o konci (`zo:`, `web/zasuvka-oznam.js`) - U1. Príkon zásuviek sa odpočíta zo spotreby domu v histórii aj
 pri odhade nabíjania auta (`domBezBojlera`). Spotrebič meria jedna zásuvka, iná dostane 409, kým sa prvá ozýva.

@@ -9,6 +9,7 @@ import {
     infoZasuviek,
     krokZasuvky,
     meria,
+    minEnergia,
     prijmiZasuvku,
     prikonZasuviekKw,
     typickaDlzka,
@@ -49,15 +50,22 @@ test('hlasenieZ: zariadenie, príkon a energia, inak null', () => {
     assert.equal(vecZasuvky('bojler'), false);
 });
 
-test('krokZasuvky: beh začne po ZASUVKA.potvrdenie hláseniach nad prahom, od prvého z nich', () => {
-    const { kroky, stav } = pust([2, 2, 2000, 2000]);
+test('krokZasuvky: beh začne po ZASUVKA.potvrdenie hláseniach nad prahom, od prvého z nich, ukáže sa po minEnergia', () => {
+    assert.equal(minEnergia('pracka'), 100);
+    assert.equal(minEnergia('umyvacka'), 110);
+    const { kroky, stav } = pust([2, 2, 2000, 2000, 2000, 2000]);
     assert.equal(kroky[2].zapis, null, 'jedno hlásenie nad prahom ešte nie je beh');
-    // Začal o 10:02, koniec podľa programu práčky (120 min).
-    assert.deepEqual(kroky[3].zapis, { id: 'pracka', d: '2026-11-26', m: 10 * 60 + 2, k: 12 * 60 + 2 });
+    // Beh trvá, ale 2 × 33 Wh je pod minEnergia: appka o ňom ešte nevie.
+    assert.ok(kroky[3].stav.beh);
+    assert.equal(kroky[3].zapis, null);
+    assert.equal(infoZasuviek({ pracka: /** @type {any} */ (kroky[3].stav) }, '2026-11-26').pracka.bezi, false);
+    // Od 100 Wh: začal o 10:02, koniec podľa programu práčky (120 min).
+    assert.equal(kroky[4].zapis, null);
+    assert.deepEqual(kroky[5].zapis, { id: 'pracka', d: '2026-11-26', m: 10 * 60 + 2, k: 12 * 60 + 2 });
     assert.equal(stav?.beh?.at, T0 + 2 * MIN);
     // Bežiaci beh so zmeranou energiou od začiatku, dnešné skončené behy zatiaľ žiadne.
     const info = infoZasuviek({ pracka: /** @type {any} */ (stav) }, '2026-11-26');
-    assert.deepEqual({ ...info.pracka, wh: undefined }, { at: T0 + 3 * MIN, w: 2000, bezi: true, wh: undefined, dnes: [] });
+    assert.deepEqual({ ...info.pracka, wh: undefined }, { at: T0 + 5 * MIN, w: 2000, bezi: true, wh: undefined, dnes: [] });
     assert.equal(info.pracka.wh, Math.round((stav?.e ?? 0) - (stav?.beh?.e0 ?? 0)));
     // Jedno hlásenie nad prahom a potom pod ním nič nezačne.
     assert.equal(pust([2000, 3, 2000, 3]).stav?.beh, null);
@@ -83,13 +91,49 @@ test('krokZasuvky (K2): dlhá pauza skončí beh vždy, krátky beh sa zmaže', 
     const dlha = pust([...Array(20).fill(500), ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(0)]);
     const k = dlha.kroky.find((x) => x.skoncil);
     assert.equal(k?.skoncil?.min, 20);
-    // 3 minúty nad prahom (napr. otvorenie dvierok so svetlom) - beh sa zapísal, po konci zmizne.
-    const kratky = pust([100, 100, 100, ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(0)]);
-    assert.ok(kratky.kroky[1].zapis);
+    // 3 minúty nad prahom s veľkým príkonom - zapísaný beh po konci zmizne (kratší než ZASUVKA.minBehMin).
+    const kratky = pust([3000, 3000, 3000, ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(0)]);
+    assert.ok(kratky.kroky[2].zapis, 'po 100 Wh zapísaný');
     const z = kratky.kroky.find((x) => x.zrus);
     assert.deepEqual(z?.zrus, { id: 'pracka', d: '2026-11-26', m: 600, k: 603 });
     assert.equal(z?.skoncil, null);
+    assert.deepEqual(z?.falosny?.min, 3);
     assert.deepEqual(kratky.stav?.behy, []);
+    // Beh spred 3. 12. 2026 (bez `ok`) platí ako potvrdený: s malou energiou sa zo spoločných behov zmaže.
+    const zac = /** @type {any} */ (pust([100, 100]).stav);
+    let st = { ...zac, beh: { ...zac.beh, ok: undefined } };
+    /** @type {any} */ let z2 = null;
+    for (let i = 2; i < 2 + ZASUVKA.dlhaPauzaMin + 2 && !z2; i++) {
+        const r = krokZasuvky('pracka', st, { id: ID, at: T0 + i * MIN, w: 0, e: zac.e }, TZ);
+        st = r.stav;
+        if (r.falosny) z2 = r;
+    }
+    assert.deepEqual(z2?.zrus, { id: 'pracka', d: '2026-11-26', m: 600, k: 602 });
+});
+
+test('krokZasuvky: falošný beh umývačky (3. 12. 2026) sa nikdy neukáže, jeden skok pauzu nepreruší', () => {
+    // Zo zberu priebehov (zp:umyvacka:2026-12-03T07:59): 2 min 866 W, potom 2,3 W so skokmi 84 W v 14. a 26. minúte.
+    const w = Array(58).fill(2.3);
+    w[0] = 866;
+    w[1] = 865.5;
+    w[14] = 84;
+    w[26] = 84;
+    const { kroky, stav } = pust(w, null, 'umyvacka');
+    assert.ok(
+        kroky.every((k) => !k.zapis && !k.zrus && !k.skoncil),
+        'appka o behu nevedela',
+    );
+    // Skoky čerpadla pauzu neprerušili: koniec po ZASUVKA.dlhaPauzaMin od 2. minúty (predtým až v 57.).
+    const f = kroky.findIndex((k) => k.falosny);
+    assert.equal(f, 2 + ZASUVKA.dlhaPauzaMin);
+    assert.equal(kroky[f].falosny?.min, 2);
+    assert.ok((kroky[f].falosny?.wh ?? 0) < minEnergia('umyvacka'));
+    assert.equal(stav?.beh, null);
+    assert.deepEqual(stav?.behy, []);
+    // Dve hlásenia nad prahom za sebou pauzu prerušia: beh pokračuje.
+    const dve = pust([...Array(20).fill(500), 3, 3, 84, 84, ...Array(10).fill(3)]);
+    assert.equal(dve.stav?.beh?.nad, T0 + 23 * MIN);
+    assert.equal(dve.stav?.beh?.pod, T0 + 24 * MIN);
 });
 
 test('krokZasuvky: bežiaci beh dlhší než typický sa predlžuje, typická dĺžka z behov zásuvky', () => {

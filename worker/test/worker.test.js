@@ -1577,15 +1577,19 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     assert.deepEqual(await (await hlas(0, 2)).json(), { ok: true });
     await hlas(1, 2000);
     await hlas(2, 2000);
+    await hlas(3, 2000);
+    // Beží, ale necelých 100 Wh je pod najmenšou energiou behu (shared/zasuvka.js, minEnergia): appka o ňom ešte nevie.
+    assert.deepEqual((await bezi(4)).bezi, []);
+    await hlas(4, 2000);
     // Začala o 13:01, koniec podľa programu práčky (120 min).
-    const b = await bezi(3);
+    const b = await bezi(5);
     assert.deepEqual(b.bezi, [{ id: 'pracka', d: '2026-09-05', m: 13 * 60 + 1, k: 15 * 60 + 1 }]);
-    assert.deepEqual({ ...b.zasuvky.pracka, wh: undefined }, { at: po(2).getTime(), w: 2000, bezi: true, wh: undefined, dnes: [] });
+    assert.deepEqual({ ...b.zasuvky.pracka, wh: undefined }, { at: po(4).getTime(), w: 2000, bezi: true, wh: undefined, dnes: [] });
     assert.ok(b.zasuvky.pracka.wh >= 0, 'energia bežiaceho behu');
     // Počty behov za 14 dní pre panel spotrebiča (docs/navrhy/teraz-panely-zladenie.html): dnešok je posledný.
     assert.deepEqual(b.dni.pracka, [...Array(13).fill(0), 1]);
     // Iná zásuvka pre práčku, kým sa prvá ozýva: 409. Zlé hlásenie 400.
-    assert.equal((await hlas(3, 5, 'shellyplugmg3-ina')).status, 409);
+    assert.equal((await hlas(5, 5, 'shellyplugmg3-ina')).status, 409);
     assert.equal(
         (await handleSpotrebic(post('/spotrebic', JSON.stringify({ pecat: zasuvka, id: 'x', vec: 'bojler', w: 1, e: 1 })), env, po(3)))
             .status,
@@ -1595,19 +1599,14 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
         (await handleSpotrebic(post('/spotrebic', JSON.stringify({ pecat: 'x', id: 'x', vec: 'pracka', w: 1, e: 1 })), env, po(3))).status,
         400,
     );
-    for (let m = 3; m <= 90; m++) await hlas(m, 500);
+    for (let m = 5; m <= 90; m++) await hlas(m, 500);
     assert.equal(s.pushe.length, 0);
     for (let m = 91; m <= 96; m++) await hlas(m, 1);
     // Skončila o 14:31 (prvá chvíľa pod prahom), push s textom konca programu.
     assert.deepEqual((await bezi(97)).bezi, [{ id: 'pracka', d: '2026-09-05', m: 781, k: 871 }]);
     assert.equal(s.pushe.length, 1);
     const priebeh = JSON.parse(kv.get(`zp:pracka:${po(1).toISOString()}`) ?? 'null');
-    assert.deepEqual(priebeh.b.slice(0, 3), [
-        [0, 2000],
-        [1, 2000],
-        [2, 500],
-    ]);
-    assert.equal(priebeh.b.length, 96);
+    assert.deepEqual([priebeh.b.length, ...priebeh.b.slice(1, 3).flat()], [96, 1, 2000, 2, 2000]);
     assert.deepEqual(priebeh.skoncil.min, 90);
     const push = JSON.parse(await rozsifruj(s.pushe[0].init.body, ua, keys.auth));
     assert.deepEqual(push, { title: 'Práčka dobehla', body: 'Pranie je hotové.', tag: 'koniec-pracka' });
