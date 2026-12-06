@@ -648,11 +648,14 @@ export const BOJLER_TERMIN = {
 
 /**
  * Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html, časť 2, shared/bojler-m2.js). Teplo v bojleri je E (Wh) nad
- * teplotou studenej vody (učí sa, štart `studenaC`); `whNaLiterC` Wh ohreje liter o 1 °C. Straty sú `kWnaC` W na °C rozdielu
+ * teplotou studenej vody - najnižšia teplota spodného čidla za `studenaDni` dní, orezaná na `studenaRozsah` (kým nie je
+ * `studenaMinDni` dní s teplotou, nie nad `studenaC`; 6. 12. 2026 sa z teploty po odbere naučila 19 – 25 °C namiesto 12,5 a plný bojler hlásila pri 55 °C); `whNaLiterC` Wh ohreje liter o 1 °C. Straty sú `kWnaC` W na °C rozdielu
  * medzi priemernou teplotou vody a okolím `okolieC` (učia sa z pokoja aspoň `pokojMinH` hodín s poklesom čidla najviac `stratyMaxC`
  * °C za hodinu, krok učenia `ucenie`; štart z chladnutia plného bojlera 0,45 – 0,47 °C za hodinu). Kotva
  * „plný“: čidlo do `kotvaC` od cieľa, alebo termostat vypol. Veľký odber: čidlo kleslo aspoň o `odberC` za `odberMin` minút;
- * pod čidlom je `podielPodCidlom` objemu. Drobné odbery (umývadlo) sú `drobneWhH` Wh za hodinu, kým sa nenaučia. Denné záznamy
+ * pod čidlom je `podielPodCidlom` objemu. Mimo ohrevu a vrstiev po veľkom odbere smie byť teplo nad tým, čo ukazuje čidlo, najviac
+ * o `rozchodPodiel` plného (večer 4. 12. 2026 čidlo pomaly kleslo z 55 na 41 °C a model ukazoval 90 % celú noc); kým čidlo nie je
+ * do `kotvaC` od cieľa, je teplo najviac `nedohriataPodiel` plného. Drobné odbery (umývadlo) sú `drobneWhH` Wh za hodinu, kým sa nenaučia. Denné záznamy
  * sa držia `dni` dní, novšie vážia viac (polčas `polcasDni`). Plán pokryje odber, ktorý býva aspoň v `pohodlie` dní (okno
  * ± `oknoMin` okolo polhodiny), veľkosťou, ktorá stačí v `kvantil` dní, s rezervou `rezervaWh` (kým je dní menej než `istychDni`,
  * `rezervaStartWh`; bez čidla dvojnásobok). Víkend sa berie z pracovných dní, kým víkendových nie je `minVikend`. Plán ide
@@ -665,7 +668,9 @@ export const BOJLER_TERMIN = {
 export const BOJLER_M2 = {
     whNaLiterC: 1.163,
     studenaC: 13,
-    studenaRozsah: [5, 25],
+    studenaRozsah: [8, 18],
+    studenaDni: 30,
+    studenaMinDni: 7,
     okolieC: 20,
     kWnaC: 2,
     stratyMaxC: 1,
@@ -676,6 +681,8 @@ export const BOJLER_M2 = {
     odberC: 15,
     odberMin: 30,
     podielPodCidlom: 0.33,
+    rozchodPodiel: 0.33,
+    nedohriataPodiel: 0.99,
     drobneWhH: 30,
     dni: 60,
     polcasDni: 14,

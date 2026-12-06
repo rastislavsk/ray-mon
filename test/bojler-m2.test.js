@@ -21,6 +21,7 @@ import {
     spotreba24,
     stavM2Z,
     stavZaciatok,
+    studenaVoda,
     teploWh,
     zaciatokM2,
 } from '../shared/bojler-m2.js';
@@ -36,12 +37,12 @@ const PLNY = teploWh(160, 65, M.studenaC);
 /** Hlásenie zásuvky. @param {number} at @param {object} [o] */
 const h = (at, o = {}) => ({ at, eWh: null, w: 0, rele: false, t: null, ...o });
 
-test('teplo a cieľ: kapacita z objemu, cieľ hranica nie nad termostat, bez oboch BOJLER_M2.cielC', () => {
+test('teplo a cieľ: kapacita z objemu, cieľ hranica (termostat ju neobmedzí), bez nej termostat, bez oboch BOJLER_M2.cielC', () => {
     assert.equal(Math.round(teploWh(160, 65, 13)), 9676);
     assert.equal(teploWh(160, 10, 13), 0);
     const s = stavZaciatok(0);
     assert.equal(cielTeploty(65, s), 65);
-    assert.equal(cielTeploty(65, { ...s, tt: 62.9 }), 62.9);
+    assert.equal(cielTeploty(70, { ...s, tt: 65 }), 70);
     assert.equal(cielTeploty(null, { ...s, tt: 62.9 }), 62.9);
     assert.equal(cielTeploty(null, s), M.cielC);
 });
@@ -75,9 +76,9 @@ test('veľký odber: prudký pokles čidla zapíše odber (0 Wh) a E zníži na 
     // Druhý pokles hneď za ním nie je ďalší odber.
     ({ s, dni } = krokM2(s, dni, h(POLNOC + 18 * HOD + 15 * MIN, { t: 14 }), N));
     assert.equal(s.odbery.length, 1);
-    // Studená voda sa učí z najnižšej teploty do 3 h po odbere.
+    // Deň si pamätá najnižšiu teplotu čidla - z nej je studená voda (kým nie je týždeň dní, nie nad BOJLER_M2.studenaC).
     ({ s, dni } = krokM2(s, dni, h(POLNOC + 22 * HOD, { t: 20 }), N));
-    assert.ok(s.ts > M.studenaC && s.ts < 14);
+    assert.deepEqual([dni[0].t, s.ts], [14, M.studenaC]);
     // Ohrev 6 kWh a čidlo znova na hranici: kotva rozdelí spotrebu - drobné a zvyšok odberu.
     ({ s, dni } = krokM2(s, dni, h(POLNOC + 26 * HOD, { t: 40, eWh: 0 }), N));
     ({ s, dni } = krokM2(s, dni, h(POLNOC + 28 * HOD, { t: 64.6, eWh: 6000, w: 2200, rele: true }), N));
@@ -236,6 +237,9 @@ test('rozhodnutie: ručne nič, plán zapne pod plným, slnko navyše do stropu 
         spotreba24: 6000,
         prebytokKw: null,
         prikonW: 2200,
+        cidlo: false,
+        nahriata: false,
+        dohrev: false,
     };
     assert.deepEqual(rozhodniM2({ ...z, rucne: true, rele: true }), { zapni: true, slnkom: false, dovod: 'rucne' });
     assert.deepEqual(rozhodniM2({ ...z, planTeraz: true }), { zapni: true, slnkom: false, dovod: 'plan' });
@@ -373,4 +377,91 @@ test('plán do logu: úseky ohrevu a požiadavky slovom, zajtra s +1', () => {
         useky: ['15:00-15:45', '+1 06:00-06:30', '+1 07:15-07:30'],
         poziadavky: ['17:30 odber 7.2/8.1 kWh', '+1 18:00 termin 0.0/8.1 kWh'],
     });
+});
+
+test('studená voda: najnižšia teplota čidla za 30 dní, orezaná; kým nie je týždeň dní, nie nad BOJLER_M2.studenaC', () => {
+    const dni = (/** @type {Array<[string, number]>} */ t) => t.map(([d, x]) => ({ d, v: false, o: [], m: 0, t: x }));
+    assert.equal(studenaVoda([], '2026-12-06'), M.studenaC);
+    // Dva dni bez veľkého odberu (čidlo nekleslo pod 40 °C) - 6. 12. 2026 sa model naučil 19 – 25 °C.
+    assert.equal(
+        studenaVoda(
+            dni([
+                ['2026-12-05', 40],
+                ['2026-12-06', 41],
+            ]),
+            '2026-12-06',
+        ),
+        M.studenaC,
+    );
+    assert.equal(studenaVoda(dni([['2026-12-05', 12.5]]), '2026-12-06'), 12.5);
+    const tyzden = Array.from({ length: 8 }, (_, i) => /** @type {[string, number]} */ ([`2026-12-0${i + 1}`, 30 - i]));
+    assert.equal(studenaVoda(dni(tyzden), '2026-12-08'), M.studenaRozsah[1]);
+    assert.equal(studenaVoda(dni([...tyzden, ['2026-11-01', 9]]), '2026-12-08'), M.studenaRozsah[1], 'starší ako 30 dní nie');
+    assert.equal(studenaVoda(dni([...tyzden, ['2026-11-20', 3]]), '2026-12-08'), M.studenaRozsah[0]);
+    // Model berie studenú vodu zo záznamov dní.
+    const s = krokM2(stavZaciatok(POLNOC), dni([['2026-11-30', 12.5]]), h(POLNOC + HOD, { t: 40 }), N).s;
+    assert.equal(s.ts, 12.5);
+});
+
+test('čidlo obmedzí odhad tepla zhora: mimo ohrevu najviac o tretinu plného, po veľkom odbere až po ohrev nie; pod cieľom nie plný', () => {
+    const plny = teploWh(160, 65, M.studenaC);
+    const zCidla = (/** @type {number} */ t) => teploWh(160, t, M.studenaC);
+    // 5. 12. 2026 ráno: čidlo 28 °C, model 81 % - po pomalom odbere v noci, ktorý nebol „veľký“.
+    let s = { ...stavZaciatok(POLNOC), E: 0.81 * plny };
+    s = krokM2(s, [], h(POLNOC + MIN, { t: 28 }), N).s;
+    assert.ok(Math.abs(s.E - (zCidla(28) + M.rozchodPodiel * plny)) < 2, `E ${s.E}`);
+    // Pri ohreve čidlo zhora neobmedzuje (energiu meria zásuvka).
+    s = { ...stavZaciatok(POLNOC), E: 0.81 * plny, w: 2200, e: 0 };
+    s = krokM2(s, [], h(POLNOC + MIN, { t: 28, eWh: 36, w: 2200, rele: true }), N).s;
+    assert.ok(s.E > 0.8 * plny);
+    // Po veľkom odbere je dole studená a hore teplá voda - kým nezohreje, čidlo E zhora neobmedzí.
+    let v = { ...stavZaciatok(POLNOC), E: plny, okno: /** @type {Array<[number, number]>} */ ([[POLNOC, 62]]) };
+    v = krokM2(v, [], h(POLNOC + 10 * MIN, { t: 30 }), N).s;
+    assert.equal(v.vrstvy, true);
+    const poOdbere = v.E;
+    v = krokM2(v, [], h(POLNOC + 40 * MIN, { t: 19 }), N).s;
+    assert.ok(v.E > zCidla(19) + M.rozchodPodiel * plny && Math.abs(v.E - poOdbere) < 50, `E ${v.E}`);
+    v = krokM2({ ...v, w: 2200, e: 0 }, [], h(POLNOC + 50 * MIN, { t: 20, eWh: 360, w: 2200, rele: true }), N).s;
+    assert.equal(v.vrstvy, false);
+    // Čidlo pod cieľom: bojler nie je plný, aj keď odhad tepla áno (4. 12. 2026: 100 % pri 55 °C a hranici 65 °C).
+    const p = krokM2({ ...stavZaciatok(POLNOC), E: plny, w: 2200, e: 0 }, [], h(POLNOC + MIN, { t: 55, eWh: 36, w: 2200, rele: true }), N);
+    assert.ok(p.s.E <= M.nedohriataPodiel * plny + 1);
+});
+
+test('4. 12. 2026: ohrev podľa plánu dohreje na hranicu, nie po odhad plného pri 55 °C', () => {
+    const n = { objemL: 160, hranica: 65, tz: TZ };
+    const dni = [{ d: '2026-11-30', v: false, o: [], m: 0, t: 12.5 }];
+    const plny = teploWh(160, 65, 12.5);
+    // 11:58 čidlo 12,9 °C, model 23 %; plán zapol. Potom 2,17 kW a čidlo stúpa ako v logu (3 h na 55 °C).
+    let s = { ...stavZaciatok(POLNOC + 11 * HOD), E: 1866, e: 0 };
+    let e = 0;
+    const rozhodni = (/** @type {object} */ o) =>
+        rozhodniM2({ rucne: false, rele: true, E: s.E, plny, strop: plny * 1.3, spotreba24: 1000, prebytokKw: null, prikonW: 2170, ...o });
+    for (let m = 1; m <= 180; m++) {
+        e += 2170 / 60;
+        const t = 12.9 + (42.1 * m) / 180;
+        ({ s } = krokM2(s, dni, h(POLNOC + 12 * HOD + m * MIN, { t, eWh: e, w: 2170, rele: true }), n));
+    }
+    // 14:57: čidlo 55 °C - predtým 100 % a vypol; teraz nie je plný a plán (už mimo úseku) hreje ďalej.
+    assert.ok(Math.round((100 * s.E) / plny) < 100);
+    const r = rozhodni({ planTeraz: false, cidlo: true, nahriata: false, dohrev: true });
+    assert.deepEqual(r, { zapni: true, slnkom: false, dovod: 'plan' });
+    // Voda na hranici: nahriata - vypne a ďalší úsek plánu nezapne, kým nevychladne o BOJLER.vodaHystC (strazVodu).
+    assert.deepEqual(rozhodni({ planTeraz: true, cidlo: true, nahriata: true, dohrev: true }), {
+        zapni: false,
+        slnkom: false,
+        dovod: 'plny',
+    });
+    // Termostat vypol skôr (relé zapnuté, príkon 0): dohrev nie je - Worker ho vtedy nepošle, plán bez úseku nezapne.
+    assert.equal(rozhodni({ planTeraz: false, cidlo: true, nahriata: false, dohrev: false }).zapni, false);
+});
+
+test('5. 12. 2026: na hranici plného už nezapína a nevypína každú minútu', () => {
+    const z = { rucne: false, planTeraz: true, plny: PLNY, strop: 12000, spotreba24: 6000, prebytokKw: null, prikonW: 2200 };
+    // Bez čidla: vypnutý bojler kúsok pod plným (straty za minútu) plán nezapne, zapnutý hreje po plný.
+    assert.equal(rozhodniM2({ ...z, rele: false, E: PLNY - 30, cidlo: false, nahriata: false, dohrev: false }).zapni, false);
+    assert.equal(rozhodniM2({ ...z, rele: true, E: PLNY - 30, cidlo: false, nahriata: false, dohrev: false }).zapni, true);
+    assert.equal(rozhodniM2({ ...z, rele: false, E: PLNY - 400, cidlo: false, nahriata: false, dohrev: false }).zapni, true);
+    // S čidlom rozhoduje voda, nie odhad: pod hranicou hreje aj pri odhade „plný“.
+    assert.equal(rozhodniM2({ ...z, rele: false, E: PLNY, cidlo: true, nahriata: false, dohrev: false }).zapni, true);
 });

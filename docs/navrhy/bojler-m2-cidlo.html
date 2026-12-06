@@ -1,0 +1,125 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler M2 – plný podľa čidla</title>
+        <style>
+            /* Rozbor a rozhodnutie (6. 12. 2026): prečo M2 nenahrial bojler 4. a 5. 12. a oprava C. */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.78);
+                --line: rgba(255, 255, 255, 0.16);
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 860px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+            }
+            h2 {
+                margin-top: 36px;
+                border-top: 1px solid var(--line);
+                padding-top: 20px;
+            }
+            p,
+            li {
+                color: var(--dim);
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+            }
+            td,
+            th {
+                border-bottom: 1px solid var(--line);
+                padding: 6px 8px;
+                text-align: left;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Bojler M2 – plný podľa čidla</h1>
+            <p>
+                Rozbor z logov Workera (3. 12. 01:00 – 6. 12. 09:27, 4 826 rozhodnutí) a rozhodnutie z 6. 12. 2026: možnosť C – kedy hriať,
+                rozhoduje plán M2, kedy je bojler plný, rozhoduje čidlo. Pôvodný model: <a href="bojler-m2.html">bojler-m2.html</a>.
+            </p>
+
+            <h2>Čo sa stalo</h2>
+            <table>
+                <tr>
+                    <th>Kedy</th>
+                    <th>Čidlo</th>
+                    <th>Hranica</th>
+                    <th>Model</th>
+                </tr>
+                <tr>
+                    <td>4. 12. 14:57</td>
+                    <td>54,9 °C</td>
+                    <td>65 °C</td>
+                    <td>100 %, vypol</td>
+                </tr>
+                <tr>
+                    <td>5. 12. 14:37 – 14:44</td>
+                    <td>49,5 – 50,9 °C</td>
+                    <td>70 °C</td>
+                    <td>100 %, zapínal a vypínal každú minútu</td>
+                </tr>
+                <tr>
+                    <td>5. 12. 17:34 – 18:36 (ručne)</td>
+                    <td>50,6 → 61,7 °C</td>
+                    <td>70 °C</td>
+                    <td>100 % už pri 56,9 °C</td>
+                </tr>
+            </table>
+
+            <h2>Príčiny</h2>
+            <ol>
+                <li>
+                    <strong>Studená voda sa naučila zle</strong> – 19 až 25 °C namiesto asi 12,5 °C (toľko ukazovalo čidlo po veľkých
+                    odberoch). Učila sa z najnižšej teploty čidla do 3 h po odbere, ktorý nemusel vymeniť všetku vodu (3. 12. 21:40 odber,
+                    najnižšie 39,6 °C → 25 °C). Plný bojler bol o 1,6 kWh menší a model ho mal za plný pri 55 °C.
+                </li>
+                <li>
+                    <strong>Čidlo teplo len dvíhalo.</strong> Pomalý pokles (4. 12. večer 55 → 41 °C) nebol „veľký odber“ a model ukazoval
+                    90 % celú noc; ráno 5. 12. 81 % pri 28 °C.
+                </li>
+                <li><strong>Naučený termostat (65 °C) obmedzil hranicu</strong> – zvýšenie na 70 °C nič nezmenilo.</li>
+                <li>
+                    <strong>Kmitanie na hranici plného</strong> – straty za minútu dostali odhad pod plný, plán zapol, o minútu vypol.
+                    Vypnutie hlásilo „Prebytok klesol“.
+                </li>
+            </ol>
+            <p>Súbeh hlásení zásuvky logy vyvrátili (žiadne dve bližšie ako 20 s, najdlhšia požiadavka asi 5 s).</p>
+
+            <h2>Oprava C</h2>
+            <ul>
+                <li>
+                    S čidlom a hranicou plán hreje, kým voda nie je nahriata (strazVodu, hysteréza 5 °C platí aj medzi úsekmi plánu), a
+                    ohrev, ktorý plán začal, dohreje aj za koniec úseku. Zastaví ho nahriatie alebo termostat (relé zapnuté, príkon 0). Kým
+                    voda nie je nahriata, plán nepokladá bojler za plný.
+                </li>
+                <li>
+                    Studená voda = najnižšia teplota čidla za 30 dní (denný záznam <code>t</code>), orezaná na 8 – 18 °C; kým nie je 7 dní s
+                    teplotou, nie nad 13 °C.
+                </li>
+                <li>
+                    Mimo ohrevu čidlo obmedzí odhad tepla zhora – najviac o tretinu plného nad tým, čo ukazuje. Po veľkom odbere (dole
+                    studená, hore teplá voda) až po ďalší ohrev nie. Kým čidlo nie je na cieli, bojler má najviac 99 %.
+                </li>
+                <li>Plný bojler je pri hranici, termostat ju neobmedzí (bez hranice platí termostat).</li>
+                <li>Bez čidla vypnutý bojler plán zapne až pol štvrťhodiny ohrevu pod plným – nekmitá.</li>
+                <li>Vypnutie, lebo je bojler plný: „Voda je nahriata, viac netreba.“; po pláne „planKoniec“, nie „Prebytok klesol“.</li>
+            </ul>
+            <p>Spodné čidlo nevie, koľko teplej vody je hore – spoľahlivo to vyrieši až druhé čidlo hore (návod v repozitári, #604).</p>
+        </main>
+    </body>
+</html>

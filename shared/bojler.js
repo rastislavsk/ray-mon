@@ -6,7 +6,7 @@
 import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
-import { historiaM2Z } from './bojler-m2.js';
+import { DOVODY_M2, historiaM2Z } from './bojler-m2.js';
 
 const MIN = 60 * 1000;
 
@@ -264,7 +264,9 @@ function pripocitajQ(beh, min, wh, siet) {
  * (minúta dňa, Wh, či zajtra) a čo sa naučil - odbery pracovných dní a víkendu a z koľkých dní.
  * @typedef {{ pct: number, plnyWh: number, rezim: import('./config.js').RezimM2, slnkoC: number, stvrte: number[],
  *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean } | null,
- *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number }} BojlerM2
+ *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number,
+ *   dovod?: import('./bojler-m2.js').DovodM2, hrialo?: import('./bojler-m2.js').DovodM2 | null }} BojlerM2
+ * `dovod`: prečo pri hlásení rozhodol, ako rozhodol, `hrialo`: prečo naposledy zapol (od staršieho Workera chýbajú).
  */
 
 /**
@@ -298,9 +300,10 @@ const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
  * appka podľa prebytku `kw`, alebo kvôli termínu (`termin`, minúta dňa - hreje aj zo siete, docs/navrhy/bojler-termin.html).
  * Bez predchádzajúceho hlásenia či bez zmeny null.
  * @param {BojlerInfo | null} stary @param {BojlerInfo} novy
- * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec', kw: number | null,
+ * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec' | 'nahriata', kw: number | null,
  *   hranica: number | null, termin: number | null } | null}
- * Pri ohreve M2 vypnutie po úseku plánu (`planKoniec`) nesie v `termin` minútu, keď plán zapne znova (null - dnes už nie).
+ * Pri ohreve M2 vypnutie po úseku plánu (`planKoniec`) nesie v `termin` minútu, keď plán zapne znova (null - dnes už nie);
+ * vypnutie, lebo je bojler plný, je `nahriata`.
  */
 export function zmenaOhrevu(stary, novy) {
     /** Hranica, na ktorú voda práve dosiahla (appka bojler vypla), inak null. @param {BojlerInfo} s @param {BojlerInfo} n */
@@ -316,14 +319,17 @@ export function zmenaOhrevu(stary, novy) {
 }
 
 /**
- * Pri ohreve M2 (docs/navrhy/bojler-m2.html) zapína plán - pre termín aj pre zvyčajný odber - a po jeho úseku vypne: vypnutie
- * bojlera, ktorý hrial podľa plánu, nie je „prebytok klesol“, ale `planKoniec` s časom, keď plán zapne znova.
+ * Pri ohreve M2 (docs/navrhy/bojler-m2.html) zapína plán - pre termín aj pre zvyčajný odber - a po jeho úseku vypne. Vypnutie,
+ * ktoré appka rozhodla preto, že je bojler plný (`m2.dovod` predošlého hlásenia), je `nahriata`; vypnutie bojlera, ktorý hrial
+ * podľa plánu (`m2.hrialo`), `planKoniec` s časom, keď plán zapne znova - nie „prebytok klesol“ (5. 12. 2026 to hlásil trikrát).
  * @param {BojlerInfo} stary @param {BojlerInfo} novy @param {ReturnType<typeof dovodPravidiel> | 'plan' | 'termin'} dovod
  * @param {number | null} termin
  */
 function dovodM2(stary, novy, dovod, termin) {
-    const koniecPlanu = dovod === 'appka' && !hrejeTo(novy) && !!novy.m2 && !!stary.termin?.nasilu;
-    return koniecPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
+    if (dovod !== 'appka' || hrejeTo(novy) || !novy.m2) return { dovod, termin };
+    if (stary.m2?.dovod === 'plny') return { dovod: /** @type {const} */ ('nahriata'), termin };
+    const zPlanu = novy.m2.hrialo === 'plan' || !!stary.termin?.nasilu;
+    return zPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
 }
 
 /**
@@ -416,6 +422,12 @@ function m2Z(raw) {
             vik: /** @type {import('./bojler-m2.js').Udalost[]} */ (udalosti(o.vik)),
             dni: /** @type {number} */ (o.dni),
             dniVik: num(o.dniVik) ? /** @type {number} */ (o.dniVik) : 0,
+            ...(DOVODY_M2.includes(/** @type {any} */ (o.dovod))
+                ? { dovod: /** @type {import('./bojler-m2.js').DovodM2} */ (o.dovod) }
+                : {}),
+            ...(DOVODY_M2.includes(/** @type {any} */ (o.hrialo))
+                ? { hrialo: /** @type {import('./bojler-m2.js').DovodM2} */ (o.hrialo) }
+                : {}),
         },
     };
 }
