@@ -416,4 +416,18 @@ test('zmena ohrevu pri M2: koniec úseku plánu nie je „prebytok klesol“ - p
     // Hrial zo slnka (nie podľa plánu): prebytok klesol.
     const slnko = zmenaOhrevu(b(1, true, 2200, { termin: tm }), b(2, false, 0, { termin: tm }));
     assert.equal(slnko?.dovod, 'appka');
+    // Vypol, lebo je plný (5. 12. 2026 to hlásilo „Prebytok klesol“): voda je nahriata.
+    const plny = zmenaOhrevu(
+        b(1, true, 2200, { m2: { ...m2, dovod: 'plny', hrialo: 'plan' } }),
+        b(2, false, 0, { m2: { ...m2, hrialo: 'plan' } }),
+    );
+    assert.equal(bojlerZmenaText(/** @type {any} */ (plny)).body, 'Voda je nahriata, viac netreba.');
+    // Hrial podľa plánu, ktorý skončil skôr, než bol plný: koniec plánu, aj keď posledné hlásenie už nebolo v pláne.
+    const koniec = zmenaOhrevu(b(1, true, 2200, { m2: { ...m2, dovod: 'caka' } }), b(2, false, 0, { m2: { ...m2, hrialo: 'plan' } }));
+    assert.equal(koniec?.dovod, 'planKoniec');
+    const zoSlnka = zmenaOhrevu(b(1, true, 2200, { m2: { ...m2, dovod: 'caka' } }), b(2, false, 0, { m2: { ...m2, hrialo: 'slnko' } }));
+    assert.equal(zoSlnka?.dovod, 'appka');
+    // Dôvody prejdú cez appku, neznáme nie.
+    const info = bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, dovod: 'plny', hrialo: 'x' } });
+    assert.deepEqual([info?.m2?.dovod, info?.m2?.hrialo], ['plny', undefined]);
 });

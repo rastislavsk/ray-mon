@@ -1129,6 +1129,28 @@ test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hl�
     assert.deepEqual(stav.historia, historia);
 });
 
+test('M2 s čidlom: ohrev, ktorý začal plán, dohreje na hranicu aj za koniec úseku; termostat ho zastaví', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    await handleBojlerHranica(post('/bojler-hranica', JSON.stringify({ pecat: telefon, hranica: 65 })), env, po(0));
+    const hlas = async (/** @type {number} */ min, /** @type {object} */ o) =>
+        (await handleBojler(bojlerReq({ pecat: zasuvka, e: 1000 + min * 36, t: 55, ...o }), env, po(min))).json();
+    // 13:01, voda 55 °C: zo slnka nie (prebytok 0,1 kW) a mimo úseku plánu nehreje.
+    assert.equal((await hlas(1, { rele: false, w: 0 })).zapni, false);
+    const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
+    const kluc = /** @type {string} */ ([...u.m.keys()].find((k) => k.startsWith('bdg:')));
+    // Posledné rozhodnutie bol plán (úsek práve skončil) a bojler hreje: dohreje, kým voda nie je na hranici.
+    u.m.set(kluc, [[Math.floor(po(2).getTime() / 60000), 90, 550, 1, 'plan']]);
+    const r = await hlas(3, { rele: true, w: 2200 });
+    assert.equal(r.zapni, true);
+    const stav = (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(3))).json()).bojler;
+    assert.deepEqual([stav.m2.dovod, stav.m2.hrialo], ['plan', 'plan']);
+    // Termostat vypol (relé zapnuté, príkon 0): dohrev končí.
+    assert.equal((await hlas(4, { rele: true, w: 0 })).zapni, false);
+    // Voda na hranici: nahriata, plán nehreje.
+    u.m.set(kluc, [[Math.floor(po(4).getTime() / 60000), 99, 640, 1, 'plan']]);
+    assert.equal((await hlas(5, { rele: true, w: 2200, t: 65 })).zapni, false);
+});
+
 test('M2: zásuvka zapne bojler zo slnka, keď prebytok pokryje príkon, a telefón vidí stav aj model', async () => {
     let w = 2500;
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => w });

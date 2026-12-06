@@ -145,11 +145,15 @@ Návrh a rozhodnutia: `docs/navrhy/bojler-m2.html` (M2, ceny C2, pri slnku 75 °
 (`docs/navrhy/bojler-termin.html`, `bojler-po-termine.html` platia už len ako história). Jadro `shared/bojler-m2.js`, Worker
 `riadenieM2` vo `worker/src/ucet.js`. Worker si vedie teplo E (Wh nad studenou vodou, `bm:`): pripočíta energiu zásuvky,
 odpočíta straty k × (priemerná teplota − okolie). Plný = objem (`bv:`, inak `BOJLER_TERMIN.objemStartL`) × 1,163 × (teplota
-vody − studená), teplota vody je hranica, nie nad teplotu, pri ktorej termostat vypína (`tt`, učí sa), bez oboch
-`BOJLER_M2.cielC`. Kotvy: čidlo dosiahlo cieľ či termostat vypol = plný; pokles čidla aspoň `odberC` za `odberMin` = veľký
-odber (E najviac to, čo je nad čidlom), jeho veľkosť dopočíta ďalšia kotva „plný“ (spotreba od kotvy mínus drobné). Studená
-voda, straty (len pokoj pri plnom bojleri s poklesom do `stratyMaxC` - spodné čidlo klesá aj pri drobných odberoch) a drobné
-sa učia. Denné záznamy `bmd:` (60 dní, víkend zvlášť) dávajú profil po polhodinách (`profilM2`: odber aspoň v 30 % dní,
+vody − studená), teplota vody je hranica (termostat `tt` ju neobmedzí), bez nej `tt`, bez oboch `BOJLER_M2.cielC`.
+S čidlom a hranicou je plný až nahriaty bojler (`docs/navrhy/bojler-m2-cidlo.html`, C, 6. 12. 2026 - 4. a 5. 12. odhad vypol pri
+55 a 50 °C): plán hreje, kým `strazVodu` nepovie nahriata (hysteréza aj medzi úsekmi), ohrev plánu dohreje za koniec úseku
+(`dohrev` z posledného rozhodnutia v `bdg:`, končí aj termostatom) a kým voda nie je nahriata, plán bojler za plný nepokladá
+(`stavPrePlan`). Studená voda je najnižšia teplota čidla za 30 dní (`t` v `bmd:`, `studenaVoda`, 8 – 18 °C, prvý týždeň nie nad
+13 °C) - učenie z teploty po odbere dalo 19 – 25 °C. Mimo ohrevu čidlo obmedzí E zhora o `rozchodPodiel` plného, po veľkom odbere
+(`vrstvy`) až po ohrev nie; pod cieľom najviac 99 %. Bez čidla vypnutý bojler plán zapne až pol štvrťhodiny pod plným (kmitalo). Kotvy: čidlo dosiahlo cieľ či termostat vypol = plný; pokles čidla aspoň `odberC` za `odberMin` = veľký
+odber (E najviac to, čo je nad čidlom), jeho veľkosť dopočíta ďalšia kotva „plný“ (spotreba od kotvy mínus drobné). Straty (len
+pokoj pri plnom bojleri s poklesom do `stratyMaxC` - spodné čidlo klesá aj pri drobných odberoch) a drobné sa učia. Denné záznamy `bmd:` (60 dní, víkend zvlášť) dávajú profil po polhodinách (`profilM2`: odber aspoň v 30 % dní,
 veľkosť na 9 z 10 dní, polčas 14 dní, víkend z pracovných, kým nie sú 4 víkendové). Prvý raz sa model naučí z `bt:` a `bdn:`
 (`zaciatokM2`: energiu dňa rozloží na úseky, keď teplota stúpala). Plán (`planM2`, `bmp:`) vyberá na 36 h najlacnejšie
 štvrťhodiny pred každým odberom (rezerva 1 kWh, 2 kWh kým je dní menej než 14, bez čidla dvojnásobok), cena = slnko × hodnota
@@ -161,7 +165,7 @@ v termíne (`bc:`, predvolene 18:00 - pred ním býva naučený popoludňajší 
 hreje navyše, keď prebytok bez bojlera pokryje 90 % príkonu (drží do 50 %), až po „Pri slnku najviac“ (predvolene 75 °C, nie nad
 termostat) a len toľko nad plný, koľko sa do 24 h minie; zásuvka vtedy dostane `maxC` = tá teplota. Bez čerstvého merania
 zo slnka nehreje, plán ide ďalej. Poistky: hranica v skripte zásuvky, ručný režim (`rozhodniM2` nechá relé), zásuvka mlčí ako
-predtým. Oznámenie raz za deň (`bmo:`, odbery `bto:`): pri Istote, keď plný bojler do termínu už nestihne ani pri ohreve hneď,
+predtým. Vypnutie, lebo je plný, oznámi „Voda je nahriata“ (`nahriata`, `m2.dovod`), po ohreve plánu `planKoniec` (`m2.hrialo`). Oznámenie raz za deň (`bmo:`, odbery `bto:`): pri Istote, keď plný bojler do termínu už nestihne ani pri ohreve hneď,
 pri „Len učení“, keď tak nestihne najbližší odber („Voda nebude pripravená na odber okolo …“). Appke ide `b.m2` (percentá,
 plán dnes, odbery dňa, najbližší odber, čo sa naučila) a kvôli Plánu dňa aj `b.termin` (štvrťhodiny plánu, `simulujBojler`
 ich číta z `b.m2.stvrte`); zásuvka mlčí v termíne - alarm objektu (`budikTerminu`, `ta`) ako predtým.
