@@ -1,122 +1,259 @@
-// Auto sa nabíja (docs/navrhy/auto-nabija.html): stav z meraní, dlaždica, panel a texty oznámení (shared/auto-nabija.js).
+// Nabíjanie auta zo Shelly 3EM (docs/navrhy/auto-shelly-3em.html): stav z hlásení, body príkonu, dlaždica, panel, skript
+// a texty oznámení (shared/auto-nabija.js, shared/auto-skript.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import {
     AUTO_NABIJA_TEXTS,
     AUTO_ZACIATOK,
     autoDetail,
+    autoDlazdicaMlci,
     autoDlazdicaNabija,
     autoInfoZ,
+    autoMeria,
+    autoMlci,
     autoTiche,
+    bodyAutaDna,
+    hlasenieAutaZ,
+    krivkaAuta,
     krokAuta,
     nabijaSa,
+    prijmiAuto,
+    pridajBodAuta,
+    prikonAutaKw,
+    stavAutaZ,
 } from '../shared/auto-nabija.js';
-import { ALL_DAYS, ALL_MONTHS, AUTO_NABIJA, SITE, TARIFF } from '../shared/config.js';
+import { skriptAuta } from '../shared/auto-skript.js';
+import { ALL_DAYS, ALL_MONTHS, AUTO_NABIJA, SITE, TARIFF, WORKER_AUTO_MERANIE_URL } from '../shared/config.js';
 import { autoZmenaText } from '../shared/messages-oznamenia.js';
 
 const MIN = 60000;
 const TZ = SITE.timezone;
 const T0 = Date.parse('2026-11-24T12:00:00Z'); // 13:00 SEČ
+const ID = 'shelly3em63g3-abc123';
 
 /**
- * Prejde merania [minúta od T0, dom bez bojlera kW, dodávka do siete kW] a vráti posledný stav a všetky zmeny.
- * @param {Array<[number, number | null, number]>} merania @param {import('../shared/auto-nabija.js').StavAuta | null} [od]
+ * Prejde hlásenia [minúta od T0, príkon W, počítadlo Wh, dodávka do siete kW | null] a vráti posledný stav a všetky zmeny.
+ * @param {Array<[number, number, number, number | null]>} hlasenia @param {import('../shared/auto-nabija.js').StavAuta} [od]
  */
-function prejdi(merania, od = null) {
+function prejdi(hlasenia, od = AUTO_ZACIATOK) {
     let stav = od;
     /** @type {import('../shared/auto-nabija.js').ZmenaAuta[]} */ const zmeny = [];
-    for (const [m, domKw, sietKw] of merania) {
-        const r = krokAuta(stav, { at: T0 + m * MIN, domKw, sietKw });
+    for (const [m, w, e, sietKw] of hlasenia) {
+        const r = krokAuta(stav, { id: ID, at: T0 + m * MIN, w, e, f: [w / 3, w / 3, w / 3] }, sietKw);
         stav = r.stav;
         if (r.zmena) zmeny.push(r.zmena);
     }
-    return { stav: /** @type {import('../shared/auto-nabija.js').StavAuta} */ (stav), zmeny };
+    return { stav, zmeny };
 }
 
-test('nabíjanie: začne po dvoch meraniach nad 4,1 kW, výkon auta je dom mínus dom pred ním', () => {
-    const { stav, zmeny } = prejdi([
-        [0, 0.5, 2],
-        [5, 7.7, -2.2],
-        [10, 7.7, -2.2],
-    ]);
+/** Začiatok nabíjania: 13:01 a 13:02 pri 7,2 kW, dom berie zo siete 2,2 kW. @type {Array<[number, number, number, number | null]>} */
+const ZACIATOK = [
+    [0, 0, 1000, 2],
+    [1, 7200, 1000, -2.2],
+    [2, 7200, 1120, -2.2],
+];
+
+test('nabíjanie: začne po dvoch hláseniach nad prahom, energia z počítadla, zo siete najviac odber domu', () => {
+    const { stav, zmeny } = prejdi(ZACIATOK);
     assert.equal(zmeny.length, 1);
     const z = zmeny[0];
     assert.equal(z.zacal, true);
-    assert.equal(z.beh.m, T0 + 5 * MIN, 'začiatok je prvé meranie nad prahom');
+    assert.equal(z.beh.m, T0 + MIN, 'začiatok je prvé hlásenie nad prahom');
     assert.equal(z.beh.k, null);
     assert.equal(z.beh.kw, 7.2);
-    // 5 min pri 7,2 kW = 600 Wh, zo siete 2,2 kW = 183,3 Wh.
-    assert.equal(z.beh.wh, 600);
-    assert.equal(z.beh.whSiet, 183.3);
+    // 120 Wh za minútu, zo siete 2,2 kW × 1 min = 36,7 Wh.
+    assert.equal(z.beh.wh, 120);
+    assert.equal(z.beh.whSiet, 36.7);
     assert.equal(z.slnkoKw, 5);
     assert.equal(stav.behy.length, 1);
+    assert.equal(stav.id, ID);
+    assert.deepEqual(stav.f, [2400, 2400, 2400]);
 });
 
-test('nabíjanie: jedno meranie nad prahom (rúra) nič nezačne, ani meranie po medzere', () => {
+test('nabíjanie: jedno hlásenie nad prahom nič nezačne, ani hlásenie po medzere; bez merania Huawei všetko zo siete', () => {
     const kratke = prejdi([
-        [0, 0.5, 2],
-        [5, 5, 0],
-        [10, 0.6, 2],
+        [0, 0, 1000, 2],
+        [1, 7200, 1000, 0],
+        [2, 50, 1120, 2],
     ]);
     assert.equal(kratke.zmeny.length, 0);
-    assert.equal(kratke.stav.behy.length, 0);
     const medzera = prejdi([
-        [0, 0.5, 2],
-        [5, 7.5, 0],
-        [40, 7.5, 0],
+        [0, 7200, 1000, 0],
+        [AUTO_NABIJA.tichoMin + 1, 7200, 3000, 0],
     ]);
-    assert.equal(medzera.zmeny.length, 0, 'medzi meraniami vyše AUTO_NABIJA.medzeraMin - počíta sa odznova');
-    assert.equal(prejdi([[45, 7.5, 0]], medzera.stav).zmeny.length, 1);
+    assert.equal(medzera.zmeny.length, 0, 'medzi hláseniami vyše AUTO_NABIJA.tichoMin - počíta sa odznova');
+    const bez = prejdi(ZACIATOK.map(([m, w, e]) => [m, w, e, null]));
+    assert.equal(bez.zmeny[0].beh.whSiet, 120);
+    assert.equal(bez.zmeny[0].slnkoKw, 0);
+    assert.equal(krokAuta(bez.stav, { id: ID, at: T0, w: 0, e: 0, f: [] }, null).stav, bez.stav, 'staršie hlásenie nič');
 });
 
-test('nabíjanie: skončí po dvoch meraniach pod 3,5 kW, koniec je prvé z nich; energia za medzeru sa nepripočíta', () => {
-    const zac = prejdi([
-        [0, 0.5, 0],
-        [5, 7.5, 0],
-        [10, 7.5, 0],
-        [15, 7.5, 0],
+test('nabíjanie (R2): krátka prestávka beh nepreruší, prestávka AUTO_NABIJA.pauzaMin ho skončí jej začiatkom', () => {
+    const kratka = prejdi([...ZACIATOK, [3, 7200, 1240, -2.2], [4, 50, 1250, 1], [10, 50, 1260, 1], [11, 7200, 1380, 0]]);
+    assert.equal(kratka.zmeny.length, 1, 'len začiatok');
+    assert.equal(kratka.stav.behy[0].k, null);
+    assert.equal(kratka.stav.pod, null);
+    assert.equal(kratka.stav.behy[0].wh, 380);
+    const pauza = AUTO_NABIJA.pauzaMin;
+    const dlha = prejdi([
+        ...ZACIATOK,
+        [3, 7200, 1240, -2.2],
+        ...Array.from({ length: pauza + 1 }, (_, i) => /** @type {[number, number, number, number]} */ ([4 + i, 30, 1240 + i, 1])),
     ]);
-    assert.equal(zac.stav.behy[0].wh, 1166.6, 'dva úseky po 5 min pri 7 kW (583,3 Wh)');
-    const pokles = prejdi(
-        [
-            [20, 3.8, 0],
-            [25, 3, 0],
-            [30, 7.5, 0],
-            [35, 3, 0],
-        ],
-        zac.stav,
-    );
-    assert.equal(pokles.zmeny.length, 0, 'jedno meranie pod prahom nestačí');
-    const koniec = prejdi([[40, 0.6, 3]], pokles.stav);
-    assert.equal(koniec.zmeny.length, 1);
-    const beh = koniec.zmeny[0].beh;
-    assert.equal(koniec.zmeny[0].zacal, false);
-    assert.equal(beh.k, T0 + 35 * MIN);
-    assert.equal(beh.kw, 0);
-    assert.equal(koniec.stav.zakladKw, 0.6);
-    // Bez medzery: 10 - 15 (7 kW), 15 - 20 (3,3 kW, nad 3,5 kW dom), 25 - 30 (7 kW).
-    assert.equal(beh.wh, 2024.9);
-    assert.deepEqual(
-        beh.q.map((x) => x[0]),
-        [1166.6, 858.3],
-    );
-    const poMedzere = prejdi(
-        [
-            [20, 7.5, 0],
-            [60, 7.5, 0],
-        ],
-        zac.stav,
-    );
-    assert.equal(poMedzere.stav.behy[0].wh, 1749.9, 'úsek 20 - 60 min sa nepripočíta');
+    assert.equal(dlha.zmeny.length, 2);
+    const koniec = dlha.zmeny[1];
+    assert.equal(koniec.zacal, false);
+    assert.equal(koniec.beh.k, T0 + 4 * MIN, 'koniec je prvé hlásenie pod prahom');
+    assert.equal(koniec.beh.kw, 0);
+    assert.equal(dlha.stav.behy[0].k, T0 + 4 * MIN);
 });
 
-test('nabíjanie: bez merania domu nič, staré behy po AUTO_NABIJA.dni dňoch preč', () => {
-    const r = krokAuta(AUTO_ZACIATOK, { at: T0, domKw: null, sietKw: 1 });
-    assert.equal(r.stav, AUTO_ZACIATOK);
-    const stary = { m: T0 - 15 * 24 * 60 * MIN, k: T0 - 15 * 24 * 60 * MIN + 60 * MIN, wh: 7000, whSiet: 0, kw: 0, q: [] };
-    const s = krokAuta({ ...AUTO_ZACIATOK, at: T0 - MIN, behy: [stary] }, { at: T0, domKw: 0.5, sietKw: 1 }).stav;
-    assert.deepEqual(s.behy, []);
-    assert.equal(krokAuta(s, { at: T0, domKw: 9, sietKw: 0 }).stav, s, 'meranie s tým istým časom nič nemení');
+test('nabíjanie: medzera v hláseniach či reštart počítadla beh uzavrie bez oznámenia; staré behy po AUTO_NABIJA.dni preč', () => {
+    const { stav } = prejdi(ZACIATOK);
+    const po = krokAuta(stav, { id: ID, at: T0 + 30 * MIN, w: 0, e: 5000, f: [] }, null);
+    assert.equal(po.zmena, null);
+    assert.equal(po.stav.behy[0].k, T0 + 2 * MIN, 'posledná chvíľa s príkonom');
+    const restart = krokAuta(stav, { id: ID, at: T0 + 3 * MIN, w: 7200, e: 10, f: [] }, null);
+    assert.equal(restart.stav.behy[0].k, T0 + 2 * MIN);
+    assert.equal(restart.stav.nad, 1);
+    const stary = { ...AUTO_ZACIATOK, behy: [{ ...stav.behy[0], k: T0 }] };
+    const neskor = krokAuta(stary, { id: ID, at: T0 + (AUTO_NABIJA.dni + 1) * 24 * 60 * MIN, w: 0, e: 0, f: [] }, null);
+    assert.equal(neskor.stav.behy.length, 0);
+});
+
+test('hlásenie 3EM: platné, opačne zapojené v absolútnej hodnote, pokazené null', () => {
+    assert.deepEqual(hlasenieAutaZ({ id: ID, w: -7200, e: 1000, f: [-2400, 2400, 2400] }, T0), {
+        id: ID,
+        at: T0,
+        w: 7200,
+        e: 1000,
+        f: [2400, 2400, 2400],
+    });
+    assert.deepEqual(hlasenieAutaZ({ id: ID, w: 10, e: -1, f: ['x'] }, T0)?.f, []);
+    assert.equal(hlasenieAutaZ({ id: ID, w: 10, e: -1 }, T0)?.e, 0);
+    assert.equal(hlasenieAutaZ({ id: 'a b', w: 0, e: 0 }, T0), null);
+    assert.equal(hlasenieAutaZ({ id: ID, w: 'x', e: 0 }, T0), null);
+    assert.equal(hlasenieAutaZ({ id: ID, w: 0, e: null }, T0), null);
+});
+
+test('stav z úložiska: nový ostane, odhad spred Shelly dá len behy s uzavretým posledným (H2), pokazený začiatok', () => {
+    const { stav } = prejdi(ZACIATOK);
+    assert.deepEqual(stavAutaZ(stav), stav);
+    const odhad = { at: T0 + 5 * MIN, nad: 0, pod: 0, od: null, zakladKw: 0.5, behy: [{ ...stav.behy[0] }, 1] };
+    const s = stavAutaZ(odhad);
+    assert.equal(s.id, null);
+    assert.equal(s.at, 0);
+    assert.equal(s.behy.length, 1);
+    assert.equal(s.behy[0].k, T0 + 5 * MIN);
+    assert.equal(stavAutaZ(null), AUTO_ZACIATOK);
+    assert.equal(stavAutaZ({ behy: 'x' }), AUTO_ZACIATOK);
+    assert.equal(stavAutaZ({ behy: [] }).behy.length, 0);
+});
+
+test('jedno zariadenie: iné až keď prvé mlčí', () => {
+    const { stav } = prejdi(ZACIATOK);
+    const iny = { id: 'iny-1', at: T0 + 3 * MIN, w: 0, e: 0, f: [] };
+    assert.equal(prijmiAuto(stav, iny), false);
+    assert.equal(prijmiAuto(stav, { ...iny, at: T0 + (AUTO_NABIJA.ozyvaMin + 3) * MIN }), true);
+    assert.equal(prijmiAuto(AUTO_ZACIATOK, iny), true);
+    assert.equal(prijmiAuto(stav, { ...iny, id: ID }), true);
+});
+
+test('body príkonu (P2): krok AUTO_NABIJA.bodKrokMin, hrana hneď, staré preč; dnešné po minútach dňa', () => {
+    let body = pridajBodAuta([], T0, 0);
+    body = pridajBodAuta(body, T0 + MIN, 0);
+    assert.equal(body.length, 1, 'bez zmeny len po kroku');
+    body = pridajBodAuta(body, T0 + 2 * MIN, 7200);
+    assert.equal(body.length, 2, 'začiatok odberu hneď');
+    assert.equal(pridajBodAuta(body, T0 + 2 * MIN, 0), body, 'tá istá minúta nič');
+    body = pridajBodAuta(body, T0 + (2 + AUTO_NABIJA.bodKrokMin) * MIN, 7000);
+    assert.equal(body.length, 3);
+    const neskor = pridajBodAuta(body, T0 + (AUTO_NABIJA.bodyDni * 24 * 60 + 3) * MIN, 0);
+    assert.equal(neskor.length, 2, 'staršie ako AUTO_NABIJA.bodyDni preč');
+    assert.deepEqual(bodyAutaDna(body, new Date(T0), TZ), [
+        [780, 0],
+        [782, 7200],
+        [787, 7000],
+    ]);
+    assert.deepEqual(bodyAutaDna(body, new Date(T0 + 24 * 60 * MIN), TZ), []);
+});
+
+test('krivka príkonu: čiara v mierke, medzera ju preruší; bez nabíjania null', () => {
+    assert.equal(krivkaAuta([[780, 50]], 5), null);
+    assert.equal(krivkaAuta([[780, 7200]], 0), null);
+    assert.equal(
+        krivkaAuta(
+            [
+                [780, 0],
+                [785, 7200],
+                [840, 3600],
+            ],
+            7.2,
+        ),
+        'M52 40 L52.3 4 M56 22',
+    );
+});
+
+test('Shelly sa ozýva, mlčí, príkon do spotreby domu nepatrí', () => {
+    assert.equal(autoMeria({ at: T0 }, T0 + AUTO_NABIJA.ozyvaMin * MIN), true);
+    assert.equal(autoMeria({ at: T0 }, T0 + (AUTO_NABIJA.ozyvaMin + 1) * MIN), false);
+    assert.equal(autoMeria({ at: 0 }, T0), false);
+    assert.equal(autoMeria(null, T0), false);
+    assert.equal(autoMlci({ at: T0 }, T0 + 60 * MIN), true);
+    assert.equal(autoMlci({ at: 0 }, T0), false);
+    assert.equal(prikonAutaKw({ at: T0, w: 7200 }, T0), 7.2);
+    assert.equal(prikonAutaKw({ at: T0, w: 7200 }, T0 + 60 * MIN), 0);
+    assert.equal(prikonAutaKw(null, T0), 0);
+});
+
+test('skriptAuta: triphase aj monophase, absolútny príkon a energia s vrátenou; zlý vstup null', () => {
+    const PECAT = 'v1.abc_DEF-123.xyz';
+    const kod = /** @type {string} */ (skriptAuta({ url: WORKER_AUTO_MERANIE_URL, pecat: PECAT }));
+    assert.match(kod, /^\/\/ Wallbox/);
+    assert.doesNotMatch(kod, /=>|Switch\.Set|,\s*[}\]]/);
+    /** @param {Record<string, any>} komponenty */
+    const spusti = (komponenty) => {
+        /** @type {any[]} */ const dopyty = [];
+        /** @type {Array<() => void>} */ const casovace = [];
+        const Shelly = {
+            getDeviceInfo: () => ({ id: ID }),
+            getComponentStatus: (/** @type {string} */ typ, /** @type {number} */ i) => komponenty[`${typ}:${i}`] ?? null,
+            call: (/** @type {string} */ m, /** @type {any} */ p, /** @type {any} */ cb) => {
+                assert.equal(m, 'HTTP.POST');
+                assert.ok(p.body.length > 0);
+                dopyty.push({ url: p.url, telo: JSON.parse(p.body) });
+                cb({ code: 200, body: '{"ok":true}' }, 0, '');
+            },
+        };
+        vm.runInNewContext(kod, {
+            Shelly,
+            Timer: { set: (/** @type {number} */ _ms, /** @type {boolean} */ _o, /** @type {() => void} */ f) => casovace.push(f) },
+            JSON,
+        });
+        casovace.forEach((f) => f());
+        return dopyty;
+    };
+    const tri = spusti({
+        'em:0': { total_act_power: 7200.5, a_act_power: 2400, b_act_power: 2400.5, c_act_power: 2400 },
+        'emdata:0': { total_act: 15000, total_act_ret: 2 },
+    });
+    assert.equal(tri.length, 2, 'hneď a po minúte');
+    assert.deepEqual(tri[0], {
+        url: WORKER_AUTO_MERANIE_URL,
+        telo: { pecat: PECAT, id: ID, w: 7200.5, e: 15002, f: [2400, 2400.5, 2400] },
+    });
+    const jedna = spusti({
+        'em1:0': { act_power: -3600 },
+        'em1:1': { act_power: 0 },
+        'em1:2': { act_power: 0 },
+        'em1data:0': { total_act_energy: 100, total_act_ret_energy: 900 },
+        'em1data:1': { total_act_energy: 5 },
+    });
+    assert.deepEqual(jedna[0].telo, { pecat: PECAT, id: ID, w: 3600, e: 1005, f: [-3600, 0, 0] });
+    assert.deepEqual(spusti({ 'em:0': { total_act_power: 10 } })[0].telo.e, 0, 'bez emdata energia 0');
+    assert.equal(skriptAuta({ url: WORKER_AUTO_MERANIE_URL, pecat: "x'y" }), null);
+    assert.equal(skriptAuta({ url: 'http://x', pecat: PECAT }), null);
 });
 
 test('oznámenie v noci potichu (N3)', () => {
@@ -140,8 +277,13 @@ const BEH = {
     ]),
 };
 
+/** Odpoveď Workera s behom a čerstvým hlásením. @param {import('../shared/auto-nabija.js').BehAuta[]} behy @param {number} [at] */
+const info = (behy, at = T0) => ({ at, w: 7200, f: [2400, 2400, 2400], behy, body: /** @type {Array<[number, number]>} */ ([]) });
+
 test('odpoveď Workera: platná prejde, pokazená je null', () => {
-    assert.deepEqual(autoInfoZ({ at: T0, behy: [BEH] }), { at: T0, behy: [BEH] });
+    assert.deepEqual(autoInfoZ(info([BEH])), info([BEH]));
+    assert.deepEqual(autoInfoZ({ at: T0, behy: [BEH] }), { at: T0, w: 0, f: [], behy: [BEH], body: [] }, 'od staršieho Workera');
+    assert.deepEqual(autoInfoZ({ ...info([]), f: ['x'], body: [[1, 2], [1], 'x'] }), { ...info([]), f: [], body: [[1, 2]] });
     assert.equal(autoInfoZ(null), null);
     assert.equal(autoInfoZ({ at: 'x', behy: [] }), null);
     assert.equal(autoInfoZ({ at: T0, behy: [{ ...BEH, q: [[1]] }] }), null);
@@ -150,26 +292,35 @@ test('odpoveď Workera: platná prejde, pokazená je null', () => {
     assert.equal(autoInfoZ({ at: T0, behy: [1] }), null);
 });
 
-test('nabíja sa: len otvorený beh s čerstvým meraním', () => {
-    const info = { at: T0, behy: [BEH] };
-    assert.equal(nabijaSa(info, T0 + 5 * MIN), BEH);
-    assert.equal(nabijaSa(info, T0 + (AUTO_NABIJA.platnostMin + 1) * MIN), null, 'bez meraní appka nevie');
-    assert.equal(nabijaSa({ at: T0, behy: [{ ...BEH, k: T0 }] }, T0), null);
+test('nabíja sa: len otvorený beh, kým sa Shelly ozýva', () => {
+    assert.equal(nabijaSa(info([BEH]), T0 + 5 * MIN), BEH);
+    assert.equal(nabijaSa(info([BEH]), T0 + (AUTO_NABIJA.ozyvaMin + 1) * MIN), null, 'Shelly mlčí - appka nevie');
+    assert.equal(nabijaSa(info([{ ...BEH, k: T0 }]), T0), null);
     assert.equal(nabijaSa(null, T0), null);
-    assert.equal(nabijaSa({ at: T0, behy: [] }, T0), null);
+    assert.equal(nabijaSa(info([]), T0), null);
 });
 
-test('dlaždica počas nabíjania (T2): km behu, od kedy, výkon a podiel slnka', () => {
+test('dlaždica počas nabíjania (T1): km behu, od kedy, príkon a podiel slnka; Shelly mlčí', () => {
     assert.deepEqual(autoDlazdicaNabija(BEH, TZ), {
         velky: '+40',
         za: 'km',
         meno: 'Auto',
-        odr: ['asi sa nabíja od 12:00', '≈ 7,2 kW'],
-        mv: [{ zn: 'start', t: '12:00' }],
+        odr: ['nabíja sa od 12:00', '7,2 kW'],
+        mv: [
+            { zn: 'start', t: '12:00' },
+            { zn: 'kwh', t: '7,2 kW' },
+        ],
         podiel: 63,
-        zapnuty: 'nabija',
+        zapnuty: true,
     });
     assert.equal(autoDlazdicaNabija({ ...BEH, wh: 0 }, TZ).podiel, null);
+    assert.deepEqual(autoDlazdicaMlci(info([]), T0 + 12 * MIN), {
+        tone: 'chyba',
+        meno: 'Off-line',
+        mv: [{ zn: 'ticho', t: '12 min' }],
+        odr: [AUTO_NABIJA_TEXTS.bezSpojenia, '12 min'],
+    });
+    assert.equal(autoDlazdicaMlci(info([]), T0 + 125 * MIN).mv[0].t, '2 h');
 });
 
 /** VT 12:00 - 12:30, inak NT. @type {import('../shared/config.js').Tariff} */
@@ -203,11 +354,17 @@ test('panel Auto počas nabíjania: riadok stavu, beh, energia podľa zdroja s V
         q: /** @type {Array<[number, number]>} */ ([[6000, 6000]]),
     };
     const d = autoDetail(
-        { at: T0, behy: [vcera, BEH] },
+        {
+            ...info([vcera, BEH]),
+            body: [
+                [775, 7200],
+                [780, 7200],
+            ],
+        },
         { now, tz: TZ, tariff: VT, slnko: { kwh: 13.4, km: 80 }, vyroba: Array.from({ length: 96 }, (_, i) => (i > 30 && i < 66 ? 3 : 0)) },
     );
     assert.equal(d.nabija, true);
-    assert.equal(d.pod, 'Asi sa nabíja od 12:00 · ≈ 7,2 kW');
+    assert.equal(d.pod, 'Nabíja sa od 12:00 · 7,2 kW');
     assert.equal(d.beh?.km, '+40');
     assert.equal(d.beh?.veta, `7,2 kWh ${AUTO_NABIJA_TEXTS.vTomto} · 63 % zo slnka`);
     // Energia dnes: včerajší beh do nej nepatrí, súčet vpravo v riadku Energia dnes.
@@ -232,13 +389,19 @@ test('panel Auto počas nabíjania: riadok stavu, beh, energia podľa zdroja s V
     assert.equal(d.os.teraz, 54.17);
     assert.ok(d.os.useky.some((u) => u.tone === 'vt'));
     assert.ok(d.os.useky.every((u) => u.left >= 0 && u.left + u.width <= 100.01));
-    assert.match(d.poznamka, /nad 4,1 kW/);
+    assert.equal(d.os.auto, 'M51.7 4 L52 4', 'príkon auta v mierke s výrobou');
+    assert.deepEqual(d.podrobnosti, [
+        { l: AUTO_NABIJA_TEXTS.prikon, v: '7,2 kW' },
+        { l: AUTO_NABIJA_TEXTS.fazy, v: '2,4 · 2,4 · 2,4 kW' },
+        { l: AUTO_NABIJA_TEXTS.ozval, v: 'dnes 13:00' },
+    ]);
+    assert.equal(d.poznamka, AUTO_NABIJA_TEXTS.meria);
 });
 
 test('panel Auto po nabíjaní a bez behov', () => {
     const now = new Date(T0 + 3 * 60 * MIN);
     const hotovy = { ...BEH, k: T0 };
-    const d = autoDetail({ at: T0 + 3 * 60 * MIN, behy: [hotovy] }, { now, tz: TZ, tariff: null, slnko: null, vyroba: null });
+    const d = autoDetail(info([hotovy], T0 + 3 * 60 * MIN), { now, tz: TZ, tariff: null, slnko: null, vyroba: null });
     assert.equal(d.nabija, false);
     assert.equal(d.pod, 'Nenabíja sa · naposledy dnes 13:00');
     assert.equal(d.beh?.veta, '7,2 kWh 12:00 – 13:00 · 63 % zo slnka');
@@ -249,46 +412,49 @@ test('panel Auto po nabíjaní a bez behov', () => {
     assert.equal(d.os.krivka, null);
     assert.equal(d.slnkoDnes, null);
     assert.equal(d.tyzden.v, '~20 km', 'bez tarify bez úspory');
-    const prazdny = autoDetail({ at: T0, behy: [] }, { now, tz: TZ, tariff: null, slnko: null, vyroba: [0, 0] });
+    const prazdny = autoDetail(info([], 0), { now, tz: TZ, tariff: null, slnko: null, vyroba: [0, 0] });
     assert.equal(prazdny.pod, 'Nenabíja sa');
+    assert.deepEqual(prazdny.podrobnosti, [], 'Shelly sa ešte neozval');
     assert.equal(prazdny.beh, null);
     assert.equal(prazdny.spolu, '0,0 kWh');
     assert.equal(prazdny.os.krivka, null);
-    const stary = autoDetail(
-        { at: T0, behy: [{ ...BEH, m: T0 - 3 * 24 * 60 * MIN, k: T0 - 3 * 24 * 60 * MIN + 60 * MIN }] },
-        { now, tz: TZ, tariff: null, slnko: null, vyroba: null },
-    );
+    const stary = autoDetail(info([{ ...BEH, m: T0 - 3 * 24 * 60 * MIN, k: T0 - 3 * 24 * 60 * MIN + 60 * MIN }], T0 + 3 * 60 * MIN), {
+        now,
+        tz: TZ,
+        tariff: null,
+        slnko: null,
+        vyroba: null,
+    });
     assert.equal(stary.pod, 'Nenabíja sa · naposledy So 14:00');
-    const bezMerania = autoDetail({ at: T0 - 60 * MIN, behy: [BEH] }, { now, tz: TZ, tariff: null, slnko: null, vyroba: null });
-    assert.equal(bezMerania.nabija, false, 'otvorený beh bez meraní sa neukáže ako nabíjanie');
+    const bezMerania = autoDetail(info([BEH], T0 - 60 * MIN), { now, tz: TZ, tariff: null, slnko: null, vyroba: null });
+    assert.equal(bezMerania.nabija, false, 'otvorený beh, keď Shelly mlčí, sa neukáže ako nabíjanie');
     assert.equal(bezMerania.beh, null);
+    assert.equal(bezMerania.pod, 'Shelly pri wallboxe sa neozýva od dnes 12:00');
+    assert.deepEqual(bezMerania.podrobnosti, [{ l: AUTO_NABIJA_TEXTS.ozval, v: 'dnes 12:00' }]);
 });
 
 test('texty oznámení o nabíjaní', () => {
     assert.deepEqual(autoZmenaText({ zacal: true, beh: BEH, slnkoKw: 3.6 }, TZ), {
-        title: 'Auto sa asi nabíja',
-        body: 'Od 12:00, ≈ 7,2 kW. Slnko teraz dáva asi 50 %.',
+        title: 'Auto sa nabíja',
+        body: 'Od 12:00, 7,2 kW. Slnko teraz dáva 50 %.',
     });
     assert.match(autoZmenaText({ zacal: true, beh: BEH, slnkoKw: 7.2 }, TZ).body, /Celé teraz zo slnka/);
     assert.match(autoZmenaText({ zacal: true, beh: BEH, slnkoKw: 0 }, TZ).body, /Teraz zo siete/);
     assert.match(autoZmenaText({ zacal: true, beh: { ...BEH, kw: 0 }, slnkoKw: 0 }, TZ).body, /Teraz zo siete/);
     assert.deepEqual(autoZmenaText({ zacal: false, beh: { ...BEH, k: T0 }, slnkoKw: 0 }, TZ), {
-        title: 'Auto sa prestalo nabíjať',
-        body: 'Asi je nabité. 12:00 – 13:00, 7,2 kWh ≈ 40 km, 63 % zo slnka.',
+        title: 'Nabíjanie auta skončilo',
+        body: '12:00 – 13:00, 7,2 kWh ≈ 40 km, 63 % zo slnka.',
     });
     assert.equal(
         autoZmenaText({ zacal: false, beh: { ...BEH, k: T0, wh: 0, whSiet: 0 }, slnkoKw: 0 }, TZ).body,
-        'Asi je nabité. 12:00 – 13:00, 0,0 kWh, 0 % zo slnka.',
+        '12:00 – 13:00, 0,0 kWh, 0 % zo slnka.',
     );
 });
 
 test('panel Auto: posledných 14 dní po dňoch začiatku, súčet zo slnka len za 7 dní', () => {
     const now = new Date(T0 + 3 * 60 * MIN);
     const pred10 = { ...BEH, m: T0 - 10 * 24 * 60 * MIN, k: T0 - 10 * 24 * 60 * MIN + 60 * MIN };
-    const d = autoDetail(
-        { at: now.getTime(), behy: [pred10, { ...BEH, k: T0 }] },
-        { now, tz: TZ, tariff: null, slnko: null, vyroba: null },
-    );
+    const d = autoDetail(info([pred10, { ...BEH, k: T0 }], now.getTime()), { now, tz: TZ, tariff: null, slnko: null, vyroba: null });
     assert.ok(d.dni);
     assert.equal(d.dni.stlpce.length, 14);
     assert.deepEqual(

@@ -130,7 +130,7 @@ function renderDoma(m, dom) {
 
 /**
  * Okno veci (docs/navrhy/nastavenie-doma-cisto.html, R2): meno veci, oznámenia a pod nimi všetky jej časti s nadpisom -
- * riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča; auto má len oznámenia. Otvára a zatvára ho renderAppSheets.
+ * riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča; auto Shelly pri wallboxe na mieste zásuvky. Otvára a zatvára ho renderAppSheets.
  * @param {NonNullable<Model['doma']['okno']>} o @param {Dom} dom
  */
 function renderOkno(o, dom) {
@@ -142,7 +142,7 @@ function renderOkno(o, dom) {
         [dom.nsBojlerTeplH, o.casti.teplomer ?? ''],
         [dom.nsKlimaH, o.casti.klima ?? ''],
         [dom.nsSvetloH, o.casti.svetlo ?? ''],
-        [dom.nsZasuvkaH, o.casti.zasuvka ?? ''],
+        [dom.nsZasuvkaH, o.casti.zasuvka ?? o.casti.wallbox ?? ''],
     ];
     for (const [el, text] of nadpisy) {
         show(el, !!text);

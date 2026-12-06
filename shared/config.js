@@ -411,7 +411,7 @@ export const DEVICES = [
     { name: 'Bojler', powerKw: 2, cheapGrid: true, weakDay: true },
 ];
 
-/** Príkon nabíjačky auta v kW: najviac, koľko auto zo slnka vezme (shared/auto-slnko.js) a koľko odhad nabíjania pripíše autu (shared/auto-nabija.js). */
+/** Príkon nabíjačky auta v kW: najviac, koľko auto zo slnka vezme (shared/auto-slnko.js). */
 export const NABIJACKA_KW = /** @type {(typeof DEVICES)[number]} */ (DEVICES.find((d) => d.name === 'Auto')).powerKw;
 
 /**
@@ -508,21 +508,26 @@ export const AUTO_SLNKO = { minKw: 4.1, vecerMin: 15 };
 export const AUTO_DEN_STORAGE_KEY = 'auto-den-v1';
 
 /**
- * Auto sa asi nabíja (docs/navrhy/auto-nabija.html, D2 + R2 + T2 + N3 + P2, 24. 11. 2026). Auto sa appke neozýva - Durable
- * Object účtu Huawei to odhaduje z každého nového merania: spotreba domu bez bojlera aspoň AUTO_SLNKO.minKw (pod ním nabíjačka
- * nenabíja) `merani` merania za sebou = začalo, pod `skonciKw` `merani` merania za sebou = skončilo. Medzi meraniami nesmie
- * byť medzera nad `medzeraMin` - po nej sa počíta odznova. Výkon auta = dom bez bojlera mínus dom tesne pred nabíjaním
- * (najviac `zakladMaxKw`). Behy drží `dni` dní, najviac `maxBehov`. Stav bez merania dlhšie než `platnostMin` appka
- * neukáže ako nabíjanie. Oznámenia od `nocOd` do `nocDo` hodiny prídu potichu (N3).
+ * Nabíjanie auta zo Shelly 3EM na ističi wallboxu (docs/navrhy/auto-shelly-3em.html, A + R2 + T1 + P2 + O1 + H2, 6. 12. 2026):
+ * skript v 3EM každú minútu pošle príkon a počítadlo energie, Durable Object účtu rozozná beh. Začalo = príkon aspoň `zapW`
+ * v `potvrdenie` hláseniach za sebou; pod `vypW` je prestávka a až prestávka aspoň `pauzaMin` minút beh skončí (R2) - koniec
+ * je jej začiatok. Medzera v hláseniach nad `tichoMin` beh uzavrie poslednou chvíľou s príkonom. Shelly sa ozýva, kým
+ * posledné hlásenie nie je staršie než `ozyvaMin`; meranie Huawei pre podiel slnka platí `sietMaxMin` minút. Behy drží
+ * `dni` dní, najviac `maxBehov`, body príkonu (`ab:`) po `bodKrokMin` minútach `bodyDni` dni. Oznámenia od `nocOd`
+ * do `nocDo` hodiny prídu potichu (N3).
  */
 export const AUTO_NABIJA = {
-    skonciKw: 3.5,
-    merani: 2,
-    medzeraMin: 15,
-    zakladMaxKw: 1.5,
+    zapW: 500,
+    vypW: 100,
+    potvrdenie: 2,
+    pauzaMin: 20,
+    tichoMin: 15,
+    ozyvaMin: 10,
+    sietMaxMin: 10,
+    bodKrokMin: 5,
+    bodyDni: 2,
     dni: 14,
     maxBehov: 80,
-    platnostMin: 30,
     nocOd: 22,
     nocDo: 6,
 };
@@ -1132,8 +1137,11 @@ export const WORKER_BOJLER_TERMIN_OZNAM_PATH = '/bojler-termin-oznamenia';
 export const WORKER_BOJLER_TERMIN_OZNAM_URL = new URL(WORKER_BOJLER_TERMIN_OZNAM_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_STAV_PATH = '/bojler-stav';
 export const WORKER_BOJLER_STAV_URL = new URL(WORKER_BOJLER_STAV_PATH, WORKER_URL).href;
-// Auto sa nabíja (docs/navrhy/auto-nabija.html): `/auto` vráti appke stav a behy nabíjania z Durable Objectu účtu (bez
-// merania, appka sa pýta pri každej obnove dát), `/auto-oznamenia` zapne či vypne telefónu oznámenia o začiatku a konci.
+// Nabíjanie auta (docs/navrhy/auto-shelly-3em.html): skript v Shelly 3EM pri wallboxe posiela `/auto-meranie` (s pečaťou
+// z `/bojler-pecat`), `/auto` vráti appke stav, behy a body príkonu z Durable Objectu účtu (appka sa pýta pri každej obnove
+// dát), `/auto-oznamenia` zapne či vypne telefónu oznámenia o začiatku a konci.
+export const WORKER_AUTO_MERANIE_PATH = '/auto-meranie';
+export const WORKER_AUTO_MERANIE_URL = new URL(WORKER_AUTO_MERANIE_PATH, WORKER_URL).href;
 export const WORKER_AUTO_PATH = '/auto';
 export const WORKER_AUTO_URL = new URL(WORKER_AUTO_PATH, WORKER_URL).href;
 export const WORKER_AUTO_OZNAM_PATH = '/auto-oznamenia';

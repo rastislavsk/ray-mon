@@ -1,11 +1,12 @@
-// Auto sa asi nabíja (docs/navrhy/auto-nabija.html, D2 + R2 + T2 + N3 + P2, 24. 11. 2026). Auto sa appke neozýva, preto
-// Durable Object účtu Huawei (worker/src/ucet.js) pri každom novom meraní posunie stav nabíjania (krokAuta): spotreba domu
-// bez bojlera nad minimom nabíjačky dve merania za sebou = začalo, pod AUTO_NABIJA.skonciKw dve merania za sebou = skončilo.
-// Pri zmene pošle telefónom push (texty v shared/messages-oznamenia.js). Appka si stav vezme cez /auto: dlaždica Auto
-// na karte Teraz je počas nabíjania o behu s oranžovou ikonou (nie zelenou - tú majú spotrebiče, o ktorých appka vie
-// naisto) a panel Auto ukáže beh, os dňa a behy za týždeň. Čisté funkcie - čas a dáta prichádzajú ako parametre.
+// Nabíjanie auta zo Shelly 3EM na ističi wallboxu (docs/navrhy/auto-shelly-3em.html, A + R2 + T1 + P2 + O1 + H2, 6. 12. 2026).
+// Skript v 3EM (shared/auto-skript.js) každú minútu pošle príkon, fázy a počítadlo energie; Durable Object účtu
+// (worker/src/ucet.js) z hlásení posunie stav nabíjania (krokAuta) a body príkonu (pridajBodAuta). Pri začiatku a konci pošle
+// telefónom push (texty v shared/messages-oznamenia.js). Appka si stav vezme cez /auto: dlaždica Auto na karte Teraz je
+// počas nabíjania zapnutá ako spotrebič a panel Auto ukáže beh, os dňa s príkonom auta nad výrobou a behy. Podiel slnka je
+// z merania Huawei: auto je posledné v rade, zo siete je najviac to, čo dom berie zo siete. Čisté funkcie - čas a dáta
+// prichádzajú ako parametre.
 
-import { AUTO_NABIJA, AUTO_SLNKO, BOJLER, MINUTES_PER_DAY, NABIJACKA_KW } from './config.js';
+import { AUTO_NABIJA, BOJLER, MINUTES_PER_DAY } from './config.js';
 import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
 import { male } from './messages-teraz.js';
 import { money } from './messages-zaklad.js';
@@ -20,21 +21,32 @@ const MIN = 60 * 1000;
 const DEN = MINUTES_PER_DAY * MIN;
 const Q = BOJLER.qMin * MIN;
 
+/** ID zariadenia Shelly (napr. shelly3em63g3-8cbfea9a1b2c): len písmená, číslice a pomlčky. */
+const ID_ZARIADENIA = /^[A-Za-z0-9-]{1,64}$/;
+
 /**
- * Beh nabíjania: začiatok `m` a koniec `k` (ms; null - ešte sa nabíja), energia `wh` a z toho zo siete `whSiet`, výkon
- * auta pri poslednom meraní `kw` a energia po štvrťhodinách tarify `q` ([Wh, Wh zo siete], prvá je štvrťhodina začiatku).
+ * Beh nabíjania: začiatok `m` a koniec `k` (ms; null - ešte sa nabíja), energia `wh` a z toho zo siete `whSiet`, príkon
+ * auta pri poslednom hlásení `kw` a energia po štvrťhodinách tarify `q` ([Wh, Wh zo siete], prvá je štvrťhodina začiatku).
  * @typedef {{ m: number, k: number | null, wh: number, whSiet: number, kw: number, q: Array<[number, number]> }} BehAuta
  */
+/** Hlásenie 3EM: zariadenie, čas, príkon spolu (W), počítadlo energie (Wh) a príkon po fázach (W). @typedef {{ id: string, at: number, w: number, e: number, f: number[] }} HlasenieAuta */
 /**
- * Stav v Durable Objecte: posledné meranie `at`, koľko meraní za sebou bolo nad / pod prahom a čas prvého z nich `od`,
- * dom bez bojlera tesne pred nabíjaním `zakladKw` (od neho sa ráta výkon auta) a behy za AUTO_NABIJA.dni dní.
- * @typedef {{ at: number, nad: number, pod: number, od: number | null, zakladKw: number, behy: BehAuta[] }} StavAuta
+ * Stav v Durable Objecte: zariadenie a posledné hlásenie (bez Shelly `id` null a `at` 0), koľko hlásení za sebou bolo nad
+ * AUTO_NABIJA.zapW pred začiatkom behu (`nad`, prvé z nich `od` s počítadlom `e0`), začiatok prestávky v behu (`pod`)
+ * a behy za AUTO_NABIJA.dni dní.
+ * @typedef {{ id: string | null, at: number, w: number, e: number, f: number[], nad: number, od: number | null, e0: number,
+ *   pod: number | null, behy: BehAuta[] }} StavAuta
  */
-/** Čo appka dostane z /auto: posledné meranie a behy. @typedef {{ at: number, behy: BehAuta[] }} AutoInfo */
-/** Začiatok či koniec nabíjania pre oznámenie; `slnkoKw` - koľko z výkonu auta teraz dáva slnko. @typedef {{ zacal: boolean, beh: BehAuta, slnkoKw: number }} ZmenaAuta */
+/** Body príkonu auta: [minúta od 1970, W]. @typedef {Array<[number, number]>} BodyAuta */
+/**
+ * Čo appka dostane z /auto: posledné hlásenie Shelly (`at` 0 - ešte sa neozval), príkon spolu a po fázach, behy a dnešné
+ * body príkonu [minúta dňa, W].
+ * @typedef {{ at: number, w: number, f: number[], behy: BehAuta[], body: Array<[number, number]> }} AutoInfo
+ */
+/** Začiatok či koniec nabíjania pre oznámenie; `slnkoKw` - koľko z príkonu auta teraz dáva slnko. @typedef {{ zacal: boolean, beh: BehAuta, slnkoKw: number }} ZmenaAuta */
 
 /** @type {StavAuta} */
-export const AUTO_ZACIATOK = { at: 0, nad: 0, pod: 0, od: null, zakladKw: 0, behy: [] };
+export const AUTO_ZACIATOK = { id: null, at: 0, w: 0, e: 0, f: [], nad: 0, od: null, e0: 0, pod: null, behy: [] };
 
 /** Na desatiny. @param {number} x */
 const r1 = (x) => Math.round(x * 10) / 10;
@@ -42,98 +54,25 @@ const r1 = (x) => Math.round(x * 10) / 10;
 const cislo = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 
 /**
- * Pripočíta behu energiu za čas `od` - `po` (ms) pri výkone auta `kw`. Zo siete je to, čo dom berie zo siete, najviac
- * výkon auta (auto je posledné v rade - slnko je to, čo by inak odtieklo do siete). Celý úsek ide do štvrťhodiny
- * jeho stredu. @param {BehAuta} beh @param {number} od @param {number} po @param {number} kw @param {number} sietKw
- * @returns {BehAuta}
+ * Hlásenie od skriptu (nedôveryhodné), inak null. Príkon a fázy berie v absolútnej hodnote - 3EM zapojený opačne ukazuje
+ * odber záporne (skript preto posiela aj počítadlo vrátenej energie). @param {Record<string, unknown>} raw @param {number} at
+ * @returns {HlasenieAuta | null}
  */
-function pripocitaj(beh, od, po, kw, sietKw) {
-    const h = Math.max(0, po - od) / (60 * MIN);
-    const wh = kw * h * 1000;
-    const siet = Math.min(kw, Math.max(0, -sietKw)) * h * 1000;
-    const i = Math.floor((od + po) / 2 / Q) - Math.floor(beh.m / Q);
-    const q = beh.q.map((x) => /** @type {[number, number]} */ ([...x]));
-    while (q.length <= i) q.push([0, 0]);
-    q[i] = [r1(q[i][0] + wh), r1(q[i][1] + siet)];
-    return { ...beh, wh: r1(beh.wh + wh), whSiet: r1(beh.whSiet + siet), kw: r1(kw), q };
-}
-
-/**
- * Stav nabíjania po novom meraní (R2): dom bez bojlera `domKw` (kW, null - meranie ho nevie) a dodávka do siete `sietKw`
- * (kladná dodávka, záporný odber) v čase `at` (ms). Začalo, keď je dom AUTO_NABIJA.merani merania za sebou aspoň
- * AUTO_SLNKO.minKw; skončilo, keď je toľko meraní za sebou pod AUTO_NABIJA.skonciKw. Merania musia ísť bez medzery nad
- * AUTO_NABIJA.medzeraMin - po nej sa počíta odznova a energia za medzeru sa nepripočíta. Beh začína prvým meraním nad
- * prahom a končí prvým pod ním. Vráti nový stav a zmenu na oznámenie (inak null).
- * @param {StavAuta | null | undefined} stav @param {{ at: number, domKw: number | null, sietKw: number | null }} m
- * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
- */
-export function krokAuta(stav, { at, domKw, sietKw }) {
-    const s = stav ?? AUTO_ZACIATOK;
-    if (domKw === null || sietKw === null || at <= s.at) return { stav: s, zmena: null };
-    const behy = s.behy.filter((b) => (b.k ?? at) >= at - AUTO_NABIJA.dni * DEN).slice(-AUTO_NABIJA.maxBehov);
-    const posl = behy[behy.length - 1];
-    /** @type {Krok} */ const k = {
-        s,
-        behy,
-        at,
-        domKw,
-        sietKw,
-        spojite: s.at > 0 && at - s.at <= AUTO_NABIJA.medzeraMin * MIN,
-        kw: Math.min(NABIJACKA_KW, Math.max(0, domKw - s.zakladKw)),
-    };
-    return posl && posl.k === null ? sBehom(k, posl) : bezBehu(k);
-}
-
-/**
- * Jedno meranie pre krokAuta: predošlý stav `s`, behy bez starých, či ide hneď po predošlom meraní (`spojite`) a výkon auta.
- * @typedef {{ s: StavAuta, behy: BehAuta[], at: number, domKw: number, sietKw: number, spojite: boolean, kw: number }} Krok
- */
-
-/** Koľko meraní za sebou splnilo podmienku (po medzere sa počíta od jedného). @param {boolean} plati @param {Krok} k @param {number} predtym */
-const zaSebou = (plati, k, predtym) => (plati ? (k.spojite ? predtym : 0) + 1 : 0);
-
-/** Nenabíja sa: začne po AUTO_NABIJA.merani meraniach nad prahom. @param {Krok} k @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }} */
-function bezBehu(k) {
-    const { s, at } = k;
-    const nad = zaSebou(k.domKw >= AUTO_SLNKO.minKw, k, s.nad);
-    const od = nad === 1 ? at : nad ? s.od : null;
-    if (nad < AUTO_NABIJA.merani || od === null) {
-        const zakladKw = nad ? s.zakladKw : Math.min(k.domKw, AUTO_NABIJA.zakladMaxKw);
-        return { stav: { at, nad, pod: 0, od, zakladKw, behy: k.behy }, zmena: null };
-    }
-    const beh = pripocitaj({ m: od, k: null, wh: 0, whSiet: 0, kw: 0, q: [] }, od, at, k.kw, k.sietKw);
-    const slnkoKw = r1(Math.max(0, k.kw - Math.max(0, -k.sietKw)));
-    return { stav: { at, nad: 0, pod: 0, od: null, zakladKw: s.zakladKw, behy: [...k.behy, beh] }, zmena: { zacal: true, beh, slnkoKw } };
-}
-
-/**
- * Nabíja sa (`posl` je otvorený beh): kým je dom nad AUTO_NABIJA.skonciKw, beh pribúda (po medzere sa energia
- * nepripočíta); po AUTO_NABIJA.merani meraniach pod ním sa uzavrie prvým z nich.
- * @param {Krok} k @param {BehAuta} posl @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
- */
-function sBehom(k, posl) {
-    const { s, at } = k;
-    const pod = zaSebou(k.domKw < AUTO_NABIJA.skonciKw, k, s.pod);
-    const od = pod === 1 ? at : pod ? s.od : null;
-    const dalej = k.spojite ? pripocitaj(posl, s.at, at, k.kw, k.sietKw) : { ...posl, kw: r1(k.kw) };
-    const beh = pod ? posl : dalej;
-    if (pod < AUTO_NABIJA.merani || od === null)
-        return { stav: { at, nad: 0, pod, od, zakladKw: s.zakladKw, behy: [...k.behy.slice(0, -1), beh] }, zmena: null };
-    const hotovy = { ...beh, k: od, kw: 0 };
-    const zakladKw = Math.min(k.domKw, AUTO_NABIJA.zakladMaxKw);
+export function hlasenieAutaZ(raw, at) {
+    const w = cislo(raw.w);
+    const e = cislo(raw.e);
+    if (typeof raw.id !== 'string' || !ID_ZARIADENIA.test(raw.id) || w === null || e === null) return null;
+    const f = Array.isArray(raw.f) ? raw.f.slice(0, 3).map(cislo) : [];
     return {
-        stav: { at, nad: 0, pod: 0, od: null, zakladKw, behy: [...k.behy.slice(0, -1), hotovy] },
-        zmena: { zacal: false, beh: hotovy, slnkoKw: 0 },
+        id: raw.id,
+        at,
+        w: Math.abs(w),
+        e: Math.max(0, e),
+        f: f.every((x) => x !== null) ? f.map((x) => Math.abs(/** @type {number} */ (x))) : [],
     };
 }
 
-/** Má oznámenie v čase `at` prísť potichu (N3, AUTO_NABIJA.nocOd - nocDo)? @param {number} at @param {string} tz */
-export function autoTiche(at, tz) {
-    const h = Math.floor(localMinutes(new Date(at), tz) / 60);
-    return h >= AUTO_NABIJA.nocOd || h < AUTO_NABIJA.nocDo;
-}
-
-/** Beh z odpovede Workera, inak null. @param {unknown} b @returns {BehAuta | null} */
+/** Beh z uloženého stavu či odpovede Workera, inak null. @param {unknown} b @returns {BehAuta | null} */
 function behZ(b) {
     if (!isObj(b)) return null;
     const [m, wh, whSiet, kw] = [b.m, b.wh, b.whSiet, b.kw].map(cislo);
@@ -143,20 +82,159 @@ function behZ(b) {
     return { m, k, wh, whSiet, kw, q: /** @type {Array<[number, number]>} */ (q) };
 }
 
+/**
+ * Stav z úložiska objektu. Stav odhadu zo spotreby domu (pred 6. 12. 2026, bez `id`) dá len svoje behy (H2) - otvorený
+ * beh uzavrie posledným meraním odhadu, nech nevisí ako nabíjanie. @param {unknown} raw @returns {StavAuta}
+ */
+export function stavAutaZ(raw) {
+    if (!isObj(raw) || !Array.isArray(raw.behy)) return AUTO_ZACIATOK;
+    const behy = /** @type {BehAuta[]} */ (raw.behy.map(behZ).filter((b) => b !== null));
+    if (typeof raw.id === 'string') return { ...AUTO_ZACIATOK, ...raw, behy };
+    const at = cislo(raw.at) ?? 0;
+    return { ...AUTO_ZACIATOK, behy: behy.map((b) => (b.k === null ? { ...b, k: Math.max(b.m, at), kw: 0 } : b)) };
+}
+
+/**
+ * Prijme objekt hlásenie zariadenia `h`? Auto meria jedno zariadenie: iné až vtedy, keď prvé mlčí dlhšie než
+ * AUTO_NABIJA.ozyvaMin. @param {StavAuta} s @param {HlasenieAuta} h
+ */
+export const prijmiAuto = (s, h) => !s.id || s.id === h.id || h.at - s.at > AUTO_NABIJA.ozyvaMin * MIN;
+
+/**
+ * Pripočíta behu energiu `wh` za čas `od` - `po` (ms) pri príkone auta `kw`. Zo siete je to, čo dom berie zo siete
+ * (`sietKw` z merania Huawei, kladná dodávka, záporný odber), najviac energia auta; bez merania všetko zo siete. Celý
+ * úsek ide do štvrťhodiny jeho stredu.
+ * @param {BehAuta} beh @param {{ od: number, po: number, wh: number, kw: number, sietKw: number | null }} u @returns {BehAuta}
+ */
+function pripocitaj(beh, { od, po, wh, kw, sietKw }) {
+    const h = Math.max(0, po - od) / (60 * MIN);
+    const siet = sietKw === null ? wh : Math.min(wh, Math.max(0, -sietKw) * h * 1000);
+    const i = Math.max(0, Math.floor((od + po) / 2 / Q) - Math.floor(beh.m / Q));
+    const q = beh.q.map((x) => /** @type {[number, number]} */ ([...x]));
+    while (q.length <= i) q.push([0, 0]);
+    q[i] = [r1(q[i][0] + wh), r1(q[i][1] + siet)];
+    return { ...beh, wh: r1(beh.wh + wh), whSiet: r1(beh.whSiet + siet), kw: r1(kw), q };
+}
+
+/** Koľko z príkonu auta `kw` dáva slnko pri dodávke do siete `sietKw` (bez merania nič). @param {number} kw @param {number | null} sietKw */
+const slnkoTeraz = (kw, sietKw) => (sietKw === null ? 0 : r1(Math.max(0, kw - Math.max(0, -sietKw))));
+
+/**
+ * Stav nabíjania po hlásení 3EM `h` (R2). Bez behu: príkon aspoň AUTO_NABIJA.zapW v AUTO_NABIJA.potvrdenie hláseniach
+ * za sebou začne beh od prvého z nich. V behu: príkon pod AUTO_NABIJA.vypW je prestávka; prestávka aspoň
+ * AUTO_NABIJA.pauzaMin minút beh skončí jej začiatkom, kratšia ho nepreruší. Energia je rozdiel počítadla medzi hláseniami;
+ * medzera nad AUTO_NABIJA.tichoMin (alebo počítadlo, ktoré kleslo - reštart) sa nepočíta a otvorený beh uzavrie poslednou
+ * chvíľou s príkonom, bez oznámenia. `sietKw`: dodávka do siete z merania Huawei, ak je čerstvé, inak null.
+ * @param {StavAuta} s @param {HlasenieAuta} h @param {number | null} sietKw
+ * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
+ */
+export function krokAuta(s, h, sietKw) {
+    if (h.at <= s.at) return { stav: s, zmena: null };
+    const spojite = s.id !== null && h.at - s.at <= AUTO_NABIJA.tichoMin * MIN && h.e >= s.e;
+    const behy = s.behy.filter((b) => (b.k ?? h.at) >= h.at - AUTO_NABIJA.dni * DEN).slice(-AUTO_NABIJA.maxBehov);
+    const posl = behy[behy.length - 1];
+    const otvoreny = posl && posl.k === null ? posl : null;
+    const zaklad = { id: h.id, at: h.at, w: h.w, e: h.e, f: h.f };
+    if (otvoreny && spojite) return vBehu(s, { behy, beh: otvoreny, h, zaklad, sietKw });
+    // Po medzere sa otvorený beh uzavrie poslednou chvíľou s príkonom.
+    const uzavrete = otvoreny ? [...behy.slice(0, -1), { ...otvoreny, k: Math.max(otvoreny.m, s.pod ?? s.at), kw: 0 }] : behy;
+    return predBehom(s, { behy: uzavrete, h, zaklad, sietKw, spojite });
+}
+
+/**
+ * Hlásenie bez behu: počíta hlásenia nad AUTO_NABIJA.zapW za sebou, po AUTO_NABIJA.potvrdenie začne beh od prvého z nich
+ * s energiou od jeho počítadla. @param {StavAuta} s
+ * @param {{ behy: BehAuta[], h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, sietKw: number | null, spojite: boolean }} k
+ * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
+ */
+function predBehom(s, { behy, h, zaklad, sietKw, spojite }) {
+    const nad = h.w >= AUTO_NABIJA.zapW ? (spojite ? s.nad : 0) + 1 : 0;
+    const od = nad === 1 ? h.at : nad ? s.od : null;
+    const e0 = nad === 1 ? h.e : s.e0;
+    if (nad < AUTO_NABIJA.potvrdenie || od === null) return { stav: { ...zaklad, nad, od, e0, pod: null, behy }, zmena: null };
+    const beh = pripocitaj(
+        { m: od, k: null, wh: 0, whSiet: 0, kw: 0, q: [] },
+        { od, po: h.at, wh: Math.max(0, h.e - e0), kw: h.w / 1000, sietKw },
+    );
+    return {
+        stav: { ...zaklad, nad: 0, od: null, e0: 0, pod: null, behy: [...behy, beh] },
+        zmena: { zacal: true, beh, slnkoKw: slnkoTeraz(beh.kw, sietKw) },
+    };
+}
+
+/**
+ * Hlásenie počas behu `beh` hneď po predošlom: energia pribudne, príkon pod AUTO_NABIJA.vypW začne či predĺži prestávku,
+ * dosť dlhá prestávka beh uzavrie jej začiatkom. @param {StavAuta} s
+ * @param {{ behy: BehAuta[], beh: BehAuta, h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, sietKw: number | null }} k
+ * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
+ */
+function vBehu(s, { behy, beh, h, zaklad, sietKw }) {
+    const dalej = pripocitaj(beh, { od: s.at, po: h.at, wh: h.e - s.e, kw: h.w / 1000, sietKw });
+    const pod = h.w >= AUTO_NABIJA.vypW ? null : (s.pod ?? h.at);
+    const stav = { ...zaklad, nad: 0, od: null, e0: 0, pod };
+    if (pod === null || h.at - pod < AUTO_NABIJA.pauzaMin * MIN)
+        return { stav: { ...stav, behy: [...behy.slice(0, -1), dalej] }, zmena: null };
+    const hotovy = { ...dalej, k: pod, kw: 0 };
+    return { stav: { ...stav, pod: null, behy: [...behy.slice(0, -1), hotovy] }, zmena: { zacal: false, beh: hotovy, slnkoKw: 0 } };
+}
+
+/**
+ * Pridá bod príkonu auta (P2): najviac raz za AUTO_NABIJA.bodKrokMin minút, pri začiatku či konci odberu (prah
+ * AUTO_NABIJA.vypW) hneď, aby krivka mala hrany. Body staršie než AUTO_NABIJA.bodyDni dní zahodí.
+ * @param {BodyAuta} body @param {number} at @param {number} w @returns {BodyAuta}
+ */
+export function pridajBodAuta(body, at, w) {
+    const min = Math.floor(at / MIN);
+    const posl = body[body.length - 1];
+    const skok = posl && posl[1] >= AUTO_NABIJA.vypW !== w >= AUTO_NABIJA.vypW;
+    if (posl && min <= posl[0]) return body;
+    if (posl && !skok && min - posl[0] < AUTO_NABIJA.bodKrokMin) return body;
+    const od = min - AUTO_NABIJA.bodyDni * MINUTES_PER_DAY;
+    return [...body.filter(([m]) => m > od), [min, Math.round(w)]];
+}
+
+/** Dnešné body pre appku: [minúta dňa, W]. @param {BodyAuta} body @param {Date} now @param {string} tz @returns {Array<[number, number]>} */
+export function bodyAutaDna(body, now, tz) {
+    const dnes = localDateKey(now, tz);
+    return body.filter(([m]) => localDateKey(new Date(m * MIN), tz) === dnes).map(([m, w]) => [localMinutes(new Date(m * MIN), tz), w]);
+}
+
+/** Ozýva sa Shelly pri wallboxe (hlásenie najviac AUTO_NABIJA.ozyvaMin staré)? @param {{ at: number } | null | undefined} s @param {number} now */
+export const autoMeria = (s, now) => !!s && s.at > 0 && now - s.at <= AUTO_NABIJA.ozyvaMin * MIN;
+
+/** Shelly sa už ozval, ale teraz mlčí (Off-line). @param {{ at: number } | null | undefined} s @param {number} now */
+export const autoMlci = (s, now) => !!s && s.at > 0 && !autoMeria(s, now);
+
+/** Príkon auta v kW, kým sa Shelly ozýva - do spotreby domu nepatrí, ako bojler. @param {{ at: number, w: number } | null | undefined} s @param {number} now */
+export const prikonAutaKw = (s, now) => (s && autoMeria(s, now) ? s.w / 1000 : 0);
+
+/** Má oznámenie v čase `at` prísť potichu (N3, AUTO_NABIJA.nocOd - nocDo)? @param {number} at @param {string} tz */
+export function autoTiche(at, tz) {
+    const h = Math.floor(localMinutes(new Date(at), tz) / 60);
+    return h >= AUTO_NABIJA.nocOd || h < AUTO_NABIJA.nocDo;
+}
+
 /** Stav nabíjania z odpovede Workera (/auto), inak null. @param {unknown} raw @returns {AutoInfo | null} */
 export function autoInfoZ(raw) {
     if (!isObj(raw) || cislo(raw.at) === null || !Array.isArray(raw.behy)) return null;
     const behy = raw.behy.map(behZ);
-    return behy.every((b) => b !== null) ? { at: /** @type {number} */ (raw.at), behy: /** @type {BehAuta[]} */ (behy) } : null;
+    if (!behy.every((b) => b !== null)) return null;
+    const f = Array.isArray(raw.f) && raw.f.every((x) => cislo(x) !== null) ? /** @type {number[]} */ (raw.f) : [];
+    const body = Array.isArray(raw.body)
+        ? /** @type {Array<[number, number]>} */ (
+              raw.body.filter((b) => Array.isArray(b) && b.length === 2 && b.every((x) => cislo(x) !== null))
+          )
+        : [];
+    return { at: /** @type {number} */ (raw.at), w: cislo(raw.w) ?? 0, f, behy: /** @type {BehAuta[]} */ (behy), body };
 }
 
 /**
- * Beh, ktorý sa práve nabíja: otvorený posledný beh, kým meranie nie je staršie než AUTO_NABIJA.platnostMin. Bez meraní
- * appka nevie, či sa ešte nabíja - nehovorí to. @param {AutoInfo | null | undefined} info @param {number} now @returns {BehAuta | null}
+ * Beh, ktorý sa práve nabíja: otvorený posledný beh, kým sa Shelly ozýva. @param {AutoInfo | null | undefined} info
+ * @param {number} now @returns {BehAuta | null}
  */
 export function nabijaSa(info, now) {
     const b = info?.behy[info.behy.length - 1];
-    return info && b && b.k === null && now - info.at <= AUTO_NABIJA.platnostMin * MIN ? b : null;
+    return info && b && b.k === null && autoMeria(info, now) ? b : null;
 }
 
 /** km energie behu (kmOf: nadol na desiatky). @param {BehAuta} b */
@@ -165,12 +243,18 @@ export const kmBehu = (b) => kmOf(b.wh / 1000);
 /** Čas v pásme elektrárne. @param {number} at @param {string} tz */
 const hm = (at, tz) => minutesToTimeStr(localMinutes(new Date(at), tz));
 
+/** Ako dlho mlčí: „12 min“, „3 h“. @param {number} ms */
+const ticho = (ms) => (ms < 60 * MIN ? `${Math.max(0, Math.floor(ms / MIN))} min` : `${Math.floor(ms / (60 * MIN))} h`);
+
 export const AUTO_NABIJA_TEXTS = {
     nadpis: 'Auto',
-    asiOd: (/** @type {string} */ cas) => `asi sa nabíja od ${cas}`,
-    kw: (/** @type {number} */ kw) => `≈ ${fmt1(kw)} kW`,
+    od: (/** @type {string} */ cas) => `nabíja sa od ${cas}`,
+    kw: (/** @type {number} */ kw) => `${fmt1(kw)} kW`,
     nenabija: 'Nenabíja sa',
     naposledy: (/** @type {string} */ kedy) => `Nenabíja sa · naposledy ${kedy}`,
+    mlci: (/** @type {string} */ kedy) => `Shelly pri wallboxe sa neozýva od ${kedy}`,
+    menoMlci: 'Off-line',
+    bezSpojenia: 'Shelly pri wallboxe sa neozýva',
     vTomto: 'v tomto behu',
     zoSlnka: (/** @type {number} */ pct) => `${pct} % zo slnka`,
     dnes: 'dnes',
@@ -182,13 +266,17 @@ export const AUTO_NABIJA_TEXTS = {
     oznamK: 'Oznámiť koniec',
     zakazane: 'Oznámenia sú v prehliadači zakázané. Povoľ ich v nastavení stránky.',
     chyba: 'Nepodarilo sa uložiť. Skús to znova.',
-    poznamka: (/** @type {number} */ kw) => `Auto sa appke neozýva. Že sa nabíja, appka odhaduje zo spotreby domu nad ${fmt1(kw)} kW.`,
-    osPopis: 'Os dňa: výroba a nabíjanie auta',
+    podrobnosti: 'Podrobnosti',
+    prikon: 'Príkon teraz',
+    fazy: 'Fázy L1 · L2 · L3',
+    ozval: 'Shelly sa ozval',
+    meria: 'Meria Shelly 3EM na ističi wallboxu.',
+    osPopis: 'Os dňa: výroba, príkon auta a nabíjanie',
 };
 
 /**
- * Dlaždica auta počas nabíjania (T2): veľké km, ktoré v behu pribudli, od kedy a akým výkonom. Oranžovú ikonu
- * a obrys robí `zapnuty: 'nabija'` (render/teraz.js). @param {BehAuta} b @param {string} tz
+ * Dlaždica auta počas nabíjania (T1): veľké km, ktoré v behu pribudli, a malé čísla od kedy a akým príkonom. Biely kruh
+ * zapnutého spotrebiča robí `zapnuty` (render/teraz.js). @param {BehAuta} b @param {string} tz
  */
 export function autoDlazdicaNabija(b, tz) {
     const T = AUTO_NABIJA_TEXTS;
@@ -196,12 +284,22 @@ export function autoDlazdicaNabija(b, tz) {
         velky: `+${kmBehu(b)}`,
         za: 'km',
         meno: T.nadpis,
-        odr: [T.asiOd(hm(b.m, tz)), T.kw(b.kw)],
-        // Na dlaždici len čísla (docs/navrhy/teraz-dlazdice-cisla.html, B): od kedy sa asi nabíja.
-        mv: [male('start', hm(b.m, tz))],
+        odr: [T.od(hm(b.m, tz)), T.kw(b.kw)],
+        // Na dlaždici len čísla (docs/navrhy/teraz-dlazdice-cisla.html, B): od kedy a akým príkonom.
+        mv: [male('start', hm(b.m, tz)), male('kwh', T.kw(b.kw))],
         podiel: b.wh > 0 ? Math.round((100 * (b.wh - Math.min(b.wh, b.whSiet))) / b.wh) : null,
-        zapnuty: /** @type {const} */ ('nabija'),
+        zapnuty: true,
     };
+}
+
+/**
+ * Dlaždica auta, keď Shelly pri wallboxe mlčí: jantárový rám (`tone` chyba), meno Off-line a ako dlho mlčí; veľké číslo
+ * ostáva auto zo slnka. @param {AutoInfo} info @param {number} now
+ */
+export function autoDlazdicaMlci(info, now) {
+    const T = AUTO_NABIJA_TEXTS;
+    const dlho = ticho(now - info.at);
+    return { tone: 'chyba', meno: T.menoMlci, mv: [male('ticho', dlho)], odr: [T.bezSpojenia, dlho] };
 }
 
 /** @typedef {import('./config.js').Tariff} Tariff */
@@ -279,12 +377,13 @@ function useky(behy, { now, tz, tariff }) {
 }
 
 /**
- * Riadok pod nadpisom panelu: nabíja sa od kedy a akým výkonom, inak kedy naposledy. @param {BehAuta | null} teraz
- * @param {BehAuta | null} posl @param {Date} now @param {string} tz
+ * Riadok pod nadpisom panelu: nabíja sa od kedy a akým príkonom, Shelly mlčí od kedy, inak kedy naposledy.
+ * @param {BehAuta | null} teraz @param {BehAuta | null} posl @param {{ info: AutoInfo, now: Date, tz: string }} k
  */
-function podText(teraz, posl, now, tz) {
+function podText(teraz, posl, { info, now, tz }) {
     const T = AUTO_NABIJA_TEXTS;
-    if (teraz) return `${T.asiOd(hm(teraz.m, tz))} · ${T.kw(teraz.kw)}`;
+    if (teraz) return `${T.od(hm(teraz.m, tz))} · ${T.kw(teraz.kw)}`;
+    if (autoMlci(info, now.getTime())) return T.mlci(kedy(info.at, now, tz));
     return posl ? T.naposledy(kedy(/** @type {number} */ (posl.k), now, tz)) : T.nenabija;
 }
 
@@ -342,9 +441,37 @@ function energiaDnes(behy, { now, tz, tariff }) {
 }
 
 /**
- * Panel Auto (docs/navrhy/auto-nabija.html, P2; kostra docs/navrhy/teraz-panely-zladenie.html, C): čo sa deje teraz,
- * posledný beh veľkým číslom (km, pod nimi kWh a podiel slnka), os dňa s výrobou a behmi, energia dneška podľa zdroja
- * so súčtom, behy za týždeň, čo by dalo slnko dnes a koľko auto chytilo zo slnka za 7 dní (s úsporou podľa ceny pásma). @param {AutoInfo} info
+ * Krivka príkonu auta nad osou panelu (P2): čiara v SVG 0 - 96 × 0 - 40 (štvrťhodiny), v mierke `maxKw` spoločnej
+ * s výrobou. Medzera v bodoch nad dva kroky čiaru preruší. Bez bodu s príkonom null.
+ * @param {Array<[number, number]>} body [minúta dňa, W] @param {number} maxKw
+ */
+export function krivkaAuta(body, maxKw) {
+    if (!(maxKw > 0) || !body.some(([, w]) => w >= AUTO_NABIJA.vypW)) return null;
+    const x = (/** @type {number} */ m) => Math.round((m / 15) * 10) / 10;
+    const y = (/** @type {number} */ w) => Math.round((40 - (Math.min(w / 1000, maxKw) / maxKw) * 36) * 10) / 10;
+    return body.map(([m, w], i) => `${i === 0 || m - body[i - 1][0] > 2 * AUTO_NABIJA.bodKrokMin ? 'M' : 'L'}${x(m)} ${y(w)}`).join(' ');
+}
+
+/**
+ * Podrobnosti panela (P2): príkon teraz, po fázach (keď ich 3EM posiela a ozýva sa) a kedy sa Shelly ozval.
+ * @param {AutoInfo} info @param {Date} now @param {string} tz @returns {Array<{ l: string, v: string }>}
+ */
+function podrobnosti(info, now, tz) {
+    const T = AUTO_NABIJA_TEXTS;
+    if (!(info.at > 0)) return [];
+    const meria = autoMeria(info, now.getTime());
+    return [
+        ...(meria ? [{ l: T.prikon, v: T.kw(info.w / 1000) }] : []),
+        ...(meria && info.f.length === 3 ? [{ l: T.fazy, v: info.f.map((w) => fmt1(w / 1000)).join(' · ') + ' kW' }] : []),
+        { l: T.ozval, v: kedy(info.at, now, tz) },
+    ];
+}
+
+/**
+ * Panel Auto (docs/navrhy/auto-shelly-3em.html, P2; kostra docs/navrhy/teraz-panely-zladenie.html, C): čo sa deje teraz,
+ * posledný beh veľkým číslom (km, pod nimi kWh a podiel slnka), os dňa s výrobou, čiarou príkonu auta a behmi, energia
+ * dneška podľa zdroja so súčtom, behy, 14 dní, čo by dalo slnko dnes a koľko auto chytilo zo slnka za 7 dní (s úsporou
+ * podľa ceny pásma) a podrobnosti s fázami. @param {AutoInfo} info
  * @param {{ now: Date, tz: string, tariff: Tariff | null, slnko: { kwh: number, km: number } | null, vyroba: number[] | null }} k
  */
 export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
@@ -364,15 +491,18 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
             },
             { kwh: 0, uspora: 0 },
         );
-    const pod = podText(teraz, posl, now, tz);
+    const pod = podText(teraz, posl, { info, now, tz });
     const eDnes = energiaDnes(behy, { now, tz, tariff });
+    // Výroba aj príkon auta v jednej mierke - čiara ukáže, ako auto sledovalo slnko.
+    const maxKw = Math.max(0, ...(vyroba ?? []), ...info.body.map(([, w]) => w / 1000));
     return {
         nadpis: T.nadpis,
         pod: pod.charAt(0).toUpperCase() + pod.slice(1),
         nabija: !!teraz,
         os: {
             useky: useky(behy, { now, tz, tariff }),
-            krivka: krivkaVyroby(vyroba),
+            krivka: krivkaVyroby(vyroba, maxKw),
+            auto: krivkaAuta(info.body, maxKw),
             teraz: naOsi(localMinutes(now, tz)),
             popis: T.osPopis,
         },
@@ -400,6 +530,8 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
             l: T.tyzden,
             v: `~${kmOf(tyzden.kwh)} km` + (tariff && tyzden.uspora > 0 ? ` · ${T.usetrene(money(tyzden.uspora, tariff.currency))}` : ''),
         },
-        poznamka: T.poznamka(AUTO_SLNKO.minKw),
+        podrobnostiNadpis: T.podrobnosti,
+        podrobnosti: podrobnosti(info, now, tz),
+        poznamka: T.meria,
     };
 }

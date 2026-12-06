@@ -4,7 +4,7 @@
 // prevziať nastavenie z otvoreného odkazu. Zbaľovanie sekcií a sekcie Čo máš doma, Oznámenia,
 // Vzhľad a Appka: spotrebiče, ranný plán dňa, tón hlášok, živá obloha, Zdieľať appku a Vymazať údaje.
 
-import { VOICES, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
+import { VOICES, WORKER_AUTO_MERANIE_URL, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
 import { posunHranicu } from '../shared/bojler-voda.js';
 import { posunObjem, posunTermin } from '../shared/bojler-termin.js';
 import { posunSlnko } from '../shared/bojler-m2.js';
@@ -12,6 +12,7 @@ import { sTerminom, terminObjem } from '../shared/nastavenie-bojler.js';
 import { ADRESA_V_SIETI, adresaTeplomera, skriptBojlera } from '../shared/bojler-skript.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { skriptZasuvky } from '../shared/zasuvka-skript.js';
+import { skriptAuta } from '../shared/auto-skript.js';
 import { backAction } from '../shared/setup-flow.js';
 import { applySettings, initSetupWiring, runSetupAction } from './setup-wiring.js';
 import { prepniSpotrebic } from '../shared/doma.js';
@@ -317,20 +318,24 @@ function initKlima(store, dom) {
 }
 
 /**
- * Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html): spotrebič je ten, ktorého okno je otvorené. „Skopíruj
- * skript“ si od Workera vypýta pečať (tá istá ako pre zásuvku bojlera), poskladá skript a dá ho do schránky. Kde schránka
- * nie je, skript ukáže v poli na ručné skopírovanie. Pole so skriptom zmizne pri každom otvorení okna (initDoma) - mohlo by
- * byť pre iný spotrebič.
+ * Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html) a Shelly 3EM pri wallboxe (docs/navrhy/auto-shelly-3em.html):
+ * spotrebič je ten, ktorého okno je otvorené, v okne Elektromobil je to skript wallboxu. „Skopíruj skript“ si od Workera
+ * vypýta pečať (tá istá ako pre zásuvku bojlera), poskladá skript a dá ho do schránky. Kde schránka nie je, skript ukáže
+ * v poli na ručné skopírovanie. Pole so skriptom zmizne pri každom otvorení okna (initDoma) - mohlo by byť pre iný spotrebič.
  * @param {Store} store @param {Dom} dom
  */
 function initZasuvka(store, dom) {
     dom.nsZasuvkaSkript.addEventListener('click', async () => {
         const { zdroj, appSheet } = store.get();
         const zasuvkaVec = appSheet && ZASUVKA.veci.includes(appSheet) ? appSheet : null;
-        if (!zdroj || !zasuvkaVec) return;
+        if (!zdroj || (!zasuvkaVec && appSheet !== 'auto')) return;
         store.setState({ zasuvkaSkript: { stav: 'robim', text: '', schranka: false } });
         const pecat = await bojlerPecat(zdroj.pecat);
-        const text = pecat && skriptZasuvky({ url: WORKER_SPOTREBIC_URL, pecat, vec: zasuvkaVec });
+        const text =
+            pecat &&
+            (zasuvkaVec
+                ? skriptZasuvky({ url: WORKER_SPOTREBIC_URL, pecat, vec: zasuvkaVec })
+                : skriptAuta({ url: WORKER_AUTO_MERANIE_URL, pecat }));
         if (!text) {
             store.setState({ zasuvkaSkript: { stav: 'chyba', text: '', schranka: false } });
             return;

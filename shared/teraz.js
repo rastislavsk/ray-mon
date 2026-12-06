@@ -3,7 +3,7 @@
 // Dnešok a kedy lepšie (dnesCards) berie karta Dnes (shared/dnes-faza.js). Čisté funkcie,
 // čas aj dáta prichádzajú v parametroch. Texty sú v shared/messages.js.
 
-import { autoDlazdicaNabija, nabijaSa } from './auto-nabija.js';
+import { autoDlazdicaMlci, autoDlazdicaNabija, autoMlci, nabijaSa } from './auto-nabija.js';
 import { autoDna } from './auto-slnko.js';
 import { daSaZapisat, navrhBehu, zoZvysku } from './bezi.js';
 import { interpolate } from './chart-model.js';
@@ -134,24 +134,33 @@ function tokDna(input, day, devices) {
 /**
  * Dlaždica auta čisto zo slnka (docs/navrhy/auto-mimo-planu.html, Z1): dnes to, čo telefón ráno zamrazil a večer
  * prepísal (`autoDen`, web/auto-den.js; kým ho nemá, dlaždica nie je), iný deň (`index`) odhad z jeho predpovede.
- * Pásik je celý žltý - je to celé zo slnka; bez energie prázdny. Dnes, keď sa auto asi nabíja (docs/navrhy/auto-nabija.html,
- * T2), je dlaždica o behu - km, ktoré pribudli, od kedy a výkon; pásik podiel slnka v behu. Kým appka vie o nabíjaní
- * (`autoNabija` od Workera), dnešná dlaždica otvorí panel Auto (`detail`).
+ * Pásik je celý žltý - je to celé zo slnka; bez energie prázdny. Dnes, keď sa auto nabíja (meria Shelly 3EM pri wallboxe,
+ * docs/navrhy/auto-shelly-3em.html, T1), je dlaždica o behu - km, ktoré pribudli, od kedy a príkon; pásik podiel slnka
+ * v behu. Keď Shelly mlčí, má jantárový rám a Off-line. Kým appka vie o nabíjaní (`autoNabija` od Workera), dnešná
+ * dlaždica otvorí panel Auto (`detail`).
  * @param {TerazInput} input @param {number} index
  */
 function autoDlazdica(input, index) {
     const detail = index === 0 && !!input.autoNabija;
     const beh = index === 0 ? nabijaSa(input.autoNabija, input.now.getTime()) : null;
     if (beh) return { ...autoDlazdicaNabija(beh, input.site.timezone), detail };
-    const dnes = localDateKey(input.now, input.site.timezone);
+    const a = autoSlnkoDna(input, index);
+    if (!a) return null;
+    const t = { ...terazAutoText(a), podiel: a.kwh > 0 ? 100 : null, detail };
+    if (index > 0 || !input.autoNabija || !autoMlci(input.autoNabija, input.now.getTime())) return t;
+    const m = autoDlazdicaMlci(input.autoNabija, input.now.getTime());
+    return { ...t, ...m, odr: [...m.odr, ...t.odr] };
+}
+
+/**
+ * Auto zo slnka pre deň `index`: dnes to, čo telefón ráno zamrazil a večer prepísal, iný deň odhad z jeho predpovede.
+ * @param {TerazInput} input @param {number} index
+ */
+function autoSlnkoDna(input, index) {
     const den = input.forecast?.days[index];
-    const a =
-        index > 0 && input.forecast && den
-            ? autoDna({ ...input, forecast: input.forecast }, index, domProfil(input.ucenie, den.date))
-            : input.autoDen?.d === dnes
-              ? input.autoDen
-              : null;
-    return a && { ...terazAutoText(a), podiel: a.kwh > 0 ? 100 : null, detail };
+    if (index > 0)
+        return input.forecast && den ? autoDna({ ...input, forecast: input.forecast }, index, domProfil(input.ucenie, den.date)) : null;
+    return input.autoDen?.d === localDateKey(input.now, input.site.timezone) ? input.autoDen : null;
 }
 
 /**

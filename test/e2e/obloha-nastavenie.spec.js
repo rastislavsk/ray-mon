@@ -44,7 +44,8 @@ import {
     PRIPOJENIE_BUBLINA_MS,
 } from '../../shared/config.js';
 import { pripojenieText } from '../../shared/messages-core.js';
-import { autoDetail, autoDlazdicaNabija } from '../../shared/auto-nabija.js';
+import { AUTO_NABIJA_TEXTS, autoDetail, autoDlazdicaNabija } from '../../shared/auto-nabija.js';
+import { WALLBOX_TEXTS } from '../../shared/nastavenie-auto.js';
 import { skriptBojlera } from '../../shared/bojler-skript.js';
 import { klimaStavZ, zHlasenia } from '../../shared/klima.js';
 import { DOMA_TEXTS } from '../../shared/nastavenie-doma.js';
@@ -1311,6 +1312,9 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#ns-okno-title')).toHaveText('Elektromobil');
         await expect(page.locator('#ns-okno-oznam-h')).toHaveText(DOMA_TEXTS.oznamenia);
         await expect(page.locator('#ns-okno-oznam [data-oznam="z"]')).toHaveAttribute('aria-checked', 'true');
+        // Shelly pri wallboxe (docs/navrhy/auto-shelly-3em.html): na mieste zásuvky, so skriptom.
+        await expect(page.locator('#ns-zasuvka-h')).toHaveText(DOMA_TEXTS.pripojenie.wallbox);
+        await expect(page.locator('#ns-zasuvka-stav')).toHaveText(WALLBOX_TEXTS.nikdy);
         await page.keyboard.press('Escape');
         // P1: vypnutý elektromobil vypne aj oznámenia tohto telefónu.
         await page.locator('#ns-doma [data-device="auto"]').click();
@@ -1451,7 +1455,7 @@ test.describe('bojler na prebytky', () => {
         await expect(sheet).toBeHidden();
         expect(errors).toEqual([]);
     });
-    test('auto sa nabíja (docs/navrhy/auto-nabija.html): biely kruh ikony, dlaždica o behu a panel Auto; push ho obnoví hneď', async ({
+    test('auto sa nabíja (docs/navrhy/auto-shelly-3em.html): biely kruh ikony, dlaždica o behu a panel Auto; push ho obnoví hneď', async ({
         page,
     }) => {
         await page.addInitScript(
@@ -1474,7 +1478,7 @@ test.describe('bojler na prebytky', () => {
             ],
         };
         const vcera = { m: t - 18 * 3600000, k: t - 15 * 3600000, wh: 20000, whSiet: 20000, kw: 0, q: [[20000, 20000]] };
-        let auto = { at: t - 60000, behy: [vcera, beh] };
+        let auto = { at: t - 60000, w: 7200, f: [2400, 2400, 2400], behy: [vcera, beh], body: [[600, 7200]] };
         /** @type {string[]} */
         const dopyty = [];
         await page.route(WORKER_AUTO_URL, (route) => {
@@ -1484,7 +1488,7 @@ test.describe('bojler na prebytky', () => {
         const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
         const dl = page.locator('#tz-dlazdice [data-vec="auto"]');
         const t2 = autoDlazdicaNabija(beh, SITE.timezone);
-        await expect(dl).toHaveAttribute('data-zapnuty', 'nabija');
+        await expect(dl).toHaveAttribute('data-zapnuty', '');
         await expect(dl.locator('.dl-ico')).toHaveCSS('background-color', 'rgb(242, 245, 251)');
         await expect(dl.locator('.dl-ico')).toHaveCSS('box-shadow', 'rgba(242, 245, 251, 0.65) 0px 0px 16px 0px');
         await expect(dl.locator('.velky')).toHaveText(`${t2.velky} ${t2.za}`);
@@ -1498,19 +1502,22 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#tz-vec-sheet')).toBeHidden();
         const d = autoDetail(auto, { now: FIXED_NOW, tz: SITE.timezone, tariff: TARIFF, slnko: null, vyroba: null });
         await expect(page.locator('#tz-auto-pod')).toHaveText(d.pod);
-        await expect(sheet.locator('.vec-ico')).toHaveCSS('color', 'rgb(255, 179, 92)');
+        await expect(sheet.locator('.vec-ico')).toHaveCSS('background-color', 'rgb(242, 245, 251)');
         // Posledný beh je veľké číslo, energia je za celý dnešok so súčtom (docs/navrhy/teraz-panely-zladenie.html, C).
         await expect(page.locator('#tz-auto-velke')).toHaveText(`${d.beh?.km} km`);
         await expect(page.locator('#tz-auto-veta')).toHaveText(d.beh?.veta ?? '');
         await expect(page.locator('#tz-auto-energia .pn-en-n')).toHaveText(`${PANEL_TEXTS.energia}${d.spolu}`);
         await expect(page.locator('#tz-auto-energia .bj-zdroje b')).toHaveText(d.energia.map((c) => c.v));
         await expect(page.locator('#tz-auto-os .bj-pas i')).toHaveCount(d.os.useky.length);
-        await expect(page.locator('#tz-auto-os .au-krivka path')).toHaveCount(1);
+        // Plocha výroby a nad ňou čiara príkonu auta (P2); mierku dáva výroba dneška, ktorú model v teste nemá.
+        await expect(page.locator('#tz-auto-os .au-krivka path')).toHaveCount(2);
+        await expect(page.locator('#tz-auto-os .au-prikon')).toHaveAttribute('d', /^M\d/);
         await expect(page.locator('#tz-auto-os .bj-osi span')).toHaveText(['0', '6', '12', '18', '24']);
         const behy = page.locator('#tz-auto-behy p');
         await expect(page.locator('#tz-auto-behy-d summary span')).toHaveText([PANEL_TEXTS.nabijania, d.behyPocet]);
         await expect(page.locator('#tz-auto-nast-d summary span')).toHaveText([PANEL_TEXTS.nastavenie, PANEL_TEXTS.vypnute]);
-        await expect(page.locator('#tz-auto-preco-d summary span')).toHaveText(PANEL_TEXTS.precoAsi);
+        await expect(page.locator('#tz-auto-podr-d summary span')).toHaveText(AUTO_NABIJA_TEXTS.podrobnosti);
+        await expect(page.locator('#tz-auto-podr p b')).toHaveText(d.podrobnosti.map((r) => r.v));
         await expect(behy.locator('> span:first-child')).toHaveText(d.behy.map((r) => r.cas));
         await expect(behy.locator('b')).toHaveText(d.behy.map((r) => r.km));
         await expect(page.locator('#tz-auto-sucty p b').last()).toHaveText(d.tyzden.v);
@@ -1522,10 +1529,10 @@ test.describe('bojler na prebytky', () => {
         await page.keyboard.press('Escape');
         await expect(sheet).toBeHidden();
         await expect(dl).toBeFocused();
-        // Push o konci nabíjania: appka si stav stiahne hneď, dlaždica sa vráti k slnku dňa a ikona nie je oranžová.
-        auto = { at: t, behy: [vcera, { ...beh, k: t - 60000, kw: 0 }] };
+        // Push o konci nabíjania: appka si stav stiahne hneď, dlaždica sa vráti k slnku dňa a nie je zapnutá.
+        auto = { ...auto, at: t, w: 0, behy: [vcera, { ...beh, k: t - 60000, kw: 0 }] };
         await page.evaluate((x) => navigator.serviceWorker.dispatchEvent(new MessageEvent('message', { data: x })), OZNAMENIA.auto);
-        await expect(dl).not.toHaveAttribute('data-zapnuty', 'nabija');
+        await expect(dl).not.toHaveAttribute('data-zapnuty');
         await dl.click();
         await expect(page.locator('#tz-auto-pod')).toHaveText(/^Nenabíja sa · naposledy dnes /);
         await page.keyboard.press('Escape');

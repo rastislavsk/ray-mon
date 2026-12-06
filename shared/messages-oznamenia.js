@@ -288,23 +288,24 @@ export function terminText({ druh, info, t, kontaktAt }, tz) {
 }
 
 /**
- * Nabíjanie auta (docs/navrhy/auto-nabija.html, N3): začalo - od kedy, výkon a koľko z neho teraz dáva slnko; skončilo -
- * asi je nabité (dobité a odpojené vyzerá rovnako), od - do, kWh, km a podiel slnka. Časy v pásme elektrárne `tz`.
+ * Nabíjanie auta (docs/navrhy/auto-shelly-3em.html, meria Shelly 3EM pri wallboxe; N3): začalo - od kedy, príkon a koľko
+ * z neho teraz dáva slnko; skončilo - od - do, kWh, km a podiel slnka. Či je auto nabité, alebo ho niekto odpojil, 3EM
+ * nespozná - text to nehovorí. Časy v pásme elektrárne `tz`.
  * @param {import('./auto-nabija.js').ZmenaAuta} z @param {string} tz
  */
 export function autoZmenaText({ zacal, beh, slnkoKw }, tz) {
     const cas = (/** @type {number} */ at) => minutesToTimeStr(localMinutes(new Date(at), tz));
     if (zacal) {
         const pct = beh.kw > 0 ? Math.round((100 * Math.min(slnkoKw, beh.kw)) / beh.kw) : 0;
-        const slnko = pct >= 95 ? 'Celé teraz zo slnka.' : pct >= 5 ? `Slnko teraz dáva asi ${pct} %.` : 'Teraz zo siete.';
-        return { title: 'Auto sa asi nabíja', body: `Od ${cas(beh.m)}, ≈ ${fmt1(beh.kw)} kW. ${slnko}` };
+        const slnko = pct >= 95 ? 'Celé teraz zo slnka.' : pct >= 5 ? `Slnko teraz dáva ${pct} %.` : 'Teraz zo siete.';
+        return { title: 'Auto sa nabíja', body: `Od ${cas(beh.m)}, ${fmt1(beh.kw)} kW. ${slnko}` };
     }
     const pct = beh.wh > 0 ? Math.round((100 * (beh.wh - Math.min(beh.wh, beh.whSiet))) / beh.wh) : 0;
     const km = kmBehu(beh);
     return {
-        title: 'Auto sa prestalo nabíjať',
+        title: 'Nabíjanie auta skončilo',
         body:
-            `Asi je nabité. ${cas(beh.m)} – ${cas(/** @type {number} */ (beh.k))}, ${fmt1(beh.wh / 1000)} kWh` +
+            `${cas(beh.m)} – ${cas(/** @type {number} */ (beh.k))}, ${fmt1(beh.wh / 1000)} kWh` +
             `${km ? ` ≈ ${km} km` : ''}, ${pct} % zo slnka.`,
     };
 }
