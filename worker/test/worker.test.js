@@ -2,9 +2,10 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { BOJLER, ZDIELANIE } from '../../shared/config.js';
+import { AUTO_NABIJA, BOJLER, ZDIELANIE } from '../../shared/config.js';
 import {
     handleAuto,
+    handleAutoMeranie,
     handleAutoOznam,
     handleKlima,
     handleKlimaStav,
@@ -1473,9 +1474,8 @@ test('oznámenia bojlera: telefón si ich zapne, pri každej zmene ohrevu príde
     assert.equal(cez.status, 200);
 });
 
-test('nabíjanie auta: objekt ho spozná z meraní, pošle push o začiatku a konci tomu, kto chce, telefón vidí behy', async () => {
-    let siet = 3800;
-    const { s, env, telefon } = await sBojlerom({ sietW: () => siet, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
+test('nabíjanie auta: objekt ho spozná z hlásení Shelly 3EM, pošle push o začiatku a konci tomu, kto chce, telefón vidí behy', async () => {
+    const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => -3000, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/auto1';
     const oznam = (/** @type {object} */ o) =>
@@ -1492,46 +1492,75 @@ test('nabíjanie auta: objekt ho spozná z meraní, pošle push o začiatku a ko
         videne = s.pushe.length;
         return out;
     };
-    const meraj = (/** @type {number} */ min) => handlePv(pvRequest(telefon), env, po(min), s.impl);
-    // Dom 0,4 kW (výroba 4,2 kW, dodávka 3,8 kW), potom auto: dom 7,2 kW, zo siete 3 kW.
-    await meraj(1);
-    siet = -3000;
-    await meraj(6);
-    assert.deepEqual(await nove(), [], 'jedno meranie nestačí');
-    await meraj(11);
+    // Meranie Huawei: dom berie zo siete 3 kW - z nich ráta podiel slnka.
+    await handlePv(pvRequest(telefon), env, po(1), s.impl);
+    const ID = 'shelly3em63g3-abc';
+    let e = 1000;
+    const hlas = (/** @type {number} */ min, /** @type {number} */ w, id = ID) => {
+        if (id === ID) e += w / 60;
+        return handleAutoMeranie(
+            post('/auto-meranie', JSON.stringify({ pecat: zasuvka, id, w, e, f: [w / 3, w / 3, w / 3] })),
+            env,
+            po(min),
+        );
+    };
+    assert.deepEqual(await (await hlas(2, 6800)).json(), { ok: true });
+    assert.deepEqual(await nove(), [], 'jedno hlásenie nestačí');
+    assert.equal((await hlas(2.5, 6800, 'iny-3em')).status, 409, 'iné zariadenie, kým sa prvé ozýva');
+    await hlas(3, 6800);
     const zac = await nove();
     assert.equal(zac.length, 1);
-    assert.equal(zac[0].title, 'Auto sa asi nabíja');
+    assert.equal(zac[0].title, 'Auto sa nabíja');
     assert.equal(zac[0].tag, 'auto');
-    assert.match(zac[0].body, /≈ 6,8 kW\. Slnko teraz dáva asi 56 %\./);
-    assert.equal(zac[0].tiche === true, autoTiche(po(11).getTime(), NB.pasmo));
-    const stav = await (await handleAuto(post('/auto', JSON.stringify({ pecat: telefon })), env, po(12))).json();
+    assert.match(zac[0].body, /6,8 kW\. Slnko teraz dáva 56 %\./);
+    assert.equal(zac[0].tiche === true, autoTiche(po(3).getTime(), NB.pasmo));
+    const stav = await (await handleAuto(post('/auto', JSON.stringify({ pecat: telefon })), env, po(4))).json();
     assert.equal(stav.auto.behy.length, 1);
     assert.equal(stav.auto.behy[0].k, null);
-    assert.equal(stav.auto.at, po(11).getTime());
+    assert.equal(stav.auto.at, po(3).getTime());
+    assert.equal(stav.auto.w, 6800);
+    assert.equal(stav.auto.body.length, 1, 'bod pri začiatku odberu');
     // Koniec chce len iný telefón: tento ho po zmene volieb nedostane, začiatok už nie.
     await oznam({ z: false, k: true });
-    siet = 3800;
-    await meraj(16);
-    await meraj(21);
+    for (let m = 4; m <= 4 + AUTO_NABIJA.pauzaMin; m++) await hlas(m, 20);
     const kon = await nove();
     assert.equal(kon.length, 1);
-    assert.equal(kon[0].title, 'Auto sa prestalo nabíjať');
-    assert.match(kon[0].body, /^Asi je nabité\. .* 0,6 kWh, 56 % zo slnka\.$/);
+    assert.equal(kon[0].title, 'Nabíjanie auta skončilo');
+    assert.match(kon[0].body, /^13:02 – 13:04, 0,1 kWh, 53 % zo slnka\.$/);
     // Vypnuté obe: nič.
     await oznam({ z: false, k: false, keys: null });
-    siet = -3000;
-    await meraj(26);
-    await meraj(31);
+    await hlas(30, 6800);
+    await hlas(31, 6800);
     assert.deepEqual(await nove(), []);
-    // Zlé dopyty a bez objektov.
+});
+
+test('nabíjanie auta: bez hlásenia Shelly /auto nič, zlé dopyty a bez objektov', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom();
+    const ID = 'shelly3em63g3-abc';
+    const FCM = 'https://fcm.googleapis.com/fcm/send/auto1';
+    const { keys } = await odberTelefonu();
+    const oznam = (/** @type {object} */ o) =>
+        handleAutoOznam(
+            post('/auto-oznamenia', JSON.stringify({ pecat: telefon, endpoint: FCM, keys, z: true, k: false, ...o })),
+            env,
+            po(1),
+        );
+    assert.deepEqual(await (await handleAuto(post('/auto', JSON.stringify({ pecat: telefon })), env, po(1))).json(), { auto: null });
+    assert.equal(
+        (await handleAutoMeranie(post('/auto-meranie', JSON.stringify({ pecat: zasuvka, id: ID, w: 'x', e: 1 })), env, po(32))).status,
+        400,
+    );
+    assert.equal(
+        (await handleAutoMeranie(post('/auto-meranie', JSON.stringify({ pecat: 'x', id: ID, w: 1, e: 1 })), env, NOW)).status,
+        400,
+    );
     assert.equal((await oznam({ keys: null })).status, 400);
     assert.equal((await oznam({ endpoint: 'https://zly.example/x' })).status, 400);
     assert.equal((await oznam({ z: 'ano' })).status, 400);
     assert.equal((await handleAuto(post('/auto', JSON.stringify({ pecat: 'x' })), env, NOW)).status, 400);
     assert.equal((await handleAuto(post('/auto', JSON.stringify({ pecat: telefon })), ENV, NOW)).status, 503);
     assert.equal((await handleAutoOznam(post('/auto-oznamenia', JSON.stringify({ pecat: telefon })), ENV, NOW)).status, 503);
-    const cez = await handleRequest(post('/auto', JSON.stringify({ pecat: telefon })), env, po(40));
+    const cez = await handleRequest(post('/auto-meranie', JSON.stringify({ pecat: zasuvka, id: ID, w: 0, e: 1 })), env, po(40));
     assert.equal(cez.status, 200);
 });
 

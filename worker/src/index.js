@@ -23,7 +23,8 @@
 // POST /historia: pečať telefónu -> história elektrárne pre učenie Plánu dňa (worker/src/ucet.js, shared/historia.js).
 // POST /bezi: pečať telefónu, dnešok a zmeny „Už beží“ -> dnešné behy všetkých telefónov domácnosti (worker/src/ucet.js).
 // POST /ucenie: pečať telefónu, snímky predpovede a „Začať odznova“ -> model učenia Plánu dňa (worker/src/ucet.js).
-// POST /auto: pečať telefónu -> stav a behy nabíjania auta, bez merania (docs/navrhy/auto-nabija.html, worker/src/ucet.js).
+// POST /auto-meranie: skript v Shelly 3EM pri wallboxe posiela príkon a energiu (docs/navrhy/auto-shelly-3em.html).
+// POST /auto: pečať telefónu -> stav, behy a body príkonu nabíjania auta, bez merania (worker/src/ucet.js).
 // POST /auto-oznamenia: telefón si zapne či vypne oznámenia o začiatku a konci nabíjania auta (worker/src/ucet.js).
 // POST /klima: skript na Shelly posiela odpovede lokálneho API klimatizácie Daikin (docs/navrhy/klima-daikin.html).
 // POST /klima-stav: pečať telefónu -> stav klimatizácie s dnešnými bodmi a zdrojmi hodín (worker/src/ucet.js).
@@ -37,6 +38,7 @@
 
 import {
     WORKER_AUTO_OZNAM_PATH,
+    WORKER_AUTO_MERANIE_PATH,
     WORKER_AUTO_PATH,
     WORKER_BOJLER_PATH,
     WORKER_BOJLER_PECAT_PATH,
@@ -432,6 +434,17 @@ export const handleAutoOznam = cezUcet('/auto-oznam', odberAuta, ok);
  */
 export const handleAuto = cezUcet('/auto', lenPecat, (r) => json(200, { auto: r.auto ?? null }));
 
+/**
+ * POST /auto-meranie: `{ pecat, id, w, e, f }` od skriptu v Shelly 3EM pri wallboxe (docs/navrhy/auto-shelly-3em.html) ->
+ * `{ ok }`. Beh nabíjania z hlásení rozozná Durable Object účtu (shared/auto-nabija.js). Zlé hlásenie -> 400, iné
+ * zariadenie, kým sa prvé ozýva -> 409.
+ */
+export const handleAutoMeranie = cezUcet(
+    '/auto-meranie',
+    (req) => ({ id: req.id, w: req.w, e: req.e, f: req.f }),
+    (r) => (r.odmietnute ? json(409, { chyba: 'zariadenie' }) : okAleboZle(r)),
+);
+
 /** Polia hlásenia klimatizácie: surové odpovede lokálneho API Daikin (shared/klima-skript.js). */
 const KLIMA_ODPOVEDE = ['s', 'c', 'd', 'w', 't', 'r', 'b'];
 
@@ -662,6 +675,8 @@ const CESTY = {
     [WORKER_BOJLER_OZNAM_PATH]: { limit: true, run: handleBojlerOznam },
     // Appka sa pýta pri každej obnove dát, bez platnej pečate nič nespraví (ako meranie).
     [WORKER_AUTO_PATH]: { limit: false, run: handleAuto },
+    // Shelly 3EM pri wallboxe hlási každú minútu, bez platnej pečate nič nespraví (ako zásuvka).
+    [WORKER_AUTO_MERANIE_PATH]: { limit: false, run: handleAutoMeranie },
     [WORKER_AUTO_OZNAM_PATH]: { limit: true, run: handleAutoOznam },
     // Skript na Shelly hlási každú minútu, appka sa pýta pri každej obnove; bez platnej pečate nič nespraví.
     [WORKER_KLIMA_PATH]: { limit: false, run: handleKlima },

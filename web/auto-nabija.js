@@ -1,5 +1,5 @@
-// Nabíjanie auta (docs/navrhy/auto-nabija.html): pri Huawei Northbound odhaduje Durable Object účtu, či sa auto nabíja
-// (shared/auto-nabija.js). Appka si stav a behy vezme cez Worker `/auto` pri každej obnove dát a pri pushi o nabíjaní;
+// Nabíjanie auta (docs/navrhy/auto-shelly-3em.html): pri Huawei Northbound ho z hlásení Shelly 3EM pri wallboxe rozozná
+// Durable Object účtu (shared/auto-nabija.js). Appka si stav a behy vezme cez Worker `/auto` pri každej obnove dát a pri pushi o nabíjaní;
 // prepínače v paneli Auto prihlásia či odhlásia odber tohto telefónu (`/auto-oznamenia`) zvlášť pre začiatok a koniec.
 // Voľba patrí telefónu (AUTO_OZNAM_STORAGE_KEY); kreslí ju render/teraz.js. Iné zdroje merania Durable Object nemajú.
 
@@ -21,7 +21,7 @@ let poslany = 0;
 
 /**
  * Stav nabíjania z Workera. Pri inom zdroji merania nič; keď Worker neodpovie, ostáva posledný stav (nabíjanie
- * po AUTO_NABIJA.platnostMin bez merania appka aj tak neukáže). Nikdy nehádže.
+ * po AUTO_NABIJA.ozyvaMin bez hlásenia Shelly appka aj tak neukáže). Nikdy nehádže.
  * @param {Store} store
  */
 export async function obnovAuto(store) {

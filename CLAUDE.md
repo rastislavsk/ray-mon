@@ -370,15 +370,18 @@ Telefón číslo ráno zamrazí (`auto-den-v1`, `web/auto-den.js`) a po západe 
 dom z hodín `/historia` (hodina s behom „Už beží“ alebo nad `PLAN_ZIVE.domMax` sa nahradí naučeným profilom, `domDnes`) a bojler
 zo záznamu zásuvky. Iný deň v páse dní ukáže odhad z jeho predpovede (`autoDna`).
 
-Či sa auto nabíja (`docs/navrhy/auto-nabija.html`, D2 + R2 + T2 + N3 + P2, 24. 11. 2026), auto appke nepovie - odhaduje to
-Durable Object `UcetHuawei` z každého nového merania (`krokAuta` v `shared/auto-nabija.js`, kľúč `an:`): dom bez bojlera
-aspoň `AUTO_SLNKO.minKw` dve merania za sebou = začalo, pod `AUTO_NABIJA.skonciKw` dve merania = skončilo, medzera nad
-`medzeraMin` počíta odznova. Pri zmene pošle push tým, čo si to zapli v paneli Auto (`/auto-oznamenia`, `ao:`, začiatok
-a koniec zvlášť), v noci potichu (`autoTiche`, `silent` v `sw.js`). Appka si stav berie cez `/auto` pri každej obnove
-(`web/auto-nabija.js`). Počas nabíjania je dlaždica o behu zapnutá ako spotrebič (`data-zapnuty="nabija"`, biely kruh),
-oranžovú ikonu má len panel Auto (`--nabija`). Dlaždica otvorí panel Auto (`tzVec` 'auto'), kým appka stav od
-Workera má. Dobité a odpojené vyzerá rovnako, preto texty vždy „asi“. Meria sa len, keď sa Workera niekto pýta (zásuvka
-bojlera každú minútu, inak otvorená appka).
+Nabíjanie auta meria Shelly 3EM-63W Gen3 na ističi wallboxu (`docs/navrhy/auto-shelly-3em.html`, A + R2 + T1 + P2 + O1 + H2, 6. 12. 2026; odhad zo spotreby domu z `docs/navrhy/auto-nabija.html` je zrušený). Skript z Nastavenia › Čo máš doma › Elektromobil
+(`shared/auto-skript.js`, profil triphase aj monophase, energia = odber + vrátená) každú minútu pošle `POST /auto-meranie` s príkonom,
+fázami a počítadlom. Durable Object `UcetHuawei` posunie stav (`krokAuta` v `shared/auto-nabija.js`, kľúč `an:`, prahy `AUTO_NABIJA`):
+začne po dvoch hláseniach nad `zapW`, prestávka pod `vypW` beh neukončí, kým netrvá `pauzaMin` (R2) - koniec je jej začiatok.
+Medzera v hláseniach uzavrie beh bez oznámenia. Energia je z počítadla, zo siete najviac odber domu z posledného merania Huawei
+(nie staršieho než `sietMaxMin`, inak všetko zo siete). Body príkonu sú v `ab:` (P2: biela čiara nad výrobou v paneli Auto).
+Behy odhadu spred 6. 12. ostali v `an:` a dobehnú (H2, `stavAutaZ`). Príkon auta sa odpočíta zo spotreby domu vo Workeri
+(`domKw`, ako zásuvky). Pri zmene pošle push tým, čo si to zapli (`/auto-oznamenia`, `ao:`), v noci potichu (`autoTiche`). Appka
+si stav berie cez `/auto` pri každej obnove (`web/auto-nabija.js`). Počas nabíjania je dlaždica zapnutá ako spotrebič (biely kruh,
+T1: km behu, štart a kW); keď Shelly mlčí dlhšie než `ozyvaMin`, má jantárový rám a Off-line. Jedno zariadenie: iné dostane 409,
+kým sa prvé ozýva. Kým sa ozýva, elektromobil sa v Nastavení vypnúť nedá (L5b). 3EM nevie, či je auto nabité, preto texty
+nehovoria „nabité“. Meria sa nezávisle od toho, či sa niekto pýta.
 
 ## Scéna toku energie na karte Teraz
 

@@ -81,7 +81,13 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
         ],
     );
     assert.deepEqual(vec(m, 'klima').pripojenia[0].stav, { tone: 'wait', text: 'nepripojená' });
-    assert.deepEqual(vec(m, 'auto').pripojenia[0].stav, { tone: 'wait', text: 'vypnuté' });
+    assert.deepEqual(
+        vec(m, 'auto').pripojenia.map((/** @type {any} */ p) => [p.cast, p.label, p.stav]),
+        [
+            ['wallbox', 'Shelly pri wallboxe', { tone: 'wait', text: 'ešte sa neozval' }],
+            ['auto', 'Oznámenia o nabíjaní', { tone: 'wait', text: 'vypnuté' }],
+        ],
+    );
     assert.equal(m.okno, null);
     // Iné meranie: zoznam bez pripojení.
     const kiosk = domaSekcia(stav({ zdroj: { sposob: 'huawei-kiosk' } }), 'x');
@@ -103,9 +109,15 @@ test('domaSekcia: stav pripojení - zásuvka beží, oznámenia auta, teplomer, 
     assert.deepEqual(vec(m, 'pracka').suhrn, { tone: 'ok', text: 'beží · 1,9 kW' });
     assert.equal(vec(m, 'umyvacka').suhrn, null);
     assert.deepEqual(vec(m, 'umyvacka').pripojenia[0].stav, { tone: 'ok', text: 'ozvala sa o 10:28' });
-    assert.deepEqual(vec(m, 'auto').pripojenia[0].stav, { tone: 'ok', text: 'začiatok' });
-    assert.equal(domaSekcia(stav({ autoOznam: { z: false, k: true } }), 'x').veci[3].pripojenia[0].stav.text, 'koniec');
-    assert.equal(domaSekcia(stav({ autoOznam: { z: true, k: true } }), 'x').veci[3].pripojenia[0].stav.text, 'začiatok a koniec');
+    assert.deepEqual(vec(m, 'auto').pripojenia[1].stav, { tone: 'ok', text: 'začiatok' });
+    assert.equal(domaSekcia(stav({ autoOznam: { z: false, k: true } }), 'x').veci[3].pripojenia[1].stav.text, 'koniec');
+    assert.equal(domaSekcia(stav({ autoOznam: { z: true, k: true } }), 'x').veci[3].pripojenia[1].stav.text, 'začiatok a koniec');
+    // Shelly pri wallboxe: ozýva sa - elektromobil sa vypnúť nedá (L5b); mlčí - povie to riadok pod menom.
+    const meria = domaSekcia(stav({ doma: [], autoNabija: { at: NOW.getTime() - MIN } }), 'x');
+    assert.deepEqual([vec(meria, 'auto').on, vec(meria, 'auto').zamknute], [true, 'meria ho Shelly']);
+    assert.deepEqual(vec(meria, 'auto').pripojenia[0].stav, { tone: 'ok', text: 'ozval sa o 10:29' });
+    const wbTicho = domaSekcia(stav({ autoNabija: { at: NOW.getTime() - 60 * MIN } }), 'x');
+    assert.deepEqual(vec(wbTicho, 'auto').suhrn, { tone: 'stale', text: 'Shelly pri wallboxe · neozýva sa od 09:30' });
     // Teplomer: kým nemá teplotu, čaká; s teplotou a hranicou ok.
     const tp = { on: true, ip: '10.10.10.50' };
     const caka = domaSekcia(stav({ teplomer: tp, bojler: bojler() }), 'x');
@@ -192,7 +204,8 @@ test('okno veci: bojler (riadenie, teplomer), auto a klimatizácia', () => {
         ],
     );
     assert.equal(a.chyba, 'Nepodarilo sa uložiť. Skús to znova.');
-    assert.deepEqual([a.title, a.oznamNadpis, a.casti], ['Elektromobil', 'Oznámenia', {}]);
+    assert.deepEqual([a.title, a.oznamNadpis, a.casti], ['Elektromobil', 'Oznámenia', { wallbox: 'Shelly pri wallboxe' }]);
+    assert.equal(a.zasuvka?.stavLabel, 'Shelly', 'Shelly pri wallboxe na mieste zásuvky');
     const k = okno({ appSheet: 'klima' });
     assert.deepEqual(
         [k.title, k.oznamNadpis, k.casti, k.prepinace.length, !!k.klima],

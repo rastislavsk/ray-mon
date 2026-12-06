@@ -1336,10 +1336,9 @@
     font-variant-numeric: tabular-nums;
 }
 /* Zapnutý spotrebič (docs/navrhy/teraz-zapnuty-farba.html, F1 so žiarou, 26. 11. 2026): beží, bojleru zásuvka zapla
-   relé alebo sa auto asi nabíja. Zapnutie povie len kruh s ikonou - plný biely (--zapnuty) s tmavou ikonou a bielou
-   žiarou, rovnako veľký ako vypnutý (väčší sa zdá len žiarou). Dlaždica ostáva na skle ako ostatné, cez deň aj v noci,
-   a má biely obrys ako zvolený deň v páse dní (26. 11. 2026). Farba je rovnaká pre spotrebiče aj auto, to, že nabíjanie
-   je len odhad, hovoria texty („asi“). */
+   relé alebo sa auto nabíja (meria Shelly 3EM). Zapnutie povie len kruh s ikonou - plný biely (--zapnuty) s tmavou
+   ikonou a bielou žiarou, rovnako veľký ako vypnutý (väčší sa zdá len žiarou). Dlaždica ostáva na skle ako ostatné,
+   cez deň aj v noci, a má biely obrys ako zvolený deň v páse dní (26. 11. 2026). */
 .dl[data-zapnuty] {
     box-shadow: var(--obrys-zvoleny);
 }
@@ -1760,11 +1759,14 @@
     stroke-linecap: round;
     stroke-linejoin: round;
 }
-/* Panel Auto (docs/navrhy/auto-nabija.html, P2): os dňa s výrobou (plocha) a behmi nabíjania, posledný beh veľkými km,
-   energia podľa zdroja, posledné nabíjania, súčty a dva vypínače oznámení. Pás, osi, zdroje a behy sú tie isté ako
-   v paneli Bojler dnes (.bj-*). Ikona pri nabíjaní oranžová. */
+/* Panel Auto (docs/navrhy/auto-shelly-3em.html, P2): os dňa s výrobou (plocha), príkonom auta (biela čiara) a behmi
+   nabíjania, posledný beh veľkými km, energia podľa zdroja, posledné nabíjania, súčty, dva vypínače oznámení
+   a podrobnosti s fázami. Pás, osi, zdroje a behy sú tie isté ako v paneli Bojler dnes (.bj-*). Pri nabíjaní je kruh
+   ikony zapnutý ako na dlaždici. */
 .auto-sheet[data-nabija] .vec-ico {
-    color: var(--nabija);
+    color: var(--ink);
+    background: var(--zapnuty);
+    box-shadow: 0 0 16px var(--zapnuty-ziara);
 }
 .au-krivka {
     display: block;
@@ -1777,6 +1779,12 @@
     stroke: #ffd166;
     stroke-width: 1.5;
     vector-effect: non-scaling-stroke;
+}
+.au-krivka .au-prikon {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2;
+    stroke-linejoin: round;
 }
 .au-sucty {
     display: grid;

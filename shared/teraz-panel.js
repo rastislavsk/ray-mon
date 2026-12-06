@@ -14,7 +14,6 @@ export const PANEL_TEXTS = {
     dni14: 'Posledných 14 dní',
     nastavenie: 'Nastavenie',
     preco: 'Prečo práve vtedy',
-    precoAsi: 'Prečo „asi“',
     zapnute: 'zapnuté',
     vypnute: 'vypnuté',
     /** Riadok pod energiou spotrebiča bez merania: koľkokrát dnes a že je to odhad. */
@@ -56,12 +55,13 @@ export function casti(e, sVt) {
 export const spoluKwh = (c) => `${fmt1(c.reduce((sum, x) => sum + Math.round(x.wh / 100), 0) / 10)} kWh`;
 
 /**
- * Krivka výroby dneška nad osou panelu (plocha v SVG 0 - 96 × 0 - 40, štvrťhodiny), bez výroby null.
- * @param {number[] | null} vyroba kW po štvrťhodinách od polnoci
+ * Krivka výroby dneška nad osou panelu (plocha v SVG 0 - 96 × 0 - 40, štvrťhodiny), bez výroby null. Mierka je najväčšia
+ * výroba, alebo `mierka` (kW), keď je nad ňou ešte iná čiara (príkon auta).
+ * @param {number[] | null} vyroba kW po štvrťhodinách od polnoci @param {number} [mierka]
  */
-export function krivkaVyroby(vyroba) {
-    const max = vyroba ? Math.max(...vyroba) : 0;
-    if (!vyroba || !(max > 0)) return null;
+export function krivkaVyroby(vyroba, mierka = 0) {
+    if (!vyroba || !(Math.max(...vyroba) > 0)) return null;
+    const max = Math.max(mierka, ...vyroba);
     const y = (/** @type {number} */ kw) => Math.round((40 - (kw / max) * 36) * 10) / 10;
     return `M0 40${vyroba.map((kw, i) => ` L${i + 0.5} ${y(kw)}`).join('')} L96 40 Z`;
 }

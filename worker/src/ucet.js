@@ -15,8 +15,9 @@
 // Behy „Už beží“, ktoré si telefóny domácnosti zdieľajú (docs/navrhy/bezi-spolocne.html, shared/bezi.js), cez /bezi - za
 // HISTORIA.dni dní, telefón dostane len dnešok. Model učenia (docs/navrhy/ucenie-vo-workeri.html, shared/ucenie.js) cez
 // /ucenie: snímky predpovede od telefónov (`hs:`), od kedy sa učí (`uo:`) a model počítaný raz za deň (`um:`).
-// Nabíjanie auta (docs/navrhy/auto-nabija.html, shared/auto-nabija.js): z každého nového merania stav a behy (`an:`),
-// pri začiatku a konci push telefónom, ktoré si to zapli (`ao:`). Appka si stav vezme cez /auto.
+// Nabíjanie auta (docs/navrhy/auto-shelly-3em.html, shared/auto-nabija.js): skript v Shelly 3EM pri wallboxe hlási cez
+// /auto-meranie, objekt drží stav a behy (`an:`) a body príkonu (`ab:`), pri začiatku a konci pošle push telefónom, ktoré
+// si to zapli (`ao:`). Appka si stav vezme cez /auto.
 // Klimatizácia Daikin (docs/navrhy/klima-daikin.html, shared/klima.js): skript na Shelly hlási cez /klima, objekt drží
 // posledný stav (`kl:`) a body za KLIMA.bodyDni dní (`kt:`); appka si stav vezme cez /klima-stav.
 // Spotrebiče na zásuvkách Shelly (docs/navrhy/pracka-zasuvka.html, shared/zasuvka.js): skript hlási cez /spotrebic, objekt
@@ -28,8 +29,17 @@
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch`, ktorú
 // Cloudflare podporuje ďalej. Telo dopytu je JSON od Workera, nie od používateľa.
 
-import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT, ZASUVKA } from '../../shared/config.js';
-import { autoTiche, krokAuta } from '../../shared/auto-nabija.js';
+import { AUTO_NABIJA, BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT, ZASUVKA } from '../../shared/config.js';
+import {
+    autoTiche,
+    bodyAutaDna,
+    hlasenieAutaZ,
+    krokAuta,
+    prijmiAuto,
+    pridajBodAuta,
+    prikonAutaKw,
+    stavAutaZ,
+} from '../../shared/auto-nabija.js';
 import { bojlerStav, prahyZ, prebytokBezBojlera, zaznamenaj, zariadenieBojlera, zmenaOhrevu } from '../../shared/bojler.js';
 import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
 import {
@@ -274,7 +284,8 @@ export class UcetHuawei {
                 '/historia': () => this.historia(req),
                 '/bezi': () => this.behy(req),
                 '/ucenie': () => this.ucenie(req, now),
-                '/auto': () => this.auto(req),
+                '/auto': () => this.auto(req, now),
+                '/auto-meranie': () => this.autoMeranie(req, now),
                 '/auto-oznam': () => this.autoOznam(req),
                 '/klima': () => this.klima(req, now),
                 '/klima-stav': () => this.klimaStav(req, now),
@@ -326,18 +337,15 @@ export class UcetHuawei {
         const res = await ZDROJE['huawei-northbound'].meraj(p, { now, fetchImpl: this.fetchImpl });
         const novy = res.pristup ?? p;
         const plant = String(p.plant ?? '');
-        const auto = await this.doAuta(plant, res.pv, now);
         /** @type {Record<string, unknown>} */ const zapis = {
             [`m:${plant}`]: { at: now.getTime(), pv: res.pv },
             ...(await this.doHistorie(plant, res.pv, now)),
-            [`an:${plant}`]: auto.stav,
         };
         if (res.pristup) {
             zapis[`p:${plant}`] = bez(novy, BEZ_ULOZENIA);
             if (novy.tokenAt !== p.tokenAt) zapis.relacia = vyber(novy, RELACIA);
         }
         await this.storage.put(zapis);
-        if (auto.zmena) await this.oznamAuto(plant, auto.zmena, now);
         return { pv: res.pv, pristup: novy };
     }
 
@@ -361,7 +369,7 @@ export class UcetHuawei {
     }
 
     /**
-     * Spotreba domu z merania bez bojlera a bez spotrebičov na zásuvkách, ktoré sa ozývajú (posledné hlásenia).
+     * Spotreba domu z merania bez bojlera, bez spotrebičov na zásuvkách a bez auta, ktoré sa ozývajú (posledné hlásenia).
      * @param {string} plant @param {PvData} pv @param {Date} now
      */
     async domKw(plant, pv, now) {
@@ -369,30 +377,53 @@ export class UcetHuawei {
         const zasuvky = /** @type {Record<string, import('../../shared/zasuvka.js').StavZasuvky> | undefined} */ (
             await this.storage.get(`zs:${plant}`)
         );
-        return domBezBojlera(pv.realTimePowerKw, pv.sietKw, bojler, now.getTime(), prikonZasuviekKw(zasuvky, now.getTime()));
+        const auto = stavAutaZ(await this.storage.get(`an:${plant}`));
+        const ine = prikonZasuviekKw(zasuvky, now.getTime()) + prikonAutaKw(auto, now.getTime());
+        return domBezBojlera(pv.realTimePowerKw, pv.sietKw, bojler, now.getTime(), ine);
     }
 
     /**
-     * Nové meranie do stavu nabíjania auta (shared/auto-nabija.js, krokAuta): dom bez bojlera podľa posledného hlásenia
-     * zásuvky - ten istý ako v histórii. Vráti nový stav a zmenu na oznámenie.
-     * @param {string} plant @param {PvData} pv @param {Date} now
+     * Hlásenie Shelly 3EM pri wallboxe (docs/navrhy/auto-shelly-3em.html, shared/auto-nabija.js krokAuta): nový stav a beh,
+     * bod príkonu a pri začiatku či konci push. Podiel slnka je z posledného merania Huawei, ak nie je staršie než
+     * AUTO_NABIJA.sietMaxMin. Zlé hlásenie `ok` false, iné zariadenie, kým sa prvé ozýva, `odmietnute`.
+     * @param {Record<string, unknown> & { pristup: Record<string, unknown> }} req @param {Date} now
      */
-    async doAuta(plant, pv, now) {
-        const stav = /** @type {import('../../shared/auto-nabija.js').StavAuta | undefined} */ (await this.storage.get(`an:${plant}`));
-        const domKw = await this.domKw(plant, pv, now);
-        const sietKw = typeof pv.sietKw === 'number' && Number.isFinite(pv.sietKw) ? pv.sietKw : null;
-        return krokAuta(stav ?? null, { at: now.getTime(), domKw, sietKw });
+    async autoMeranie(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        const h = hlasenieAutaZ(req, now.getTime());
+        if (!h) return { ok: false };
+        const stav = stavAutaZ(await this.storage.get(`an:${plant}`));
+        if (!prijmiAuto(stav, h)) return { odmietnute: true };
+        const m = /** @type {{ at: number, pv: PvData } | undefined} */ (await this.storage.get(`m:${plant}`));
+        const sietKw =
+            m &&
+            now.getTime() - m.at <= AUTO_NABIJA.sietMaxMin * 60 * 1000 &&
+            typeof m.pv.sietKw === 'number' &&
+            Number.isFinite(m.pv.sietKw)
+                ? m.pv.sietKw
+                : null;
+        const r = krokAuta(stav, h, sietKw);
+        const body =
+            /** @type {import('../../shared/auto-nabija.js').BodyAuta | undefined} */ (await this.storage.get(`ab:${plant}`)) ?? [];
+        const nove = pridajBodAuta(body, h.at, h.w);
+        await this.storage.put({ [`an:${plant}`]: r.stav, ...(nove === body ? {} : { [`ab:${plant}`]: nove }) });
+        if (r.zmena) await this.oznamAuto(plant, r.zmena, now);
+        return { ok: true };
     }
 
     /**
-     * Stav nabíjania auta pre appku: posledné meranie a behy (bez počítadiel rozhodovania). Na Huawei nejde nič.
-     * @param {{ pristup: Record<string, unknown> }} req
+     * Stav nabíjania auta pre appku: posledné hlásenie Shelly (`at` 0, kým sa neozval), príkon spolu a po fázach, behy
+     * a dnešné body príkonu (bez počítadiel rozhodovania). Na Huawei nejde nič.
+     * @param {{ pristup: Record<string, unknown> }} req @param {Date} now
      */
-    async auto(req) {
-        const stav = /** @type {import('../../shared/auto-nabija.js').StavAuta | undefined} */ (
-            await this.storage.get(`an:${String(req.pristup.plant ?? '')}`)
-        );
-        return { auto: stav ? { at: stav.at, behy: stav.behy } : null };
+    async auto(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        const raw = await this.storage.get(`an:${plant}`);
+        if (!raw) return { auto: null };
+        const s = stavAutaZ(raw);
+        const body =
+            /** @type {import('../../shared/auto-nabija.js').BodyAuta | undefined} */ (await this.storage.get(`ab:${plant}`)) ?? [];
+        return { auto: { at: s.at, w: s.w, f: s.f, behy: s.behy, body: bodyAutaDna(body, now, NB.pasmo) } };
     }
 
     /**

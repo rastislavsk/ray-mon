@@ -31,10 +31,10 @@ import { dialog, setHtml, setText, show } from './write.js';
 /**
  * @typedef {{ id: string, tone: string, kind?: string, riadi?: string, pred?: string, zn?: import('../../shared/messages-teraz.js').Znacka,
  *   velky: string, meno: string, podiel: number | null, draha?: number, odr: string[], mv?: import('../../shared/messages-teraz.js').MaleCislo[],
- *   potom?: import('../../shared/teraz.js').Potom | null, bezDetailu?: boolean, za?: string, zapnuty?: 'nabija', vent?: string | null,
+ *   potom?: import('../../shared/teraz.js').Potom | null, bezDetailu?: boolean, za?: string, zapnuty?: boolean, vent?: string | null,
  *   vykricnik?: boolean }} Dlazdica
- * `bezDetailu`: auto zo slnka, kým appka nevie o nabíjaní - ťuknutie otvorí detail len s vetou (P1). `zapnuty: 'nabija'`:
- * auto sa asi nabíja. `mv`: malé čísla pod menom (`?? []`: model zo starého shared/ z cache po nasadení ich nemá).
+ * `bezDetailu`: auto zo slnka, kým appka nevie o nabíjaní - ťuknutie otvorí detail len s vetou (P1). `zapnuty`: auto sa
+ * nabíja. `mv`: malé čísla pod menom (`?? []`: model zo starého shared/ z cache po nasadení ich nemá).
  */
 
 /** Texty bubliny, keď riadok bublinu nemá. */
@@ -147,14 +147,13 @@ const odznakHtml = (p) => (p ? `<em class="odz"${p.dlho ? ' data-dlho' : ''}>${e
 const slovaHtml = (d) => escapeHtml([...d.odr, ...(d.potom ? [d.potom.text] : [])].map((t) => `, ${t}`).join(''));
 
 /**
- * Zapnutý spotrebič: beží (zapísaný „Už beží“), alebo bojler, ktorému zásuvka zapla relé (to je zmerané). Auto, ktoré
- * sa asi nabíja (odhad zo spotreby domu, docs/navrhy/auto-nabija.html), je `nabija` - oranžová ikona namiesto zelenej.
- * @param {Dlazdica} d @returns {'' | 'nabija' | true}
+ * Zapnutý spotrebič: beží (zapísaný „Už beží“), bojler, ktorému zásuvka zapla relé, alebo auto, ktoré sa nabíja (meria
+ * Shelly 3EM, docs/navrhy/auto-shelly-3em.html). @param {Dlazdica} d @returns {boolean}
  */
-const zapnuty = (d) => (d.zapnuty === 'nabija' ? 'nabija' : d.tone === 'bezi' || d.riadi === 'bezi' || '');
+const zapnuty = (d) => d.zapnuty === true || d.tone === 'bezi' || d.riadi === 'bezi';
 
-/** Atribút zapnutej dlaždice: `data-zapnuty`, pri nabíjaní auta s hodnotou `nabija`. @param {'' | 'nabija' | true} z */
-const zapnutyAttr = (z) => (z === 'nabija' ? ' data-zapnuty="nabija"' : z ? ' data-zapnuty' : '');
+/** Atribút zapnutej dlaždice. @param {boolean} z */
+const zapnutyAttr = (z) => (z ? ' data-zapnuty' : '');
 
 /**
  * Atribúty stavu dlaždice: tón, druh, zapnutý, oživená ikona a id veci - `data-vec` otvorí detail.
@@ -1061,7 +1060,7 @@ function renderSvetloSheet(state, dom) {
 }
 
 /**
- * Panel Auto (docs/navrhy/auto-nabija.html, P2): otvorený, kým je v stave tzVec 'auto' a appka vie o nabíjaní od Workera.
+ * Panel Auto (docs/navrhy/auto-shelly-3em.html, P2): otvorený, kým je v stave tzVec 'auto' a appka vie o nabíjaní od Workera.
  * Výroba na osi je plán dneška (nameraná krivka, potom predpoveď), slnko dňa to, čo ukazuje dlaždica (autoDen).
  * `?? null`, `?? {...}`: starý web/state.js z cache po nasadení tieto polia nemá.
  * @param {import('../state.js').AppState} state @param {Dom} dom
@@ -1108,7 +1107,8 @@ function renderAutoSheet(state, dom) {
                 .join(''),
         );
         renderAutoOznam(state, dom);
-        zbalene(dom.tzAutoPrecoN, null, PANEL_TEXTS.precoAsi);
+        setText(dom.tzAutoPodrN, d.podrobnostiNadpis);
+        setHtml(dom.tzAutoPodr, d.podrobnosti.map((r) => `<p><span>${escapeHtml(r.l)}</span><b>${escapeHtml(r.v)}</b></p>`).join(''));
         setText(dom.tzAutoPozn, d.poznamka);
     }
     dialog(dom.tzAutoSheet, !!info, () => (shows(state, 'terazky') ? dom.tzCo.querySelector('[data-vec="auto"]') : null));
@@ -1218,15 +1218,20 @@ function renderKlimaRok(r, el) {
 }
 
 /**
- * Os dňa v paneli Auto: plocha výroby (SVG natiahnuté na šírku), pod ňou pás behov podľa zdroja, čiarka teraz a hodiny.
+ * Os dňa v paneli Auto: plocha výroby a nad ňou čiara príkonu auta (P2, SVG natiahnuté na šírku), pod nimi pás behov
+ * podľa zdroja, čiarka teraz a hodiny. `?? null`: model zo starého shared/ z cache po nasadení čiaru nemá.
  * @param {ReturnType<typeof autoDetail>['os']} os @param {HTMLElement} el
  */
 function renderAutoOs(os, el) {
     el.setAttribute('aria-label', os.popis);
+    const auto = os.auto ?? null;
     setHtml(
         el,
-        (os.krivka
-            ? `<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="${os.krivka}"/></svg>`
+        (os.krivka || auto
+            ? '<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true">' +
+              (os.krivka ? `<path d="${os.krivka}"/>` : '') +
+              (auto ? `<path class="au-prikon" d="${auto}"/>` : '') +
+              '</svg>'
             : '') +
             `<div class="bj-pas">${os.useky.map((u) => `<i data-tone="${u.tone}" style="left:${u.left}%;width:${u.width}%"></i>`).join('')}</div>` +
             `<i class="bj-teraz" style="left:${os.teraz}%"></i>` +

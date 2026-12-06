@@ -1,7 +1,7 @@
 // Nastavenie › Čo máš doma (docs/navrhy/nastavenie-co-mas-doma.html, A + L5b + P1 + P3, 27. 11. 2026; čistejšie
 // docs/navrhy/nastavenie-doma-cisto.html, P1 + R2, 29. 11. 2026): zoznam vecí s prepínačom, podnadpis počtom vecí a meno
 // zapnutej veci otvorí jej okno - oznámenia a všetky pripojenia (zásuvka Shelly, riadenie bojlera, teplomer, Shelly
-// klimatizácie, oznámenia auta) pod sebou. Pripojenia sú len pri meraní Huawei Northbound - stav drží Durable Object účtu.
+// klimatizácie, Shelly pri wallboxe a oznámenia auta) pod sebou. Pripojenia sú len pri meraní Huawei Northbound - stav drží Durable Object účtu.
 // Čistá funkcia - stav dostane, texty vráti.
 
 import { ZASUVKA } from './config.js';
@@ -9,7 +9,8 @@ import { fmt1, minutesToTimeStr } from './format.js';
 import { klimaUkaz } from './klima.js';
 import { voiceTexts } from './messages-core.js';
 import { TERAZ_BEZI } from './messages-teraz.js';
-import { AUTO_NABIJA_TEXTS } from './auto-nabija.js';
+import { AUTO_NABIJA_TEXTS, autoMeria } from './auto-nabija.js';
+import { stavWallboxu, wallboxSekcia } from './nastavenie-auto.js';
 import { bojlerSekcia, stavRiadenia, teplomerRiadok, terminObjem } from './nastavenie-bojler.js';
 import { klimaSekcia, stavKlimy } from './nastavenie-klima.js';
 import { pripojenieSvetla, SVETLO_NAST_TEXTS, svetloSekcia } from './svetlo.js';
@@ -31,13 +32,14 @@ export const DOMA_TEXTS = {
     neozyvaju: (/** @type {number} */ n) => `${n} sa neozývajú`,
     note: 'Plán dňa a ranné oznámenie rátajú len so zapnutým.',
     /** Prečo sa vec vypnúť nedá (L5b): kým sa jej zariadenie ozýva, karta Teraz ju ukazuje. */
-    zamknute: { bojler: 'riadi ho zásuvka', klima: 'číta ju Shelly', svetlo: 'žiarovka je pripojená' },
+    zamknute: { bojler: 'riadi ho zásuvka', klima: 'číta ju Shelly', svetlo: 'žiarovka je pripojená', auto: 'meria ho Shelly' },
     pripojenie: {
         zasuvka: 'Zásuvka Shelly',
         bojler: 'Riadenie zo zásuvky',
         teplomer: 'Teplomer',
         klima: 'Shelly, ktoré ju číta',
         svetlo: 'Žiarovka Shelly',
+        wallbox: 'Shelly pri wallboxe',
         auto: 'Oznámenia o nabíjaní',
     },
     /** Nadpis prepínačov oznámení v okne veci. */
@@ -52,7 +54,7 @@ export const DOMA_TEXTS = {
 };
 
 /** @typedef {{ tone: string, text: string }} Stav */
-/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'auto'} Cast */
+/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'wallbox' | 'auto'} Cast */
 /** @typedef {{ cast: Cast, label: string, stav: Stav }} Pripojenie */
 /** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
@@ -67,13 +69,13 @@ export const DOMA_TEXTS = {
  *   klima?: { at: number } | null, klimaNast?: { ip: string }, klimaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, zasuvkaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvkaOznam?: boolean, zasuvkaOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
- *   autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
+ *   autoNabija?: { at: number } | null, autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia }} DomaState
  */
 
 /**
- * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, klimatizácia, ktorej Shelly sa ozval, a svetlo, ktoré sa
- * pripojilo - karta Teraz ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
+ * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, klimatizácia, ktorej Shelly sa ozval, svetlo, ktoré sa
+ * pripojilo, a elektromobil, kým sa ozýva Shelly pri wallboxe - karta Teraz ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
  */
 export function zamknuteVeci(s) {
     const T = DOMA_TEXTS.zamknute;
@@ -81,6 +83,7 @@ export function zamknuteVeci(s) {
         ...(bojlerRiadeny(s.bojler ?? null, s.now) ? { bojler: T.bojler } : {}),
         ...(klimaUkaz(s.klima ?? null, s.now.getTime()) ? { klima: T.klima } : {}),
         ...(s.svetlo ? { svetlo: T.svetlo } : {}),
+        ...(autoMeria(s.autoNabija, s.now.getTime()) ? { auto: T.auto } : {}),
     };
 }
 
@@ -116,7 +119,6 @@ const riadokSvetla = (s) =>
 const JEDNO_PRIPOJENIE = {
     klima: (s) => (s.klima ? stavKlimy(s.klima, s.now, s.site.timezone) : { tone: 'wait', text: DOMA_TEXTS.nepripojena }),
     svetlo: riadokSvetla,
-    auto: (s) => stavAuta(s.autoOznam ?? { z: false, k: false }),
 };
 
 /**
@@ -138,6 +140,12 @@ function pripojenia(s, id) {
                 label: P.teplomer,
                 stav: s.teplomer?.on ? teplomerRiadok(b, s.now, tz) : { tone: 'wait', text: DOMA_TEXTS.nepripojeny },
             },
+        ];
+    }
+    if (id === 'auto') {
+        return [
+            { cast: 'wallbox', label: P.wallbox, stav: stavWallboxu(s) },
+            { cast: 'auto', label: P.auto, stav: stavAuta(s.autoOznam ?? { z: false, k: false }) },
         ];
     }
     const jedno = JEDNO_PRIPOJENIE[id];
@@ -218,7 +226,7 @@ function oknoModel(s, veci) {
         bojler: id === 'bojler' ? bojlerSekcia(ucinne) : null,
         klima: id === 'klima' ? klimaSekcia(s) : null,
         svetlo: id === 'svetlo' && s.zdroj?.sposob === 'huawei-northbound' ? svetloSekcia(s) : null,
-        zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : null,
+        zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : casti.wallbox ? wallboxSekcia(s) : null,
     };
 }
 
