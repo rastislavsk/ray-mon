@@ -1,5 +1,5 @@
 // Plagát obdobia na karte Štatistika: dnes, mesiac, rok alebo celý čas na streche
-// v jednotkách, ktoré pozná každý (nabitia mobilu, km autom), najlepší deň, hodnota podľa tarify
+// v jednotkách, ktoré pozná každý (km na e-bicykli a autom), najlepší deň, hodnota podľa tarify
 // a úspora CO2eq s uhlíkovou návratnosťou panelov (shared/carbon.js). Bez merania dnešok
 // z predpovede. Čisté funkcie; texty skladá shared/messages.js.
 //
@@ -191,7 +191,7 @@ export function summaryModel(input, period, voice = 'drzy') {
     const km = f.kwh * EVERYDAY.evKmPerKwh;
     const t = summaryEstimateTexts({
         kwh: f.kwh,
-        phones: f.kwh / EVERYDAY.phoneChargeKwh,
+        ebikeKm: f.kwh * EVERYDAY.ebikeKmPerKwh,
         km,
         cesta: cestaOf(input, km, localDateKey(input.now, input.site.timezone), 'dnes'),
         value: f.value,
@@ -252,16 +252,12 @@ function factsOf(input, { period, s, days, today, kwh, carbon }) {
     const best = bestOf(days);
     const perDay = s.hero.perDay;
     const km = kwh * EVERYDAY.evKmPerKwh;
-    // Priemer na deň: zo súčtu od výrobcu, pri súčte z denníka za dni, ktoré denník pozná.
-    const known = days.filter((d) => d.kwh !== null).length;
-    const kwhPerDay = period === 'mesiac' || period === 'rok' ? (perDay ?? (known ? kwh / known : null)) : null;
     return {
         period,
         month: MONTHS[Number(today.slice(5, 7)) - 1],
         year: today.slice(0, 4),
         kwh,
-        phones: kwh / EVERYDAY.phoneChargeKwh,
-        phonesPerDay: kwhPerDay === null ? null : kwhPerDay / EVERYDAY.phoneChargeKwh,
+        ebikeKm: kwh * EVERYDAY.ebikeKmPerKwh,
         km,
         cesta: cestaOf(input, km, today, period),
         best: best && { ...best, today: best.date === today },

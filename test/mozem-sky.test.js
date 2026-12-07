@@ -10,7 +10,6 @@ import {
     mozemOfflineText,
     mozemTileNote,
     mozemTileValue,
-    phonesPerHour,
 } from '../shared/messages.js';
 import { itemAnswer } from '../shared/mozem-jadro.js';
 import { mozemModel } from '../shared/mozem.js';
@@ -105,7 +104,7 @@ test('mozemItemText: vysvetlenie `more` je otázka a odpoveď', () => {
     assert.equal(lacno.more, null);
 });
 
-test('texty novej karty: nadpis dlaždíc, odpoveď dlaždice, mobily, výzvy, zrušenie behu', () => {
+test('texty novej karty: nadpis dlaždíc, odpoveď dlaždice, výzvy, zrušenie behu', () => {
     assert.equal(mozemListTitle(false), 'Čo môžem');
     assert.equal(mozemListTitle(true), 'Čo môžem · odhad');
     assert.equal(
@@ -118,8 +117,6 @@ test('texty novej karty: nadpis dlaždíc, odpoveď dlaždice, mobily, výzvy, z
     assert.equal(mozemTileNote({ kind: 'go', end: 900, until: 840, km: null }), 'zo slnka');
     assert.equal(mozemTileNote({ kind: 'cheap', next: null }), 'lacná sieť');
     assert.equal(mozemTileNote({ kind: 'wait', start: 630 }), '');
-
-    assert.equal(phonesPerHour(6.45), 430);
 
     assert.match(mozemOfflineText({ online: false, zdroj: true, pvOk: false, pvSince: null }), /^Nie je internet/);
     const bezPredpovede = mozemOfflineText({ online: true, zdroj: false, pvOk: false, pvSince: null });

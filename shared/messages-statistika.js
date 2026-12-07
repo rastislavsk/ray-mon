@@ -2,7 +2,7 @@
 // Appka ich sťahuje až s kartou Štatistika (web/parts.js); spoločný vstup do všetkých
 // textov je messages.js. Čisté funkcie bez DOM.
 
-import { TRASY } from './config.js';
+import { EVERYDAY, TRASY } from './config.js';
 import { dateParts, fmt1, fmtSum } from './format.js';
 import { koloZeme } from './trasy.js';
 import { DATE_RE } from './valid.js';
@@ -35,7 +35,7 @@ export const STATISTIKA_TEXTS = {
     setupBtn: 'Nastaviť panely',
     laterTitle: 'Keď ich zadáš, uvidíš',
     laterText:
-        'Vyrobené dnes, za mesiac, rok aj od spustenia · koľko je to mobilov a kilometrov autom · najlepší deň · hodnota podľa tarify',
+        'Vyrobené dnes, za mesiac, rok aj od spustenia · koľko je to kilometrov na e-bicykli a autom · najlepší deň · hodnota podľa tarify',
     askTitle: 'Kde máš strechu?',
     askText: 'Bez polohy neviem, kde tvoja strecha je, nieto koľko vyrobila. Zadaj ju v Nastavení a začnem počítať.',
     askBtn: 'Zadaj polohu',
@@ -206,8 +206,8 @@ export function summaryMeter(d) {
 
 /**
  * Čísla plagátu obdobia zo živého merania (shared/summary.js).
- * `phonesPerDay`: mobily nabité priemerne za deň obdobia - pri mesiaci a roku, inak null.
- * @typedef {{ period: StatsPeriod, month: string, year: string, kwh: number, phones: number, phonesPerDay: number | null, km: number, cesta: import('./trasy.js').Cesta,
+ * `ebikeKm`: km na e-bicykli, `km`: km elektrickým autom.
+ * @typedef {{ period: StatsPeriod, month: string, year: string, kwh: number, ebikeKm: number, km: number, cesta: import('./trasy.js').Cesta,
  *   best: { date: string, kwh: number, today: boolean } | null, value: number | null, valuePerDay: number | null, currency: string,
  *   rest: { kwh: number, total: number } | null, missing: number, co2Kg: number, payback: number | null, debtT: number | null,
  *   carbon: CarbonFactors, od: string | null, znacka: string }} SummaryFacts
@@ -224,7 +224,7 @@ export function summaryTexts(d, voice = 'drzy') {
     const heading = d.od ? `${kick} ${odText(d.od)}` : kick;
     /** @type {Array<{ t: string, s: string }>} */ const rows = [];
     if (d.kwh > 0) {
-        rows.push({ t: `${fmtSum(Math.round(d.phones), 0)} nabití mobilu`, s: phonesSub(d) });
+        rows.push({ t: `${fmtSum(Math.round(d.ebikeKm), 0)} km na e-bicykli`, s: ebikeSub(d.ebikeKm) });
         rows.push({ t: `${fmtSum(Math.round(d.km), 0)} km autom`, s: cestaText(d.cesta, d.km, d.period) });
     }
     if (d.rest)
@@ -240,12 +240,12 @@ export function summaryTexts(d, voice = 'drzy') {
 
 /**
  * Plagát dneška bez merania: odhad z predpovede, vlnovka pred každým číslom.
- * @param {{ kwh: number, phones: number, km: number, cesta: import('./trasy.js').Cesta, value: number | null, currency: string }} d
+ * @param {{ kwh: number, ebikeKm: number, km: number, cesta: import('./trasy.js').Cesta, value: number | null, currency: string }} d
  */
 export function summaryEstimateTexts(d) {
     /** @type {Array<{ t: string, s: string }>} */ const rows = [];
     if (d.kwh > 0) {
-        rows.push({ t: `~${fmtSum(Math.round(d.phones), 0)} nabití mobilu`, s: 'ak vyjde predpoveď' });
+        rows.push({ t: `~${fmtSum(Math.round(d.ebikeKm), 0)} km na e-bicykli`, s: 'ak vyjde predpoveď' });
         rows.push({ t: `~${fmtSum(Math.round(d.km), 0)} km autom`, s: cestaText(d.cesta, d.km, 'dnes') });
         if (d.value !== null) rows.push({ t: `Hodnota ~${money(d.value, d.currency)}`, s: 'toľko by sme za to dali sieti' });
     }
@@ -294,26 +294,17 @@ function carbonRows(d) {
 }
 
 /**
- * Podnadpis nabití mobilu. Mesiac a rok: koľko mobilov to je za deň („ako 190 mobilov nabitých každý
- * deň“). Celý čas bez podnadpisu - appka nevie, odkedy elektráreň beží, a „jeden mobil na 1 461 rokov“
- * nič nehovorí. Dnes: na koľko dní či rokov to stačí jednému mobilu.
- * @param {{ period: StatsPeriod, phones: number, phonesPerDay: number | null }} d
+ * Podnadpis km na e-bicykli: od pol cesty okolo Zeme podiel či násobok cesty okolo Zeme, menej na koľko dní či rokov
+ * by stačili na cestu do práce (EVERYDAY.ebikeDenKm denne). Mestá nie - tie má riadok km autom hneď pod ním.
+ * @param {number} km
  */
-function phonesSub(d) {
-    if (d.period === 'spolu') return '';
-    if (d.phonesPerDay !== null) {
-        const n = Math.max(1, Math.round(d.phonesPerDay));
-        return `ako ${fmtSum(n, 0)} ${plural(n, ['mobil nabitý', 'mobily nabité', 'mobilov nabitých'])} každý deň`;
-    }
-    return oneLong(d.phones);
-}
-
-/** Jeden mobil na koľko: „na 12 rokov“, „na 40 dní“ - pri nabíjaní raz denne. @param {number} phones */
-function oneLong(phones) {
-    const years = Math.floor(phones / 365);
-    if (years >= 1) return `jeden mobil nabíjaný každý deň na ${fmtSum(years, 0)} ${plural(years, ['rok', 'roky', 'rokov'])}`;
-    const days = Math.max(1, Math.round(phones));
-    return `jeden mobil nabíjaný každý deň na ${days} ${plural(days, ['deň', 'dni', 'dní'])}`;
+function ebikeSub(km) {
+    if (km >= TRASY.zemKm / 2) return zemText(km / TRASY.zemKm);
+    const days = Math.max(1, Math.floor(km / EVERYDAY.ebikeDenKm));
+    const years = Math.floor(days / 365);
+    const naCo = `do práce ${EVERYDAY.ebikeDenKm} km denne na`;
+    if (years >= 1) return `${naCo} ${fmtSum(years, 0)} ${plural(years, ['rok', 'roky', 'rokov'])}`;
+    return `${naCo} ${days} ${plural(days, ['deň', 'dni', 'dní'])}`;
 }
 
 /** Najlepší deň mesiaca či roka: dátum, dnešok slovom. @param {{ date: string, today: boolean }} b */

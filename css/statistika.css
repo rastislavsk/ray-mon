@@ -175,7 +175,7 @@
     background: transparent;
     opacity: 0.45;
 }
-/* Očíslované riadky: nabitia mobilu, km autom, najlepší deň, hodnota, uhlík. */
+/* Očíslované riadky: km e-bicyklom, km autom, najlepší deň, hodnota, uhlík. */
 .pc .prow {
     display: grid;
     grid-template-columns: 22px minmax(0, 1fr);

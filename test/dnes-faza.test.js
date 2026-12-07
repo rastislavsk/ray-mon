@@ -368,7 +368,7 @@ test('pás: ráno Dnes, Veľké veci s plánom, Zo strechy, Ako keby a karty ča
     assert.deepEqual(karty[3], { kind: 'eq', title: DNES_TEXTS.akoKeby, eq: sky.day.eq });
     assert.deepEqual(
         sky.day.eq.map((e) => e.ikona),
-        ['mobil', 'auto', 'co2'],
+        ['bicykel', 'auto', 'co2'],
     );
 });
 

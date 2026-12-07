@@ -1030,8 +1030,12 @@ export const STORAGE_KEYS = [
     CENY_BUDIK_STORAGE_KEY,
 ];
 
-/** Prepočty do jednotiek, ktoré pozná každý: jedno nabitie mobilu (kWh) a dojazd auta na kWh. */
-export const EVERYDAY = { phoneChargeKwh: 0.015, evKmPerKwh: 6 };
+/**
+ * Prepočty do jednotiek, ktoré pozná každý: km elektrobicyklom a elektrickým autom na kWh
+ * (e-bicykel namiesto nabití mobilu, docs/navrhy/prirovnanie-namiesto-mobilov.html, H, 7. 12. 2026).
+ * `ebikeDenKm`: cesta do práce a späť za deň v podnadpise Štatistiky, kým km e-bicyklom nie sú pol cesty okolo Zeme.
+ */
+export const EVERYDAY = { ebikeKmPerKwh: 100, ebikeDenKm: 20, evKmPerKwh: 6 };
 
 /**
  * Na čo stačia kilometre autom (shared/trasy.js): skutočné trasy autom z domu do miest zo zoznamu,

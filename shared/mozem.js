@@ -336,7 +336,7 @@ export function dnesDay({ now, site, pv, forecast }) {
     const measured = pv && Number.isFinite(pv.dailyEnergyKwh) ? /** @type {number} */ (pv.dailyEnergyKwh) : null;
     // Po západe slnka je deň uzavretý: namerané je celá výroba, aj keď predpoveď sľubovala viac.
     const kwh = measured !== null && denFaza({ now, site }) === 'vecer' ? measured : Math.max(day.kwhTotal, measured ?? 0);
-    return { kwh, phones: kwh / EVERYDAY.phoneChargeKwh, km: kwh * EVERYDAY.evKmPerKwh, co2Kg: co2SavedKg(kwh) };
+    return { kwh, ebikeKm: kwh * EVERYDAY.ebikeKmPerKwh, km: kwh * EVERYDAY.evKmPerKwh, co2Kg: co2SavedKg(kwh) };
 }
 
 /** Texty dneška pre kartu Dnes; bez odpovede karty (`ctx` null) či predpovede na dnešok null. @param {PlanInput} input @param {DayCtx | null} ctx */

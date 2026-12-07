@@ -96,7 +96,7 @@ test('bublina Ako keby: tie isté čísla ako pole a z čoho sa rátajú', () =>
         b.riadky.map((r) => r.value),
         sky.day.eq.map((e) => e.value),
     );
-    assert.equal(b.riadky[0].ako, 'jedno nabitie je asi 15 Wh');
+    assert.equal(b.riadky[0].ako, 'e-bicykel prejde asi 100 km na kWh');
     assert.equal(b.riadky[1].ako, 'elektrické auto prejde asi 6 km na kWh');
     assert.equal(
         b.riadky[2].ako,
