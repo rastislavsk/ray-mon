@@ -1,9 +1,21 @@
 // Ohrev vody M2 „Energia v zásobníku“ (docs/navrhy/bojler-m2.html): stav, kotvy, učenie, profil dňa, plán a rozhodnutie.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOJLER_M2 as M } from '../shared/config.js';
+import { BOJLER_M2 as M, BOJLER_TERMIN } from '../shared/config.js';
 import {
+    bezSlnkaZ,
     cielTeploty,
+    dohrevPovoleny,
+    jeSlnko,
+    nasobokTeraz,
+    opraveneVstupy,
+    opravaZ,
+    podielSlnka,
+    slnecna,
+    stabilitaPlanu,
+    stabilitaZ,
+    startPlanu,
+    ucOpravu,
     dniM2Z,
     historiaM2Z,
     kotvaPlny,
@@ -263,6 +275,106 @@ test('rozhodnutie: ručne nič, plán zapne pod plným, slnko navyše do stropu 
         ),
         5240,
     );
+});
+
+test('overenie slnka: slnečná štvrťhodina plánu bez skutočného prebytku nehreje, dohrev a slnko navyše áno', () => {
+    const z = {
+        rucne: false,
+        rele: false,
+        planTeraz: true,
+        E: 5000,
+        plny: PLNY,
+        strop: 12000,
+        spotreba24: 6000,
+        prebytokKw: 0.2,
+        prikonW: 2200,
+        cidlo: true,
+        nahriata: false,
+        dohrev: false,
+        vt: false,
+        pod: false,
+    };
+    assert.deepEqual(rozhodniM2({ ...z, bezSlnka: true }), { zapni: false, slnkom: false, dovod: 'bezSlnka' });
+    assert.deepEqual(rozhodniM2({ ...z, bezSlnka: false }), { zapni: true, slnkom: false, dovod: 'plan' });
+    assert.equal(rozhodniM2({ ...z, bezSlnka: true, dohrev: true }).dovod, 'plan', 'dohrev za posledným úsekom ide ďalej');
+    assert.equal(rozhodniM2({ ...z, bezSlnka: true, nahriata: true }).dovod, 'plny');
+    assert.equal(rozhodniM2({ ...z, bezSlnka: true, prebytokKw: 2.1 }).dovod, 'slnko', 'skutočné slnko navyše hreje');
+    assert.equal(rozhodniM2({ ...z, bezSlnka: true, pod: true, t: 40 }).dovod, 'najnizsia', 'najnižšia teplota má prednosť');
+    assert.equal(rozhodniM2({ ...z, bezSlnka: true, planTeraz: false }).dovod, 'caka');
+    assert.equal(rozhodniM2({ ...z, cidlo: false, bezSlnka: true }).zapni, false, 'aj bez čidla');
+});
+
+test('slnečná štvrťhodina a skutočné slnko: predpoveď s neistotou, hysteréza, bez merania nie', () => {
+    const v = { free: Array.from({ length: 96 }, (_, q) => (q === 44 ? 2 : q === 45 ? 1 : 0)) };
+    assert.equal(podielSlnka(v, 44, 2000), Math.min(1, (2 * BOJLER_TERMIN.neistota) / 2));
+    assert.equal(slnecna(v, 44, 2000), true);
+    assert.equal(slnecna(v, 45, 2000), false, '1 kW × 0,8 je menej ako polovica 2 kW');
+    assert.equal(slnecna(v, 120, 2000), false, 'zajtra slnko neráta');
+    assert.equal(slnecna(null, 44, 2000), false);
+    assert.equal(jeSlnko(1.1, 2200, false), true);
+    assert.equal(jeSlnko(1.0, 2200, false), false);
+    assert.equal(jeSlnko(0.6, 2200, true), true, 'zapnutý drží do štvrtiny príkonu');
+    assert.equal(jeSlnko(null, 2200, true), false);
+});
+
+test('stabilný plán: úsek začne po 3 minútach v pláne a nie v druhej polovici štvrťhodiny', () => {
+    const eq = Math.floor(POLNOC / (15 * MIN)) + 44; // 11:00
+    const t = (/** @type {number} */ m) => POLNOC + 11 * HOD + m * MIN;
+    // 10:58 plán prvý raz má 11:00 (štvrťhodina teraz je 10:45 - q0 43).
+    let st = stabilitaPlanu({}, [44, 45], 43, eq - 1, t(-2));
+    assert.deepEqual(st, { [eq]: t(-2) });
+    st = stabilitaPlanu(st, [44, 45], 44, eq, t(0));
+    assert.deepEqual(st, { [eq]: t(-2), [eq + 1]: t(0) });
+    assert.equal(startPlanu(st, eq, t(0)), false, '2 minúty v pláne');
+    assert.equal(startPlanu(st, eq, t(1)), true);
+    // Plán štvrťhodinu stratí a znova nájde: počíta sa odznova.
+    st = stabilitaPlanu(st, [45], 44, eq, t(2));
+    st = stabilitaPlanu(st, [44, 45], 44, eq, t(3));
+    assert.equal(st[eq], t(3));
+    assert.equal(startPlanu(st, eq, t(5)), false);
+    assert.equal(startPlanu(st, eq, t(6)), true);
+    // 11:11 (ako 7. 12. 2026): plán práve pridal 11:00 - do konca štvrťhodiny nezačne.
+    const neskoro = stabilitaPlanu({}, [44], 44, eq, t(11));
+    assert.equal(startPlanu(neskoro, eq, t(14)), false);
+    assert.deepEqual(stabilitaZ({ a: 1, b: 'x', c: Number.NaN }), { a: 1 });
+    assert.deepEqual(stabilitaZ(null), {});
+});
+
+test('dohrev len za posledným úsekom pred požiadavkou', () => {
+    const req = [
+        { q: 57, wh: 4900, minie: 2900, druh: /** @type {const} */ ('odber') },
+        { q: 68, wh: PLNY, minie: 0, druh: /** @type {const} */ ('termin') },
+    ];
+    assert.equal(dohrevPovoleny([45, 46, 60], req, 47), true, 'do odberu 14:15 už úsek nie je');
+    assert.equal(dohrevPovoleny([45, 50, 60], req, 47), false, 'pred odberom ešte úsek o 12:30');
+    assert.equal(dohrevPovoleny([60], req, 58), false, 'po odbere úsek 15:00 pred termínom');
+    assert.equal(dohrevPovoleny([60], req, 62), true);
+    assert.equal(dohrevPovoleny([], [], 10), false, 'bez požiadavky nie');
+});
+
+test('oprava predpovede: pomer skutočného a čakaného prebytku, vytratí sa za 3 hodiny, štvrťhodiny bez slnka', () => {
+    const at = POLNOC + 11 * HOD;
+    assert.equal(ucOpravu(null, { at, meranieAt: 1, prebytokKw: 1, cakanyKw: 0.2 }), null, 'pri malom čakanom prebytku nie');
+    assert.equal(ucOpravu(null, { at, meranieAt: 1, prebytokKw: null, cakanyKw: 2 }), null);
+    const o = /** @type {import('../shared/bojler-m2.js').OpravaM2} */ (ucOpravu(null, { at, meranieAt: 1, prebytokKw: -4, cakanyKw: 2 }));
+    assert.deepEqual(o, { k: 0, at, m: 1 }, 'dom berie zo siete: slnko nie je');
+    assert.equal(ucOpravu(o, { at: at + MIN, meranieAt: 1, prebytokKw: 5, cakanyKw: 2 }), o, 'to isté meranie raz');
+    const o2 = /** @type {import('../shared/bojler-m2.js').OpravaM2} */ (ucOpravu(o, { at, meranieAt: 2, prebytokKw: 5, cakanyKw: 2 }));
+    assert.equal(o2.k, M.korekciaUcenie * BOJLER_TERMIN.korekciaMax, 'najviac korekciaMax, krokom učenia');
+    assert.equal(nasobokTeraz(o, at + 90 * MIN), 0.5);
+    assert.equal(nasobokTeraz(o, at + 4 * HOD), 1);
+    assert.equal(nasobokTeraz(null, at), 1);
+    const v = { d: '2026-12-01', free: Array.from({ length: 96 }, () => 2), cena: [], slnko: 0.1 };
+    assert.equal(opraveneVstupy(v, 1, 44, []), v, 'bez opravy tie isté');
+    const ov = /** @type {typeof v} */ (opraveneVstupy(v, 0, 44, [40]));
+    assert.deepEqual([ov.free[40], ov.free[43], ov.free[44], ov.free[50], ov.free[56], ov.free[60]], [0, 2, 0, 1, 2, 2]);
+    assert.equal(opraveneVstupy(null, 0, 44, []), null);
+    assert.deepEqual(opravaZ({ k: 1, at: 2, m: 3 }), { k: 1, at: 2, m: 3 });
+    assert.equal(opravaZ({ k: 'x', at: 2, m: 3 }), null);
+    assert.equal(opravaZ(null), null);
+    assert.deepEqual(bezSlnkaZ({ d: '2026-12-01', q: [44, 'x', 200, 45] }, '2026-12-01'), [44, 45]);
+    assert.deepEqual(bezSlnkaZ({ d: '2026-11-30', q: [44] }, '2026-12-01'), [], 'zo včera nie');
+    assert.deepEqual(bezSlnkaZ(null, '2026-12-01'), []);
 });
 
 test('prvotné učenie z teplôt a energie po dňoch: odbery, kotvy a stav', () => {

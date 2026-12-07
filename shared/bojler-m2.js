@@ -484,8 +484,11 @@ function simuluj({ v, q0, N, req, krokWh }, vybrate) {
  * zapínal a vypínal každú minútu).
  * V drahej sieti (`vt`) plán ani najnižšia teplota nehreje nikdy, zo slnka áno (docs/navrhy/bojler-najnizsia.html). Mimo nej
  * voda pod najnižšou teplotou (`pod`, podNajnizsou) hreje, aj keď plán nie - po slnku, ktoré má prednosť.
+ * Slnečná štvrťhodina plánu bez skutočného prebytku (`bezSlnka`, docs/navrhy/bojler-overenie-slnka.html) nehreje - Worker ju
+ * vylúči a plán ohrev presunie; dôvod `bezSlnka`.
  * @param {{ rucne: boolean, rele: boolean, planTeraz: boolean, E: number, plny: number, strop: number, spotreba24: number,
- *   prebytokKw: number | null, prikonW: number, cidlo: boolean, nahriata: boolean, dohrev: boolean, vt: boolean, pod: boolean }} v
+ *   prebytokKw: number | null, prikonW: number, cidlo: boolean, nahriata: boolean, dohrev: boolean, vt: boolean, pod: boolean,
+ *   bezSlnka?: boolean }} v
  * @returns {{ zapni: boolean, slnkom: boolean, dovod: DovodM2 }}
  */
 export function rozhodniM2(v) {
@@ -495,15 +498,27 @@ export function rozhodniM2(v) {
     if (!v.vt && planHreje(v, krokWh)) return { zapni: true, slnkom: false, dovod: 'plan' };
     if (slnkoHreje(v)) return { zapni: true, slnkom: plnyOdhad, dovod: 'slnko' };
     if (!v.vt && v.pod && !v.nahriata) return { zapni: true, slnkom: false, dovod: 'najnizsia' };
-    return { zapni: false, slnkom: false, dovod: plnyOdhad || (v.cidlo && v.nahriata) ? 'plny' : 'caka' };
+    return { zapni: false, slnkom: false, dovod: dovodVypnuteho(v, plnyOdhad) };
+}
+
+/**
+ * Prečo bojler nehreje: slnečná štvrťhodina plánu bez skutočného slnka (`bezSlnka`), plný, alebo plán hreje neskôr.
+ * @param {Parameters<typeof rozhodniM2>[0]} v @param {boolean} plnyOdhad @returns {DovodM2}
+ */
+function dovodVypnuteho(v, plnyOdhad) {
+    const plny = plnyOdhad || (v.cidlo && v.nahriata);
+    if (v.bezSlnka && v.planTeraz && !v.vt && !plny) return 'bezSlnka';
+    return plny ? 'plny' : 'caka';
 }
 
 /**
  * Hreje plán? S čidlom, kým voda nie je nahriata (aj ohrev, ktorý plán začal, za koniec úseku), bez neho pod plný - vypnutý
  * bojler až pol štvrťhodiny ohrevu pod plným. @param {Parameters<typeof rozhodniM2>[0]} v @param {number} krokWh
  */
-const planHreje = (v, krokWh) =>
-    v.cidlo ? (v.planTeraz || v.dohrev) && !v.nahriata : v.planTeraz && v.E < v.plny - (v.rele ? 0 : krokWh / 2);
+const planHreje = (v, krokWh) => {
+    const teraz = v.planTeraz && !v.bezSlnka;
+    return v.cidlo ? (teraz || v.dohrev) && !v.nahriata : teraz && v.E < v.plny - (v.rele ? 0 : krokWh / 2);
+};
 
 /**
  * Hreje slnko navyše? Prebytok aspoň BOJLER_M2.slnkoPodiel príkonu (zapnutý drží do slnkoVypPodiel) a teplo pod stropom.
@@ -524,8 +539,9 @@ export const podNajnizsou = (t, najnizsiaC, hreje) => t !== null && (t < najnizs
 /**
  * Prečo bojler hreje či nie (história rozhodnutí, docs/navrhy/bojler-historia.html): `plan` štvrťhodina plánu, `slnko` prebytok
  * navyše, `plny` bojler je plný, `caka` plán hreje neskôr, `hranica` voda dosiahla hranicu, `rucne` ručný režim, `najnizsia`
- * voda klesla pod najnižšiu teplotu (docs/navrhy/bojler-najnizsia.html).
- * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne' | 'najnizsia'} DovodM2
+ * voda klesla pod najnižšiu teplotu (docs/navrhy/bojler-najnizsia.html), `bezSlnka` slnečná štvrťhodina plánu bez skutočného
+ * prebytku (docs/navrhy/bojler-overenie-slnka.html).
+ * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne' | 'najnizsia' | 'bezSlnka'} DovodM2
  */
 /** Záznam histórie: minúta od epochy, percentá plného, teplota čidla (desatiny °C, null bez nej), zapnuté (1/0), dôvod. @typedef {[number, number, number | null, 0 | 1, DovodM2]} ZaznamM2 */
 
@@ -541,7 +557,7 @@ export function pridajZaznam(zoznam, z) {
 }
 
 /** Všetky dôvody rozhodnutia. @type {DovodM2[]} */
-export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne', 'najnizsia'];
+export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne', 'najnizsia', 'bezSlnka'];
 
 /** História z úložiska (nedôveryhodná) - len platné záznamy. @param {unknown} raw @returns {ZaznamM2[]} */
 export function historiaM2Z(raw) {
@@ -558,6 +574,128 @@ export function historiaM2Z(raw) {
             (x[3] === 0 || x[3] === 1) &&
             dovody.includes(x[4]),
     );
+}
+
+/*
+ * Overenie slnka a stabilný plán (docs/navrhy/bojler-overenie-slnka.html, 7. 12. 2026): 7. 12. plán preskakoval medzi
+ * takmer rovnako drahými úsekmi, o 11:11 trafil práve bežiacu štvrťhodinu a dohrev z nej spravil 32 minút ohrevu zo siete
+ * až na hranicu - predpoveď sľubovala slnko, dom pritom bral zo siete 4 až 12 kW.
+ */
+
+/** Štvrťhodiny plánu a kedy v ňom prvý raz boli (epocha v štvrťhodinách → ms). @typedef {Record<string, number>} StabilitaM2 */
+
+/**
+ * Stabilita plánu (`bps:`): pre štvrťhodinu teraz a nasledujúcu, ktoré sú v pláne, kedy v ňom boli prvý raz (pokiaľ v ňom
+ * ostali bez prestávky). `q0` je štvrťhodina teraz v číslovaní plánu, `eq0` tá istá od epochy.
+ * @param {StabilitaM2 | null | undefined} stara @param {number[]} stvrte @param {number} q0 @param {number} eq0 @param {number} at
+ * @returns {StabilitaM2}
+ */
+export function stabilitaPlanu(stara, stvrte, q0, eq0, at) {
+    /** @type {StabilitaM2} */ const out = {};
+    for (const i of [0, 1]) if (stvrte.includes(q0 + i)) out[eq0 + i] = typeof stara?.[eq0 + i] === 'number' ? stara[eq0 + i] : at;
+    return out;
+}
+
+/**
+ * Smie úsek plánu začať? Štvrťhodina teraz je v pláne aspoň BOJLER_M2.stabilMin minút a z nej neprešlo BOJLER_M2.startDoMin
+ * minút (neskôr počká na ďalšiu). Ohrev, ktorý plán už začal, toto nepotrebuje.
+ * @param {StabilitaM2} stab @param {number} eq0 @param {number} at
+ */
+export function startPlanu(stab, eq0, at) {
+    const od = stab[eq0];
+    const vStvrti = (at - eq0 * STVRT * MIN) / MIN;
+    return typeof od === 'number' && at - od >= M.stabilMin * MIN - 1 && vStvrti < M.startDoMin;
+}
+
+/**
+ * Dohrev až po nahriatie len za posledným úsekom pred požiadavkou: medzi teraz a najbližšou požiadavkou už v pláne nie je
+ * žiadna štvrťhodina. Bez požiadavky nie.
+ * @param {number[]} stvrte @param {Poziadavka[]} poziadavky @param {number} q0
+ */
+export function dohrevPovoleny(stvrte, poziadavky, q0) {
+    const r = poziadavky.find((p) => p.q > q0);
+    return !!r && !stvrte.some((q) => q > q0 && q < r.q);
+}
+
+/**
+ * Podiel príkonu, ktorý v štvrťhodine dňa `q` pokryje predpovedaný prebytok (s BOJLER_TERMIN.neistota); zajtra a bez vstupov 0.
+ * @param {{ free: number[] } | null} vstupy @param {number} q @param {number} prikonW
+ */
+export const podielSlnka = (vstupy, q, prikonW) =>
+    vstupy && q >= 0 && q < STVRTI ? Math.min(1, ((vstupy.free[q] ?? 0) * BOJLER_TERMIN.neistota) / Math.max(0.1, prikonW / 1000)) : 0;
+
+/** Je štvrťhodina plánu slnečná (predpoveď pokryje aspoň BOJLER_M2.slnkoPlanPodiel príkonu)? @param {{ free: number[] } | null} vstupy @param {number} q @param {number} prikonW */
+export const slnecna = (vstupy, q, prikonW) => podielSlnka(vstupy, q, prikonW) >= M.slnkoPlanPodiel - 1e-9;
+
+/**
+ * Je skutočné slnko? Prebytok bez bojlera aspoň BOJLER_M2.slnkoOverPodiel príkonu, zapnutý drží do slnkoDrzPodiel; bez
+ * čerstvého merania nie.
+ * @param {number | null} prebytokKw @param {number} prikonW @param {boolean} rele
+ */
+export const jeSlnko = (prebytokKw, prikonW, rele) =>
+    prebytokKw !== null && prebytokKw >= (rele ? M.slnkoDrzPodiel : M.slnkoOverPodiel) * (prikonW / 1000) - 1e-9;
+
+/** Oprava predpovede (`bkr:`): násobok `k`, kedy sa naposledy učila (`at`) a z ktorého merania (`m`). @typedef {{ k: number, at: number, m: number }} OpravaM2 */
+
+/**
+ * Násobok predpovede teraz: naučený pomer sa za BOJLER_TERMIN.korekciaMin minút od posledného učenia vytratí k 1.
+ * @param {OpravaM2 | null | undefined} o @param {number} at
+ */
+export const nasobokTeraz = (o, at) => (o ? 1 + (o.k - 1) * Math.max(0, 1 - (at - o.at) / (BOJLER_TERMIN.korekciaMin * MIN)) : 1);
+
+/**
+ * Učenie opravy z nového merania: pomer skutočného a čakaného prebytku teraz (len keď čakaný je aspoň
+ * BOJLER_TERMIN.korekciaOdKw), 0 až korekciaMax, krokom BOJLER_M2.korekciaUcenie. To isté meranie sa neráta dvakrát.
+ * @param {OpravaM2 | null | undefined} stara
+ * @param {{ at: number, meranieAt: number, prebytokKw: number | null, cakanyKw: number | null }} v
+ * @returns {OpravaM2 | null}
+ */
+export function ucOpravu(stara, { at, meranieAt, prebytokKw, cakanyKw }) {
+    if (prebytokKw === null || cakanyKw === null || cakanyKw < BOJLER_TERMIN.korekciaOdKw || stara?.m === meranieAt) return stara ?? null;
+    const r = orez(Math.max(0, prebytokKw) / cakanyKw, 0, BOJLER_TERMIN.korekciaMax);
+    const k = stara ? nasobokTeraz(stara, at) + M.korekciaUcenie * (r - nasobokTeraz(stara, at)) : r;
+    return { k: Math.round(k * 1000) / 1000, at, m: meranieAt };
+}
+
+/**
+ * Vstupy dňa opravené tým, čo slnko robí naozaj: prebytok od štvrťhodiny `q0` krát násobok, ktorý sa do
+ * BOJLER_TERMIN.korekciaMin minút vytratí, a štvrťhodiny, v ktorých slnko neprišlo (`bez`), bez prebytku. Bez zmeny tie isté.
+ * @template {{ free: number[] }} V
+ * @param {V | null} vstupy @param {number} k násobok teraz @param {number} q0 @param {number[]} bez
+ * @returns {V | null}
+ */
+export function opraveneVstupy(vstupy, k, q0, bez) {
+    if (!vstupy || (Math.abs(k - 1) < 1e-9 && !bez.length)) return vstupy;
+    const free = vstupy.free.map((f, q) => {
+        if (bez.includes(q)) return 0;
+        if (q < q0) return f;
+        const vaha = Math.max(0, 1 - ((q - q0) * STVRT) / BOJLER_TERMIN.korekciaMin);
+        return Math.round(f * (1 + (k - 1) * vaha) * 1000) / 1000;
+    });
+    return { ...vstupy, free };
+}
+
+/** Oprava predpovede z úložiska (nedôveryhodná), alebo null. @param {unknown} raw @returns {OpravaM2 | null} */
+export function opravaZ(raw) {
+    if (!isObj(raw)) return null;
+    const o = /** @type {Record<string, unknown>} */ (raw);
+    return [o.k, o.at, o.m].every((x) => typeof x === 'number' && Number.isFinite(x)) ? /** @type {OpravaM2} */ (raw) : null;
+}
+
+/** Štvrťhodiny dňa `d`, v ktorých slnko neprišlo (`bsl:`, nedôveryhodné). @param {unknown} raw @param {string} d @returns {number[]} */
+export function bezSlnkaZ(raw, d) {
+    if (!isObj(raw)) return [];
+    const o = /** @type {Record<string, unknown>} */ (raw);
+    return o.d === d && Array.isArray(o.q) ? o.q.filter((q) => Number.isInteger(q) && q >= 0 && q < STVRTI) : [];
+}
+
+/** Stabilita plánu z úložiska (nedôveryhodná). @param {unknown} raw @returns {StabilitaM2} */
+export function stabilitaZ(raw) {
+    if (!isObj(raw)) return {};
+    /** @type {StabilitaM2} */ const out = {};
+    for (const [q, v] of Object.entries(/** @type {Record<string, unknown>} */ (raw)))
+        if (typeof v === 'number' && Number.isFinite(v)) out[q] = v;
+    return out;
 }
 
 /** Koľko Wh sa podľa profilu minie do 24 h od štvrťhodiny `q0` (odbery + drobné). @param {Poziadavka[]} req @param {number} q0 @param {number} drobne */

@@ -1130,26 +1130,37 @@ test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hl�
     assert.deepEqual(stav.historia, historia);
 });
 
-test('M2 s čidlom: ohrev, ktorý začal plán, dohreje na hranicu aj za koniec úseku; termostat ho zastaví', async () => {
-    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+test('M2 s čidlom: ohrev, ktorý začal plán, dohreje na hranicu za posledným úsekom pred požiadavkou; termostat ho zastaví', async () => {
+    // Bez slnka: dom berie zo siete aj pri ohreve.
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => -2500 });
     await handleBojlerHranica(post('/bojler-hranica', JSON.stringify({ pecat: telefon, hranica: 65 })), env, po(0));
     const hlas = async (/** @type {number} */ min, /** @type {object} */ o) =>
         (await handleBojler(bojlerReq({ pecat: zasuvka, e: 1000 + min * 36, t: 55, ...o }), env, po(min))).json();
-    // 13:01, voda 55 °C: zo slnka nie (prebytok 0,1 kW) a mimo úseku plánu nehreje.
+    // 13:01, voda 55 °C: bez slnka a mimo úseku plánu nehreje.
     assert.equal((await hlas(1, { rele: false, w: 0 })).zapni, false);
     const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
     const kluc = /** @type {string} */ ([...u.m.keys()].find((k) => k.startsWith('bdg:')));
-    // Posledné rozhodnutie bol plán (úsek práve skončil) a bojler hreje: dohreje, kým voda nie je na hranici.
+    const klucPlanu = /** @type {string} */ ([...u.m.keys()].find((k) => k.startsWith('bmp:')));
+    // Uložený plán s tým istým kľúčom, len iné štvrťhodiny (kľúč sa v ďalších minútach nemení).
+    const stvrte = (/** @type {number[]} */ q) => u.m.set(klucPlanu, { .../** @type {object} */ (u.m.get(klucPlanu)), stvrte: q });
+    const stav = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler;
+    // Posledné rozhodnutie bol plán (úsek práve skončil) a bojler hreje; do termínu 18:00 ďalší úsek nie je: dohreje.
+    stvrte([]);
     u.m.set(kluc, [[Math.floor(po(2).getTime() / 60000), 90, 550, 1, 'plan']]);
-    const r = await hlas(3, { rele: true, w: 2200 });
-    assert.equal(r.zapni, true);
-    const stav = (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(3))).json()).bojler;
-    assert.deepEqual([stav.m2.dovod, stav.m2.hrialo], ['plan', 'plan']);
+    assert.equal((await hlas(3, { rele: true, w: 2200 })).zapni, true);
+    assert.deepEqual([(await stav(3)).m2.dovod, (await stav(3)).m2.hrialo], ['plan', 'plan']);
+    // Pred termínom príde ešte úsek 15:00: tento ohrev za koniec úseku nepokračuje (docs/navrhy/bojler-overenie-slnka.html).
+    stvrte([60]);
+    assert.equal((await hlas(4, { rele: true, w: 2200 })).zapni, false);
+    assert.equal((await stav(4)).m2.dovod, 'caka');
     // Termostat vypol (relé zapnuté, príkon 0): dohrev končí.
-    assert.equal((await hlas(4, { rele: true, w: 0 })).zapni, false);
+    stvrte([]);
+    u.m.set(kluc, [[Math.floor(po(4).getTime() / 60000), 90, 550, 1, 'plan']]);
+    assert.equal((await hlas(5, { rele: true, w: 0 })).zapni, false);
     // Voda na hranici: nahriata, plán nehreje.
-    u.m.set(kluc, [[Math.floor(po(4).getTime() / 60000), 99, 640, 1, 'plan']]);
-    assert.equal((await hlas(5, { rele: true, w: 2200, t: 65 })).zapni, false);
+    u.m.set(kluc, [[Math.floor(po(5).getTime() / 60000), 99, 640, 1, 'plan']]);
+    assert.equal((await hlas(6, { rele: true, w: 2200, t: 65 })).zapni, false);
 });
 
 test('M2: zásuvka zapne bojler zo slnka, keď prebytok pokryje príkon, a telefón vidí stav aj model', async () => {
@@ -1346,6 +1357,41 @@ test('M2: vstupy dňa od telefónu - hreje v lacných štvrťhodinách čo najne
     );
 });
 
+test('overenie slnka (docs/navrhy/bojler-overenie-slnka.html): slnečný úsek plánu bez slnka nezapne, plán ho presunie', async () => {
+    let sietW = 3000;
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => sietW });
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 960, objem: null })), env, po(-3));
+    // Predpoveď: 12:45 - 13:30 prebytok 3 kW, inak nič; sieť všade rovnako drahá.
+    const free = Array.from({ length: 96 }, (_, q) => (q >= 51 && q < 54 ? 3 : 0));
+    await handleBojlerPlan(
+        post('/bojler-plan', JSON.stringify({ pecat: telefon, d: '2026-09-05', free, cena: Array(96).fill(0.3), slnko: 0.05 })),
+        env,
+        po(-3),
+    );
+    const hlas = async (/** @type {number} */ min, /** @type {boolean} */ rele) =>
+        (await handleBojler(bojlerReq({ pecat: zasuvka, rele, w: rele ? 2200 : 0, e: 1 + min * 37, t: 54 }), env, po(min))).json();
+    const stav = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler;
+    const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
+    const kluc = (/** @type {string} */ k) => u.m.get(/** @type {string} */ ([...u.m.keys()].find((x) => x.startsWith(k))));
+    // 12:58: slnko svieti, ako predpoveď sľúbila (oprava 1), hreje zo slnka navyše; plán má 13:00 - 13:30.
+    assert.equal((await hlas(-2, false)).zapni, true);
+    assert.deepEqual((await stav(-2)).termin.stvrte, [52, 53]);
+    assert.equal(/** @type {{ k: number }} */ (kluc('bkr:')).k, 1);
+    // 13:01: štvrťhodina 13:00 je v pláne 3 minúty a slnko je - zapne podľa plánu.
+    assert.deepEqual([(await hlas(1, true)).zapni, (await stav(1)).m2.dovod], [true, 'plan']);
+    // 13:03 prišiel mrak: nové meranie, dom berie zo siete. Oprava sa učí len polovicou (0,5), štvrťhodina ostáva slnečná -
+    // overenie slnka bojler vypne a štvrťhodinu vylúči.
+    sietW = -2500;
+    assert.deepEqual([(await hlas(3, true)).zapni, (await stav(3)).m2.dovod], [false, 'bezSlnka']);
+    assert.deepEqual(kluc('bsl:'), { d: '2026-09-05', q: [52] });
+    assert.equal(/** @type {{ k: number }} */ (kluc('bkr:')).k, 0.5);
+    // Plán ohrev presunie mimo vylúčenej štvrťhodiny.
+    await hlas(4, false);
+    const po4 = (await stav(4)).termin.stvrte;
+    assert.ok(po4.length > 0 && !po4.includes(52), JSON.stringify(po4));
+});
+
 test('termín, objem a režim z Nastavenia: Worker ich uloží, stav ich hneď ukáže; zlé hodnoty 400', async () => {
     const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
     const nastav = (/** @type {unknown} */ termin, /** @type {unknown} */ objem, /** @type {object} */ o = {}) =>
@@ -1473,8 +1519,11 @@ test('oznámenia bojlera: telefón si ich zapne, pri každej zmene ohrevu príde
         videne = s.pushe.length;
         return out;
     };
+    // Úsek plánu zapne, až keď je štvrťhodina v pláne aspoň 3 minúty (docs/navrhy/bojler-overenie-slnka.html): o 12:59 už plán
+    // má štvrťhodinu 13:00, o 13:02 ho zapne.
+    await hlas(-1, false, 0);
     await hlas(2, false, 0);
-    assert.deepEqual(await nove(), [], 'prvé hlásenie nič nemení');
+    assert.deepEqual(await nove(), [], 'prvé hlásenia nič nemenia');
     await hlas(3, true, 2200);
     assert.deepEqual(await nove(), ['Hreje v najlacnejšom čase, aby bola voda pripravená.']);
     await hlas(4, true, 2200);

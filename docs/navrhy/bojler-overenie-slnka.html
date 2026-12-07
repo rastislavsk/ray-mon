@@ -1,0 +1,141 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler – stabilný plán a overenie skutočného slnka</title>
+        <style>
+            /* Rozhodnutie 7. 12. 2026: možnosť 2 (stabilný plán, dohrev len pred požiadavkou) + overenie slnka + oprava predpovede (B). */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.78);
+                --line: rgba(255, 255, 255, 0.16);
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 860px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+            }
+            h2 {
+                margin-top: 36px;
+                border-top: 1px solid var(--line);
+                padding-top: 20px;
+            }
+            p,
+            li,
+            td {
+                color: var(--dim);
+            }
+            table {
+                border-collapse: collapse;
+            }
+            td,
+            th {
+                border-bottom: 1px solid var(--line);
+                padding: 4px 12px 4px 0;
+                text-align: left;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Bojler – stabilný plán a overenie skutočného slnka</h1>
+            <p>
+                Rozhodnutie 7. 12. 2026. Model ohrevu: <a href="bojler-m2.html">bojler-m2.html</a>,
+                <a href="bojler-m2-cidlo.html">bojler-m2-cidlo.html</a>, <a href="bojler-najnizsia.html">bojler-najnizsia.html</a>.
+                Inteligentné riadenie (M2) dostalo ešte šancu. Keď bude zbytočne cyklovať alebo sa nebude prispôsobovať skutočnému slnku,
+                zjednoduší sa na riadenie len podľa Nastavenia (plný bojler do času „Istota do“, najnižšia teplota, slnko navyše; naučené
+                odbery len ako informácia).
+            </p>
+
+            <h2>Čo sa stalo 7. 12. 2026 (Workers Logs, <code>historiaM2</code>)</h2>
+            <table>
+                <tr>
+                    <th>čas</th>
+                    <th>stav</th>
+                </tr>
+                <tr>
+                    <td>do 11:10</td>
+                    <td>čaká, 85 – 86 % plného, voda 55,5 °C; plán skáče medzi úsekmi takmer každú minútu</td>
+                </tr>
+                <tr>
+                    <td>11:11</td>
+                    <td>plán zrazu má práve bežiacu štvrťhodinu 11:00 – 11:15 → zapne (dôvod <code>plan</code>)</td>
+                </tr>
+                <tr>
+                    <td>11:11 – 11:43</td>
+                    <td>dohrev až na hranicu 65 °C, asi 1,2 kWh; dom pritom bral zo siete 4 až 12 kW</td>
+                </tr>
+                <tr>
+                    <td>12:26 – 12:48</td>
+                    <td>po menšom odbere to isté znova (štvrťhodina 12:15)</td>
+                </tr>
+            </table>
+            <p>
+                Príčiny: takmer rovnaké ceny štvrťhodín (plán preskakuje), dohrev z jedného úseku až po hranicu a predpoveď, ktorá sľubovala
+                slnko - plán skutočný prebytok nekontroloval a predpoveď sa počas dňa opravovala len z otvorenej appky.
+            </p>
+
+            <h2>Zvolené</h2>
+            <ul>
+                <li>
+                    <b>Stabilný plán.</b> Úsek plánu zapne, až keď je štvrťhodina v pláne aspoň <code>BOJLER_M2.stabilMin</code> (3) minúty,
+                    a nie po <code>startDoMin</code> (7) minútach štvrťhodiny - potom počká na ďalšiu. Worker si pamätá, odkedy je
+                    štvrťhodina teraz a nasledujúca v pláne (<code>bps:</code>, <code>stabilitaPlanu</code>, <code>startPlanu</code>).
+                    Ohrev, ktorý plán už začal, pokračuje bez čakania.
+                </li>
+                <li>
+                    <b>Dohrev len pred požiadavkou.</b> Ohrev plánu dohreje za koniec úseku až po nahriatie len vtedy, keď do najbližšej
+                    požiadavky (odber či termín) už v pláne iný úsek nie je (<code>dohrevPovoleny</code>). Inak skončí s úsekom.
+                </li>
+                <li>
+                    <b>Overenie slnka.</b> Štvrťhodina, ktorej (opravená) predpoveď pokryje aspoň <code>slnkoPlanPodiel</code> (50 %)
+                    príkonu, je slnečná. Zapne len pri skutočnom prebytku bez bojlera aspoň <code>slnkoOverPodiel</code> (50 %) príkonu,
+                    zapnutá drží do <code>slnkoDrzPodiel</code> (25 %). Bez slnka nehreje (dôvod <code>bezSlnka</code>, „čaká na slnko“) a
+                    Worker štvrťhodinu pre dnešok vylúči (<code>bsl:</code>) - plán ju ráta bez prebytku a ohrev presunie. Skutočný prebytok
+                    meria Worker sám z elektromera Huawei, appka na to netreba. Najnižšia teplota, slnko navyše a dohrev pred požiadavkou
+                    idú ako predtým.
+                </li>
+                <li>
+                    <b>B – oprava predpovede podľa merania.</b> Pri každom novom meraní, keď predpoveď čaká aspoň
+                    <code>BOJLER_TERMIN.korekciaOdKw</code> (0,3 kW), sa Worker učí pomer skutočného a čakaného prebytku (0 až
+                    <code>korekciaMax</code> 1,5, krokom <code>korekciaUcenie</code> 0,5; <code>bkr:</code>, <code>ucOpravu</code>).
+                    Predpoveď od teraz ním násobí s váhou, ktorá sa za <code>korekciaMin</code> (180) minút vytratí
+                    (<code>opraveneVstupy</code>), a naučený pomer sa za ten čas vytratí k 1. Plán sa prepočíta, keď sa pomer zaokrúhlený na
+                    <code>korekciaKrok</code>
+                    (0,25) zmení. Funguje aj pri zatvorenej appke.
+                </li>
+            </ul>
+
+            <h2>Odmietnuté (pre aktuálnu predpoveď bez appky)</h2>
+            <ul>
+                <li>
+                    Worker sťahuje predpoveď sám a počíta prebytok - výpočet spotreby domu je v telefóne, 10 ms procesora, limit Open-Meteo.
+                </li>
+                <li>Cron zobudí telefón push správou - Chrome pri každej ukáže oznámenie, Android ich v úspornom režime odkladá.</li>
+            </ul>
+
+            <h2>Ako to vidno</h2>
+            <p>
+                V paneli Bojler dnes v časti Prečo práve vtedy pribudol pás „čaká na slnko“ (bledá žltá, v legende len keď nastal) a
+                vypnutie „slnko neprišlo, plán hreje inokedy“. Riadok logu <code>historiaM2</code> má navyše <code>oprava</code> (násobok a
+                vylúčené štvrťhodiny).
+            </p>
+
+            <h2>Čo sledovať</h2>
+            <ul>
+                <li>Či plán ešte cyklí (zapnutia na pár minút) - vtedy možnosť 1.</li>
+                <li>Či pri zamračenom predpoludní čaká na poobedné slnko a pri jasnom predpoludní nahreje zo slnka.</li>
+                <li>Oprava pri veľkej spotrebe domu (auto) klesne na 0 - plán vtedy blízke slnko neráta, čo je správne.</li>
+            </ul>
+        </main>
+    </body>
+</html>
