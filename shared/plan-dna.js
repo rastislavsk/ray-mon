@@ -348,6 +348,7 @@ export function vstupTerminu(input, devices) {
         free: ctx.plan.map((_, q) => r3(prebytok.slice(q * STEP, (q + 1) * STEP).reduce((a, b) => a + b, 0) / STEP)),
         cena: ctx.plan.map((slot) => (bezCien ? PRICE_LEVELS.indexOf(slot.level) + 1 : /** @type {number} */ (ceny.siet[slot.band.id]))),
         slnko: bezCien ? 0 : ceny.slnko,
+        vt: ctx.plan.map((slot) => (slot.level === 'draha' ? 1 : 0)),
     };
 }
 

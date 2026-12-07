@@ -347,10 +347,11 @@ function udalost(dni, vaha, f, i, j) {
 /**
  * Vstup plánu. `now` (ms) a `tz`, stav, objem a teplota plného (`plny` Wh), príkon (W), profil, režim a termín (minúta dňa,
  * `terminDnes`: dnes už splnený), vstupy dňa od telefónu (prebytok bez bojlera kW, cena siete po štvrťhodinách, hodnota kWh
- * prebytku `slnko`) a či čidlo mlčí (rezerva dvojnásobná).
+ * prebytku `slnko`), či čidlo mlčí (rezerva dvojnásobná) a drahá sieť po štvrťhodinách dňa (`vt`, 1 = drahé pásmo; bez nej
+ * null) - vtedy plán nehreje nikdy (docs/navrhy/bojler-najnizsia.html).
  * @typedef {{ now: number, tz: string, s: StavM2, objemL: number, plny: number, prikonW: number, profil: ProfilM2,
  *   rezim: import('./config.js').RezimM2, terminMin: number, terminDnes: boolean, cidloMlci: boolean,
- *   vstupy: { d: string, free: number[], cena: number[], slnko?: number } | null }} VstupPlanu
+ *   vstupy: { d: string, free: number[], cena: number[], slnko?: number } | null, vt?: number[] | null }} VstupPlanu
  */
 
 /** Rezerva pred odberom (Wh). @param {ProfilM2} p @param {boolean} cidloMlci */
@@ -424,13 +425,15 @@ export function planM2(v) {
 
 /**
  * Cena kWh ohrevu v každej štvrťhodine plánu: podiel slnka × hodnota prebytku + zvyšok × cena siete. Slnko len dnes
- * (vstupy sú na deň), bez vstupov všade rovnako.
+ * (vstupy sú na deň), bez vstupov všade rovnako. V drahej sieti nekonečno - plán ju nevyberie nikdy (rozvrh pásiem
+ * dneška platí aj zajtra).
  * @param {VstupPlanu} v @param {number} q0 @param {number} N
  */
 function cenyPlanu(v, q0, N) {
     const pKw = v.prikonW / 1000;
     return Array.from({ length: N }, (_, i) => {
         const a = q0 + i;
+        if (v.vt?.[a % STVRTI] === 1) return Infinity;
         if (!v.vstupy) return 1;
         const slnko = a < STVRTI ? Math.min(1, (v.vstupy.free[a % STVRTI] * BOJLER_TERMIN.neistota) / pKw) : 0;
         return slnko * (v.vstupy.slnko ?? 0) + (1 - slnko) * v.vstupy.cena[a % STVRTI];
@@ -446,7 +449,7 @@ function najlacnejsia({ v }, ceny, r, vynechaj) {
     const lambda = v.s.k / kapacita(v.objemL);
     const cenaPre = (/** @type {number} */ i) => ceny[i] * (1 + (lambda * (r - i) * STVRT) / 60);
     let naj = -1;
-    for (let i = 0; i < r; i++) if (!vynechaj(i) && (naj < 0 || cenaPre(i) <= cenaPre(naj) + 1e-9)) naj = i;
+    for (let i = 0; i < r; i++) if (Number.isFinite(ceny[i]) && !vynechaj(i) && (naj < 0 || cenaPre(i) <= cenaPre(naj) + 1e-9)) naj = i;
     return naj;
 }
 
@@ -479,16 +482,19 @@ function simuluj({ v, q0, N, req, krokWh }, vybrate) {
  * ktorý plán začal, dohreje aj za koniec úseku (`dohrev`); odhad tepla na to nestačí - 4. a 5. 12. 2026 vypol pri 55 a 50 °C.
  * Bez čidla plán hreje pod plný a vypnutý bojler zapne až pol štvrťhodiny ohrevu pod plným (5. 12. 2026 na hranici plného
  * zapínal a vypínal každú minútu).
+ * V drahej sieti (`vt`) plán ani najnižšia teplota nehreje nikdy, zo slnka áno (docs/navrhy/bojler-najnizsia.html). Mimo nej
+ * voda pod najnižšou teplotou (`pod`, podNajnizsou) hreje, aj keď plán nie - po slnku, ktoré má prednosť.
  * @param {{ rucne: boolean, rele: boolean, planTeraz: boolean, E: number, plny: number, strop: number, spotreba24: number,
- *   prebytokKw: number | null, prikonW: number, cidlo: boolean, nahriata: boolean, dohrev: boolean }} v
+ *   prebytokKw: number | null, prikonW: number, cidlo: boolean, nahriata: boolean, dohrev: boolean, vt: boolean, pod: boolean }} v
  * @returns {{ zapni: boolean, slnkom: boolean, dovod: DovodM2 }}
  */
 export function rozhodniM2(v) {
     if (v.rucne) return { zapni: v.rele, slnkom: false, dovod: 'rucne' };
     const krokWh = (v.prikonW * STVRT) / 60;
     const plnyOdhad = v.E >= v.plny - krokWh;
-    if (planHreje(v, krokWh)) return { zapni: true, slnkom: false, dovod: 'plan' };
+    if (!v.vt && planHreje(v, krokWh)) return { zapni: true, slnkom: false, dovod: 'plan' };
     if (slnkoHreje(v)) return { zapni: true, slnkom: plnyOdhad, dovod: 'slnko' };
+    if (!v.vt && v.pod && !v.nahriata) return { zapni: true, slnkom: false, dovod: 'najnizsia' };
     return { zapni: false, slnkom: false, dovod: plnyOdhad || (v.cidlo && v.nahriata) ? 'plny' : 'caka' };
 }
 
@@ -509,9 +515,17 @@ function slnkoHreje(v) {
 }
 
 /**
+ * Je voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html)? Pod ňou áno; ohrev, ktorý pre ňu začal (`hreje`), drží,
+ * kým voda nemá o BOJLER.vodaHystC viac. Bez teploty nie.
+ * @param {number | null} t @param {number} najnizsiaC @param {boolean} hreje
+ */
+export const podNajnizsou = (t, najnizsiaC, hreje) => t !== null && (t < najnizsiaC || (hreje && t < najnizsiaC + BOJLER.vodaHystC));
+
+/**
  * Prečo bojler hreje či nie (história rozhodnutí, docs/navrhy/bojler-historia.html): `plan` štvrťhodina plánu, `slnko` prebytok
- * navyše, `plny` bojler je plný, `caka` plán hreje neskôr, `hranica` voda dosiahla hranicu, `rucne` ručný režim.
- * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne'} DovodM2
+ * navyše, `plny` bojler je plný, `caka` plán hreje neskôr, `hranica` voda dosiahla hranicu, `rucne` ručný režim, `najnizsia`
+ * voda klesla pod najnižšiu teplotu (docs/navrhy/bojler-najnizsia.html).
+ * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne' | 'najnizsia'} DovodM2
  */
 /** Záznam histórie: minúta od epochy, percentá plného, teplota čidla (desatiny °C, null bez nej), zapnuté (1/0), dôvod. @typedef {[number, number, number | null, 0 | 1, DovodM2]} ZaznamM2 */
 
@@ -527,7 +541,7 @@ export function pridajZaznam(zoznam, z) {
 }
 
 /** Všetky dôvody rozhodnutia. @type {DovodM2[]} */
-export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne'];
+export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne', 'najnizsia'];
 
 /** História z úložiska (nedôveryhodná) - len platné záznamy. @param {unknown} raw @returns {ZaznamM2[]} */
 export function historiaM2Z(raw) {
@@ -622,13 +636,25 @@ export const slnkoZ = (c) =>
 /** „Pri slnku najviac“ o krok vyššie či nižšie, v rozsahu. @param {number} c @param {1 | -1} smer */
 export const posunSlnko = (c, smer) => Math.min(M.slnkoMaxC, Math.max(M.slnkoMinC, c + smer * M.slnkoKrokC));
 
+/** Najnižšia teplota (°C) z Nastavenia: po BOJLER_M2.najnizsiaKrokC v rozsahu, inak null. @param {unknown} c @returns {number | null} */
+export const najnizsiaZ = (c) =>
+    typeof c === 'number' && Number.isInteger(c) && c >= M.najnizsiaMinC && c <= M.najnizsiaMaxC && c % M.najnizsiaKrokC === 0 ? c : null;
+
+/** Najnižšia teplota o krok vyššie či nižšie, v rozsahu. @param {number} c @param {1 | -1} smer */
+export const posunNajnizsiu = (c, smer) => Math.min(M.najnizsiaMaxC, Math.max(M.najnizsiaMinC, c + smer * M.najnizsiaKrokC));
+
 /**
- * Nastavenie M2 z úložiska (nedôveryhodné): režim a „Pri slnku najviac“, inak predvolené (Istota, BOJLER_M2.slnkoC).
- * @param {unknown} raw @returns {{ rezim: import('./config.js').RezimM2, slnkoC: number }}
+ * Nastavenie M2 z úložiska (nedôveryhodné): režim, „Pri slnku najviac“ a najnižšia teplota, inak predvolené (Istota,
+ * BOJLER_M2.slnkoC, BOJLER_M2.najnizsiaC).
+ * @param {unknown} raw @returns {{ rezim: import('./config.js').RezimM2, slnkoC: number, najnizsiaC: number }}
  */
 export function nastavenieM2Z(raw) {
     const o = isObj(raw) ? /** @type {Record<string, unknown>} */ (raw) : {};
-    return { rezim: o.rezim === 'ucenie' ? 'ucenie' : 'istota', slnkoC: slnkoZ(o.slnkoC) ?? M.slnkoC };
+    return {
+        rezim: o.rezim === 'ucenie' ? 'ucenie' : 'istota',
+        slnkoC: slnkoZ(o.slnkoC) ?? M.slnkoC,
+        najnizsiaC: najnizsiaZ(o.najnizsiaC) ?? M.najnizsiaC,
+    };
 }
 
 /** Meno odberu podľa času, keď začína. @param {number} min */

@@ -84,6 +84,11 @@ test('vstupy dňa: len celé polia s rozumnými číslami', () => {
     assert.equal(vstupyZ({ ...ok, free: [...pole(1).slice(1), -1] }), null);
     assert.equal(vstupyZ({ ...ok, cena: [...pole(1).slice(1), Number.NaN] }), null);
     assert.equal(vstupyZ({ ...ok, cena: 'x' }), null);
+    // Drahá sieť (docs/navrhy/bojler-najnizsia.html): len 0 a 1 po štvrťhodinách, inak sa vynechá.
+    const vt = pole(0).map((_, i) => (i < 4 ? 1 : 0));
+    assert.deepEqual(vstupyZ({ ...ok, vt })?.vt, vt);
+    assert.equal(vstupyZ({ ...ok, vt: pole(2) })?.vt, undefined);
+    assert.equal(vstupyZ({ ...ok, vt: vt.slice(1) })?.vt, undefined);
 });
 
 test('poslať vstupy: prvé, iný deň, iná cena či iný kľúč hneď; zmenený prebytok najskôr po posielanieMin, rovnaký nikdy', () => {

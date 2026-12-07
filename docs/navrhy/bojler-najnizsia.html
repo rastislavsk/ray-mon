@@ -1,0 +1,105 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler – najnižšia teplota a drahá sieť</title>
+        <style>
+            /* Rozhodnutie 7. 12. 2026: najnižšia teplota vody (A, priamo čidlo), v drahej sieti žiadny ohrev zo siete, bez bubliny. */
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.78);
+                --line: rgba(255, 255, 255, 0.16);
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 860px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+            }
+            h2 {
+                margin-top: 36px;
+                border-top: 1px solid var(--line);
+                padding-top: 20px;
+            }
+            p,
+            li {
+                color: var(--dim);
+            }
+            figure {
+                display: inline-block;
+                margin: 8px 16px 8px 0;
+                vertical-align: top;
+            }
+            figure img {
+                width: 320px;
+                border-radius: 14px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <h1>Bojler – najnižšia teplota a drahá sieť</h1>
+            <p>
+                Rozhodnutie 7. 12. 2026. Pôvodné zadanie „o 12:00 voda aspoň na 3 sprchy s bublinou“ sa zjednodušilo: bojler nesmie klesnúť
+                pod druhú, nastaviteľnú teplotu (predvolene 45 °C) a v drahej sieti (VT) sa zo siete nikdy nenahrieva. Model ohrevu:
+                <a href="bojler-m2.html">bojler-m2.html</a>, <a href="bojler-m2-cidlo.html">bojler-m2-cidlo.html</a>.
+            </p>
+
+            <h2>Zvolené</h2>
+            <ul>
+                <li>
+                    <b>A – priamo podľa čidla.</b> Čidlo pod najnižšou teplotou a nie je drahá sieť: bojler hreje, kým nemá o
+                    <code>BOJLER.vodaHystC</code> (5 °C) viac (<code>podNajnizsou</code>, dôvod <code>najnizsia</code> v
+                    <code>rozhodniM2</code>). Slnko a plán majú prednosť. Hranica (Teplota vody) ostáva strop.
+                </li>
+                <li>
+                    <b>Drahá sieť pre celý ohrev zo siete.</b> Plán (<code>planM2</code>) štvrťhodiny VT nevyberie nikdy (cena nekonečno),
+                    rozhodnutie v nich nezapne ani úsek plánu, ani jeho dohrev, ani najnižšiu teplotu. Zo slnka hreje ako predtým. Keď to
+                    termín či odber nestihne, ide doterajšie oznámenie „nestihne“.
+                </li>
+                <li><b>Bez bubliny.</b> Stav je len v paneli Bojler dnes: čiara „najnižšie 45 °C“ na krivke vody.</li>
+            </ul>
+            <p>
+                Upozornenie, ktoré padlo pri výbere: čidlo je 25 cm nad prítokom a meria spodok. Po väčšej sprche spadne pod 45 °C, aj keď
+                je hore horúca voda, a mimo drahej siete bojler hneď dohrieva zo siete.
+            </p>
+
+            <h2>Odkiaľ Worker vie o drahej sieti</h2>
+            <p>
+                Telefón posiela vstupy dňa (<code>/bojler-plan</code>, <code>bq:</code>) a k nim po štvrťhodinách <code>vt</code>: 1 v pásme
+                tarify s úrovňou <code>draha</code>, inak 0 (<code>vstupTerminu</code> v <code>shared/plan-dna.js</code>). Rozvrh pásiem je
+                deň čo deň rovnaký, preto Worker berie masku aj zo staršieho dňa. Kým staršia appka <code>vt</code> neposiela, drahú sieť
+                Worker nepozná a hreje ako predtým. Tarifa bez drahého pásma nemá žiadnu štvrťhodinu VT.
+            </p>
+
+            <h2>Skript zásuvky sa nemení</h2>
+            <p>
+                V náhľade stálo, že najnižšiu teplotu bude strážiť aj skript zásuvky bez internetu. Pri programovaní sa to ukázalo zbytočné:
+                skript bez Workera po <code>BOJLER.tichoMin</code> minútach bojler vypne (bez internetu nehreje zo siete vôbec) a nevie,
+                kedy je drahá sieť. Pravidlo má preto len Worker a skript v zásuvke netreba meniť.
+            </p>
+
+            <h2>Nastavenie a panel</h2>
+            <p>
+                Nastavenie › Čo máš doma › Bojler, hneď pod Teplotou vody: <b>Najnižšia teplota</b> po 5 °C od 30 do 60 °C
+                (<code>BOJLER_M2.najnizsia*</code>), drží ju Worker v <code>bn:</code> s režimom a „Pri slnku najviac“
+                (<code>/bojler-termin</code>, <code>najnizsiaC</code>). Oznámenie o zmene ohrevu: „Voda klesla pod 45 °C, dohrieva ju.“ a
+                „Voda má znova viac ako 45 °C.“ História rozhodnutí má dôvod „pod najnižšou“.
+            </p>
+            <figure>
+                <img src="bojler-najnizsia/nastavenie.png" alt="Okno Bojler v Nastavení s riadkom Najnižšia teplota 45 °C" />
+            </figure>
+            <figure>
+                <img src="bojler-najnizsia/panel.png" alt="Panel Bojler dnes s čiarou najnižšie 45 °C na krivke vody" />
+            </figure>
+        </main>
+    </body>
+</html>

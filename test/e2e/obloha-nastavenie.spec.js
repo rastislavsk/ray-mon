@@ -1093,9 +1093,9 @@ test.describe('bojler na prebytky', () => {
         );
         await expect(page.locator('#ns-bojler-stav')).toHaveText(model.stav.text);
         await expect(page.locator('#ns-bojler-intro')).toHaveText(model.intro);
-        // Teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnku najviac.
+        // Teplá voda (docs/navrhy/bojler-m2.html, bojler-najnizsia.html): najnižšia teplota, objem, kedy, Istota do, Pri slnku najviac.
         await expect(page.locator('#ns-termin .prah-v')).toHaveText(
-            [model.termin.objem.value, model.termin.termin?.value, model.termin.slnko.value].filter(Boolean),
+            [model.termin.najnizsia.value, model.termin.objem.value, model.termin.termin?.value, model.termin.slnko.value].filter(Boolean),
         );
         await expect(page.locator('[data-bojler-kedy="istota"]')).toHaveAttribute('aria-pressed', 'true');
         await page.locator('#ns-bojler-skript').click();
@@ -1911,27 +1911,32 @@ test.describe('bojler na prebytky', () => {
         /** @type {unknown[]} */ const poslane = [];
         await page.route(WORKER_BOJLER_TERMIN_URL, (route) => {
             const b = JSON.parse(route.request().postData() ?? '{}');
-            poslane.push([b.termin, b.objem, b.rezim, b.slnkoC]);
+            poslane.push([b.termin, b.objem, b.rezim, b.slnkoC, b.najnizsiaC]);
             return route.fulfill({ json: { ok: true, bojler: { ...info, termin: { ...termin, min: b.termin, objem: b.objem } } } });
         });
         await page.locator('#nav-nastavenie').click();
         await page.locator('#ns-fold-doma').click();
         await page.locator('#ns-doma [data-ns-okno="bojler"]').click();
         const riadok = page.locator('#ns-termin');
-        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:00', '75 °C']);
+        await expect(riadok.locator('.prah-v')).toHaveText(['45 °C', 'nezadaný', '16:00', '75 °C']);
         await riadok.locator('[data-termin="1"]').click();
-        await expect(riadok.locator('.prah-v')).toHaveText(['nezadaný', '16:30', '75 °C']);
-        expect(poslane).toEqual([[990, null, 'istota', 75]]);
+        await expect(riadok.locator('.prah-v')).toHaveText(['45 °C', 'nezadaný', '16:30', '75 °C']);
+        expect(poslane).toEqual([[990, null, 'istota', 75, 45]]);
         expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
         await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('nastavenie-termin.png') });
         // Objem z nezadaného 150 l, Len učenie skryje čas (Worker bez M2 režim nevráti - appka ho drží, kým nepotvrdí).
         await riadok.locator('[data-objem="1"]').click();
-        await expect(riadok.locator('.prah-v').first()).toHaveText('150 l');
+        await expect(riadok.locator('.prah-v').nth(1)).toHaveText('150 l');
         await riadok.locator('[data-slnko="-1"]').click();
+        // Najnižšia teplota (docs/navrhy/bojler-najnizsia.html) o krok vyššie - Worker bez M2 ju (ani Pri slnku najviac)
+        // nevráti, appka ide od predvolených.
+        await riadok.locator('[data-najnizsia="1"]').click();
+        await expect.poll(() => poslane.length).toBe(4);
         expect(poslane).toEqual([
-            [990, null, 'istota', 75],
-            [990, 150, 'istota', 75],
-            [990, 150, 'istota', 70],
+            [990, null, 'istota', 75, 45],
+            [990, 150, 'istota', 75, 45],
+            [990, 150, 'istota', 70, 45],
+            [990, 150, 'istota', 75, 50],
         ]);
         expect(errors).toEqual([]);
     });

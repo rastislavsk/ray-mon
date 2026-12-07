@@ -8,9 +8,12 @@ import {
     historiaM2Z,
     kotvaPlny,
     krokM2,
+    najnizsiaZ,
     nastavenieM2Z,
     planDoLogu,
+    podNajnizsou,
     planM2,
+    posunNajnizsiu,
     posunSlnko,
     pridajZaznam,
     poziadavky,
@@ -313,9 +316,16 @@ test('z úložiska: stav, dni a nastavenie len platné; „Pri slnku najviac“ 
         dniM2Z([den('2026-11-30', [[60, 1]]), { d: 'zly', v: false, o: [], m: 0 }, { d: '2026-11-30', v: false, o: [[1]], m: 0 }]).length,
         1,
     );
-    assert.deepEqual(nastavenieM2Z(null), { rezim: 'istota', slnkoC: M.slnkoC });
-    assert.deepEqual(nastavenieM2Z({ rezim: 'ucenie', slnkoC: 80 }), { rezim: 'ucenie', slnkoC: 80 });
-    assert.deepEqual(nastavenieM2Z({ rezim: 'x', slnkoC: 77 }), { rezim: 'istota', slnkoC: M.slnkoC });
+    assert.deepEqual(nastavenieM2Z(null), { rezim: 'istota', slnkoC: M.slnkoC, najnizsiaC: M.najnizsiaC });
+    assert.deepEqual(nastavenieM2Z({ rezim: 'ucenie', slnkoC: 80, najnizsiaC: 50 }), { rezim: 'ucenie', slnkoC: 80, najnizsiaC: 50 });
+    assert.deepEqual(nastavenieM2Z({ rezim: 'x', slnkoC: 77, najnizsiaC: 47 }), {
+        rezim: 'istota',
+        slnkoC: M.slnkoC,
+        najnizsiaC: M.najnizsiaC,
+    });
+    // Najnižšia teplota (docs/navrhy/bojler-najnizsia.html): po 5 °C od 30 do 60.
+    assert.deepEqual([najnizsiaZ(25), najnizsiaZ(65), najnizsiaZ(42), najnizsiaZ('45'), najnizsiaZ(35)], [null, null, null, null, 35]);
+    assert.deepEqual([posunNajnizsiu(M.najnizsiaMaxC, 1), posunNajnizsiu(M.najnizsiaMinC, -1), posunNajnizsiu(45, 1)], [60, 30, 50]);
     assert.equal(slnkoZ(45), null);
     assert.equal(slnkoZ(95), null);
     assert.equal(slnkoZ(70), 70);
@@ -464,4 +474,44 @@ test('5. 12. 2026: na hranici plného už nezapína a nevypína každú minútu'
     assert.equal(rozhodniM2({ ...z, rele: false, E: PLNY - 400, cidlo: false, nahriata: false, dohrev: false }).zapni, true);
     // S čidlom rozhoduje voda, nie odhad: pod hranicou hreje aj pri odhade „plný“.
     assert.equal(rozhodniM2({ ...z, rele: false, E: PLNY, cidlo: true, nahriata: false, dohrev: false }).zapni, true);
+});
+
+test('drahá sieť a najnižšia teplota (docs/navrhy/bojler-najnizsia.html): plán ju nevyberie, rozhodnutie v nej nehreje zo siete', () => {
+    // Drahá sieť 15:00 - 18:00 (štvrťhodiny 60 - 71): plán pred odberom 17:30 hreje skôr, dnes ani zajtra nie v nej.
+    const vt = Array.from({ length: 96 }, (_, q) => (q >= 60 && q < 72 ? 1 : 0));
+    const p = planM2(vstup(6, { vt }));
+    assert.ok(p.stvrte.length > 0 && p.stvrte.every((q) => vt[q % 96] === 0), JSON.stringify(p.stvrte));
+    assert.equal(p.stvrte.filter((q) => q < 96).pop(), 59, 'čo najneskôr pred drahou sieťou');
+    // Celý deň drahý: plán to vzdá.
+    assert.deepEqual(planM2(vstup(6, { vt: Array(96).fill(1) })).stvrte, []);
+    const z = {
+        rucne: false,
+        rele: false,
+        planTeraz: false,
+        E: 5000,
+        plny: PLNY,
+        strop: 12000,
+        spotreba24: 6000,
+        prebytokKw: null,
+        prikonW: 2200,
+        cidlo: true,
+        nahriata: false,
+        dohrev: false,
+        vt: false,
+        pod: false,
+    };
+    assert.deepEqual(rozhodniM2({ ...z, vt: true, planTeraz: true }), { zapni: false, slnkom: false, dovod: 'caka' });
+    assert.equal(rozhodniM2({ ...z, vt: true, rele: true, dohrev: true }).zapni, false, 'ani dohrev plánu');
+    assert.equal(rozhodniM2({ ...z, vt: true, prebytokKw: 3 }).dovod, 'slnko', 'zo slnka áno');
+    assert.deepEqual(rozhodniM2({ ...z, pod: true }), { zapni: true, slnkom: false, dovod: 'najnizsia' });
+    assert.equal(rozhodniM2({ ...z, pod: true, vt: true }).zapni, false);
+    assert.equal(rozhodniM2({ ...z, pod: true, nahriata: true }).zapni, false, 'nad hranicou nie');
+    assert.equal(rozhodniM2({ ...z, pod: true, planTeraz: true }).dovod, 'plan', 'plán má prednosť');
+    assert.equal(rozhodniM2({ ...z, pod: true, prebytokKw: 3 }).dovod, 'slnko', 'slnko pred sieťou');
+    // Pod najnižšou: s hysterézou len pre ohrev, ktorý pre ňu začal; bez teploty nie.
+    assert.deepEqual(
+        [podNajnizsou(44.9, 45, false), podNajnizsou(45, 45, false), podNajnizsou(49.9, 45, true), podNajnizsou(50, 45, true)],
+        [true, false, true, false],
+    );
+    assert.equal(podNajnizsou(null, 45, true), false);
 });

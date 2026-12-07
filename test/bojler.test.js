@@ -430,4 +430,13 @@ test('zmena ohrevu pri M2: koniec úseku plánu nie je „prebytok klesol“ - p
     // Dôvody prejdú cez appku, neznáme nie.
     const info = bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, dovod: 'plny', hrialo: 'x' } });
     assert.deepEqual([info?.m2?.dovod, info?.m2?.hrialo], ['plny', undefined]);
+    // Najnižšia teplota (docs/navrhy/bojler-najnizsia.html): zapol pod ňou, vypol nad ňou; od staršieho Workera predvolená.
+    const n = { ...m2, najnizsiaC: 45 };
+    const pod = /** @type {any} */ (zmenaOhrevu(b(1, false, 0, { m2: n }), b(2, true, 2200, { m2: { ...n, dovod: 'najnizsia' } })));
+    assert.deepEqual([pod.dovod, pod.najnizsia], ['najnizsia', 45]);
+    assert.equal(bojlerZmenaText(/** @type {any} */ (pod)).body, 'Voda klesla pod 45 °C, dohrieva ju.');
+    const nad = zmenaOhrevu(b(1, true, 2200, { m2: { ...n, dovod: 'najnizsia' } }), b(2, false, 0, { m2: { ...n, dovod: 'caka' } }));
+    assert.equal(bojlerZmenaText(/** @type {any} */ (nad)).body, 'Voda má znova viac ako 45 °C.');
+    assert.equal(/** @type {any} */ (bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, najnizsiaC: 47 } })).m2.najnizsiaC, 45);
+    assert.equal(/** @type {any} */ (bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, najnizsiaC: 50 } })).m2.najnizsiaC, 50);
 });

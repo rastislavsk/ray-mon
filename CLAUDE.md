@@ -164,7 +164,14 @@ Režim (`bn:`, Nastavenie › Bojler › Teplá voda, `/bojler-termin` s `rezim`
 v termíne (`bc:`, predvolene 18:00 - pred ním býva naučený popoludňajší odber), „Len učenie“ = len naučené odbery (bez jediného naučeného odberu drží termín). Zo slnka
 hreje navyše, keď prebytok bez bojlera pokryje 90 % príkonu (drží do 50 %), až po „Pri slnku najviac“ (predvolene 75 °C, nie nad
 termostat) a len toľko nad plný, koľko sa do 24 h minie; zásuvka vtedy dostane `maxC` = tá teplota. Bez čerstvého merania
-zo slnka nehreje, plán ide ďalej. Poistky: hranica v skripte zásuvky, ručný režim (`rozhodniM2` nechá relé), zásuvka mlčí ako
+zo slnka nehreje, plán ide ďalej.
+Najnižšia teplota a drahá sieť (`docs/navrhy/bojler-najnizsia.html`, A, 7. 12. 2026; nahradilo zadanie „o 12:00 na 3 sprchy“):
+keď čidlo ukáže menej ako „Najnižšia teplota“ (Nastavenie pod Teplotou vody, predvolene 45 °C, `najnizsiaC` v `bn:`), bojler
+mimo drahej siete hreje, kým nemá o `BOJLER.vodaHystC` viac (`podNajnizsou`, dôvod `najnizsia`; slnko a plán majú prednosť).
+V drahej sieti (VT) sa zo siete nehreje nikdy - ani plán (štvrťhodiny VT nevyberie), ani jeho dohrev; zo slnka áno. VT pozná
+Worker z masky `vt` vo vstupoch dňa od telefónu (`bq:`, úroveň pásma `draha`), aj zo staršieho dňa; bez nej VT nepozná. Čidlo
+meria spodok, takže po väčšej sprche hreje hneď - vedomé rozhodnutie. Bez bubliny, v paneli je čiara „najnižšie“ na krivke
+vody. Skript zásuvky sa nemenil (bez Workera bojler vypne). Poistky: hranica v skripte zásuvky, ručný režim (`rozhodniM2` nechá relé), zásuvka mlčí ako
 predtým. Vypnutie, lebo je plný, oznámi „Voda je nahriata“ (`nahriata`, `m2.dovod`), po ohreve plánu `planKoniec` (`m2.hrialo`). Oznámenie raz za deň (`bmo:`, odbery `bto:`): pri Istote, keď plný bojler do termínu už nestihne ani pri ohreve hneď,
 pri „Len učení“, keď tak nestihne najbližší odber („Voda nebude pripravená na odber okolo …“). Appke ide `b.m2` (percentá,
 plán dnes, odbery dňa, najbližší odber, čo sa naučila) a kvôli Plánu dňa aj `b.termin` (štvrťhodiny plánu, `simulujBojler`

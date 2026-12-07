@@ -775,6 +775,9 @@ function oznamText(b) {
     return b.m2?.rezim === 'ucenie' ? TERAZ_BOJLER_TEXTS.oznam.odber : TERAZ_BOJLER_TEXTS.oznam.termin(minutesToTimeStr(b.termin.min));
 }
 
+/** Krivka vody s hranicou a najnižšou teplotou (docs/navrhy/bojler-najnizsia.html). @param {BojlerInfo} b */
+const krivkaBojlera = (b) => krivkaVody(b.teploty ?? [], b.hranica ?? null, b.m2?.najnizsiaC ?? null);
+
 /**
  * Panel Bojler v kostre panelov (docs/navrhy/teraz-panely-zladenie.html, C): nadpis, čo sa deje teraz s príkonom
  * zásuvky (`pod`), veľké číslo (`velke`: pri ohreve M2 percentá plného bojlera, inak teplota vody, bez teplomera prázdne) a pod
@@ -800,7 +803,7 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
         ...velkeAVeta(b, plan, now, teraz),
         termin: terminOs(b),
         ...m2Casti(b, now, tz),
-        voda: krivkaVody(b.teploty ?? [], b.hranica ?? null),
+        voda: krivkaBojlera(b),
         rezim: { rucne: b.rucne, popis: b.rucne ? T.rezim.popisRucne : T.rezim.popisAppka },
         pas: pasDna(den, teraz, tariff, plan, zoSieteKvoliTerminu(b, plan)),
         energia: casti(e, sVt),

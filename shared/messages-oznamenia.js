@@ -234,11 +234,12 @@ export function koniecText({ id, name, caka }) {
  * `appka` - prepla ho appka podľa prebytku (`kw`), `termostat` - voda je nahriata či znova chladne,
  * `rucne` - prepnutý v Shelly pri ručnom režime, `spojenie` - zásuvka nemala spojenie a vypla sa sama, `hranica` - voda
  * dosiahla hranicu teploty (docs/navrhy/bojler-hranica.html), `termin` - zapol ho, aby bola voda v termíne (minúta dňa)
- * nahriata (docs/navrhy/bojler-termin.html).
- * @param {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec' | 'nahriata', kw: number | null,
- *   hranica?: number | null, termin?: number | null }} z
+ * nahriata (docs/navrhy/bojler-termin.html), `najnizsia` - voda klesla pod najnižšiu teplotu `najnizsia`, `najnizsiaKoniec` -
+ * je znova nad ňou (docs/navrhy/bojler-najnizsia.html).
+ * @param {{ zapol: boolean, dovod: import('./bojler.js').DovodZmeny, kw: number | null, hranica?: number | null,
+ *   termin?: number | null, najnizsia?: number }} z
  */
-export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin }) {
+export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia }) {
     const title = zapol ? 'Bojler sa zapol' : 'Bojler sa vypol';
     const prebytok = kw === null ? '' : `${fmt1(kw)} kW`;
     /** @type {Record<typeof dovod, string>} */
@@ -251,6 +252,8 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin }) {
         termin: `Aby bola voda do ${minutesToTimeStr(termin ?? 0)} nahriata, hreje aj zo siete.`,
         plan: 'Hreje v najlacnejšom čase, aby bola voda pripravená.',
         nahriata: 'Voda je nahriata, viac netreba.',
+        najnizsia: `Voda klesla pod ${najnizsia ?? ''} °C, dohrieva ju.`,
+        najnizsiaKoniec: `Voda má znova viac ako ${najnizsia ?? ''} °C.`,
         planKoniec:
             termin == null ? 'Na zvyčajné odbery je teplej vody dosť.' : `Teraz netreba, podľa plánu znova o ${minutesToTimeStr(termin)}.`,
     };

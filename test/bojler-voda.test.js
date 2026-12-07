@@ -113,6 +113,18 @@ test('krivka: úseky po medzerách, plocha, čiara cieľa, bod teraz a popis', (
         10,
     );
     assert.equal(horuca?.ciel, null);
+    // Najnižšia teplota (docs/navrhy/bojler-najnizsia.html): druhá čiara pod hranicou, bez nej nie je.
+    assert.equal(k.dno, null);
+    const sDnom = krivkaVody(
+        [
+            [0, 50],
+            [5, 52],
+        ],
+        60,
+        45,
+    );
+    assert.equal(sDnom?.dno?.text, 'najnižšie 45 °C');
+    assert.ok(sDnom?.dno && sDnom.ciel && sDnom.dno.y > sDnom.ciel.y, 'pod hranicou');
 });
 
 test('hranica: rozsah, posun a stráženie s návratom o BOJLER.vodaHystC nižšie', () => {

@@ -7,7 +7,7 @@ import { BOJLER_M2, BOJLER_TERMIN, REZIMY_M2 } from './config.js';
 import { bojlerStav } from './bojler.js';
 import { posunHranicu, stupne, vodaTeraz } from './bojler-voda.js';
 import { posunObjem, posunTermin } from './bojler-termin.js';
-import { menoOdberu, posunSlnko } from './bojler-m2.js';
+import { menoOdberu, posunNajnizsiu, posunSlnko } from './bojler-m2.js';
 import { dovodTichaText, kedy, TEPLOMER_TEXTS } from './teplomer.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
@@ -107,6 +107,13 @@ export const BOJLER_TEXTS = {
         ]),
         menej: 'Objem bojlera: menej',
         viac: 'Objem bojlera: viac',
+    },
+    /** Najnižšia teplota vody (docs/navrhy/bojler-najnizsia.html): pod ňou bojler dohreje, v drahej sieti nie. */
+    najnizsia: {
+        label: 'Najnižšia teplota',
+        small: 'pod toľko na čidle hneď dohreje, v drahej sieti počká',
+        menej: 'Najnižšia teplota: menej',
+        viac: 'Najnižšia teplota: viac',
     },
     /** Najvyššia teplota pri ohreve zo slnka navyše (docs/navrhy/bojler-m2.html, 2.3). */
     slnko: {
@@ -216,7 +223,10 @@ function riadokHranice(b, stav, v) {
  * Riadok s hodnotou a tlačidlami menej a viac (Teplota vody, Objem bojlera, Istota do, Pri slnku najviac).
  * @typedef {{ label: string, small: string, value: string, menej: boolean, viac: boolean, menejL: string, viacL: string }} RiadokKrok
  */
-/** Nastavenie teplej vody, ktoré drží Worker (`/bojler-termin`). @typedef {{ termin: number, objem: number | null, rezim: import('./config.js').RezimM2, slnkoC: number }} TeplaVoda */
+/**
+ * Nastavenie teplej vody, ktoré drží Worker (`/bojler-termin`).
+ * @typedef {{ termin: number, objem: number | null, rezim: import('./config.js').RezimM2, slnkoC: number, najnizsiaC: number }} TeplaVoda
+ */
 
 /**
  * Nastavenie teplej vody, ako ho appka ukáže (posledné od Workera; starší Worker termín ani M2 nemá - predvolené, objem nezadaný).
@@ -227,6 +237,7 @@ export const terminObjem = (b) => ({
     objem: b.termin?.objem ?? null,
     rezim: b.m2?.rezim ?? 'istota',
     slnkoC: b.m2?.slnkoC ?? BOJLER_M2.slnkoC,
+    najnizsiaC: b.m2?.najnizsiaC ?? BOJLER_M2.najnizsiaC,
 });
 
 /**
@@ -252,23 +263,25 @@ export function sTerminom(b, t) {
     return {
         ...b,
         termin: { ...(b.termin ?? prazdny), min: t.termin, objem: t.objem },
-        ...(b.m2 ? { m2: { ...b.m2, rezim: t.rezim, slnkoC: t.slnkoC } } : {}),
+        ...(b.m2 ? { m2: { ...b.m2, rezim: t.rezim, slnkoC: t.slnkoC, najnizsiaC: t.najnizsiaC } } : {}),
     };
 }
 
 /**
- * Teplá voda (docs/navrhy/bojler-m2.html, časť 6): Objem bojlera, Kedy musí byť teplá? (Istota do času / Len učenie), pri
- * Istote čas, Pri slnku najviac. Len keď sa zásuvka už ozvala - drží ich Worker pri jej stave. `chyba` po neúspešnom uložení.
+ * Teplá voda (docs/navrhy/bojler-m2.html, časť 6): Najnižšia teplota (docs/navrhy/bojler-najnizsia.html, hneď pod Teplotou
+ * vody), Objem bojlera, Kedy musí byť teplá? (Istota do času / Len učenie), pri Istote čas, Pri slnku najviac. Len keď sa
+ * zásuvka už ozvala - drží ich Worker pri jej stave. `chyba` po neúspešnom uložení.
  * @param {BojlerInfo | null} b @param {'uklada' | 'chyba' | null | undefined} stav @param {(t: string | [string, string]) => string} v
- * @returns {{ objem: RiadokKrok, kedy: { label: string, volby: Array<{ id: string, label: string, on: boolean }> },
+ * @returns {{ najnizsia: RiadokKrok, objem: RiadokKrok, kedy: { label: string, volby: Array<{ id: string, label: string, on: boolean }> },
  *   termin: RiadokKrok | null, slnko: RiadokKrok, chyba: string } | null}
  */
 export function riadkyTerminu(b, stav, v) {
     if (!b) return null;
     const T = BOJLER_TEXTS;
-    const { termin, objem, rezim, slnkoC } = terminObjem(b);
+    const { termin, objem, rezim, slnkoC, najnizsiaC } = terminObjem(b);
     const volne = stav !== 'uklada';
     return {
+        najnizsia: riadokNajnizsej(najnizsiaC, volne),
         objem: {
             label: T.objem.label,
             small: objem === null ? v(T.objem.zadaj) : T.objem.small,
@@ -301,6 +314,23 @@ export function riadkyTerminu(b, stav, v) {
             viacL: T.slnko.viac,
         },
         chyba: stav === 'chyba' ? v(T.terminChyba) : '',
+    };
+}
+
+/**
+ * Riadok Najnižšia teplota (docs/navrhy/bojler-najnizsia.html). @param {number} c @param {boolean} volne kým sa neukladá
+ * @returns {RiadokKrok}
+ */
+function riadokNajnizsej(c, volne) {
+    const T = BOJLER_TEXTS.najnizsia;
+    return {
+        label: T.label,
+        small: T.small,
+        value: stupne(c),
+        menej: volne && posunNajnizsiu(c, -1) !== c,
+        viac: volne && posunNajnizsiu(c, 1) !== c,
+        menejL: T.menej,
+        viacL: T.viac,
     };
 }
 

@@ -3,10 +3,10 @@
 // aj stav prichádzajú ako parametre. Volá ich Durable Object účtu Huawei (worker/src/ucet.js)
 // pri každom dopyte zásuvky; appka z nich číta stav dlaždice.
 
-import { BOJLER, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
+import { BOJLER, BOJLER_M2, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
-import { DOVODY_M2, historiaM2Z } from './bojler-m2.js';
+import { DOVODY_M2, historiaM2Z, najnizsiaZ } from './bojler-m2.js';
 
 const MIN = 60 * 1000;
 
@@ -260,9 +260,9 @@ function pripocitajQ(beh, min, wh, siet) {
 
 /**
  * Model ohrevu M2 pre appku (docs/navrhy/bojler-m2.html, shared/bojler-m2.js): koľko percent plného bojlera je v ňom teraz,
- * Wh plného, režim a „Pri slnku najviac“, dnešné štvrťhodiny plánu, zvyčajné odbery dnešného typu dňa, najbližší odber
+ * Wh plného, režim, „Pri slnku najviac“ a najnižšia teplota (od staršieho Workera predvolená), dnešné štvrťhodiny plánu, zvyčajné odbery dnešného typu dňa, najbližší odber
  * (minúta dňa, Wh, či zajtra) a čo sa naučil - odbery pracovných dní a víkendu a z koľkých dní.
- * @typedef {{ pct: number, plnyWh: number, rezim: import('./config.js').RezimM2, slnkoC: number, stvrte: number[],
+ * @typedef {{ pct: number, plnyWh: number, rezim: import('./config.js').RezimM2, slnkoC: number, najnizsiaC: number, stvrte: number[],
  *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean } | null,
  *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number,
  *   dovod?: import('./bojler-m2.js').DovodM2, hrialo?: import('./bojler-m2.js').DovodM2 | null }} BojlerM2
@@ -294,16 +294,23 @@ export function bojlerStav(b, now) {
 const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
 
 /**
+ * Prečo sa ohrev bojlera zmenil (zmenaOhrevu, text bojlerZmenaText v shared/messages-oznamenia.js).
+ * @typedef {'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec' | 'nahriata' | 'najnizsia'
+ *   | 'najnizsiaKoniec'} DovodZmeny
+ */
+
+/**
  * Zmena ohrevu medzi dvoma hláseniami zásuvky pre oznámenie (docs/navrhy/spotrebic-koniec-opakovanie.html): zapol sa či
  * vypol a prečo - termostat (relé ostalo zapnuté), ručne v Shelly (ručný režim), zásuvka nemala spojenie (od
  * predchádzajúceho hlásenia prešlo viac než BOJLER.tichoMin - vypla sa sama), voda dosiahla hranicu `hranica`, inak
  * appka podľa prebytku `kw`, alebo kvôli termínu (`termin`, minúta dňa - hreje aj zo siete, docs/navrhy/bojler-termin.html).
  * Bez predchádzajúceho hlásenia či bez zmeny null.
  * @param {BojlerInfo | null} stary @param {BojlerInfo} novy
- * @returns {{ zapol: boolean, dovod: 'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec' | 'nahriata', kw: number | null,
- *   hranica: number | null, termin: number | null } | null}
+ * @returns {{ zapol: boolean, dovod: DovodZmeny, kw: number | null, hranica: number | null, termin: number | null,
+ *   najnizsia?: number } | null}
  * Pri ohreve M2 vypnutie po úseku plánu (`planKoniec`) nesie v `termin` minútu, keď plán zapne znova (null - dnes už nie);
- * vypnutie, lebo je bojler plný, je `nahriata`.
+ * vypnutie, lebo je bojler plný, je `nahriata`. Zapnutie, lebo voda klesla pod najnižšiu teplotu, je `najnizsia`, vypnutie
+ * po ňom `najnizsiaKoniec` - s teplotou v `najnizsia` (docs/navrhy/bojler-najnizsia.html).
  */
 export function zmenaOhrevu(stary, novy) {
     /** Hranica, na ktorú voda práve dosiahla (appka bojler vypla), inak null. @param {BojlerInfo} s @param {BojlerInfo} n */
@@ -326,10 +333,22 @@ export function zmenaOhrevu(stary, novy) {
  * @param {number | null} termin
  */
 function dovodM2(stary, novy, dovod, termin) {
-    if (dovod !== 'appka' || hrejeTo(novy) || !novy.m2) return { dovod, termin };
+    if (dovod !== 'appka' || !novy.m2) return { dovod, termin };
+    const n = dovodNajnizsej(stary, novy);
+    if (n) return { dovod: n, termin, najnizsia: novy.m2.najnizsiaC };
+    if (hrejeTo(novy)) return { dovod, termin };
     if (stary.m2?.dovod === 'plny') return { dovod: /** @type {const} */ ('nahriata'), termin };
     const zPlanu = novy.m2.hrialo === 'plan' || !!stary.termin?.nasilu;
     return zPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
+}
+
+/**
+ * Zapol, lebo voda klesla pod najnižšiu teplotu (`najnizsia`), či vypol po takom ohreve (`najnizsiaKoniec`); inak null.
+ * @param {BojlerInfo} stary @param {BojlerInfo} novy
+ */
+function dovodNajnizsej(stary, novy) {
+    if (hrejeTo(novy)) return novy.m2?.dovod === 'najnizsia' ? /** @type {const} */ ('najnizsia') : null;
+    return stary.m2?.dovod === 'najnizsia' ? /** @type {const} */ ('najnizsiaKoniec') : null;
 }
 
 /**
@@ -413,6 +432,7 @@ function m2Z(raw) {
             plnyWh: /** @type {number} */ (o.plnyWh),
             rezim: o.rezim === 'ucenie' ? 'ucenie' : 'istota',
             slnkoC: /** @type {number} */ (o.slnkoC),
+            najnizsiaC: najnizsiaZ(o.najnizsiaC) ?? BOJLER_M2.najnizsiaC,
             stvrte: Array.isArray(o.stvrte)
                 ? o.stvrte.filter((q) => Number.isInteger(q) && q >= 0 && q < MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin)
                 : [],
