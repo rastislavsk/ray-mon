@@ -176,6 +176,14 @@ predtým. Vypnutie, lebo je plný, oznámi „Voda je nahriata“ (`nahriata`, `
 pri „Len učení“, keď tak nestihne najbližší odber („Voda nebude pripravená na odber okolo …“). Appke ide `b.m2` (percentá,
 plán dnes, odbery dňa, najbližší odber, čo sa naučila) a kvôli Plánu dňa aj `b.termin` (štvrťhodiny plánu, `simulujBojler`
 ich číta z `b.m2.stvrte`); zásuvka mlčí v termíne - alarm objektu (`budikTerminu`, `ta`) ako predtým.
+Stabilný plán a overenie slnka (`docs/navrhy/bojler-overenie-slnka.html`, možnosť 2 + overenie + B, 7. 12. 2026 - plán o 11:11 trafil
+bežiacu štvrťhodinu a dohrev hrial zo siete až na hranicu, predpoveď sľubovala slnko): úsek plánu zapne, až keď je štvrťhodina
+v pláne `BOJLER_M2.stabilMin` minút a neprešlo z nej `startDoMin` minút (`bps:`, `stabilitaPlanu`, `startPlanu`; začatý ohrev
+pokračuje). Dohrev len za posledným úsekom pred požiadavkou (`dohrevPovoleny`). Slnečná štvrťhodina (`slnecna`, predpoveď
+pokryje `slnkoPlanPodiel` príkonu) zapne len pri skutočnom prebytku (`jeSlnko`), inak dôvod `bezSlnka` a štvrťhodina sa pre
+dnešok vylúči (`bsl:`). Predpoveď opravuje Worker sám pomerom skutočného a čakaného prebytku (`bkr:`, `ucOpravu`,
+`opraveneVstupy`, BOJLER_TERMIN.korekcia*), takže to ide aj pri zatvorenej appke. Keď to bude cykliť či ignorovať slnko,
+zjednoduší sa na riadenie len podľa Nastavenia (možnosť 1 v návrhu).
 Na vyšetrenie (`docs/navrhy/bojler-historia.html`, C, 2. 12. 2026): pri každom hlásení zásuvky ide jeden riadok JSON do Workers
 Logs (`historiaM2`: E, percentá, teplota, zapni, dôvod `DovodM2`, vstupy, najbližší plán a model; `wrangler tail` či Observability,
 3 dni) a do objektu história rozhodnutí `bdg:` (`pridajZaznam`, 48 h, záznam najviac každých 5 min, pri zmene hneď). Telefón ju

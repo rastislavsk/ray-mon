@@ -670,7 +670,11 @@ export const BOJLER_TERMIN = {
  * viac než `maxW`, sa reštartovalo. História rozhodnutí (`bdg:`) má záznam najviac každých `historiaKrokMin` minút (pri zmene
  * hneď) za `historiaH` hodín. Najnižšia teplota (docs/navrhy/bojler-najnizsia.html, 7. 12. 2026): keď čidlo ukáže menej, bojler
  * mimo drahej siete hreje, kým nemá o BOJLER.vodaHystC viac; nastavuje sa po `najnizsiaKrokC` od `najnizsiaMinC` do
- * `najnizsiaMaxC`, predvolene `najnizsiaC`.
+ * `najnizsiaMaxC`, predvolene `najnizsiaC`. Overenie slnka (docs/navrhy/bojler-overenie-slnka.html, 7. 12. 2026): úsek plánu
+ * zapne, až keď je štvrťhodina v pláne aspoň `stabilMin` minút, a nie po `startDoMin` minútach štvrťhodiny; štvrťhodina, ktorej
+ * predpoveď pokryje aspoň `slnkoPlanPodiel` príkonu, je slnečná a zapne len pri skutočnom prebytku aspoň `slnkoOverPodiel`
+ * príkonu (drží do `slnkoDrzPodiel`). Oprava predpovede pomerom skutočného a čakaného prebytku (BOJLER_TERMIN.korekcia*) sa
+ * učí krokom `korekciaUcenie` a pre kľúč plánu sa zaokrúhli na `korekciaKrok`.
  */
 export const BOJLER_M2 = {
     whNaLiterC: 1.163,
@@ -715,6 +719,13 @@ export const BOJLER_M2 = {
     najnizsiaMinC: 30,
     najnizsiaMaxC: 60,
     najnizsiaKrokC: 5,
+    stabilMin: 3,
+    startDoMin: 7,
+    slnkoPlanPodiel: 0.5,
+    slnkoOverPodiel: 0.5,
+    slnkoDrzPodiel: 0.25,
+    korekciaUcenie: 0.5,
+    korekciaKrok: 0.25,
 };
 
 /** Režim ohrevu M2: plný bojler v termíne a učenie navyše (`istota`), alebo len naučené odbery (`ucenie`). @typedef {'istota' | 'ucenie'} RezimM2 */

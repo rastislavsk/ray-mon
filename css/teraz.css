@@ -1460,6 +1460,10 @@
 .bj-preco [data-d='plny'] {
     background: rgba(255, 255, 255, 0.45);
 }
+/* Slnečná štvrťhodina plánu bez skutočného slnka (docs/navrhy/bojler-overenie-slnka.html): bledá žltá - čaká na slnko. */
+.bj-preco [data-d='bezSlnka'] {
+    background: rgba(255, 209, 102, 0.35);
+}
 /* Voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html): tiež zo siete, svetlejšia modrá ako plán. */
 .bj-preco [data-d='najnizsia'] {
     background: var(--cheap-text);
