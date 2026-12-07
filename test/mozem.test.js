@@ -1,10 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { ALL_DAYS, ALL_MONTHS, installedKw, MOZEM_ITEMS, PLAN_DNA, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
+import { ALL_DAYS, ALL_MONTHS, MOZEM_ITEMS, PLAN_DNA, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
 import { countdownText, durationText } from '../shared/messages.js';
 import { dayWindow, itemAnswer, itemCost, planWindows, sunShare } from '../shared/mozem-jadro.js';
 import { mozemModel, stripGeometry } from '../shared/mozem.js';
-import { kwpRoughText } from '../shared/format.js';
 import { FIXED_NOW, fixtureData } from './helpers.js';
 
 /** Tarifa Dvorian s cenami: NT lacné, VT drahé. */
@@ -96,13 +95,12 @@ test('durationText a countdownText po slovensky', () => {
     assert.equal(countdownText(180), '3 h');
 });
 
-test('13:00 za jasna: zapínaj, s meraním nabitia mobilu a spotrebiče dokedy', () => {
+test('13:00 za jasna: zapínaj a spotrebiče dokedy', () => {
     const m = mozemModel(input(FIXED_NOW));
     assert.equal(m.state, 'go');
     // Slovo hovorí o celom dni: všetky spotrebiče sa zmestia aj s rezervou na mrak (auto v Pláne dňa nie je).
     assert.deepEqual(m.den, { cls: 'vyborny', faza: 'den', change: null });
     assert.equal(m.word, 'Oskar na plný koule');
-    assert.match(m.hero.factV, /^~\d+ mobilov$/);
     assert.ok(m.strip && m.strip.width > 0 && m.strip.now > m.strip.left);
     const pracka = item(m, 'pracka');
     assert.equal(pracka.tone, 'go');
@@ -123,27 +121,24 @@ test('meranie mlčí: nie „Slnko to teraz platí za nás“ zo starého čísl
     });
     assert.equal(m.state, 'go');
     assert.match(m.hero.lead, /^Podľa predpovede teraz svieti\. Teraz /);
-    assert.equal(m.hero.factK, 'meranie neodpovedá od 13:00');
-    assert.equal(m.hero.factV, 'odhad z predpovede');
     assert.equal(m.facts?.liveKw, null);
 });
 
 test('bez merania: priznaný odhad a bez cien žiadne eurá', () => {
     const m = mozemModel(input(FIXED_NOW, { pv: null, zdroj: null, tariff: FLAT }));
     assert.equal(m.state, 'go');
-    assert.equal(m.hero.factV, 'odhad z predpovede');
+    assert.match(m.hero.lead, /^Podľa predpovede teraz svieti/);
     assert.ok(m.items.every((i) => !i.more?.a.includes('€')));
 });
 
 test('rano pred slnkom: ešte nie, štart a spotrebiče o koľkej', () => {
     const m = mozemModel(input(at('05:30')));
     assert.equal(m.state, 'wait');
-    assert.equal(m.hero.factK, 'štart');
+    assert.match(m.hero.lead, /^Za .+ zo strechy/);
     const pracka = item(m, 'pracka');
     assert.equal(pracka.tone, 'wait');
     // Práčka potrebuje nad spotrebou domu celé svoje 2 kW, štart karty (zelená) môže byť skôr.
     assert.match(pracka.short, /^o \d\d:\d\d$/);
-    assert.ok(pracka.short >= `o ${m.hero.factV}`);
     assert.equal(pracka.more?.q, 'Musíš hneď?');
     assert.equal(pracka.more?.a, 'Pôjde to zo siete.', 'bez ceny');
     assert.ok(item(m, 'auto').short >= pracka.short, 'auto potrebuje silnejšie slnko');
@@ -203,7 +198,7 @@ test('zamračený deň: slabý deň, umývačka a sušička sa preskočia, prá�
     const forecast = cloudy(0.05, [0, 1]);
     const m = mozemModel(input(at('12:00'), { pv: null, forecast }));
     assert.equal(m.state, 'slabo');
-    assert.match(m.hero.factV, /zajtra/);
+    assert.match(m.hero.lead, /^Mraky celý deň\./);
     assert.match(m.strip?.text || '', /neutiahne/);
     const th = powerThresholds(PLANT);
     assert.ok(forecast.days[1].peakKw < th.weakPeakKw, 'zajtra je tiež slabý deň');
@@ -234,14 +229,12 @@ test('bez zadaných panelov: odpoveď z typickej strechy a riadok povie, s akou'
     assert.equal(m.state, 'go');
     assert.equal(m.estimate, true);
     assert.match(m.hero.lead, /^Podľa predpovede teraz svieti\. Teraz /);
-    assert.deepEqual([m.hero.factK, m.hero.factV], ['typická strecha', kwpRoughText(installedKw(PLANT))]);
     assert.equal(item(m, 'pracka').tone, 'go');
     // Bez polohy appka nevie nič - neviem a prečo.
     const nic = mozemModel({ ...input(FIXED_NOW, { pv: null }), known: 'nic' });
     assert.equal(nic.state, 'bezpanelov');
     assert.equal(nic.word, 'Nastav panely, voe!');
     assert.equal(nic.strip, null);
-    assert.deepEqual([nic.hero.factK, nic.hero.factV], ['panely', 'nezadané']);
 });
 
 test('itemAnswer a itemCost: vec bez spotrebiča karta nepozná a nemá cenu', () => {
@@ -368,7 +361,7 @@ test('mozemModel: veta bez spotrebičov a čo dá strecha za celý deň', () => 
         label: 'Zo strechy',
         value: '~61 kWh',
         eq: [
-            { ikona: 'mobil', value: '~4\u00a0090', label: 'nabitých mobilov' },
+            { ikona: 'bicykel', value: '~6 140 km', label: 'na e-bicykli' },
             { ikona: 'auto', value: '~370 km', label: 'elektrickým autom' },
             { ikona: 'co2', value: '~4,0 kg CO2', label: 'menej' },
         ],

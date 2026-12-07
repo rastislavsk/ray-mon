@@ -443,7 +443,7 @@
 .cast[data-kind='oblacnost'] .bar i {
     background: rgba(210, 218, 235, 0.9);
 }
-/* Ako keby: mobil, auto a lístok s číslom - slovo, za čo číslo je, má len čítačka. */
+/* Ako keby: e-bicykel, auto a lístok s číslom - slovo, za čo číslo je, má len čítačka. */
 .eq {
     display: grid;
     gap: 4px;

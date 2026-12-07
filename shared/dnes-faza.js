@@ -39,7 +39,7 @@ import { dnesCards, todayOf } from './teraz.js';
 /**
  * Karta v páse pod číslami. `preslo` pri stĺpcoch: hodina je už za nami (kreslí sa stlmene).
  * Predpoveď: `weather` oblačnosť dňa (ikona), `min` a `max` teplota („3°“). Oblačnosť: priemerná oblačnosť
- * dňa v % (`pct`). Ako keby: čo dá strecha za deň v mobiloch, km autom a CO2 (`ikona` kreslí render). Zo strechy:
+ * dňa v % (`pct`). Ako keby: čo dá strecha za deň v km e-bicyklom, km autom a CO2 (`ikona` kreslí render). Zo strechy:
  * cez deň `pct` koľko z predpovede už nabehlo (pásik), inak null.
  * @typedef {{ kind: 'lepsie', title: string, value: string, text: string }
  *   | { kind: 'predpoved', title: string, popis: string, weather: import('./sky.js').SkyWeather | null,
@@ -281,7 +281,7 @@ export function dnesKarty(sky, d) {
 
 /**
  * Karty Zo strechy a Ako keby: čo dá strecha za celý deň (cez deň s tým, koľko už nabehlo; večer namerané a čo
- * sľubovala predpoveď) a to isté v mobiloch, km autom a CO2.
+ * sľubovala predpoveď) a to isté v km e-bicyklom, km autom a CO2.
  * @param {{ label: string, value: string, eq: { ikona: string, value: string, label: string }[] } | null} day @param {DnesFaza} d
  * @returns {Karta[]}
  */

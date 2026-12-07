@@ -87,7 +87,7 @@ export const DNES_TEXTS = {
     /** Večer nad slovom dneška - krátko, je v polovici dlaždice vedľa Zajtra (docs/navrhy/dnes-vsetky-dvojice.html, A). */
     grade: 'Dnešok',
     zoStrechy: 'Zo strechy',
-    /** Prirovnania vedľa Zo strechy (docs/navrhy/dnes-nizsie-dlazdice.html, D): mobily, auto, CO2 ikonami. */
+    /** Prirovnania vedľa Zo strechy (docs/navrhy/dnes-nizsie-dlazdice.html, D): e-bicykel, auto, CO2 ikonami. */
     akoKeby: 'Ako keby',
     /** Riadok pod číslom Zo strechy cez deň - večer je tam, čo sľubovala predpoveď. */
     celyDen: 'za celý deň',
@@ -282,7 +282,6 @@ export const HERO_SAY = {
         done: 'Slnko skončilo zmenu.',
         cheap: (/** @type {string} */ soon) => ` Auto na lacnú elektrinu je OK, zvyšok ${soon}.`,
         rest: (/** @type {string} */ soon) => ` Zvyšok ${soon}.`,
-        made: 'dnes strecha nahnala',
         live: 'Slnko to teraz platí za nás.',
         nostrong: 'Na veľké veci už slnko nestačí.',
         onCheap: (/** @type {string} */ name, /** @type {string} */ time) => `${name} od ${time} na lacnú elektrinu`,
@@ -296,7 +295,6 @@ export const HERO_SAY = {
         done: 'Slnko dnes už nevyrába.',
         cheap: (/** @type {string} */ soon) => ` Auto môžete nabíjať z lacnej siete, ostatné ${soon}.`,
         rest: (/** @type {string} */ soon) => ` Ostatné ${soon}.`,
-        made: 'dnes strecha vyrobila',
         live: 'Elektrinu teraz dodáva slnko.',
         nostrong: 'Na veľké spotrebiče už slnko nestačí.',
         onCheap: (/** @type {string} */ name, /** @type {string} */ time) => `${name} od ${time} z lacnej siete`,
@@ -306,23 +304,21 @@ export const HERO_SAY = {
 /** @typedef {(typeof HERO_SAY)['drzy']} HeroSay */
 
 /**
- * Veta a fakt pod veľkým slovom. Bez `data` (načítava sa, dáta nie sú) len stála veta. Spotrebiče
+ * Veta pod veľkým slovom. Bez `data` (načítava sa, dáta nie sú) len stála veta. Spotrebiče
  * a časy sú z Plánu dňa (`plan`, null bez spotrebičov doma - vtedy veta o slnku bez nich).
  * @param {import('./mozem.js').MozemState} state
- * @param {{ ctx: DayCtx, window: MozemWindow | null, nextDay: LaterDay | null, live: boolean, silentSince: string | null,
- *   measured: boolean, kwNow: number, todayKwh: number | null, tomorrowKwh: number | null, typicalKwp?: number | null,
+ * @param {{ ctx: DayCtx, window: MozemWindow | null, nextDay: LaterDay | null, live: boolean,
  *   plan: PlanHero | null, sunLeft: boolean } | null} data
- *   `typicalKwp`: výkon typickej strechy, keď appka panely nepozná; `sunLeft`: slnko ešte svieti dosť
- *   (zelená teraz alebo neskôr), len na nič z plánu
+ *   `sunLeft`: slnko ešte svieti dosť (zelená teraz alebo neskôr), len na nič z plánu
  * @param {import('./messages-zaklad.js').Voice} [voice]
- * @returns {{ lead: string, factK: string, factV: string }}
+ * @returns {{ lead: string }}
  */
 export function mozemHeroText(state, data, voice = 'drzy') {
     const say = HERO_SAY[voice];
-    if (state === 'loading') return { lead: 'Pozerám na oblohu.', factK: '', factV: '' };
-    if (state === 'bezpanelov') return { lead: say.bezpanelov, factK: 'panely', factV: 'nezadané' };
-    if (!data || state === 'offline') return { lead: say.offline, factK: 'dáta', factV: 'nedostupné' };
-    if (state === 'go') return goHero(data, say);
+    if (state === 'loading') return { lead: 'Pozerám na oblohu.' };
+    if (state === 'bezpanelov') return { lead: say.bezpanelov };
+    if (!data || state === 'offline') return { lead: say.offline };
+    if (state === 'go') return { lead: `${data.live ? say.live : 'Podľa predpovede teraz svieti.'}${planNowText(data.plan, say)}` };
     if (state === 'wait') return waitHero(data, say);
     return afterHero(state, data, say);
 }
@@ -335,11 +331,7 @@ function waitHero({ ctx, window, plan }, say) {
     const next = plan?.next;
     const start = next ? next.start : window ? window.from : ctx.nowMin;
     const what = next ? `pôjde zo strechy ${next.name.toLowerCase()}` : 'to pôjde zo strechy';
-    return {
-        lead: `Za ${countdownText(start - ctx.nowMin)} ${what}.${ctx.draha ? say.pay : ''}`,
-        factK: 'štart',
-        factV: hm(start),
-    };
+    return { lead: `Za ${countdownText(start - ctx.nowMin)} ${what}.${ctx.draha ? say.pay : ''}` };
 }
 
 /**
@@ -367,58 +359,15 @@ function planNowText(plan, say) {
  * Hlavička, keď dnes z plánu na slnku už nič nepríde: slabý deň, po zmene, alebo slnko ešte svieti,
  * ale na veľké veci nestačí (`sunLeft`).
  * @param {import('./mozem.js').MozemState} state
- * @param {{ ctx: DayCtx, nextDay: LaterDay | null, measured: boolean, todayKwh: number | null, tomorrowKwh: number | null,
- *   plan: PlanHero | null, sunLeft: boolean }} data
- *   `measured`: dnešok je z merania, nie z predpovede
+ * @param {{ ctx: DayCtx, nextDay: LaterDay | null, plan: PlanHero | null, sunLeft: boolean }} data
  * @param {HeroSay} say vety v tóne
  */
-function afterHero(state, { ctx, nextDay, measured, todayKwh, tomorrowKwh, plan, sunLeft }, say) {
+function afterHero(state, { ctx, nextDay, plan, sunLeft }, say) {
     const soon = nextDay && nextDay.index === 1 ? 'zajtra' : 'keď vyjde slnko';
-    const kwh = (/** @type {number | null} */ v) => (v === null ? '–' : `~${Math.round(v)} kWh`);
-    if (state === 'slabo')
-        return {
-            lead: say.slabo(soon),
-            factK: 'dnes len',
-            factV: kwh(todayKwh) + (tomorrowKwh === null ? '' : ` · zajtra ${kwh(tomorrowKwh)}`),
-        };
+    if (state === 'slabo') return { lead: say.slabo(soon) };
     // Slnko ešte svieti, len na nič z plánu nestačí - nie „skončilo“. Lacné pásmo povie plán aj s časom.
     const rest = plan?.cheap ? ` ${say.onCheap(plan.cheap.name, hm(plan.cheap.start))}, ${say.restWord} ${soon}.` : '';
-    return {
-        lead: sunLeft ? `${say.nostrong}${rest || say.rest(soon)}` : `${say.done}${ctx.cheap ? say.cheap(soon) : say.rest(soon)}`,
-        factK: measured ? say.made : 'dnes podľa predpovede',
-        factV: todayKwh === null ? '–' : `${fmt1(todayKwh)} kWh`,
-    };
-}
-
-/** Fakt v hlavičke karty Môžem?, keď svieti a živé meranie nie je (goHero). */
-export const NO_LIVE_FACT = 'bez merania';
-
-/** Koľko mobilov nabije strecha za hodinu pri danom výkone, zaokrúhlené na desiatky. @param {number} kw */
-export function phonesPerHour(kw) {
-    return Math.round(kw / EVERYDAY.phoneChargeKwh / 10) * 10;
-}
-
-/**
- * Fakt v hlavičke karty Môžem?, keď svieti a meranie mlčí - povie odkedy, ako pás pod číslom
- * karty Teraz (terazNoteText). @param {string} since čas posledného merania
- */
-export const silentFact = (since) => `meranie neodpovedá od ${since}`;
-
-/**
- * Hlavička, keď svieti: čo z plánu ide teraz a čo potom, s čerstvým meraním nabitia mobilu, bez
- * neho priznaný odhad - pri typickej streche s čím appka počíta, a keď meranie mlčí, odkedy.
- * @param {{ live: boolean, silentSince: string | null, kwNow: number, typicalKwp?: number | null, plan: PlanHero | null }} data
- * @param {HeroSay} say vety v tóne
- */
-function goHero({ live, silentSince, kwNow, typicalKwp = null, plan }, say) {
-    const lead = `${live ? say.live : 'Podľa predpovede teraz svieti.'}${planNowText(plan, say)}`;
-    if (!live && typicalKwp !== null) return { lead, factK: 'typická strecha', factV: kwpRoughText(typicalKwp) };
-    const phones = phonesPerHour(kwNow);
-    return {
-        lead,
-        factK: live ? 'strecha za hodinu nabije' : silentSince ? silentFact(silentSince) : NO_LIVE_FACT,
-        factV: live ? `~${phones} mobilov` : 'odhad z predpovede',
-    };
+    return { lead: sunLeft ? `${say.nostrong}${rest || say.rest(soon)}` : `${say.done}${ctx.cheap ? say.cheap(soon) : say.rest(soon)}` };
 }
 
 /**
@@ -736,17 +685,17 @@ export function posterCo2Value(kg) {
 
 /**
  * Čo dá strecha za celý deň v jednotkách, ktoré pozná každý - bublina na karte Dnes
- * (docs/navrhy/dnes-zo-strechy-bublina.html). Mobily a km zaokrúhlené na desiatky, je to odhad
+ * (docs/navrhy/dnes-zo-strechy-bublina.html, e-bicykel docs/navrhy/prirovnanie-namiesto-mobilov.html, H). Km zaokrúhlené na desiatky, je to odhad
  * z predpovede (k večeru blízko nameranému); večer povie číslo presne render z `grade`.
- * @param {{ kwh: number, phones: number, km: number, co2Kg: number }} d
+ * @param {{ kwh: number, ebikeKm: number, km: number, co2Kg: number }} d
  */
-export function dnesDayText({ kwh, phones, km, co2Kg }) {
+export function dnesDayText({ kwh, ebikeKm, km, co2Kg }) {
     const tens = (/** @type {number} */ n) => fmtSum(Math.round(n / 10) * 10, 0);
     return {
         label: DNES_TEXTS.zoStrechy,
         value: `~${fmtSum(Math.round(kwh), 0)} kWh`,
         eq: [
-            { ikona: 'mobil', value: `~${tens(phones)}`, label: 'nabitých mobilov' },
+            { ikona: 'bicykel', value: `~${tens(ebikeKm)} km`, label: 'na e-bicykli' },
             { ikona: 'auto', value: `~${tens(km)} km`, label: 'elektrickým autom' },
             { ikona: 'co2', value: `${posterCo2Value(co2Kg)} CO2`, label: 'menej' },
         ],
@@ -824,7 +773,7 @@ export const DNES_BUBLINY = {
 
 /** Riadky bubliny Ako keby: z čoho sa prepočty rátajú. @type {Record<string, string>} */
 const AKO_KEBY_AKO = {
-    mobil: `jedno nabitie je asi ${fmtSum(EVERYDAY.phoneChargeKwh * 1000, 0)} Wh`,
+    bicykel: `e-bicykel prejde asi ${fmtSum(EVERYDAY.ebikeKmPerKwh, 0)} km na kWh`,
     auto: `elektrické auto prejde asi ${fmtSum(EVERYDAY.evKmPerKwh, 0)} km na kWh`,
 };
 
