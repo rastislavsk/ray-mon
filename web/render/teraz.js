@@ -898,7 +898,8 @@ function renderBojlerRezim(state, rezim, dom) {
 
 /**
  * Krivka teploty vody dnes (docs/navrhy/bojler-teplota.html, P1): čiara a plocha v SVG natiahnutom na šírku panela,
- * čiara cieľa, bod teraz a popisky v HTML, aby sa písmo nenaťahovalo so SVG. Os hodín je pod pásom behov.
+ * čiara cieľa (hranica) a najnižšej teploty (docs/navrhy/bojler-najnizsia.html), bod teraz a popisky v HTML, aby sa písmo
+ * nenaťahovalo so SVG. Os hodín je pod pásom behov.
  * @param {ReturnType<typeof bojlerDetail>['voda']} v @param {HTMLElement} el
  */
 function renderVoda(v, el) {
@@ -907,9 +908,11 @@ function renderVoda(v, el) {
     el.setAttribute('aria-label', v.popis);
     const pct = (/** @type {number} */ y) => Math.round((y / v.h) * 10000) / 100;
     const bod = `left:${Math.round((v.bod.x / v.w) * 10000) / 100}%;top:${pct(v.bod.y)}%`;
-    const ciel = v.ciel
-        ? `<i class="bj-voda-ciel" style="top:${pct(v.ciel.y)}%"></i><span class="bj-voda-ct" style="top:${pct(v.ciel.y)}%">${escapeHtml(v.ciel.text)}</span>`
-        : '';
+    const ciara = (/** @type {{ y: number, text: string } | null} */ c, /** @type {string} */ trieda) =>
+        c
+            ? `<i class="bj-voda-ciel${trieda}" style="top:${pct(c.y)}%"></i><span class="bj-voda-ct" style="top:${pct(c.y)}%">${escapeHtml(c.text)}</span>`
+            : '';
+    const ciel = ciara(v.ciel, '') + ciara(v.dno, ' bj-voda-dno');
     setHtml(
         el,
         `<div class="bj-voda-plocha"><svg viewBox="0 0 ${v.w} ${v.h}" preserveAspectRatio="none" aria-hidden="true">` +

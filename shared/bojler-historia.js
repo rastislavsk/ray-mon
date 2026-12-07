@@ -1,5 +1,5 @@
 // História rozhodnutí bojlera v paneli Bojler dnes (docs/navrhy/bojler-historia.html, H1, 2. 12. 2026): včera a dnes na osi
-// 0 - 24 h - čiara percent plného bojlera a pod ňou pás dôvodu (plán, slnko, čaká, plný, hranica, ručne) - a posledné zmeny
+// 0 - 24 h - čiara percent plného bojlera a pod ňou pás dôvodu (plán, slnko, čaká, plný, najnižšia, hranica, ručne) - a posledné zmeny
 // slovom. Záznamy drží Worker (`bdg:`, pridajZaznam v shared/bojler-m2.js). Čistá funkcia - čas a pásmo ako parameter.
 
 import { MINUTES_PER_DAY } from './config.js';
@@ -22,6 +22,7 @@ export const HISTORIA_TEXTS = {
         plny: 'plný',
         hranica: 'na hranici',
         rucne: 'ručne',
+        najnizsia: 'pod najnižšou',
     }),
     zapol: /** @type {Record<DovodM2, string>} */ ({
         plan: 'zapol podľa plánu',
@@ -30,6 +31,7 @@ export const HISTORIA_TEXTS = {
         plny: 'zapol',
         hranica: 'zapol',
         rucne: 'zapol ručne',
+        najnizsia: 'zapol, voda pod najnižšou',
     }),
     vypol: 'vypol',
     vcera: 'včera',
@@ -41,12 +43,13 @@ export const HISTORIA_TEXTS = {
         plny: 'na zvyčajné odbery je teplej vody dosť',
         hranica: 'voda dosiahla hranicu teploty',
         rucne: 'ručne v Shelly',
+        najnizsia: 'voda je znova nad najnižšou',
     }),
     znova: (/** @type {string} */ cas) => `teraz netreba, podľa plánu znova o ${cas}`,
 };
 
-/** Pás legendy v stálom poradí; hranica a ručne len keď v histórii sú. @type {DovodM2[]} */
-const PORADIE = ['plan', 'slnko', 'caka', 'plny', 'hranica', 'rucne'];
+/** Pás legendy v stálom poradí; najnižšia, hranica a ručne len keď v histórii sú. @type {DovodM2[]} */
+const PORADIE = ['plan', 'slnko', 'caka', 'plny', 'najnizsia', 'hranica', 'rucne'];
 /** Koľko posledných zmien ukázať. */
 const ZMENY = 4;
 

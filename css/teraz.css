@@ -1460,6 +1460,10 @@
 .bj-preco [data-d='plny'] {
     background: rgba(255, 255, 255, 0.45);
 }
+/* Voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html): tiež zo siete, svetlejšia modrá ako plán. */
+.bj-preco [data-d='najnizsia'] {
+    background: var(--cheap-text);
+}
 .bj-preco [data-d='hranica'] {
     background: #ffe3b0;
 }
@@ -1857,6 +1861,10 @@
     left: 0;
     right: 0;
     border-top: 1.5px dashed rgba(255, 255, 255, 0.55);
+}
+/* Najnižšia teplota (docs/navrhy/bojler-najnizsia.html): tá istá čiara, slabšia. */
+.bj-voda-dno {
+    border-top-color: rgba(255, 255, 255, 0.33);
 }
 .bj-voda-ct {
     position: absolute;

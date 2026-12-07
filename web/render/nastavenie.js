@@ -245,8 +245,9 @@ const riadokKrok = (r, kluc) =>
     `<button type="button" class="mini" data-${kluc}="1" aria-label="${escapeHtml(r.viacL)}"${r.viac ? '' : ' disabled'}>+</button></span></div>`;
 
 /**
- * Teplá voda (docs/navrhy/bojler-m2.html): objem, kedy musí byť teplá (prepínač), Istota do a Pri slnku najviac; bez zásuvky nič.
- * Tlačidlá nesú `data-objem`, `data-bojler-kedy`, `data-termin`, `data-slnko` (web/nastavenie-interactions.js).
+ * Teplá voda (docs/navrhy/bojler-m2.html): najnižšia teplota, objem, kedy musí byť teplá (prepínač), Istota do a Pri slnku
+ * najviac; bez zásuvky nič. Tlačidlá nesú `data-najnizsia`, `data-objem`, `data-bojler-kedy`, `data-termin`, `data-slnko`
+ * (web/nastavenie-interactions.js).
  * @param {ReturnType<typeof import('../../shared/nastavenie-bojler.js').riadkyTerminu>} t
  * @param {Dom} dom
  */
@@ -264,7 +265,13 @@ function renderTermin(t, dom) {
         : '';
     setHtml(
         dom.nsTermin,
-        t ? riadokKrok(t.objem, 'objem') + kedy + (t.termin ? riadokKrok(t.termin, 'termin') : '') + riadokKrok(t.slnko, 'slnko') : '',
+        t
+            ? riadokKrok(t.najnizsia, 'najnizsia') +
+                  riadokKrok(t.objem, 'objem') +
+                  kedy +
+                  (t.termin ? riadokKrok(t.termin, 'termin') : '') +
+                  riadokKrok(t.slnko, 'slnko')
+            : '',
     );
     show(dom.nsTerminChyba, !!t?.chyba);
     setText(dom.nsTerminChyba, t?.chyba ?? '');

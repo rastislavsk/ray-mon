@@ -7,7 +7,7 @@
 import { VOICES, WORKER_AUTO_MERANIE_URL, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
 import { posunHranicu } from '../shared/bojler-voda.js';
 import { posunObjem, posunTermin } from '../shared/bojler-termin.js';
-import { posunSlnko } from '../shared/bojler-m2.js';
+import { posunNajnizsiu, posunSlnko } from '../shared/bojler-m2.js';
 import { sTerminom, terminObjem } from '../shared/nastavenie-bojler.js';
 import { ADRESA_V_SIETI, adresaTeplomera, skriptBojlera } from '../shared/bojler-skript.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
@@ -179,9 +179,11 @@ function initTermin(store, dom) {
         const t = smer(e, 'termin');
         const o = smer(e, 'objem');
         const sl = smer(e, 'slnko');
+        const n = smer(e, 'najnizsia');
         if (t) void zmenTermin((x) => ({ termin: posunTermin(x.termin, t) }));
         else if (o) void zmenTermin((x) => ({ objem: posunObjem(x.objem, o) }));
         else if (sl) void zmenTermin((x) => ({ slnkoC: posunSlnko(x.slnkoC, sl) }));
+        else if (n) void zmenTermin((x) => ({ najnizsiaC: posunNajnizsiu(x.najnizsiaC, n) }));
     });
 }
 

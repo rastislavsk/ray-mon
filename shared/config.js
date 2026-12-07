@@ -668,7 +668,9 @@ export const BOJLER_TERMIN = {
  * predvolene `slnkoC`; zo slnka hreje navyše, keď prebytok bez bojlera je aspoň `slnkoPodiel` príkonu (vypne pod `slnkoVypPodiel`).
  * Bez teploty cieľa (bez hranice a termostat nevypol pri čidle) ráta s `cielC`. Počítadlo zásuvky, ktoré za hodinu pribudne
  * viac než `maxW`, sa reštartovalo. História rozhodnutí (`bdg:`) má záznam najviac každých `historiaKrokMin` minút (pri zmene
- * hneď) za `historiaH` hodín.
+ * hneď) za `historiaH` hodín. Najnižšia teplota (docs/navrhy/bojler-najnizsia.html, 7. 12. 2026): keď čidlo ukáže menej, bojler
+ * mimo drahej siete hreje, kým nemá o BOJLER.vodaHystC viac; nastavuje sa po `najnizsiaKrokC` od `najnizsiaMinC` do
+ * `najnizsiaMaxC`, predvolene `najnizsiaC`.
  */
 export const BOJLER_M2 = {
     whNaLiterC: 1.163,
@@ -709,6 +711,10 @@ export const BOJLER_M2 = {
     maxW: 4000,
     historiaKrokMin: 5,
     historiaH: 48,
+    najnizsiaC: 45,
+    najnizsiaMinC: 30,
+    najnizsiaMaxC: 60,
+    najnizsiaKrokC: 5,
 };
 
 /** Režim ohrevu M2: plný bojler v termíne a učenie navyše (`istota`), alebo len naučené odbery (`ucenie`). @typedef {'istota' | 'ucenie'} RezimM2 */

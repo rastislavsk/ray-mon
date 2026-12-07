@@ -28,7 +28,7 @@ export async function posliVstupyBojlera(store, now = new Date(), fetchImpl = fe
     if (!poslatVstupy(poslane, v, v.kluc, now.getTime())) return;
     const pred = poslane;
     poslane = { ...v, at: now.getTime() };
-    if (!(await posliPlanBojlera(pecat, { d: v.d, free: v.free, cena: v.cena, slnko: v.slnko }, fetchImpl))) poslane = pred;
+    if (!(await posliPlanBojlera(pecat, { d: v.d, free: v.free, cena: v.cena, slnko: v.slnko, vt: v.vt }, fetchImpl))) poslane = pred;
 }
 
 /**

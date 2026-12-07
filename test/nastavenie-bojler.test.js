@@ -239,12 +239,21 @@ test('teplá voda (docs/navrhy/bojler-m2.html): objem, kedy, Istota do, Pri slnk
     assert.deepEqual([uklada.termin.menej, uklada.termin.viac, uklada.objem.menej, uklada.slnko.viac], [false, false, false, false]);
     assert.equal(riadky({ bojler: info(), bojlerTermin: 'chyba' }).chyba, T.terminChyba[0]);
     // Kým Worker nepotvrdí: nové hodnoty v stave bojlera, aj od staršieho Workera.
-    assert.deepEqual(terminObjem(info()), { termin: 1080, objem: null, rezim: 'istota', slnkoC: 75 });
-    const nove = { termin: 990, objem: 160, rezim: /** @type {const} */ ('ucenie'), slnkoC: 70 };
+    assert.deepEqual(terminObjem(info()), { termin: 1080, objem: null, rezim: 'istota', slnkoC: 75, najnizsiaC: 45 });
+    const nove = { termin: 990, objem: 160, rezim: /** @type {const} */ ('ucenie'), slnkoC: 70, najnizsiaC: 40 };
     const novy = /** @type {any} */ (sTerminom(/** @type {any} */ (info()), nove));
     assert.deepEqual([novy.termin.min, novy.termin.objem, novy.termin.hotova, novy.m2], [990, 160, false, undefined]);
     const sM2 = /** @type {any} */ (sTerminom(/** @type {any} */ (info({ termin: TM, m2: M2 })), nove));
-    assert.deepEqual([sM2.termin.min, sM2.m2.rezim, sM2.m2.slnkoC], [990, 'ucenie', 70]);
+    assert.deepEqual([sM2.termin.min, sM2.m2.rezim, sM2.m2.slnkoC, sM2.m2.najnizsiaC], [990, 'ucenie', 70, 40]);
+    // Najnižšia teplota (docs/navrhy/bojler-najnizsia.html): prvý riadok, predvolená 45 °C, na krajoch rozsahu bez tlačidla.
+    assert.deepEqual(
+        [bez.najnizsia.label, bez.najnizsia.small, bez.najnizsia.value, bez.najnizsia.menej, bez.najnizsia.viac],
+        [T.najnizsia.label, T.najnizsia.small, '45 °C', true, true],
+    );
+    const dole = riadky({ bojler: info({ termin: TM, m2: { ...M2, najnizsiaC: 30 } }) });
+    assert.deepEqual([dole.najnizsia.value, dole.najnizsia.menej, dole.najnizsia.viac], ['30 °C', false, true]);
+    assert.equal(riadky({ bojler: info({ termin: TM, m2: { ...M2, najnizsiaC: 60 } }) }).najnizsia.viac, false);
+    assert.equal(uklada.najnizsia.viac, false);
 });
 
 test('čo sa appka naučila: zvyčajné odbery z 7 dní a priemerná energia, bez M2 nič', () => {

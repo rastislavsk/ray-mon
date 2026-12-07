@@ -72,7 +72,7 @@ import {
     REZIMY_M2,
 } from '../../shared/config.js';
 import { objemZ, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
-import { slnkoZ } from '../../shared/bojler-m2.js';
+import { najnizsiaZ, slnkoZ } from '../../shared/bojler-m2.js';
 import { hranicaZ } from '../../shared/bojler-voda.js';
 import { kioskApiUrl } from '../../shared/kiosk.js';
 import { isObj } from '../../shared/valid.js';
@@ -499,7 +499,7 @@ export const handleBojlerHranica = cezUcet(
 );
 
 /**
- * POST /bojler-termin: `{ pecat, termin, objem, rezim?, slnkoC? }` od appky (pečať telefónu) -> `{ ok, bojler }`. Termín (minúta
+ * POST /bojler-termin: `{ pecat, termin, objem, rezim?, slnkoC?, najnizsiaC? }` od appky (pečať telefónu) -> `{ ok, bojler }`. Termín (minúta
  * dňa po BOJLER_TERMIN.krokMin v rozsahu), objem bojlera v litroch či null (docs/navrhy/bojler-termin.html) a pri ohreve M2
  * (docs/navrhy/bojler-m2.html) režim (`istota` / `ucenie`) a „Pri slnku najviac“ (°C) - staršia appka ich neposiela.
  */
@@ -510,15 +510,17 @@ export const handleBojlerTermin = cezUcet(
             terminZ(req.termin) !== null &&
             (req.objem === null || objemZ(req.objem) !== null) &&
             (req.rezim === undefined || REZIMY_M2.includes(req.rezim)) &&
-            (req.slnkoC === undefined || slnkoZ(req.slnkoC) !== null);
-        return ok ? { termin: req.termin, objem: req.objem, rezim: req.rezim, slnkoC: req.slnkoC } : null;
+            (req.slnkoC === undefined || slnkoZ(req.slnkoC) !== null) &&
+            (req.najnizsiaC === undefined || najnizsiaZ(req.najnizsiaC) !== null);
+        return ok ? { termin: req.termin, objem: req.objem, rezim: req.rezim, slnkoC: req.slnkoC, najnizsiaC: req.najnizsiaC } : null;
     },
     okSBojlerom,
 );
 
 /**
- * POST /bojler-plan: `{ pecat, d, free, cena }` od appky (pečať telefónu) -> `{ ok }`. Vstupy dňa po štvrťhodinách - čakaný
- * prebytok bez bojlera a cena siete (D2, docs/navrhy/bojler-termin.html); z nich Worker vyberá, kedy bojler hreje aj zo siete.
+ * POST /bojler-plan: `{ pecat, d, free, cena, slnko?, vt? }` od appky (pečať telefónu) -> `{ ok }`. Vstupy dňa po štvrťhodinách -
+ * čakaný prebytok bez bojlera, cena siete a drahá sieť (D2, docs/navrhy/bojler-termin.html, bojler-najnizsia.html); z nich
+ * Worker vyberá, kedy bojler hreje aj zo siete.
  */
 export const handleBojlerPlan = cezUcet(
     '/plan',

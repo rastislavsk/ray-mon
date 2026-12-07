@@ -1375,6 +1375,41 @@ test('termín, objem a režim z Nastavenia: Worker ich uloží, stav ich hneď u
     );
 });
 
+test('najnižšia teplota (docs/navrhy/bojler-najnizsia.html): pod ňou dohreje mimo drahej siete, v nej čaká; nastavenie z appky', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
+    // Termín 22:00: plán pri rovnakej cene hreje čo najneskôr, o 14:00 ešte nie.
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 1320, objem: null })), env, po(0));
+    // Drahá sieť 13:00 - 14:00 (štvrťhodiny 52 - 55).
+    const vt = Array.from({ length: 96 }, (_, q) => (q >= 52 && q < 56 ? 1 : 0));
+    const plan = await handleBojlerPlan(
+        post('/bojler-plan', JSON.stringify({ pecat: telefon, d: '2026-09-05', free: Array(96).fill(0), cena: Array(96).fill(0.2), vt })),
+        env,
+        po(0),
+    );
+    assert.equal(plan.status, 200);
+    const hlas = async (/** @type {number} */ min, /** @type {number} */ t, /** @type {boolean} */ rele) =>
+        (await handleBojler(bojlerReq({ pecat: zasuvka, rele, w: rele ? 2200 : 0, e: 1, t }), env, po(min))).json();
+    const stav = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler;
+    assert.equal((await hlas(1, 40, false)).zapni, false, 'v drahej sieti nehreje ani pod najnižšou');
+    assert.deepEqual([(await stav(1)).m2.dovod, (await stav(1)).m2.najnizsiaC], ['caka', 45]);
+    assert.equal((await hlas(61, 40, false)).zapni, true, 'po drahej sieti dohreje');
+    assert.equal((await stav(61)).m2.dovod, 'najnizsia');
+    assert.equal((await hlas(62, 47, true)).zapni, true, 'drží do najnižšej + BOJLER.vodaHystC');
+    assert.equal((await hlas(63, 50, true)).zapni, false);
+    assert.equal((await hlas(64, 47, false)).zapni, false, 'nad najnižšou nezapne');
+    // Nastavenie: 50 °C uloží, 47 °C nie je krok.
+    const nastav = (/** @type {unknown} */ c) =>
+        handleBojlerTermin(
+            post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 1320, objem: null, najnizsiaC: c })),
+            env,
+            po(65),
+        );
+    assert.equal((await (await nastav(50)).json()).bojler.m2.najnizsiaC, 50);
+    assert.equal((await nastav(47)).status, 400);
+    assert.equal((await hlas(66, 47, false)).zapni, true, 'pod novou najnižšou');
+});
+
 test('termín: zásuvka v termíne mlčí - budík objektu pošle oznámenie raz; ozývajúca sa zásuvka nie', async () => {
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
     // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.

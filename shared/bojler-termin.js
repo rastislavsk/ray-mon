@@ -77,8 +77,10 @@ export function posunObjem(l, smer) {
 
 /**
  * Vstupy dňa od telefónu (D2): dátum, čakaný prebytok bez bojlera (kW) a cena siete po štvrťhodinách celého dňa. Od tarify
- * po zložkách (docs/navrhy/bojler-m2.html, C2) je cena bez paušálov a `slnko` hodnota kWh prebytku (cenyRiadenia).
- * @typedef {{ d: string, free: number[], cena: number[], slnko?: number }} Vstupy
+ * po zložkách (docs/navrhy/bojler-m2.html, C2) je cena bez paušálov a `slnko` hodnota kWh prebytku (cenyRiadenia). `vt`:
+ * po štvrťhodinách 1 v drahom pásme tarify, inak 0 - vtedy bojler zo siete nehreje (docs/navrhy/bojler-najnizsia.html);
+ * staršia appka ho neposiela.
+ * @typedef {{ d: string, free: number[], cena: number[], slnko?: number, vt?: number[] }} Vstupy
  */
 
 /**
@@ -98,7 +100,8 @@ export function vstupyZ(raw) {
         typeof raw.slnko === 'number' && Number.isFinite(raw.slnko) && raw.slnko >= 0
             ? { slnko: Math.round(raw.slnko * 10000) / 10000 }
             : {};
-    return free && cena ? { d: raw.d, free, cena, ...slnko } : null;
+    const vt = Array.isArray(raw.vt) && raw.vt.length === STVRTI && raw.vt.every((x) => x === 0 || x === 1) ? { vt: raw.vt } : {};
+    return free && cena ? { d: raw.d, free, cena, ...slnko, ...vt } : null;
 }
 
 /**
