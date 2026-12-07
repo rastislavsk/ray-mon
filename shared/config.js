@@ -1050,7 +1050,13 @@ export const EVERYDAY = { ebikeKmPerKwh: 100, ebikeDenKm: 20, evKmPerKwh: 6 };
  * - `zemOdKm`: keď nesedí žiadna trasa, od tejto vzdialenosti podiel cesty okolo Zeme.
  * - Dĺžky: rovník Zeme 40 075 km, priemerná vzdialenosť Mesiaca 384 400 km (NASA), Route 66
  *   3 940 km, Transsibírska magistrála Moskva – Vladivostok 9 289 km.
+ * - `vesmir`: ciele km na e-bicykli od cesty okolo Zeme (docs/navrhy/prirovnanie-namiesto-mobilov.html, H, podiel cesty A,
+ *   7. 12. 2026) - Mesiac, Mesiac a späť, teleskop James Webb pri L2 asi 1,5 mil. km (NASA), Venuša pri najbližšom priblížení
+ *   asi 40 mil. km, Mars pri najbližšom priblížení 56 mil. km (2003, ESA), Slnko 149,6 mil. km.
  */
+/** Priemerná vzdialenosť Mesiaca v km (NASA) - pre auto aj e-bicykel v TRASY. */
+const MESIAC_KM = 384400;
+
 export const TRASY = {
     osrmUrl: 'https://router.project-osrm.org/table/v1/driving/',
     najviacMiest: 90,
@@ -1059,10 +1065,18 @@ export const TRASY = {
     tolerancia: 0.15,
     zemOdKm: 5000,
     zemKm: 40075,
-    mesiacKm: 384400,
+    mesiacKm: MESIAC_KM,
     milniky: [
         { id: 'route66', km: 3940 },
         { id: 'transsib', km: 9289 },
+    ],
+    vesmir: [
+        { id: 'mesiac', km: MESIAC_KM },
+        { id: 'mesiacSpat', km: 2 * MESIAC_KM },
+        { id: 'webb', km: 1.5e6 },
+        { id: 'venusa', km: 40e6 },
+        { id: 'mars', km: 56e6 },
+        { id: 'slnko', km: 149.6e6 },
     ],
 };
 
