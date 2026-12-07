@@ -293,18 +293,38 @@ function carbonRows(d) {
     ];
 }
 
+/** Kam ide cesta k cieľu vo vesmíre (TRASY.vesmir), za podielom: „65 % cesty k teleskopu James Webb“. */
+const VESMIR = { mesiac: 'na Mesiac', webb: 'k teleskopu James Webb', venusa: 'k Venuši', mars: 'na Mars', slnko: 'k Slnku' };
+
 /**
- * Podnadpis km na e-bicykli: od pol cesty okolo Zeme podiel či násobok cesty okolo Zeme, menej na koľko dní či rokov
- * by stačili na cestu do práce (EVERYDAY.ebikeDenKm denne). Mestá nie - tie má riadok km autom hneď pod ním.
+ * Podnadpis km na e-bicykli. Kým neprejde celú cestu okolo Zeme, na koľko dní či rokov by stačili na cestu do práce
+ * (EVERYDAY.ebikeDenKm denne); potom podiel cesty k najbližšiemu väčšiemu cieľu vo vesmíre (TRASY.vesmir), za Slnkom
+ * násobok cesty k nemu (docs/navrhy/prirovnanie-namiesto-mobilov.html, H, A). Okolo Zeme ani mestá nie - to má auto,
+ * ktoré má vždy 16,7× menej km, takže pri aute na Mesiaci je e-bicykel už za ním. Vždy nadol, aby text nesľuboval viac.
  * @param {number} km
  */
 function ebikeSub(km) {
-    if (km >= TRASY.zemKm / 2) return zemText(km / TRASY.zemKm);
+    if (km >= TRASY.zemKm) return vesmirText(km);
     const days = Math.max(1, Math.floor(km / EVERYDAY.ebikeDenKm));
     const years = Math.floor(days / 365);
     const naCo = `do práce ${EVERYDAY.ebikeDenKm} km denne na`;
     if (years >= 1) return `${naCo} ${fmtSum(years, 0)} ${plural(years, ['rok', 'roky', 'rokov'])}`;
     return `${naCo} ${days} ${plural(days, ['deň', 'dni', 'dní'])}`;
+}
+
+/** Podiel cesty k najbližšiemu väčšiemu cieľu vo vesmíre, za posledným násobok. @param {number} km */
+function vesmirText(km) {
+    const ciel = TRASY.vesmir.find((c) => km < c.km);
+    if (!ciel) {
+        const slnko = TRASY.vesmir[TRASY.vesmir.length - 1].km;
+        const n = km / slnko;
+        return `${n >= 10 ? Math.floor(n) : fmt1(Math.floor(n * 10) / 10)}-krát k Slnku`;
+    }
+    if (ciel.id === 'mesiacSpat') {
+        const spat = Math.floor((100 * (km - TRASY.mesiacKm)) / TRASY.mesiacKm);
+        return spat ? `na Mesiac a ${spat} % cesty späť` : 'až na Mesiac';
+    }
+    return `${Math.floor((100 * km) / ciel.km)} % cesty ${VESMIR[/** @type {keyof typeof VESMIR} */ (ciel.id)]}`;
 }
 
 /** Najlepší deň mesiaca či roka: dátum, dnešok slovom. @param {{ date: string, today: boolean }} b */

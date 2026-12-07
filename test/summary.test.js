@@ -4,7 +4,7 @@ import { DAYLOG, EVERYDAY, PLANT, SITE, TARIFF } from '../shared/config.js';
 import { lastDays, monthDays, parseDayLog, recordDay, yearDays } from '../shared/daylog.js';
 import { fmt1, fmtSum } from '../shared/format.js';
 import { carbonFacts, carbonPayback, co2SavedKg } from '../shared/carbon.js';
-import { plural, posterCo2Value, posterPayback, STATISTIKA_TEXTS, suctyOdNote } from '../shared/messages.js';
+import { plural, posterCo2Value, posterPayback, STATISTIKA_TEXTS, summaryTexts, suctyOdNote } from '../shared/messages.js';
 import { bestOf, bigText, restToday, summaryModel, yearMonths } from '../shared/summary.js';
 import { FIXED_NOW, fixtureData } from './helpers.js';
 
@@ -209,7 +209,7 @@ test('summaryModel rok: súčet z kiosku, mesiace z denníka, najlepší deň ro
     assert.match(m.note, /^Za 245 dní appka čísla nemá/);
     const bezRoka = summaryModel({ ...BASE, dayLog, pv: { ...pv, yearEnergyKwh: null } }, 'rok');
     assert.equal(bezRoka.kwh, 63.2 + 50 + /** @type {number} */ (pv.dailyEnergyKwh), 'bez súčtu z kiosku súčet denníka');
-    assert.match(m.rows[0].s, /^\d+-krát okolo Zeme$/, 'od pol cesty okolo Zeme e-bicykel okolo Zeme');
+    assert.equal(m.rows[0].s, '60 % cesty k teleskopu James Webb', 'e-bicykel vo vesmíre, auto okolo Zeme');
     assert.ok(
         bezRoka.rows.some((r) => r.t.startsWith('Hodnota ~')),
         'aj súčet denníka má hodnotu',
@@ -223,7 +223,7 @@ test('summaryModel spolu: súčet od spustenia, pás splateného uhlíka, dlh pa
     assert.equal(m.kwh, kwh);
     const payback = posterPayback(/** @type {number} */ (carbonPayback(kwh, PLANT)));
     assert.deepEqual(m.viz, { kind: 'meter', pct: payback.pct, left: 'uhlík z výroby panelov', right: `${payback.pct} % splatené` });
-    assert.match(m.rows[0].s, /okolo Zeme$/, 'e-bicykel bez kôl - tie má riadok auta');
+    assert.equal(m.rows[0].s, '5 % cesty k Venuši', 'e-bicykel bez kôl okolo Zeme - tie má riadok auta');
     assert.equal(m.rows[1].s, `3,2-krát okolo Zeme · do štvrtého kola chýba ${fmtSum(31000, 0)} km`);
     assert.ok(!m.rows.some((r) => r.t.startsWith('Najlepší deň')));
     assert.deepEqual(m.rows.at(-1), {
@@ -263,4 +263,41 @@ test('summaryModel: bez cien bez hodnoty, bez výroby bez prepočtov', () => {
         ['Od spustenia panely splatili 18 % uhlíka'],
         'bez výroby obdobia ostáva len návratnosť od spustenia',
     );
+});
+
+test('km na e-bicykli: do práce, kým neprejde okolo Zeme, potom podiel cesty k cieľu vo vesmíre (H, A)', () => {
+    /** @param {number} ebikeKm */
+    const sub = (ebikeKm) =>
+        summaryTexts({
+            period: 'rok',
+            month: 'december',
+            year: '2026',
+            kwh: ebikeKm / EVERYDAY.ebikeKmPerKwh,
+            ebikeKm,
+            km: (ebikeKm / 100) * EVERYDAY.evKmPerKwh,
+            cesta: { kind: 'zem', nasobok: 0.5 },
+            best: null,
+            value: null,
+            valuePerDay: null,
+            currency: '€',
+            rest: null,
+            missing: 0,
+            co2Kg: 1,
+            payback: null,
+            debtT: null,
+            carbon: { gridG: 95, solarG: 30, zdroj: 'Ember 2025' },
+            od: null,
+            znacka: '',
+        }).rows[0].s;
+    assert.equal(sub(15), 'do práce 20 km denne na 1 deň');
+    assert.equal(sub(31000), 'do práce 20 km denne na 4 roky', 'pol cesty okolo Zeme ešte nie');
+    assert.equal(sub(200000), '52 % cesty na Mesiac');
+    assert.equal(sub(384400), 'až na Mesiac');
+    assert.equal(sub(500000), 'na Mesiac a 30 % cesty späť');
+    assert.equal(sub(980000), '65 % cesty k teleskopu James Webb');
+    assert.equal(sub(4e6), '10 % cesty k Venuši');
+    assert.equal(sub(45e6), '80 % cesty na Mars');
+    assert.equal(sub(1e8), '66 % cesty k Slnku');
+    assert.equal(sub(2e8), '1,3-krát k Slnku');
+    assert.equal(sub(2e9), '13-krát k Slnku');
 });
