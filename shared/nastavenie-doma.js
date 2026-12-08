@@ -14,17 +14,18 @@ import { stavWallboxu, wallboxSekcia } from './nastavenie-auto.js';
 import { bojlerSekcia, stavRiadenia, teplomerRiadok, terminObjem } from './nastavenie-bojler.js';
 import { klimaSekcia, stavKlimy } from './nastavenie-klima.js';
 import { pripojenieSvetla, SVETLO_NAST_TEXTS, svetloSekcia } from './svetlo.js';
+import { IZBA_NAST_TEXTS, izbaSekcia, pripojenieIzby } from './izba.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
 
-/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, auto a každý spotrebič so zásuvkou. */
-export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'auto', ...ZASUVKA.veci]);
+/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, teplomer v izbe, auto a každý spotrebič so zásuvkou. */
+export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'izba', 'auto', ...ZASUVKA.veci]);
 /** @typedef {(typeof NS_OKNA)[number]} NsOkno */
 
 export const DOMA_TEXTS = {
     /** V Čo máš doma sa auto volá celým menom, inde v appke ostáva „Auto“. @type {Record<string, string>} */
-    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo' },
+    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo', izba: 'Teplomer v izbe' },
     nic: 'zatiaľ nič',
     /** Podnadpis (P1): počet zapnutých vecí, pri jednej jej meno - musí sa zmestiť na jeden riadok. */
     pocet: (/** @type {number} */ n) => `${n} ${n < 5 ? 'veci' : 'vecí'}`,
@@ -32,13 +33,20 @@ export const DOMA_TEXTS = {
     neozyvaju: (/** @type {number} */ n) => `${n} sa neozývajú`,
     note: 'Plán dňa a ranné oznámenie rátajú len so zapnutým.',
     /** Prečo sa vec vypnúť nedá (L5b): kým sa jej zariadenie ozýva, karta Teraz ju ukazuje. */
-    zamknute: { bojler: 'riadi ho zásuvka', klima: 'číta ju Shelly', svetlo: 'žiarovka je pripojená', auto: 'meria ho Shelly' },
+    zamknute: {
+        bojler: 'riadi ho zásuvka',
+        klima: 'číta ju Shelly',
+        svetlo: 'žiarovka je pripojená',
+        izba: 'teplomer je pripojený',
+        auto: 'meria ho Shelly',
+    },
     pripojenie: {
         zasuvka: 'Zásuvka Shelly',
         bojler: 'Riadenie zo zásuvky',
         teplomer: 'Teplomer',
         klima: 'Shelly, ktoré ju číta',
         svetlo: 'Žiarovka Shelly',
+        izba: 'Teplomer Shelly H&T',
         wallbox: 'Shelly pri wallboxe',
         auto: 'Oznámenia o nabíjaní',
     },
@@ -54,7 +62,7 @@ export const DOMA_TEXTS = {
 };
 
 /** @typedef {{ tone: string, text: string }} Stav */
-/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'wallbox' | 'auto'} Cast */
+/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'izba' | 'wallbox' | 'auto'} Cast */
 /** @typedef {{ cast: Cast, label: string, stav: Stav }} Pripojenie */
 /** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
@@ -70,12 +78,14 @@ export const DOMA_TEXTS = {
  *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, zasuvkaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   zasuvkaOznam?: boolean, zasuvkaOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   autoNabija?: { at: number } | null, autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
- *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia }} DomaState
+ *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia,
+ *   izba?: import('./izba.js').IzbaStav | null, izbaAdresa?: string, izbaKopia?: import('./svetlo.js').SvetloKopia,
+ *   izbaPohodlie?: import('./izba.js').Pohodlie }} DomaState
  */
 
 /**
- * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, klimatizácia, ktorej Shelly sa ozval, svetlo, ktoré sa
- * pripojilo, a elektromobil, kým sa ozýva Shelly pri wallboxe - karta Teraz ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
+ * Veci, ktoré sa vypnúť nedajú (L5b): bojler, ktorý riadi zásuvka, klimatizácia, ktorej Shelly sa ozval, svetlo a teplomer
+ * v izbe, ktoré sa pripojili, a elektromobil, kým sa ozýva Shelly pri wallboxe - karta Teraz ich vtedy ukazuje, nech je voľba akákoľvek. @param {DomaState} s @returns {Record<string, string>}
  */
 export function zamknuteVeci(s) {
     const T = DOMA_TEXTS.zamknute;
@@ -83,6 +93,7 @@ export function zamknuteVeci(s) {
         ...(bojlerRiadeny(s.bojler ?? null, s.now) ? { bojler: T.bojler } : {}),
         ...(klimaUkaz(s.klima ?? null, s.now.getTime()) ? { klima: T.klima } : {}),
         ...(s.svetlo ? { svetlo: T.svetlo } : {}),
+        ...(s.izba ? { izba: T.izba } : {}),
         ...(autoMeria(s.autoNabija, s.now.getTime()) ? { auto: T.auto } : {}),
     };
 }
@@ -119,6 +130,7 @@ const riadokSvetla = (s) =>
 const JEDNO_PRIPOJENIE = {
     klima: (s) => (s.klima ? stavKlimy(s.klima, s.now, s.site.timezone) : { tone: 'wait', text: DOMA_TEXTS.nepripojena }),
     svetlo: riadokSvetla,
+    izba: (s) => (s.izba ? pripojenieIzby(s.izba, s.now, s.site.timezone) : { tone: 'wait', text: IZBA_NAST_TEXTS.nikdy }),
 };
 
 /**
@@ -205,6 +217,15 @@ function oznamOkna(s, okno) {
 }
 
 /**
+ * Časti okna zariadení, ktoré sa k Workeru pripoja samy - žiarovka a teplomer v izbe (len Huawei Northbound).
+ * @param {DomaState} s @param {NsOkno} id
+ */
+function sekciaZariadenia(s, id) {
+    const nb = s.zdroj?.sposob === 'huawei-northbound';
+    return { svetlo: nb && id === 'svetlo' ? svetloSekcia(s) : null, izba: nb && id === 'izba' ? izbaSekcia(s) : null };
+}
+
+/**
  * Otvorené okno veci (R2): nadpis je meno veci, pod ním oznámenia a všetky jej pripojenia s nadpisom časti. Okno, ktoré
  * k žiadnej zapnutej veci s pripojeniami nepatrí (vec vypnutá, iný zdroj merania), je null.
  * @param {DomaState} s @param {Array<{ id: string, name: string, okno: NsOkno | null, pripojenia: Pripojenie[] }>} veci
@@ -225,7 +246,7 @@ function oknoModel(s, veci) {
         ...oznam,
         bojler: id === 'bojler' ? bojlerSekcia(ucinne) : null,
         klima: id === 'klima' ? klimaSekcia(s) : null,
-        svetlo: id === 'svetlo' && s.zdroj?.sposob === 'huawei-northbound' ? svetloSekcia(s) : null,
+        ...sekciaZariadenia(s, id),
         zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : casti.wallbox ? wallboxSekcia(s) : null,
     };
 }

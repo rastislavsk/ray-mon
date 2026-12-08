@@ -21,6 +21,7 @@ import {
     WORKER_PRIPOJ_URL,
     WORKER_PV_URL,
     WORKER_SVETLO_STAV_URL,
+    WORKER_IZBA_STAV_URL,
     WORKER_SVETLO_URL,
     WORKER_TRASY_URL,
     WORKER_UCENIE_URL,
@@ -29,6 +30,7 @@ import {
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
 import { svetloZ } from '../shared/svetlo.js';
+import { izbaStavZ } from '../shared/izba.js';
 import { pocetBehovZ } from '../shared/bezi.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
@@ -274,6 +276,22 @@ export async function svetloZWorkera(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_SVETLO_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'svetlo' in body ? { svetlo: svetloZ(body.svetlo), adresa: textOf(body.adresa) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Teplomer v izbe (Worker `/izba-stav`, docs/navrhy/teplomer-doma.html): `{ izba, adresa }` - posledné meranie s bodmi (null,
+ * kým sa teplomer nepripojil) a adresa s kľúčom pre jeho Outbound WebSocket, alebo null, keď ho Worker nedá.
+ * @param {string} pecat zapečatený prístup tejto appky @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ izba: import('../shared/izba.js').IzbaStav | null, adresa: string } | null>}
+ */
+export async function izbaZWorkera(pecat, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_IZBA_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) && 'izba' in body ? { izba: izbaStavZ(body.izba), adresa: textOf(body.adresa) } : null;
     } catch {
         return null;
     }

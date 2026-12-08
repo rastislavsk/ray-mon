@@ -18,6 +18,7 @@ import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { hsNaRgb, rgbNaHs } from '../shared/svetlo.js';
 import { obnovSvetlo, sledujSvetlo, zmenSvetlo } from './svetlo.js';
+import { obnovIzbu } from './izba.js';
 import { panelChange } from './state.js';
 import { loadRytmus, saveBezi, saveRytmus } from './storage.js';
 
@@ -240,6 +241,7 @@ function initSvetlo(store, dom) {
     dom.tzDom.addEventListener('click', () => {
         store.setState({ tzChip: 'svetlo', panel: 'terazky', svetloChyba: false });
         void obnovSvetlo(store);
+        void obnovIzbu(store);
     });
     initSheet(dom.tzSvetloSheet, () => stepBack(store, { tzChip: null }));
     sledujSvetlo(store);

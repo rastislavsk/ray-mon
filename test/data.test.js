@@ -4,6 +4,7 @@ import {
     WORKER_PRIPOJ_URL,
     WORKER_PV_URL,
     WORKER_TRASY_URL,
+    WORKER_IZBA_STAV_URL,
     geocodeUrl,
     openMeteoUrl,
     PLANT,
@@ -11,7 +12,7 @@ import {
     TYPICAL_PLANT,
     WEATHER_CACHE_MS,
 } from '../shared/config.js';
-import { loadData, pripojZdroj, searchPlaces, stiahniTrasy } from '../web/data.js';
+import { izbaZWorkera, loadData, pripojZdroj, searchPlaces, stiahniTrasy } from '../web/data.js';
 import { FIXED_NOW, fakeFetch, fixture, fixtureData } from './helpers.js';
 
 /** Iná elektráreň než Dvorany - na overenie, že sa sťahuje pre ňu. */
@@ -210,4 +211,20 @@ test('stiahniTrasy: poloha zaokrúhlená, neznáme mestá vypadnú, výpadok je 
     assert.equal(await stiahniTrasy(SITE, fakeFetch({ [WORKER_TRASY_URL]: { trasy: 'x' } }).impl), null);
     const pada = /** @type {typeof fetch} */ (/** @type {unknown} */ (async () => Promise.reject(new Error('offline'))));
     assert.equal(await stiahniTrasy(SITE, pada), null, 'bez siete');
+});
+
+test('izbaZWorkera: meranie teplomera s bodmi a adresa; výpadok a zlá odpoveď sú null', async () => {
+    const izba = { at: 1, id: 'shellyhtg3-abc', t: 21.4, rh: 48, bat: 87, usb: false, body: [[1, 21.4, 48]] };
+    const ok = fakeFetch({ [WORKER_IZBA_STAV_URL]: { izba, adresa: 'wss://w.test/izba-ws?k=x' } });
+    assert.deepEqual(await izbaZWorkera('v1.p', ok.impl), { izba, adresa: 'wss://w.test/izba-ws?k=x' });
+    const nic = fakeFetch({ [WORKER_IZBA_STAV_URL]: { izba: null, adresa: 5 } });
+    assert.deepEqual(await izbaZWorkera('v1.p', nic.impl), { izba: null, adresa: '' });
+    assert.equal(await izbaZWorkera('v1.p', fakeFetch({ [WORKER_IZBA_STAV_URL]: { x: 1 } }).impl), null);
+    assert.equal(await izbaZWorkera('v1.p', fakeFetch({}).impl), null);
+    const hadze = /** @type {typeof fetch} */ (
+        async () => {
+            throw new Error('sieť');
+        }
+    );
+    assert.equal(await izbaZWorkera('v1.p', hadze), null);
 });

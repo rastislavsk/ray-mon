@@ -59,3 +59,13 @@ class_name = "Svetlo"
 [[migrations]]
 tag = "v3"
 new_sqlite_classes = ["Svetlo"]
+
+# Teplomer v izbe Shelly H&T Gen3 (worker/src/izba.js, docs/navrhy/teplomer-doma.html): pripojí sa WebSocketom, keď sa
+# zobudí, objekt drží posledné meranie a body. Jeden objekt na účet Huawei Northbound. Len SQLite (bezplatný plán).
+[[durable_objects.bindings]]
+name = "IZBY"
+class_name = "Izba"
+
+[[migrations]]
+tag = "v4"
+new_sqlite_classes = ["Izba"]

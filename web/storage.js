@@ -19,6 +19,7 @@ import {
     HISTORIA_STORAGE_KEY,
     TEPLOMER_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
+    IZBA_STORAGE_KEY,
     LOOK_STORAGE_KEY,
     MERANIE_STORAGE_KEY,
     OLD_STORAGE_KEYS,
@@ -51,6 +52,7 @@ import { DATE_RE, isObj } from '../shared/valid.js';
 import { domaToStored, domaZOznameni, parseDoma } from '../shared/doma.js';
 import { teplomerZ } from '../shared/nastavenie-bojler.js';
 import { klimaNastZ } from '../shared/nastavenie-klima.js';
+import { pohodlieZ } from '../shared/izba.js';
 import { parseRanna } from '../shared/den-trieda.js';
 import { parseOznamenia } from '../shared/oznamenia.js';
 import { parseUlozenyModel } from '../shared/radar-data.js';
@@ -511,4 +513,14 @@ export function loadKlimaNast() {
 /** @param {{ ip: string }} k @returns {boolean} podarilo sa? */
 export function saveKlimaNast(k) {
     return write(KLIMA_STORAGE_KEY, JSON.stringify(k));
+}
+
+/** Hranice pohodlia mapy teplomera v izbe (IZBA_STORAGE_KEY, docs/navrhy/teplomer-doma.html); bez úložiska predvolené. */
+export function loadIzbaPohodlie() {
+    return readJson(IZBA_STORAGE_KEY, pohodlieZ, pohodlieZ(null));
+}
+
+/** @param {import('../shared/izba.js').Pohodlie} p @returns {boolean} podarilo sa? */
+export function saveIzbaPohodlie(p) {
+    return write(IZBA_STORAGE_KEY, JSON.stringify(p));
 }

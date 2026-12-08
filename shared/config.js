@@ -771,6 +771,22 @@ export const SVETLO = {
 };
 
 /**
+ * Teplomer a vlhkomer v izbe Shelly H&T Gen3 (docs/navrhy/teplomer-doma.html, P1 + S1 + O3 + C1 + N1, 8. 12. 2026).
+ * Na batériách spí a pošle meranie, keď sa zobudí (zmena nad prah alebo raz za čas) - `tichoMin` po poslednom meraní
+ * sa „neozýva“ (koľko spí bez zmeny, treba overiť na zariadení). Body dňa vo Workeri: najviac jeden za `bodMin`,
+ * drží `bodyHod` hodín. `pohodlie`: predvolené hranice pohodlia na mape (°C, % vlhkosti), `rozsah` dovolené hodnoty
+ * v Nastavení, `mapa` osi mapy pohodlia (rozšíria sa, keď meranie či hranice vyjdú mimo).
+ */
+export const IZBA = {
+    tichoMin: 240,
+    bodMin: 5,
+    bodyHod: 48,
+    pohodlie: { tOd: 20, tDo: 24, rhOd: 40, rhDo: 60 },
+    rozsah: { t: [10, 30], rh: [20, 80] },
+    mapa: { t: [16, 28], rh: [20, 80] },
+};
+
+/**
  * Skupiny vecí: každá je jedna dlaždica s jednou odpoveďou. `size` je jej miesto
  * (`wide` cez celú šírku s pásom dňa, `half` polovica). Mená sú v messages.
  * @type {Array<{ id: string, items: string[], size: 'wide' | 'half' }>}
@@ -900,6 +916,11 @@ export const PRIPOJ_PAMAT_STORAGE_KEY = 'pripoj-pamat-v1';
  * telefónu. Formát: { ip }.
  */
 export const KLIMA_STORAGE_KEY = 'klima-v1';
+
+/**
+ * Hranice pohodlia mapy teplomera v izbe (docs/navrhy/teplomer-doma.html, O3): patria telefónu. Formát: { tOd, tDo, rhOd, rhDo }.
+ */
+export const IZBA_STORAGE_KEY = 'izba-v1';
 
 /**
  * Spotrebič beží (docs/navrhy/teraz-bezi-spotrebic.html, A + 1; docs/navrhy/spotrebic-koniec-opakovanie.html):
@@ -1036,6 +1057,7 @@ export const STORAGE_KEYS = [
     AUTO_DEN_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
+    IZBA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
     CENY_VIDENE_STORAGE_KEY,
     CENY_BUDIK_STORAGE_KEY,
@@ -1200,6 +1222,9 @@ export const WORKER_SVETLO_URL = new URL(WORKER_SVETLO_PATH, WORKER_URL).href;
 export const WORKER_SVETLO_STAV_PATH = '/svetlo-stav';
 export const WORKER_SVETLO_STAV_URL = new URL(WORKER_SVETLO_STAV_PATH, WORKER_URL).href;
 export const WORKER_SVETLO_WS_PATH = '/svetlo-ws';
+export const WORKER_IZBA_STAV_PATH = '/izba-stav';
+export const WORKER_IZBA_STAV_URL = new URL(WORKER_IZBA_STAV_PATH, WORKER_URL).href;
+export const WORKER_IZBA_WS_PATH = '/izba-ws';
 /**
  * História elektrárne z Durable Objectu účtu Huawei (docs/navrhy/plan-dna-ucenie.html). Model učenia z nej počíta Worker
  * (WORKER_UCENIE_PATH); appka si ju stiahne raz za deň po západe slnka - dnešné hodiny domu na večerný prepis auta zo

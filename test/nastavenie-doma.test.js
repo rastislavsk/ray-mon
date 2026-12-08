@@ -49,6 +49,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['bojler', 'Bojler', true],
             ['klima', 'Klimatizácia', true],
             ['svetlo', 'Svetlo', false],
+            ['izba', 'Teplomer v izbe', false],
         ],
     );
     // P1: podnadpis je počet, aby sa zmestil na jeden riadok.
@@ -67,6 +68,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['bojler', 'bojler', null],
             ['klima', 'klima', null],
             ['svetlo', null, null],
+            ['izba', null, null],
         ],
     );
     assert.deepEqual(
@@ -257,4 +259,24 @@ test('svetlo Shelly: pripojená žiarovka sa vypnúť nedá, okno má stav a adr
     assert.equal(okno({ doma: ['svetlo'], appSheet: 'svetlo' }).svetlo?.sprava, '');
     // Pri inom meraní okno nie je.
     assert.equal(domaSekcia(stav({ doma: ['svetlo'], appSheet: 'svetlo', zdroj: { sposob: 'huawei-kiosk' } }), 'x').okno, null);
+});
+
+test('teplomer v izbe: pripojený sa vypnúť nedá, okno má stav, adresu a hranice pohodlia; mlčiaci je v podnadpise', () => {
+    const izba = { at: NOW.getTime() - 5 * MIN, id: 'x', t: 21.4, rh: 48, bat: 87, usb: false, body: [] };
+    assert.deepEqual(zamknuteVeci(stav({ izba })), { izba: DOMA_TEXTS.zamknute.izba });
+    const m = domaSekcia(stav({ izba }), 'Čo máš doma');
+    assert.deepEqual(
+        [vec(m, 'izba').on, vec(m, 'izba').okno, vec(m, 'izba').suhrn],
+        [true, 'izba', { tone: '', text: DOMA_TEXTS.zamknute.izba }],
+    );
+    assert.equal(vec(m, 'izba').pripojenia[0].stav.text, 'meranie 10:25 · batéria 87 %');
+    const o = okno({ appSheet: 'izba', izba, izbaAdresa: 'wss://w/izba-ws?k=v1.abc' });
+    assert.deepEqual([o.title, o.casti], ['Teplomer v izbe', { izba: 'Teplomer Shelly H&T' }]);
+    assert.deepEqual([o.izba?.adresa, o.izba?.polia.length, o.svetlo], ['wss://w/izba-ws?k=v1.abc', 4, null]);
+    // Zapnutý bez teplomera: ešte sa nepripojil.
+    assert.equal(okno({ doma: ['izba'], appSheet: 'izba' }).izba?.stav.text, 'ešte sa nepripojil');
+    // Teplomer, ktorý dlho mlčí, povie podnadpis aj riadok pod menom.
+    const ticho = domaSekcia(stav({ izba: { ...izba, at: NOW.getTime() - 5 * 60 * MIN } }), 'x');
+    assert.match(ticho.hint, /teplomer v izbe sa neozýva/);
+    assert.equal(vec(ticho, 'izba').suhrn.tone, 'stale');
 });

@@ -219,6 +219,21 @@ Svietiace svetlo zafarbí okná domu (`oknaSvetla` vo `web/render/teraz-scena.js
 Zmeny idú jedna po druhej, pošle sa len posledná (`web/svetlo.js`), otvorený panel sa pýta na stav každých `SVETLO.obnovaMs`.
 Adresu pre žiarovku dáva Nastavenie › Čo máš doma › Svetlo; pripojená žiarovka sa vypnúť nedá (L5b).
 
+## Teplomer v izbe Shelly H&T
+
+Návrh a rozhodnutie: `docs/navrhy/teplomer-doma.html` (P1 + S1 + O3 s nastaviteľnými hranicami + C1 + N1, 8. 12. 2026).
+Shelly H&T Gen3 na batériách spí, pýtať sa ho nedá: pri prebudení sa sám pripojí Outbound WebSocketom na `/izba-ws` s kľúčom
+(pečať so serverom a menom účtu, spôsob `izba`) a pošle stav. Drží ho Durable Object `Izba` (`worker/src/izba.js`, migrácia v4,
+to isté meno ako `UcetHuawei`): posledné meranie `st` a body `b` (najviac jeden za `IZBA.bodMin`, `IZBA.bodyHod` hodín).
+WebSocket svetla aj teplomera obsluhuje `handleWsZariadenia` / `cezZariadenie` vo `worker/src/index.js` (`WS_ZARIADENIA`).
+Jadro `shared/izba.js` číta `temperature:0`, `humidity:0` a `devicepower:0` podľa API Gen2 - na kuse ešte neoverené, ani ako
+často sa bez zmeny zobúdza (`IZBA.tichoMin`). Appka si stav berie cez `/izba-stav` pri obnove dát a pri ťuknutí na dom (`web/izba.js`).
+Ťuk na dom otvorí okno Doma (to isté `#tz-svetlo-sheet` a `tzChip` 'svetlo'): s teplomerom nadpis Doma, veľké čísla, mapa pohodlia
+(vlhkosť × teplota, zelené pole hraníc, stopa dneška, `izbaPanel`) a pod čiarou svetlo s farbou zbalenou v „Farba a biela“
+(`#tz-svetlo-viac`, pri otvorení okna sa zbalí); bez teplomera je to panel Svetlo ako predtým. Scéna čísla nemá (S1).
+V Nastavení › Čo máš doma je vec „Teplomer v izbe“ (`izba`, N1 - „teplomer“ je aj čidlo bojlera): stav, adresa, kroky a hranice
+pohodlia s - / + (`izba-v1`, len tento telefón, `zmenPohodlie`). Pripojený teplomer sa vypnúť nedá (L5b).
+
 ## Nastavenie › Čo máš doma
 
 Návrh a rozhodnutie: `docs/navrhy/nastavenie-co-mas-doma.html` (A + L5b + P1 + P3, 27. 11. 2026). Sekcia je zoznam vecí

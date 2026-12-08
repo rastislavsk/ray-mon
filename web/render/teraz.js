@@ -18,6 +18,7 @@ import { localDateKey, localMinutes } from '../../shared/solar.js';
 import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
 import { farbaSvetla, rgbNaHs, stavSvetla, svieti, SVETLO_TEXTS } from '../../shared/svetlo.js';
+import { IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/izba.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { hviezdySvg, mesiacSvg, pocasieHtml, pocasieStav } from '../pocasie.js';
 import { dashboard, shows } from '../state.js';
@@ -642,11 +643,11 @@ function renderScena(state, m, dom) {
     const ok = m.kind === 'ok';
     show(dom.tzScenaObal, ok);
     show(dom.tzScena, ok);
-    // Dom je tlačidlo panela Svetlo, keď Worker žiarovku pozná (docs/navrhy/svetlo-shelly.html, U1).
-    // `?? null`: starý web/state.js z cache po nasadení pole svetlo nemá (CLAUDE.md, Nasadenie a cache).
+    // Dom je tlačidlo okna Doma, keď Worker pozná žiarovku či teplomer v izbe (docs/navrhy/svetlo-shelly.html, U1;
+    // docs/navrhy/teplomer-doma.html, P1). `?? null`: starý web/state.js z cache po nasadení tieto polia nemá
+    // (CLAUDE.md, Nasadenie a cache).
     const sv = state.svetlo ?? null;
-    show(dom.tzDom, ok && !!sv);
-    dom.tzDom.setAttribute('aria-label', SVETLO_TEXTS.dom);
+    renderDom(ok, sv, state.izba ?? null, dom);
     if (!ok) return null;
     const siet = meranieToku(state)?.sietKw;
     const s = scenaModel({ vyrobaKw: m.vykon, odhad: m.odhadVykonu, sietKw: typeof siet === 'number' ? siet : null });
@@ -657,6 +658,15 @@ function renderScena(state, m, dom) {
     dom.tzScena.setAttribute('aria-label', s.popis);
     dom.tzScena.toggleAttribute('data-tok', !!s.siet);
     return s;
+}
+
+/**
+ * Dom v scéne ako tlačidlo okna Doma: len keď je v ňom žiarovka či teplomer, meno pre čítačku podľa toho, čo v ňom je.
+ * @param {boolean} ok @param {unknown} svetlo @param {unknown} izba @param {Dom} dom
+ */
+function renderDom(ok, svetlo, izba, dom) {
+    show(dom.tzDom, ok && (!!svetlo || !!izba));
+    dom.tzDom.setAttribute('aria-label', izba ? (svetlo ? IZBA_TEXTS.dom : IZBA_TEXTS.domBezSvetla) : SVETLO_TEXTS.dom);
 }
 
 /**
@@ -1009,57 +1019,149 @@ export function renderTeraz(state, dom) {
 }
 
 /**
- * Panel Svetlo (docs/navrhy/svetlo-shelly.html, U1): otvorený, kým je v stave tzChip 'svetlo' a Worker žiarovku pozná.
- * Hlava podľa kostry panelov (meno, stav s príkonom), Farba / Biela, kruh farieb alebo teplota bielej a jas. Kým svetlo
- * nesvieti, ovládanie je vypnuté - zapína ho vypínač a appka Shelly.
+ * Okno Doma (docs/navrhy/teplomer-doma.html, P1; docs/navrhy/svetlo-shelly.html, U1): otvorené, kým je v stave tzChip
+ * 'svetlo' a Worker pozná teplomer v izbe či žiarovku. S teplomerom je nadpis Doma, pod ním teplota, vlhkosť a mapa
+ * pohodlia (O3) a svetlo pod čiarou s farbou zbalenou v „Farba a biela“. Bez teplomera je to panel Svetlo ako predtým.
  * @param {import('../state.js').AppState} state @param {Dom} dom
  */
 function renderSvetloSheet(state, dom) {
-    const s = state.tzChip === 'svetlo' ? (state.svetlo ?? null) : null;
+    const doma = state.tzChip === 'svetlo';
+    const s = doma ? (state.svetlo ?? null) : null;
+    const izba = doma ? (state.izba ?? null) : null;
+    const otvara = (!!s || !!izba) && !dom.tzSvetloSheet.open;
+    renderDomaHlava(state, izba, dom);
+    show(dom.tzSvetloCast, !!s);
     if (s) {
         const T = SVETLO_TEXTS;
-        const zap = svieti(s);
         const [r, g, b] = farbaSvetla(s);
-        const farba = `rgb(${r} ${g} ${b})`;
-        dom.tzSvetloSheet.style.setProperty('--svetlo', farba);
-        dom.tzSvetloSheet.toggleAttribute('data-svieti', zap);
-        setHtml(dom.tzSvetloIco, vecIcon('svetlo'));
-        setText(dom.tzSvetloTtl, T.nazov);
-        setText(dom.tzSvetloPod, stavSvetla(s));
-        for (const btn of dom.tzSvetloRezim.querySelectorAll('button')) {
-            const rgb = btn.dataset.svetloRezim === 'rgb';
-            setText(btn, rgb ? T.farba : T.biela);
-            btn.setAttribute('aria-pressed', String(rgb === (s.mode === 'rgb')));
-            btn.disabled = !zap;
+        dom.tzSvetloSheet.style.setProperty('--svetlo', `rgb(${r} ${g} ${b})`);
+        dom.tzSvetloSheet.toggleAttribute('data-svieti', svieti(s));
+        if (!izba) {
+            setHtml(dom.tzSvetloIco, vecIcon('svetlo'));
+            setText(dom.tzSvetloTtl, T.nazov);
+            setText(dom.tzSvetloPod, stavSvetla(s));
         }
-        const hs = rgbNaHs(s.rgb);
-        show(dom.tzSvetloKruh, s.mode === 'rgb');
-        dom.tzSvetloKruh.setAttribute('aria-label', T.kruh);
-        dom.tzSvetloKruh.setAttribute('aria-valuenow', String(Math.round(hs.h)));
-        dom.tzSvetloKruh.setAttribute('aria-disabled', String(!zap));
-        dom.tzSvetloKruh.tabIndex = zap ? 0 : -1;
-        // Bežec: odtieň je uhol od vrchu v smere hodín, sýtosť vzdialenosť od stredu (ako kruh v css/teraz.css).
-        const uhol = (hs.h * Math.PI) / 180;
-        dom.tzSvetloBezec.style.left = `${50 + 50 * hs.s * Math.sin(uhol)}%`;
-        dom.tzSvetloBezec.style.top = `${50 - 50 * hs.s * Math.cos(uhol)}%`;
-        show(dom.tzSvetloCtR, s.mode === 'cct');
-        setText(dom.tzSvetloCtL, T.teplota);
-        setText(dom.tzSvetloCtTxt, T.kelvin(s.ct));
-        dom.tzSvetloCt.min = String(SVETLO.ctMin);
-        dom.tzSvetloCt.max = String(SVETLO.ctMax);
-        dom.tzSvetloCt.value = String(s.ct);
-        dom.tzSvetloCt.disabled = !zap;
-        setText(dom.tzSvetloJasL, T.jas);
-        setText(dom.tzSvetloJasTxt, T.percent(s.jas));
-        dom.tzSvetloJas.min = String(SVETLO.jasMin);
-        dom.tzSvetloJas.value = String(s.jas);
-        dom.tzSvetloJas.disabled = !zap;
-        const v = polite(state.voice) ? 1 : 0;
-        const msg = !zap ? T.ked[v] : state.svetloChyba ? T.neulozene[v] : '';
-        show(dom.tzSvetloMsg, !!msg);
-        setText(dom.tzSvetloMsg, msg);
+        // S teplomerom má svetlo vlastnú hlavičku a farba je zbalená (P1); pri otvorení okna sa zbalí, potom ju drží človek.
+        show(dom.tzSvetloHl, !!izba);
+        setText(dom.tzSvetloHlN, T.nazov);
+        setText(dom.tzSvetloHlPod, stavSvetla(s));
+        setText(dom.tzSvetloViacN, IZBA_TEXTS.farba);
+        dom.tzSvetloViac.toggleAttribute('data-zbalit', !!izba);
+        if (!izba) dom.tzSvetloViac.open = true;
+        else if (otvara) dom.tzSvetloViac.open = false;
+        renderSvetloOvladanie(state, s, dom);
     }
-    dialog(dom.tzSvetloSheet, !!s, () => (shows(state, 'terazky') ? dom.tzDom : null));
+    dialog(dom.tzSvetloSheet, !!s || !!izba, () => (shows(state, 'terazky') ? dom.tzDom : null));
+}
+
+/**
+ * Ovládanie svetla: Farba / Biela, kruh farieb alebo teplota bielej a jas. Kým svetlo nesvieti, je vypnuté - zapína ho
+ * vypínač a appka Shelly.
+ * @param {import('../state.js').AppState} state @param {import('../../shared/svetlo.js').SvetloStav} s @param {Dom} dom
+ */
+function renderSvetloOvladanie(state, s, dom) {
+    const T = SVETLO_TEXTS;
+    const zap = svieti(s);
+    for (const btn of dom.tzSvetloRezim.querySelectorAll('button')) {
+        const rgb = btn.dataset.svetloRezim === 'rgb';
+        setText(btn, rgb ? T.farba : T.biela);
+        btn.setAttribute('aria-pressed', String(rgb === (s.mode === 'rgb')));
+        btn.disabled = !zap;
+    }
+    const hs = rgbNaHs(s.rgb);
+    show(dom.tzSvetloKruh, s.mode === 'rgb');
+    dom.tzSvetloKruh.setAttribute('aria-label', T.kruh);
+    dom.tzSvetloKruh.setAttribute('aria-valuenow', String(Math.round(hs.h)));
+    dom.tzSvetloKruh.setAttribute('aria-disabled', String(!zap));
+    dom.tzSvetloKruh.tabIndex = zap ? 0 : -1;
+    // Bežec: odtieň je uhol od vrchu v smere hodín, sýtosť vzdialenosť od stredu (ako kruh v css/teraz.css).
+    const uhol = (hs.h * Math.PI) / 180;
+    dom.tzSvetloBezec.style.left = `${50 + 50 * hs.s * Math.sin(uhol)}%`;
+    dom.tzSvetloBezec.style.top = `${50 - 50 * hs.s * Math.cos(uhol)}%`;
+    show(dom.tzSvetloCtR, s.mode === 'cct');
+    setText(dom.tzSvetloCtL, T.teplota);
+    setText(dom.tzSvetloCtTxt, T.kelvin(s.ct));
+    dom.tzSvetloCt.min = String(SVETLO.ctMin);
+    dom.tzSvetloCt.max = String(SVETLO.ctMax);
+    dom.tzSvetloCt.value = String(s.ct);
+    dom.tzSvetloCt.disabled = !zap;
+    setText(dom.tzSvetloJasL, T.jas);
+    setText(dom.tzSvetloJasTxt, T.percent(s.jas));
+    dom.tzSvetloJas.min = String(SVETLO.jasMin);
+    dom.tzSvetloJas.value = String(s.jas);
+    dom.tzSvetloJas.disabled = !zap;
+    const v = polite(state.voice) ? 1 : 0;
+    const msg = !zap ? T.ked[v] : state.svetloChyba ? T.neulozene[v] : '';
+    show(dom.tzSvetloMsg, !!msg);
+    setText(dom.tzSvetloMsg, msg);
+}
+
+/**
+ * Hlavička okna Doma a teplomer v ňom, keď je; bez neho hlavičku kreslí svetlo.
+ * @param {import('../state.js').AppState} state @param {import('../../shared/izba.js').IzbaStav | null} izba @param {Dom} dom
+ */
+function renderDomaHlava(state, izba, dom) {
+    dom.tzSvetloSheet.toggleAttribute('data-doma', !!izba);
+    show(dom.tzIzba, !!izba);
+    dom.tzSvetloPod.removeAttribute('data-upozorni');
+    if (!izba) return;
+    const o = izbaPanel(izba, state.izbaPohodlie ?? pohodlieZ(null), state.now, state.site.timezone);
+    setHtml(dom.tzSvetloIco, vecIcon('izba'));
+    setText(dom.tzSvetloTtl, o.nadpis);
+    setText(dom.tzSvetloPod, o.pod);
+    dom.tzSvetloPod.toggleAttribute('data-upozorni', o.upozorni);
+    renderIzba(o, dom);
+}
+
+/** Šírka a výška kresby mapy pohodlia, okraj pre popisky osí vľavo a dole (px vo viewBoxe). */
+const MAPA = { w: 320, h: 190, vlavo: 30, dole: 18 };
+
+/**
+ * Teplomer v izbe v okne Doma (O3): veľké čísla s dnešným rozsahom a slovom pohodlia, mapa pohodlia (vlhkosť × teplota,
+ * zelené pole hraníc z Nastavenia, stopa dneška a bod merania) a podrobnosti.
+ * @param {ReturnType<typeof izbaPanel>} o @param {Dom} dom
+ */
+function renderIzba(o, dom) {
+    dom.tzIzba.toggleAttribute('data-ticho', o.ticho);
+    setHtml(dom.tzIzbaT, `${escapeHtml(o.t)}<small>${escapeHtml(o.jednotkaT)}</small>`);
+    setText(dom.tzIzbaDnes, o.dnes);
+    setHtml(dom.tzIzbaRh, `${escapeHtml(o.rh)}<small>${escapeHtml(o.jednotkaRh)}</small>`);
+    setText(dom.tzIzbaStav, o.stavText);
+    dom.tzIzbaStav.dataset.stav = o.stav;
+    const m = o.mapa;
+    const pw = MAPA.w - MAPA.vlavo;
+    const ph = MAPA.h - MAPA.dole;
+    const x = (/** @type {number} */ p) => Math.round((MAPA.vlavo + (p / 100) * pw) * 10) / 10;
+    const y = (/** @type {number} */ p) => Math.round((p / 100) * ph * 10) / 10;
+    const osX = m.osX
+        .map((v, i) => {
+            const kotva = i === 0 ? 'start' : i === m.osX.length - 1 ? 'end' : 'middle';
+            return `<text x="${x(v.x)}" y="${MAPA.h - 3}" text-anchor="${kotva}">${escapeHtml(v.text)}</text>`;
+        })
+        .join('');
+    const osY = m.osY
+        .map(
+            (v) =>
+                `<line class="iz-mriezka" x1="${MAPA.vlavo}" x2="${MAPA.w}" y1="${y(v.y)}" y2="${y(v.y)}"/>` +
+                `<text x="0" y="${Math.min(ph, Math.max(9, y(v.y) + 4))}">${escapeHtml(v.text)}</text>`,
+        )
+        .join('');
+    const stopa = m.stopa.length > 1 ? `<polyline class="iz-stopa" points="${m.stopa.map(([a, b]) => `${x(a)},${y(b)}`).join(' ')}"/>` : '';
+    const z = m.zona;
+    setHtml(
+        dom.tzIzbaMapa,
+        `<svg viewBox="0 0 ${MAPA.w} ${MAPA.h}" aria-hidden="true" focusable="false">${osY}` +
+            `<rect class="iz-zona" x="${x(z.x1)}" y="${y(z.y1)}" width="${x(z.x2) - x(z.x1)}" height="${y(z.y2) - y(z.y1)}" rx="8"/>` +
+            `${stopa}<circle class="iz-bod" cx="${x(m.bod.x)}" cy="${y(m.bod.y)}" r="7"/>${osX}</svg>`,
+    );
+    dom.tzIzbaMapa.setAttribute('aria-label', m.popis);
+    setHtml(
+        dom.tzIzbaLeg,
+        `<span><i class="iz-leg-zona"></i>${escapeHtml(m.legenda.pohodlie)}</span>` +
+            (stopa ? `<span><i class="iz-leg-stopa"></i>${escapeHtml(m.legenda.stopa)}</span>` : ''),
+    );
+    setText(dom.tzIzbaPodrN, o.podrobnosti.nadpis);
+    setHtml(dom.tzIzbaPodr, o.podrobnosti.riadky.map(([a, b]) => `<p><span>${escapeHtml(a)}</span><b>${escapeHtml(b)}</b></p>`).join(''));
 }
 
 /**
