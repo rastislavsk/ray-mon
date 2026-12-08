@@ -2,7 +2,7 @@
 // cez render (render/index.js). Polia o elektrárni a dátach sú tie isté,
 // takže ich plní ten istý kód (web/refresh.js, web/storage.js).
 
-import { LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
+import { IZBA, LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { domaDefault } from '../shared/doma.js';
 import { NS_OKNA } from '../shared/nastavenie-doma.js';
@@ -115,6 +115,10 @@ import { setupInit } from '../shared/setup-flow.js';
  *   svetloAdresa: string,
  *   svetloChyba: boolean,
  *   svetloKopia: import('../shared/svetlo.js').SvetloKopia,
+ *   izba: import('../shared/izba.js').IzbaStav | null,
+ *   izbaAdresa: string,
+ *   izbaKopia: import('../shared/svetlo.js').SvetloKopia,
+ *   izbaPohodlie: import('../shared/izba.js').Pohodlie,
  * }} AppState
  * @typedef {ReturnType<typeof import('./store.js').createStore<AppState>>} Store
  */
@@ -147,7 +151,7 @@ export const NS_FOLDS = /** @type {Exclude<(typeof NASTAVENIE_SEKCIE)[number], '
  * @param {{ oznamenia?: import('../shared/oznamenia.js').Oznamenia, oznamStav?: import('./oznamenia.js').OznamStav, doma?: string[],
  *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean,
  *   bojlerTerminOznam?: boolean, teplomer?: import('../shared/nastavenie-bojler.js').Teplomer, autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string },
- *   zasuvkaOznam?: boolean }} o
+ *   zasuvkaOznam?: boolean, izbaPohodlie?: import('../shared/izba.js').Pohodlie }} o
  */
 const telefon = ({
     oznamenia = oznameniaDefault(),
@@ -160,6 +164,7 @@ const telefon = ({
     autoOznam = { z: false, k: false },
     klimaNast = { ip: '' },
     zasuvkaOznam = false,
+    izbaPohodlie = { ...IZBA.pohodlie },
 }) => ({
     oznamenia,
     oznamStav,
@@ -218,6 +223,12 @@ const telefon = ({
     svetloAdresa: '',
     svetloChyba: false,
     svetloKopia: /** @type {import('../shared/svetlo.js').SvetloKopia} */ ('nic'),
+    // Teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html): posledné meranie s bodmi z Workera (web/izba.js), adresa
+    // s kľúčom pre jeho Outbound WebSocket a hranice pohodlia mapy (Nastavenie, izba-v1).
+    izba: /** @type {import('../shared/izba.js').IzbaStav | null} */ (null),
+    izbaAdresa: '',
+    izbaKopia: /** @type {import('../shared/svetlo.js').SvetloKopia} */ ('nic'),
+    izbaPohodlie,
 });
 
 /**
@@ -252,6 +263,7 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
  *   bezi?: import('../shared/bezi.js').Zapis[], bojlerOznam?: boolean, bojlerTerminOznam?: boolean,
  *   teplomer?: import('../shared/nastavenie-bojler.js').Teplomer,
  *   autoOznam?: { z: boolean, k: boolean }, klimaNast?: { ip: string }, zasuvkaOznam?: boolean,
+ *   izbaPohodlie?: import('../shared/izba.js').Pohodlie,
  *   pripojPamat?: import('../shared/zdroje.js').PripojPamat }} start
  *   uložené nastavenie, bez neho uložená poloha (appka počíta s typickou strechou v nej), denník výroby, internet, nastavenie
  *   z odkazu, ktoré appka ponúkne prevziať, vzhľad (tón hlášok, živá obloha), rozloženie a prístup

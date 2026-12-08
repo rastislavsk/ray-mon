@@ -142,6 +142,7 @@ function renderOkno(o, dom) {
         [dom.nsBojlerTeplH, o.casti.teplomer ?? ''],
         [dom.nsKlimaH, o.casti.klima ?? ''],
         [dom.nsSvetloH, o.casti.svetlo ?? ''],
+        [dom.nsIzbaH, o.casti.izba ?? ''],
         [dom.nsZasuvkaH, o.casti.zasuvka ?? o.casti.wallbox ?? ''],
     ];
     for (const [el, text] of nadpisy) {
@@ -166,7 +167,43 @@ function renderOkno(o, dom) {
     show(dom.nsBojlerTepl, !!o.casti.teplomer);
     renderKlima(o.klima, dom);
     renderSvetlo(o.svetlo, dom);
+    renderIzba(o.izba, dom);
     renderZasuvka(o.zasuvka, dom);
+}
+
+/**
+ * Teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html, N1): kedy meral, adresa pre jeho Outbound WebSocket, kroky
+ * a hranice pohodlia mapy s - a +. Tlačidlá obsluhuje web/nastavenie-interactions.js.
+ * @param {NonNullable<Model['doma']['okno']>['izba']} v @param {Dom} dom
+ */
+function renderIzba(v, dom) {
+    show(dom.nsIzba, !!v);
+    if (!v) return;
+    setText(dom.nsIzbaIntro, v.intro);
+    setText(dom.nsIzbaStavL, v.stavLabel);
+    setHtml(dom.nsIzbaStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsIzbaAdresaL, v.adresaLabel);
+    if (dom.nsIzbaAdresa.value !== v.adresa) dom.nsIzbaAdresa.value = v.adresa;
+    setText(dom.nsIzbaKopia, v.tlacidlo);
+    dom.nsIzbaKopia.disabled = !v.adresa;
+    show(dom.nsIzbaSprava, !!v.sprava);
+    setText(dom.nsIzbaSprava, v.sprava);
+    setHtml(dom.nsIzbaKroky, v.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
+    setText(dom.nsIzbaPohodlieH, v.pohodlie);
+    setText(dom.nsIzbaPohodlieNote, v.pohodlieNote);
+    setHtml(
+        dom.nsIzbaPohodlie,
+        v.polia
+            .map(
+                (p) =>
+                    `<div class="it pick"><span><b>${escapeHtml(p.label)}</b></span><span class="minis prah">` +
+                    `<button type="button" class="mini" data-izba="${p.kluc}" data-krok="-1" aria-label="${escapeHtml(p.menejLabel)}"${p.menej ? '' : ' disabled'}>-</button>` +
+                    `<b class="prah-v">${escapeHtml(p.text)}</b>` +
+                    `<button type="button" class="mini" data-izba="${p.kluc}" data-krok="1" aria-label="${escapeHtml(p.viacLabel)}"${p.viac ? '' : ' disabled'}>+</button>` +
+                    '</span></div>',
+            )
+            .join(''),
+    );
 }
 
 /**

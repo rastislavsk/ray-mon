@@ -54,6 +54,10 @@ const VECI = {
         '<path d="M8 15.5c.7 1.1-.7 2.2 0 3.3M12 15.5c.7 1.1-.7 2.2 0 3.3M16 15.5c.7 1.1-.7 2.2 0 3.3"/>',
     // Žiarovka (docs/navrhy/svetlo-shelly.html).
     svetlo: '<path d="M9 18h6M10 21h4"/><path d="M12 3a6 6 0 0 0-3.6 10.8c.7.6 1.1 1.3 1.1 2.2h5c0-.9.4-1.6 1.1-2.2A6 6 0 0 0 12 3z"/>',
+    // Teplomer s kvapkou vlhkosti (docs/navrhy/teplomer-doma.html).
+    izba:
+        '<path d="M8 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M10 11v6"/>' +
+        '<path d="M19 7.5c0 1.2-.8 2-1.8 2s-1.8-.8-1.8-2c0-1 1.8-3 1.8-3s1.8 2 1.8 3z"/>',
 };
 
 /** Ikona spotrebiča podľa id veci (MOZEM_ITEMS); neznámy spotrebič ikonu nemá. @param {string} id */

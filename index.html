@@ -1318,8 +1318,9 @@
             </div>
         </dialog>
 
-        <!-- Svetlo (docs/navrhy/svetlo-shelly.html, U1 + O1): otvorí ho ťuknutie na dom v scéne karty Teraz. Appka mení len farbu,
-             bielu a jas žiarovky Shelly - zapína ju vypínač a appka Shelly. Kruh farieb ťahá prst aj myš. -->
+        <!-- Doma (docs/navrhy/teplomer-doma.html, P1; docs/navrhy/svetlo-shelly.html, U1 + O1): otvorí ho ťuknutie na dom v scéne
+             karty Teraz. Hore teplomer v izbe, pod ním svetlo. Appka mení len farbu, bielu a jas žiarovky Shelly - zapína ju
+             vypínač a appka Shelly. Kruh farieb ťahá prst aj myš. Bez teplomera je to panel Svetlo ako predtým. -->
         <dialog id="tz-svetlo-sheet" class="sheet vec-sheet svetlo-sheet" aria-labelledby="tz-svetlo-ttl">
             <div class="sheet-in">
                 <div class="vec-top">
@@ -1329,22 +1330,48 @@
                         <p id="tz-svetlo-pod" class="bj-pod"></p>
                     </div>
                 </div>
-                <div id="tz-svetlo-rezim" class="sv-rezim" role="group">
-                    <button type="button" data-svetlo-rezim="rgb"></button>
-                    <button type="button" data-svetlo-rezim="cct"></button>
+                <!-- Teplomer v izbe (docs/navrhy/teplomer-doma.html, P1 + O3): teplota a vlhkosť, mapa pohodlia a podrobnosti.
+                     Keď je v dome aj svetlo, je pod čiarou a farba je zbalená v „Farba a biela“. -->
+                <div id="tz-izba" class="iz hidden">
+                    <div class="iz-velke">
+                        <p><b id="tz-izba-t"></b><span id="tz-izba-dnes"></span></p>
+                        <p><b id="tz-izba-rh"></b><span id="tz-izba-stav"></span></p>
+                    </div>
+                    <div id="tz-izba-mapa" class="iz-mapa" role="img"></div>
+                    <div id="tz-izba-leg" class="iz-leg" aria-hidden="true"></div>
+                    <details class="bj-behy-d">
+                        <summary><span id="tz-izba-podr-n"></span></summary>
+                        <div id="tz-izba-podr" class="bj-behy kl-podr"></div>
+                    </details>
                 </div>
-                <div id="tz-svetlo-kruh" class="sv-kruh" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="359">
-                    <span id="tz-svetlo-bezec" class="sv-bezec"></span>
+                <div id="tz-svetlo-cast" class="sv-cast">
+                    <div id="tz-svetlo-hl" class="sv-hl hidden">
+                        <span class="sv-farba" aria-hidden="true"></span>
+                        <div>
+                            <h3 id="tz-svetlo-hl-n"></h3>
+                            <p id="tz-svetlo-hl-pod" class="bj-pod"></p>
+                        </div>
+                    </div>
+                    <details id="tz-svetlo-viac" class="sv-viac" open>
+                        <summary id="tz-svetlo-viac-n"></summary>
+                        <div id="tz-svetlo-rezim" class="sv-rezim" role="group">
+                            <button type="button" data-svetlo-rezim="rgb"></button>
+                            <button type="button" data-svetlo-rezim="cct"></button>
+                        </div>
+                        <div id="tz-svetlo-kruh" class="sv-kruh" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="359">
+                            <span id="tz-svetlo-bezec" class="sv-bezec"></span>
+                        </div>
+                        <label id="tz-svetlo-ct-r" class="sv-riadok">
+                            <span class="sv-pop"><span id="tz-svetlo-ct-l"></span><b id="tz-svetlo-ct-txt"></b></span>
+                            <input type="range" id="tz-svetlo-ct" class="sv-ct" step="100" />
+                        </label>
+                    </details>
+                    <label class="sv-riadok">
+                        <span class="sv-pop"><span id="tz-svetlo-jas-l"></span><b id="tz-svetlo-jas-txt"></b></span>
+                        <input type="range" id="tz-svetlo-jas" class="sv-jas" max="100" />
+                    </label>
+                    <p id="tz-svetlo-msg" class="sv-msg" role="status"></p>
                 </div>
-                <label id="tz-svetlo-ct-r" class="sv-riadok">
-                    <span class="sv-pop"><span id="tz-svetlo-ct-l"></span><b id="tz-svetlo-ct-txt"></b></span>
-                    <input type="range" id="tz-svetlo-ct" class="sv-ct" step="100" />
-                </label>
-                <label class="sv-riadok">
-                    <span class="sv-pop"><span id="tz-svetlo-jas-l"></span><b id="tz-svetlo-jas-txt"></b></span>
-                    <input type="range" id="tz-svetlo-jas" class="sv-jas" max="100" />
-                </label>
-                <p id="tz-svetlo-msg" class="sv-msg" role="status"></p>
             </div>
         </dialog>
 
@@ -1463,6 +1490,25 @@
                         <div class="btns"><button type="button" id="ns-svetlo-kopia" class="pbtn"></button></div>
                         <p id="ns-svetlo-sprava" class="wz-msg hidden" role="status"></p>
                         <ol id="ns-svetlo-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <!-- Teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html, N1): či meria, adresa s kľúčom pre jeho Outbound
+                     WebSocket, kroky a hranice pohodlia mapy v okne Doma. Len pri meraní Huawei Northbound. -->
+                    <div id="ns-izba" class="ns-okno-cast hidden">
+                        <h3 id="ns-izba-h" class="ns-okno-h"></h3>
+                        <p id="ns-izba-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-izba-stav-l"></b><small id="ns-izba-stav"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-izba-adresa-l"></span>
+                            <textarea id="ns-izba-adresa" class="ns-bojler-text" readonly rows="3"></textarea>
+                        </label>
+                        <div class="btns"><button type="button" id="ns-izba-kopia" class="pbtn"></button></div>
+                        <p id="ns-izba-sprava" class="wz-msg hidden" role="status"></p>
+                        <ol id="ns-izba-kroky" class="ns-kroky"></ol>
+                        <h3 id="ns-izba-pohodlie-h" class="ns-okno-h"></h3>
+                        <p id="ns-izba-pohodlie-note" class="oznam-note"></p>
+                        <div id="ns-izba-pohodlie"></div>
                     </div>
                     <!-- Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html, A + S2): kedy sa zásuvka ozvala a skript do nej.
                      Len pri meraní Huawei Northbound. -->

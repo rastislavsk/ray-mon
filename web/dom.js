@@ -110,6 +110,12 @@ function svetloDom() {
         tzSvetloJasTxt: byId('tz-svetlo-jas-txt'),
         tzSvetloJas: /** @type {HTMLInputElement} */ (byId('tz-svetlo-jas')),
         tzSvetloMsg: byId('tz-svetlo-msg'),
+        tzSvetloCast: byId('tz-svetlo-cast'),
+        tzSvetloHl: byId('tz-svetlo-hl'),
+        tzSvetloHlN: byId('tz-svetlo-hl-n'),
+        tzSvetloHlPod: byId('tz-svetlo-hl-pod'),
+        tzSvetloViac: /** @type {HTMLDetailsElement} */ (byId('tz-svetlo-viac')),
+        tzSvetloViacN: byId('tz-svetlo-viac-n'),
     };
 }
 
@@ -650,6 +656,34 @@ function wizardTariffDom() {
     };
 }
 
+/** Teplomer v izbe (docs/navrhy/teplomer-doma.html): okno Doma na karte Teraz a jeho blok v Nastavení. */
+function izbaDom() {
+    return {
+        tzIzba: byId('tz-izba'),
+        tzIzbaT: byId('tz-izba-t'),
+        tzIzbaDnes: byId('tz-izba-dnes'),
+        tzIzbaRh: byId('tz-izba-rh'),
+        tzIzbaStav: byId('tz-izba-stav'),
+        tzIzbaMapa: byId('tz-izba-mapa'),
+        tzIzbaLeg: byId('tz-izba-leg'),
+        tzIzbaPodrN: byId('tz-izba-podr-n'),
+        tzIzbaPodr: byId('tz-izba-podr'),
+        nsIzba: byId('ns-izba'),
+        nsIzbaH: byId('ns-izba-h'),
+        nsIzbaIntro: byId('ns-izba-intro'),
+        nsIzbaStavL: byId('ns-izba-stav-l'),
+        nsIzbaStav: byId('ns-izba-stav'),
+        nsIzbaAdresaL: byId('ns-izba-adresa-l'),
+        nsIzbaAdresa: /** @type {HTMLTextAreaElement} */ (byId('ns-izba-adresa')),
+        nsIzbaKopia: /** @type {HTMLButtonElement} */ (byId('ns-izba-kopia')),
+        nsIzbaSprava: byId('ns-izba-sprava'),
+        nsIzbaKroky: byId('ns-izba-kroky'),
+        nsIzbaPohodlieH: byId('ns-izba-pohodlie-h'),
+        nsIzbaPohodlieNote: byId('ns-izba-pohodlie-note'),
+        nsIzbaPohodlie: byId('ns-izba-pohodlie'),
+    };
+}
+
 /** Klimatizácia Daikin (docs/navrhy/klima-daikin.html): panel Klíma na karte Teraz a jej blok v Nastavení. */
 function klimaDom() {
     return {
@@ -706,6 +740,7 @@ export function collectDom() {
         ...terazDom(),
         ...terazBojlerDom(),
         ...svetloDom(),
+        ...izbaDom(),
         ...terazAutoDom(),
         ...klimaDom(),
         ...terazZapisDom(),

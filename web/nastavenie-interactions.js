@@ -23,7 +23,8 @@ import { zmenOznamZasuvky } from './zasuvka-oznam.js';
 import { bojlerPecat, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
 import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { zacniOdznova } from './ucenie.js';
-import { clearStored, saveDoma, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
+import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
+import { zmenPohodlie } from '../shared/izba.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { NS_FOLDS, panelChange } from './state.js';
@@ -63,6 +64,7 @@ export function initNastavenie(store, dom, refresh) {
     initTermin(store, dom);
     initKlima(store, dom);
     initSvetlo(store, dom);
+    initIzba(store, dom);
     initZasuvka(store, dom);
     initOkno(store, dom);
     initLook(store, dom);
@@ -275,6 +277,33 @@ function initSvetlo(store, dom) {
             () => false,
         );
         store.setState({ svetloKopia: ok === true ? 'hotovo' : 'rucne' });
+    });
+}
+
+/**
+ * Teplomer v izbe (docs/navrhy/teplomer-doma.html): „Skopíruj adresu“ ako pri svetle a - / + hraníc pohodlia mapy, ktoré
+ * sa hneď uložia v telefóne (izba-v1).
+ * @param {Store} store @param {Dom} dom
+ */
+function initIzba(store, dom) {
+    dom.nsIzbaKopia.addEventListener('click', async () => {
+        const adresa = store.get().izbaAdresa;
+        if (!adresa) return;
+        const ok = await navigator.clipboard?.writeText(adresa).then(
+            () => true,
+            () => false,
+        );
+        store.setState({ izbaKopia: ok === true ? 'hotovo' : 'rucne' });
+    });
+    dom.nsIzbaPohodlie.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-izba]') : null;
+        if (!(btn instanceof HTMLButtonElement) || btn.disabled) return;
+        const kluc = /** @type {keyof import('../shared/izba.js').Pohodlie} */ (btn.dataset.izba);
+        const p = store.get().izbaPohodlie;
+        const novy = zmenPohodlie(p, kluc, p[kluc] + Number(btn.dataset.krok));
+        if (novy === p) return;
+        saveIzbaPohodlie(novy);
+        store.setState({ izbaPohodlie: novy });
     });
 }
 

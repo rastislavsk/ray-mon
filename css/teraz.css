@@ -2198,7 +2198,8 @@
 
 /* Panel Svetlo (docs/navrhy/svetlo-shelly.html, U1): kruh ikony vo farbe svetla, Farba / Biela, kruh farieb s bežcom,
    teplota bielej a jas. Zhasnuté svetlo má ovládanie stlmené - zapína ho vypínač a appka Shelly. */
-.svetlo-sheet[data-svieti] .vec-ico {
+.svetlo-sheet[data-svieti]:not([data-doma]) .vec-ico,
+.svetlo-sheet[data-svieti] .sv-farba {
     background: var(--svetlo);
     color: #0a1026;
     box-shadow: 0 0 18px var(--svetlo);
@@ -2306,4 +2307,162 @@
     margin: 0;
     font-size: 0.9375rem;
     color: var(--dim);
+}
+
+/* Okno Doma (docs/navrhy/teplomer-doma.html, P1 + O3): teplomer v izbe nad svetlom. Veľké čísla teploty a vlhkosti, mapa
+   pohodlia (vlhkosť vodorovne, teplota zvislo, zelené pole hraníc z Nastavenia, stopa dneška a bod merania). */
+.iz {
+    display: grid;
+    gap: 10px;
+}
+.iz-velke {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+}
+.iz-velke p {
+    display: grid;
+    margin: 0;
+}
+.iz-velke b {
+    font-size: 2.75rem;
+    font-weight: 900;
+    line-height: 1;
+    font-variation-settings: 'wdth' 112;
+}
+.iz-velke small {
+    margin-left: 3px;
+    font-size: 1.125rem;
+    font-weight: 700;
+}
+.iz-velke span {
+    margin-top: 4px;
+    font-size: 0.875rem;
+    color: var(--dim);
+}
+.iz[data-ticho] .iz-velke b {
+    opacity: 0.45;
+}
+#tz-izba-stav:not([data-stav='dobre']),
+.svetlo-sheet .bj-pod[data-upozorni] {
+    color: var(--amber-text);
+}
+.iz-mapa svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+}
+.iz-mapa text {
+    fill: var(--dim);
+    font-size: 11px;
+    font-weight: 600;
+}
+.iz-mriezka {
+    stroke: rgba(255, 255, 255, 0.1);
+}
+.iz-zona {
+    fill: rgba(111, 207, 151, 0.24);
+    stroke: rgba(111, 207, 151, 0.6);
+}
+.iz-stopa {
+    fill: none;
+    stroke: rgba(255, 255, 255, 0.45);
+    stroke-width: 1.5;
+    stroke-dasharray: 3 3;
+    stroke-linejoin: round;
+}
+.iz-bod {
+    fill: #fff;
+    stroke: rgba(10, 16, 38, 0.8);
+    stroke-width: 2;
+}
+.iz-leg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    font-size: 0.8125rem;
+    color: var(--dim);
+}
+.iz-leg i {
+    display: inline-block;
+    width: 14px;
+    margin-right: 6px;
+    vertical-align: middle;
+}
+.iz-leg-zona {
+    height: 10px;
+    border-radius: 3px;
+    background: rgba(111, 207, 151, 0.5);
+}
+.iz-leg-stopa {
+    border-top: 2px dashed rgba(255, 255, 255, 0.6);
+}
+.iz .bj-behy-d {
+    margin-top: 0;
+}
+/* Svetlo pod teplomerom: vlastná hlavička s farbou svetla, farba a biela zbalené (pri samotnom svetle rozbalené bez nadpisu). */
+.sv-cast {
+    display: grid;
+    gap: 10px;
+}
+.svetlo-sheet[data-doma] .sv-cast {
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.sv-hl {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+}
+.sv-hl h3 {
+    margin: 0;
+    font-size: 1.125rem;
+}
+.sv-farba {
+    flex: none;
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.12);
+}
+/* Obsah <details> je blok (grid v ňom nie je všade), kruh sa preto centruje okrajmi. */
+.sv-viac .sv-kruh {
+    margin-inline: auto;
+}
+.sv-viac .sv-riadok {
+    display: grid;
+}
+.sv-viac:not([data-zbalit]) > summary {
+    display: none;
+}
+.sv-viac > summary {
+    display: flex;
+    align-items: center;
+    min-height: 44px;
+    font-weight: 700;
+    cursor: pointer;
+    list-style: none;
+}
+.sv-viac > summary::-webkit-details-marker {
+    display: none;
+}
+.sv-viac > summary::after {
+    content: '';
+    width: 7px;
+    height: 7px;
+    margin: 0 4px 3px auto;
+    border-right: 2px solid var(--dim);
+    border-bottom: 2px solid var(--dim);
+    transform: rotate(45deg);
+}
+.sv-viac[open] > summary::after {
+    margin-bottom: -3px;
+    transform: rotate(-135deg);
+}
+.sv-viac > :not(summary) + :not(summary) {
+    margin-top: 10px;
+}
+.sv-viac > summary + * {
+    margin-top: 0;
 }

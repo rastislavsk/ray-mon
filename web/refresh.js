@@ -33,6 +33,7 @@ import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
 import { obnovSvetlo } from './svetlo.js';
+import { obnovIzbu } from './izba.js';
 
 /**
  * Polia stavu, ktoré obnova číta a zapisuje.
@@ -60,6 +61,8 @@ import { obnovSvetlo } from './svetlo.js';
  *   svetlo?: import('../shared/svetlo.js').SvetloStav | null,
  *   svetloAdresa?: string,
  *   svetloChyba?: boolean,
+ *   izba?: import('../shared/izba.js').IzbaStav | null,
+ *   izbaAdresa?: string,
  * }} RefreshState
  * @typedef {{ get: () => RefreshState, setState: (patch: Partial<RefreshState>) => void }} RefreshStore
  */
@@ -295,6 +298,8 @@ export function createRefresh(store) {
         void obnovKlimu(store);
         // Svetlo Shelly, ktoré sa pripojilo k Workeru (web/svetlo.js, docs/navrhy/svetlo-shelly.html).
         void obnovSvetlo(store);
+        // Teplomer v izbe, ktorý sa pripojil k Workeru (web/izba.js, docs/navrhy/teplomer-doma.html).
+        void obnovIzbu(store);
     };
     return ({ skus = false } = {}) => {
         // Kým appka nepozná polohu, nie je pre čo sťahovať.

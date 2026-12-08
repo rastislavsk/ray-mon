@@ -9,6 +9,7 @@ import {
     loadDayLog,
     loadTeplomer,
     loadKlimaNast,
+    loadIzbaPohodlie,
     loadDoma,
     loadBezi,
     loadBojlerOznam,
@@ -83,6 +84,7 @@ const store = createStore(
         autoOznam: loadAutoOznam(),
         teplomer: loadTeplomer(),
         klimaNast: loadKlimaNast(),
+        izbaPohodlie: loadIzbaPohodlie(),
         zasuvkaOznam: loadZasuvkaOznam(),
         // Server Huawei z posledného pripojenia - sprievodca ním vyplní formulár.
         pripojPamat: loadPripojPamat(),

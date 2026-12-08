@@ -15,6 +15,7 @@ import {
     WORKER_KLIMA_STAV_URL,
     WORKER_KLIMA_URL,
     WORKER_SVETLO_STAV_URL,
+    WORKER_IZBA_STAV_URL,
     WORKER_SVETLO_URL,
     SVETLO,
     WORKER_SPOTREBIC_URL,
@@ -52,6 +53,7 @@ import { DOMA_TEXTS } from '../../shared/nastavenie-doma.js';
 import { skriptKlimy } from '../../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS } from '../../shared/nastavenie-klima.js';
 import { SVETLO_NAST_TEXTS, SVETLO_TEXTS, stavSvetla, svetloZ } from '../../shared/svetlo.js';
+import { IZBA_NAST_TEXTS, IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/izba.js';
 import { ZASUVKA_NAST_TEXTS } from '../../shared/nastavenie-zasuvka.js';
 import { TERAZ_BEZI } from '../../shared/messages-teraz.js';
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
@@ -2240,6 +2242,101 @@ test.describe('svetlo Shelly', () => {
         await page.locator('#ns-svetlo-kopia').click();
         await expect(page.locator('#ns-svetlo-sprava')).toHaveText(SVETLO_NAST_TEXTS.hotovo);
         expect(await page.evaluate(() => /** @type {any} */ (window).__schranka)).toBe(ADRESA);
+        expect(errors).toEqual([]);
+    });
+});
+
+// Teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html, P1 + O3 + N1): dom otvorí okno Doma s mapou pohodlia, svetlo
+// je pod ním so zbalenou farbou; v Nastavení vec Teplomer v izbe s adresou a hranicami pohodlia.
+test.describe('teplomer v izbe', () => {
+    const NB_ZDROJ = { sposob: 'huawei-northbound', pecat: 'v1.TestPecat0123456789abcdefgh', nazov: 'Dvorany' };
+    const T0 = FIXED_NOW.getTime();
+    const IZBA_STAV = {
+        at: T0 - 6 * 60e3,
+        id: 'shellyhtg3-abc',
+        t: 21.4,
+        rh: 48,
+        bat: 87,
+        usb: false,
+        body: [
+            [T0 - 3 * 3600e3, 19.6, 44],
+            [T0 - 2 * 3600e3, 20.3, 46],
+            [T0 - 6 * 60e3, 21.4, 48],
+        ],
+    };
+    const SVIETI = { at: T0 - 60e3, id: 'b', output: true, mode: 'rgb', rgb: [255, 0, 0], ct: 2700, jas: 80, w: 3, spojene: true };
+    const ADRESA = 'wss://ray-mon.test/izba-ws?k=v1.kluc';
+
+    /** @param {import('@playwright/test').Page} page @param {object | null} izba @param {object | null} svetlo */
+    async function sWorkerom(page, izba, svetlo) {
+        await page.route(WORKER_IZBA_STAV_URL, (route) => route.fulfill({ json: { izba, adresa: ADRESA } }));
+        await page.route(WORKER_SVETLO_STAV_URL, (route) => route.fulfill({ json: { svetlo, adresa: 'wss://x' } }));
+    }
+
+    test('dom otvorí okno Doma: teplota, vlhkosť, mapa pohodlia, pod ním svetlo so zbalenou farbou', async ({ page }) => {
+        await sWorkerom(page, IZBA_STAV, SVIETI);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const dom = page.locator('#tz-dom');
+        await expect(dom).toHaveAccessibleName(IZBA_TEXTS.dom);
+        await dom.click();
+        const o = izbaPanel(/** @type {any} */ (IZBA_STAV), pohodlieZ(null), FIXED_NOW, 'Europe/Bratislava');
+        await expect(page.locator('#tz-svetlo-ttl')).toHaveText(IZBA_TEXTS.nazov);
+        await expect(page.locator('#tz-svetlo-pod')).toHaveText(o.pod);
+        await expect(page.locator('#tz-izba-t')).toHaveText(`${o.t}${o.jednotkaT}`);
+        await expect(page.locator('#tz-izba-rh')).toHaveText(`${o.rh}${o.jednotkaRh}`);
+        await expect(page.locator('#tz-izba-stav')).toHaveText(o.stavText);
+        await expect(page.locator('#tz-izba-dnes')).toHaveText(o.dnes);
+        await expect(page.locator('#tz-izba-mapa')).toHaveAttribute('aria-label', o.mapa.popis);
+        await expect(page.locator('#tz-izba-mapa .iz-stopa')).toHaveCount(1);
+        await expect(page.locator('#tz-svetlo-hl-n')).toHaveText(SVETLO_TEXTS.nazov);
+        await expect(page.locator('#tz-svetlo-kruh')).toBeHidden();
+        await expect(page.locator('#tz-svetlo-jas')).toBeVisible();
+        await page.screenshot({ path: test.info().outputPath('doma-okno.png') });
+        await page.locator('#tz-svetlo-viac-n').click();
+        await expect(page.locator('#tz-svetlo-kruh')).toBeVisible();
+        expect((await new AxeBuilder({ page }).include('#tz-svetlo-sheet').analyze()).violations).toEqual([]);
+        await page.goBack();
+        await expect(page.locator('#tz-svetlo-sheet')).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('bez svetla: dom otvorí len teplomer; teplomer, ktorý mlčí, má stlmené čísla a jantárový riadok', async ({ page }) => {
+        await sWorkerom(page, { ...IZBA_STAV, at: T0 - 5 * 3600e3 }, null);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const dom = page.locator('#tz-dom');
+        await expect(dom).toHaveAccessibleName(IZBA_TEXTS.domBezSvetla);
+        await dom.click();
+        await expect(page.locator('#tz-izba')).toBeVisible();
+        await expect(page.locator('#tz-svetlo-cast')).toBeHidden();
+        await expect(page.locator('#tz-izba')).toHaveAttribute('data-ticho', '');
+        await expect(page.locator('#tz-svetlo-pod')).toHaveAttribute('data-upozorni', '');
+        expect(errors).toEqual([]);
+    });
+
+    test('Nastavenie: Teplomer v izbe s adresou do schránky; hranice pohodlia sa uložia a pohnú poľom na mape', async ({ page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: (/** @type {string} */ x) => /** @type {any} */ ((window.__schranka = x), Promise.resolve()) },
+            });
+        });
+        await sWorkerom(page, IZBA_STAV, null);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await page.locator('#nav-nastavenie').click();
+        await page.locator('#ns-fold-doma').click();
+        // Pripojený teplomer sa vypnúť nedá (L5b).
+        await expect(page.locator('#ns-doma [data-device="izba"]')).toHaveAttribute('aria-checked', 'true');
+        await page.locator('#ns-doma [data-ns-okno="izba"]').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Teplomer v izbe');
+        await expect(page.locator('#ns-izba-adresa')).toHaveValue(ADRESA);
+        await page.locator('#ns-izba-kopia').click();
+        await expect(page.locator('#ns-izba-sprava')).toHaveText(IZBA_NAST_TEXTS.hotovo);
+        expect(await page.evaluate(() => /** @type {any} */ (window).__schranka)).toBe(ADRESA);
+        const plus = page.locator('#ns-izba-pohodlie [data-izba="rhDo"][data-krok="1"]');
+        await plus.click();
+        await plus.click();
+        await expect(page.locator('#ns-izba-pohodlie .prah-v').nth(3)).toHaveText('62 %');
+        expect(await page.evaluate(() => localStorage.getItem('izba-v1'))).toBe(JSON.stringify({ tOd: 20, tDo: 24, rhOd: 40, rhDo: 62 }));
+        expect((await new AxeBuilder({ page }).include('#ns-izba').analyze()).violations).toEqual([]);
         expect(errors).toEqual([]);
     });
 });

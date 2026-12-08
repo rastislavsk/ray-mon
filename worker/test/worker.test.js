@@ -28,8 +28,10 @@ import {
     handleUcenie,
     handleSvetlo,
     handleSvetloStav,
+    handleIzbaStav,
 } from '../src/index.js';
 import { Svetlo } from '../src/svetlo.js';
+import { Izba } from '../src/izba.js';
 import { naucene } from '../../shared/ucenie.js';
 import { autoTiche } from '../../shared/auto-nabija.js';
 import { NB } from '../../shared/huawei-nb.js';
@@ -2127,4 +2129,63 @@ test('svetlo: WebSocket žiarovky len s platným kľúčom svetla', async () => 
     // Pečať telefónu nie je kľúč svetla.
     assert.equal((await handleRequest(ws(`https://w.test/svetlo-ws?k=${telefon}`), envS, po(1))).status, 403);
     assert.equal((await handleRequest(ws(adresa), env, po(1))).status, 503);
+});
+
+// ---- Teplomer v izbe Shelly H&T Gen3 (docs/navrhy/teplomer-doma.html, C1) ----------------------------------------
+
+/** Menný priestor objektov teplomera v pamäti. */
+function izby() {
+    const u = uloziste();
+    const o = new Izba({ storage: u, acceptWebSocket() {}, getWebSockets: () => [] });
+    return {
+        o,
+        idFromName: (/** @type {string} */ n) => n,
+        get: () => ({ fetch: (/** @type {any} */ url, /** @type {RequestInit} */ init) => o.fetch(new Request(url, init)) }),
+    };
+}
+
+/** Stav teplomera po prebudení (tvar podľa API Gen2: temperature:0, humidity:0, devicepower:0). */
+const STAV_TEPLOMERA = {
+    src: 'shellyhtg3-abc',
+    method: 'NotifyFullStatus',
+    params: {
+        ts: 1,
+        'temperature:0': { id: 0, tC: 21.43, tF: 70.6 },
+        'humidity:0': { id: 0, rh: 47.6 },
+        'devicepower:0': { id: 0, battery: { V: 5.9, percent: 87 }, external: { present: false } },
+    },
+};
+
+test('izba: teplomer pošle stav cez WebSocket, appka dostane meranie, body a adresu', async () => {
+    const { env, telefon } = await sBojlerom();
+    const iz = izby();
+    const envI = { ...env, IZBY: iz };
+    const stav = async () => await (await handleIzbaStav(post('/izba-stav', JSON.stringify({ pecat: telefon })), envI, po(1))).json();
+    const prvy = await stav();
+    assert.equal(prvy.izba, null, 'kým sa teplomer nepripojil');
+    assert.match(prvy.adresa, /^wss:\/\/w\.test\/izba-ws\?k=v1\./);
+    const ws = spojenie();
+    await iz.o.webSocketMessage(ws, JSON.stringify(STAV_TEPLOMERA));
+    await iz.o.webSocketMessage(ws, JSON.stringify({ method: 'NotifyStatus', params: { 'humidity:0': { rh: 51 } } }));
+    await iz.o.webSocketMessage(ws, JSON.stringify({ method: 'NotifyEvent', params: { events: [] } }));
+    await iz.o.webSocketMessage(ws, 'nezmysel');
+    await iz.o.webSocketMessage(ws, new ArrayBuffer(2));
+    const s = (await stav()).izba;
+    assert.deepEqual({ ...s, at: 0, body: s.body.length }, { at: 0, id: 'shellyhtg3-abc', t: 21.4, rh: 51, bat: 87, usb: false, body: 1 });
+    assert.deepEqual(s.body[0].slice(1), [21.4, 51], 'dve správy hneď po sebe sú jeden bod');
+    iz.o.webSocketClose(ws, 1005);
+    // Kľúč teplomera nie je kľúč svetla a naopak.
+    const kluc = new URL(prvy.adresa).searchParams.get('k') ?? '';
+    const ws2 = (/** @type {string} */ url) => new Request(url, { headers: { upgrade: 'websocket' } });
+    assert.equal((await handleRequest(ws2(`https://w.test/svetlo-ws?k=${kluc}`), { ...envI, SVETLA: svetla() }, po(1))).status, 403);
+    /** @type {Request[]} */ const prislo = [];
+    const IZBY = {
+        idFromName: (/** @type {string} */ n) => n,
+        get: () => ({ fetch: async (/** @type {any} */ r) => (prislo.push(r), new Response('ok')) }),
+    };
+    assert.equal((await handleRequest(ws2(`https://w.test/izba-ws?k=${kluc}`), { ...env, IZBY }, po(1))).status, 200);
+    assert.equal(new URL(prislo[0].url).pathname, '/ws');
+    assert.equal((await handleRequest(ws2(`https://w.test/izba-ws?k=${kluc}`), env, po(1))).status, 503);
+    assert.equal((await handleIzbaStav(post('/izba-stav', JSON.stringify({ pecat: telefon })), env, po(1))).status, 503);
+    assert.equal((await handleRequest(post('/izba-stav', JSON.stringify({ pecat: telefon })), envI, po(1))).status, 200);
 });
