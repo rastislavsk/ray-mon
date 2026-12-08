@@ -1337,10 +1337,12 @@
 }
 /* Zapnutý spotrebič (docs/navrhy/teraz-zapnuty-farba.html, F1 so žiarou, 26. 11. 2026): beží, bojleru zásuvka zapla
    relé alebo sa auto nabíja (meria Shelly 3EM). Zapnutie povie len kruh s ikonou - plný biely (--zapnuty) s tmavou
-   ikonou a bielou žiarou, rovnako veľký ako vypnutý (väčší sa zdá len žiarou). Dlaždica ostáva na skle ako ostatné,
-   cez deň aj v noci, a má biely obrys ako zvolený deň v páse dní (26. 11. 2026). */
+   ikonou a bielou žiarou, rovnako veľký ako vypnutý (väčší sa zdá len žiarou). Dlaždica má biely obrys ako zvolený deň
+   v páse dní (26. 11. 2026) a sklo o 25 % tmavšie ako ostatné - to isté sklo podľa oblohy prekryté čiernou
+   (--zapnuty-tien, docs/navrhy/teraz-zapnuty-tmavsie.html, T25, 8. 12. 2026). */
 .dl[data-zapnuty] {
     box-shadow: var(--obrys-zvoleny);
+    background: linear-gradient(var(--zapnuty-tien), var(--zapnuty-tien)), var(--dl-sklo, var(--glass));
 }
 .dl[data-zapnuty] .dl-ico {
     color: var(--ink);
