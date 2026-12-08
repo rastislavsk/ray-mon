@@ -58,6 +58,8 @@
     --zapnuty: #f2f5fb;
     /* Žiara okolo neho: tá istá biela, 65 %. */
     --zapnuty-ziara: rgba(242, 245, 251, 0.65);
+    /* Stmavenie skla zapnutej dlaždice: čierna s krytím 25 % nad sklom podľa oblohy (docs/navrhy/teraz-zapnuty-tmavsie.html, T25). */
+    --zapnuty-tien: rgba(0, 0, 0, 0.25);
     /* Biely obrys zvoleného dňa v páse dní aj zapnutej dlaždice na karte Teraz - majú vyzerať rovnako. */
     --obrys-zvoleny: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
     --ink: #0b1430;

@@ -330,7 +330,8 @@ v telefóne vypnutý, hoci zásuvka teplotu posielala. Úsek na osi v detaile a 
 
 Druhá výnimka (26. 11. 2026, `docs/navrhy/teraz-zapnuty-farba.html`, F1 so žiarou): zapnutý spotrebič - beží („Už beží“), bojleru
 zásuvka zapla relé alebo sa auto asi nabíja - má len kruh s ikonou plný biely (`--zapnuty`)
-s tmavou ikonou a bielou žiarou (`data-zapnuty`) a dlaždica má biely obrys ako zvolený deň v páse dní (`--obrys-zvoleny`, 26. 11. 2026). Zelená a oranžová,
+s tmavou ikonou a bielou žiarou (`data-zapnuty`) a dlaždica má biely obrys ako zvolený deň v páse dní (`--obrys-zvoleny`, 26. 11. 2026)
+a sklo o 25 % tmavšie - sklo podľa oblohy prekryté čiernou (`--zapnuty-tien`, `docs/navrhy/teraz-zapnuty-tmavsie.html`, T25, 8. 12. 2026). Zelená a oranžová,
 farba celej dlaždice, svietiace sklo ani modrý prstenec neprešli. Kto bojler zapína, dlaždica neukazuje (značka ruka / slnko
 pri ikone zrušená 26. 11. 2026), povie to panel Bojler dnes; bodka stavu bojlera pri ikone je preč. Sklo dlaždíc
 počíta render s oblohou (`skySklo` v `shared/sky.js`, `--dl-sklo`, `docs/navrhy/teraz-dlazdice-sklo.html`, 1, 26. 11. 2026):
