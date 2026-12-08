@@ -33,9 +33,6 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 `docs/navrhy/plan-dna-ucenie.html`). Termín je odhad, kedy bude dosť dát. Na každý je nastavená pripomienka
 (naplánovaná úloha na claude.ai, beží v cloude).
 
-- **7. 12. 2026 – Pokojný plán 5a?** Po ~2 týždňoch Plánu dňa zo živých dát na S22 overiť, či časy na
-  dlaždiciach neskáču. Ak áno, doplniť pamäť naposledy ukázaného času (posun aspoň o 30 min alebo zmena
-  slnko ↔ sieť). Ak nie, riadok zmazať.
 - **11. 1. 2027 – Kontrola plánu (f):** porovnať plánovaný podiel slnka s tým, čo beh naozaj dostal (história behov
   - meranie), a podľa toho doladiť rezervu na mrak (`DEN_TRIEDA.reserve`, `PLAN_DNA.zoSiete`). Treba ~6 týždňov
     behov a opravenej predpovede.
