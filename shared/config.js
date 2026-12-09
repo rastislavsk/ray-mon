@@ -512,7 +512,7 @@ export const AUTO_DEN_STORAGE_KEY = 'auto-den-v1';
  * skript v 3EM každú minútu pošle príkon a počítadlo energie, Durable Object účtu rozozná beh. Začalo = príkon aspoň `zapW`
  * v `potvrdenie` hláseniach za sebou; pod `vypW` je prestávka a až prestávka aspoň `pauzaMin` minút beh skončí (R2) - koniec
  * je jej začiatok. Medzera v hláseniach nad `tichoMin` beh uzavrie poslednou chvíľou s príkonom. Shelly sa ozýva, kým
- * posledné hlásenie nie je staršie než `ozyvaMin`; meranie Huawei pre podiel slnka platí `sietMaxMin` minút. Behy drží
+ * posledné hlásenie nie je staršie než `ozyvaMin`; podiel slnka je z rozdelenia SLNKO_SPOTREBICOV. Behy drží
  * `dni` dní, najviac `maxBehov`, body príkonu (`ab:`) po `bodKrokMin` minútach `bodyDni` dni. Oznámenia od `nocOd`
  * do `nocDo` hodiny prídu potichu (N3).
  */
@@ -523,7 +523,6 @@ export const AUTO_NABIJA = {
     pauzaMin: 20,
     tichoMin: 15,
     ozyvaMin: 10,
-    sietMaxMin: 10,
     bodKrokMin: 5,
     bodyDni: 2,
     dni: 14,
@@ -531,6 +530,12 @@ export const AUTO_NABIJA = {
     nocOd: 22,
     nocDo: 6,
 };
+/**
+ * Slnko pre merané spotrebiče (docs/navrhy/slnko-spotrebicov.html, možnosť 3, 9. 12. 2026): pri každom meraní Huawei Worker
+ * rozdelí slnko, ktoré ostane po zvyšku domu, medzi spotrebiče, ktoré sa ozývajú, v poradí `poradie` (zásuvky medzi
+ * sebou podľa začiatku behu). Rozdelenie platí `platnostMin` minút, potom je všetko zo siete.
+ */
+export const SLNKO_SPOTREBICOV = { poradie: ['klima', 'bojler', 'zasuvky', 'auto'], platnostMin: 10 };
 /** Oznámenia o nabíjaní auta na tomto telefóne: { z: začiatok, k: koniec } (prepínače v paneli Auto). */
 export const AUTO_OZNAM_STORAGE_KEY = 'auto-oznam-v1';
 /** Koľko dní ukazuje riadok Posledných 14 dní v paneloch dlaždíc karty Teraz (docs/navrhy/teraz-panely-zladenie.html). */

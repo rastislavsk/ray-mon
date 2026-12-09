@@ -2,17 +2,17 @@
 // Skript v 3EM (shared/auto-skript.js) každú minútu pošle príkon, fázy a počítadlo energie; Durable Object účtu
 // (worker/src/ucet.js) z hlásení posunie stav nabíjania (krokAuta) a body príkonu (pridajBodAuta). Pri začiatku a konci pošle
 // telefónom push (texty v shared/messages-oznamenia.js). Appka si stav vezme cez /auto: dlaždica Auto na karte Teraz je
-// počas nabíjania zapnutá ako spotrebič a panel Auto ukáže beh, os dňa s príkonom auta nad výrobou a behy. Podiel slnka je
-// z merania Huawei: auto je posledné v rade, zo siete je najviac to, čo dom berie zo siete. Čisté funkcie - čas a dáta
-// prichádzajú ako parametre.
+// počas nabíjania zapnutá ako spotrebič a panel Auto ukáže beh, os dňa s príkonom auta nad výrobou a behy. Slnko auta je
+// jeho diel z rozdelenia pri meraní Huawei (shared/slnko-spotrebicov.js, auto je posledné v rade). Čisté funkcie - čas
+// a dáta prichádzajú ako parametre.
 
 import { AUTO_NABIJA, BOJLER, MINUTES_PER_DAY } from './config.js';
 import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
 import { male } from './messages-teraz.js';
 import { money } from './messages-zaklad.js';
 import { kmOf } from './mozem-jadro.js';
+import { doStvrte, pasmo, slnkoTeraz, zdrojeBehu, zoSiete } from './slnko-spotrebicov.js';
 import { localDateKey, localMinutes } from './solar.js';
-import { bandAt, scheduleFor } from './tariff.js';
 import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { isObj } from './valid.js';
@@ -101,75 +101,67 @@ export function stavAutaZ(raw) {
 export const prijmiAuto = (s, h) => !s.id || s.id === h.id || h.at - s.at > AUTO_NABIJA.ozyvaMin * MIN;
 
 /**
- * Pripočíta behu energiu `wh` za čas `od` - `po` (ms) pri príkone auta `kw`. Zo siete je to, čo dom berie zo siete
- * (`sietKw` z merania Huawei, kladná dodávka, záporný odber), najviac energia auta; bez merania všetko zo siete. Celý
- * úsek ide do štvrťhodiny jeho stredu.
- * @param {BehAuta} beh @param {{ od: number, po: number, wh: number, kw: number, sietKw: number | null }} u @returns {BehAuta}
+ * Pripočíta behu energiu `wh` za čas `od` - `po` (ms) pri príkone auta `kw`. Zo slnka najviac diel auta `slnkoKw`
+ * (slnkoPre), bez neho všetko zo siete. Celý úsek ide do štvrťhodiny jeho stredu.
+ * @param {BehAuta} beh @param {{ od: number, po: number, wh: number, kw: number, slnkoKw: number | null }} u @returns {BehAuta}
  */
-function pripocitaj(beh, { od, po, wh, kw, sietKw }) {
-    const h = Math.max(0, po - od) / (60 * MIN);
-    const siet = sietKw === null ? wh : Math.min(wh, Math.max(0, -sietKw) * h * 1000);
-    const i = Math.max(0, Math.floor((od + po) / 2 / Q) - Math.floor(beh.m / Q));
-    const q = beh.q.map((x) => /** @type {[number, number]} */ ([...x]));
-    while (q.length <= i) q.push([0, 0]);
-    q[i] = [r1(q[i][0] + wh), r1(q[i][1] + siet)];
+function pripocitaj(beh, { od, po, wh, kw, slnkoKw }) {
+    const siet = zoSiete(wh, Math.max(0, po - od) / (60 * MIN), slnkoKw);
+    const q = doStvrte(beh.q, beh.m, (od + po) / 2, wh, siet);
     return { ...beh, wh: r1(beh.wh + wh), whSiet: r1(beh.whSiet + siet), kw: r1(kw), q };
 }
-
-/** Koľko z príkonu auta `kw` dáva slnko pri dodávke do siete `sietKw` (bez merania nič). @param {number} kw @param {number | null} sietKw */
-const slnkoTeraz = (kw, sietKw) => (sietKw === null ? 0 : r1(Math.max(0, kw - Math.max(0, -sietKw))));
 
 /**
  * Stav nabíjania po hlásení 3EM `h` (R2). Bez behu: príkon aspoň AUTO_NABIJA.zapW v AUTO_NABIJA.potvrdenie hláseniach
  * za sebou začne beh od prvého z nich. V behu: príkon pod AUTO_NABIJA.vypW je prestávka; prestávka aspoň
  * AUTO_NABIJA.pauzaMin minút beh skončí jej začiatkom, kratšia ho nepreruší. Energia je rozdiel počítadla medzi hláseniami;
  * medzera nad AUTO_NABIJA.tichoMin (alebo počítadlo, ktoré kleslo - reštart) sa nepočíta a otvorený beh uzavrie poslednou
- * chvíľou s príkonom, bez oznámenia. `sietKw`: dodávka do siete z merania Huawei, ak je čerstvé, inak null.
- * @param {StavAuta} s @param {HlasenieAuta} h @param {number | null} sietKw
+ * chvíľou s príkonom, bez oznámenia. `slnkoKw`: diel slnka auta z posledného merania Huawei (slnkoPre), inak null.
+ * @param {StavAuta} s @param {HlasenieAuta} h @param {number | null} slnkoKw
  * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
  */
-export function krokAuta(s, h, sietKw) {
+export function krokAuta(s, h, slnkoKw) {
     if (h.at <= s.at) return { stav: s, zmena: null };
     const spojite = s.id !== null && h.at - s.at <= AUTO_NABIJA.tichoMin * MIN && h.e >= s.e;
     const behy = s.behy.filter((b) => (b.k ?? h.at) >= h.at - AUTO_NABIJA.dni * DEN).slice(-AUTO_NABIJA.maxBehov);
     const posl = behy[behy.length - 1];
     const otvoreny = posl && posl.k === null ? posl : null;
     const zaklad = { id: h.id, at: h.at, w: h.w, e: h.e, f: h.f };
-    if (otvoreny && spojite) return vBehu(s, { behy, beh: otvoreny, h, zaklad, sietKw });
+    if (otvoreny && spojite) return vBehu(s, { behy, beh: otvoreny, h, zaklad, slnkoKw });
     // Po medzere sa otvorený beh uzavrie poslednou chvíľou s príkonom.
     const uzavrete = otvoreny ? [...behy.slice(0, -1), { ...otvoreny, k: Math.max(otvoreny.m, s.pod ?? s.at), kw: 0 }] : behy;
-    return predBehom(s, { behy: uzavrete, h, zaklad, sietKw, spojite });
+    return predBehom(s, { behy: uzavrete, h, zaklad, slnkoKw, spojite });
 }
 
 /**
  * Hlásenie bez behu: počíta hlásenia nad AUTO_NABIJA.zapW za sebou, po AUTO_NABIJA.potvrdenie začne beh od prvého z nich
  * s energiou od jeho počítadla. @param {StavAuta} s
- * @param {{ behy: BehAuta[], h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, sietKw: number | null, spojite: boolean }} k
+ * @param {{ behy: BehAuta[], h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, slnkoKw: number | null, spojite: boolean }} k
  * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
  */
-function predBehom(s, { behy, h, zaklad, sietKw, spojite }) {
+function predBehom(s, { behy, h, zaklad, slnkoKw, spojite }) {
     const nad = h.w >= AUTO_NABIJA.zapW ? (spojite ? s.nad : 0) + 1 : 0;
     const od = nad === 1 ? h.at : nad ? s.od : null;
     const e0 = nad === 1 ? h.e : s.e0;
     if (nad < AUTO_NABIJA.potvrdenie || od === null) return { stav: { ...zaklad, nad, od, e0, pod: null, behy }, zmena: null };
     const beh = pripocitaj(
         { m: od, k: null, wh: 0, whSiet: 0, kw: 0, q: [] },
-        { od, po: h.at, wh: Math.max(0, h.e - e0), kw: h.w / 1000, sietKw },
+        { od, po: h.at, wh: Math.max(0, h.e - e0), kw: h.w / 1000, slnkoKw },
     );
     return {
         stav: { ...zaklad, nad: 0, od: null, e0: 0, pod: null, behy: [...behy, beh] },
-        zmena: { zacal: true, beh, slnkoKw: slnkoTeraz(beh.kw, sietKw) },
+        zmena: { zacal: true, beh, slnkoKw: slnkoTeraz(beh.kw, slnkoKw) },
     };
 }
 
 /**
  * Hlásenie počas behu `beh` hneď po predošlom: energia pribudne, príkon pod AUTO_NABIJA.vypW začne či predĺži prestávku,
  * dosť dlhá prestávka beh uzavrie jej začiatkom. @param {StavAuta} s
- * @param {{ behy: BehAuta[], beh: BehAuta, h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, sietKw: number | null }} k
+ * @param {{ behy: BehAuta[], beh: BehAuta, h: HlasenieAuta, zaklad: Pick<StavAuta, 'id' | 'at' | 'w' | 'e' | 'f'>, slnkoKw: number | null }} k
  * @returns {{ stav: StavAuta, zmena: ZmenaAuta | null }}
  */
-function vBehu(s, { behy, beh, h, zaklad, sietKw }) {
-    const dalej = pripocitaj(beh, { od: s.at, po: h.at, wh: h.e - s.e, kw: h.w / 1000, sietKw });
+function vBehu(s, { behy, beh, h, zaklad, slnkoKw }) {
+    const dalej = pripocitaj(beh, { od: s.at, po: h.at, wh: h.e - s.e, kw: h.w / 1000, slnkoKw });
     const pod = h.w >= AUTO_NABIJA.vypW ? null : (s.pod ?? h.at);
     const stav = { ...zaklad, nad: 0, od: null, e0: 0, pod };
     if (pod === null || h.at - pod < AUTO_NABIJA.pauzaMin * MIN)
@@ -305,35 +297,8 @@ export function autoDlazdicaMlci(info, now) {
 /** @typedef {import('./config.js').Tariff} Tariff */
 /** @typedef {import('./teraz-panel.js').Ton} Ton */
 
-/** Pásmo tarify v čase `at` (bez tarify null). @param {Tariff | null} tariff @param {number} at @param {string} tz */
-function pasmo(tariff, at, tz) {
-    if (!tariff) return null;
-    const d = new Date(at);
-    return bandAt(tariff, scheduleFor(tariff, localDateKey(d, tz)), Math.min(localMinutes(d, tz), MINUTES_PER_DAY - 1));
-}
-
-/**
- * Energia behu podľa zdroja vo Wh: slnko, sieť mimo drahého pásma a sieť v drahom pásme (po štvrťhodinách `q`),
- * a koľko by stálo zo siete to, čo dalo slnko (cena pásma v tej štvrťhodine). @param {BehAuta} b @param {Tariff | null} tariff
- * @param {string} tz
- */
-function energiaBehu(b, tariff, tz) {
-    const q0 = Math.floor(b.m / Q);
-    return b.q.reduce(
-        (e, [wh, siet], i) => {
-            const p = pasmo(tariff, (q0 + i) * Q, tz);
-            const s = Math.min(wh, siet);
-            const vt = p?.level === 'draha' ? s : 0;
-            return {
-                slnko: e.slnko + wh - s,
-                siet: e.siet + s - vt,
-                vt: e.vt + vt,
-                uspora: e.uspora + ((wh - s) / 1000) * (p?.price ?? 0),
-            };
-        },
-        { slnko: 0, siet: 0, vt: 0, uspora: 0 },
-    );
-}
+/** Energia behu podľa zdroja (zdrojeBehu). @param {BehAuta} b @param {Tariff | null} tariff @param {string} tz */
+const energiaBehu = (b, tariff, tz) => zdrojeBehu(b.m, b.q, tariff, tz);
 
 /** Kedy: „dnes 13:20“, „včera 22:05“, inak skratka dňa. @param {number} at @param {Date} now @param {string} tz */
 function kedy(at, now, tz) {

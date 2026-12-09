@@ -29,17 +29,7 @@
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch`, ktorú
 // Cloudflare podporuje ďalej. Telo dopytu je JSON od Workera, nie od používateľa.
 
-import {
-    AUTO_NABIJA,
-    BOJLER,
-    BOJLER_M2,
-    BOJLER_TERMIN,
-    MINUTES_PER_DAY,
-    MOZEM_ITEMS,
-    OZNAMENIA,
-    PUSH_TEXT,
-    ZASUVKA,
-} from '../../shared/config.js';
+import { BOJLER, BOJLER_M2, BOJLER_TERMIN, MINUTES_PER_DAY, MOZEM_ITEMS, OZNAMENIA, PUSH_TEXT, ZASUVKA } from '../../shared/config.js';
 import {
     autoTiche,
     bodyAutaDna,
@@ -89,6 +79,7 @@ import { bodyDna, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
+import { prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
 import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
 import { posliPush, vapidKlic } from './webpush.js';
 import { ZdrojChyba, ZDROJE } from './zdroje.js';
@@ -406,7 +397,7 @@ export class UcetHuawei {
         const novy = res.pristup ?? p;
         const plant = String(p.plant ?? '');
         /** @type {Record<string, unknown>} */ const zapis = {
-            [`m:${plant}`]: { at: now.getTime(), pv: res.pv },
+            [`m:${plant}`]: { at: now.getTime(), pv: res.pv, sl: await this.rozdelenieSlnka(plant, res.pv, now) },
             ...(await this.doHistorie(plant, res.pv, now)),
         };
         if (res.pristup) {
@@ -415,6 +406,32 @@ export class UcetHuawei {
         }
         await this.storage.put(zapis);
         return { pv: res.pv, pristup: novy };
+    }
+
+    /**
+     * Rozdelenie slnka medzi merané spotrebiče pri novom meraní (docs/navrhy/slnko-spotrebicov.html): príkony z ich
+     * posledných hlásení. @param {string} plant @param {PvData} pv @param {Date} now
+     */
+    async rozdelenieSlnka(plant, pv, now) {
+        const [klima, bojler, zasuvky, auto] = await Promise.all(['kl', 'b', 'zs', 'an'].map((k) => this.storage.get(`${k}:${plant}`)));
+        const p = prikonySpotrebicov(
+            {
+                klima: /** @type {import('../../shared/klima.js').KlimaInfo | undefined} */ (klima) ?? null,
+                bojler: /** @type {BojlerInfo | undefined} */ (bojler) ?? null,
+                zasuvky: /** @type {Record<string, import('../../shared/zasuvka.js').StavZasuvky> | undefined} */ (zasuvky) ?? null,
+                auto: auto ? stavAutaZ(auto) : null,
+            },
+            now.getTime(),
+        );
+        return rozdelSlnko(pv.realTimePowerKw, typeof pv.sietKw === 'number' ? pv.sietKw : null, p);
+    }
+
+    /** Diel slnka spotrebiča `kluc` z posledného merania (slnkoPre), inak null. @param {string} plant @param {string} kluc @param {Date} now */
+    async slnkoSpotrebica(plant, kluc, now) {
+        const m = /** @type {{ at: number, sl?: import('../../shared/slnko-spotrebicov.js').RozdelenieSlnka | null } | undefined} */ (
+            await this.storage.get(`m:${plant}`)
+        );
+        return slnkoPre(m, kluc, now.getTime());
     }
 
     /**
@@ -452,8 +469,8 @@ export class UcetHuawei {
 
     /**
      * Hlásenie Shelly 3EM pri wallboxe (docs/navrhy/auto-shelly-3em.html, shared/auto-nabija.js krokAuta): nový stav a beh,
-     * bod príkonu a pri začiatku či konci push. Podiel slnka je z posledného merania Huawei, ak nie je staršie než
-     * AUTO_NABIJA.sietMaxMin. Zlé hlásenie `ok` false, iné zariadenie, kým sa prvé ozýva, `odmietnute`.
+     * bod príkonu a pri začiatku či konci push. Slnko je diel auta z rozdelenia pri poslednom meraní Huawei (slnkoPre).
+     * Zlé hlásenie `ok` false, iné zariadenie, kým sa prvé ozýva, `odmietnute`.
      * @param {Record<string, unknown> & { pristup: Record<string, unknown> }} req @param {Date} now
      */
     async autoMeranie(req, now) {
@@ -462,15 +479,7 @@ export class UcetHuawei {
         if (!h) return { ok: false };
         const stav = stavAutaZ(await this.storage.get(`an:${plant}`));
         if (!prijmiAuto(stav, h)) return { odmietnute: true };
-        const m = /** @type {{ at: number, pv: PvData } | undefined} */ (await this.storage.get(`m:${plant}`));
-        const sietKw =
-            m &&
-            now.getTime() - m.at <= AUTO_NABIJA.sietMaxMin * 60 * 1000 &&
-            typeof m.pv.sietKw === 'number' &&
-            Number.isFinite(m.pv.sietKw)
-                ? m.pv.sietKw
-                : null;
-        const r = krokAuta(stav, h, sietKw);
+        const r = krokAuta(stav, h, await this.slnkoSpotrebica(plant, 'auto', now));
         const body =
             /** @type {import('../../shared/auto-nabija.js').BodyAuta | undefined} */ (await this.storage.get(`ab:${plant}`)) ?? [];
         const nove = pridajBodAuta(body, h.at, h.w);
@@ -680,7 +689,8 @@ export class UcetHuawei {
         const v = await this.voda(plant, req.t, stary, now);
         const vodaTicho = dovodTicha(req);
         const energiaWh = cislo(req.e);
-        const den = zaznamenaj(stary?.den ?? null, { now, tz: NB.pasmo, rele, w, energiaWh, sietKw });
+        const slnkoKw = await this.slnkoSpotrebica(plant, 'bojler', now);
+        const den = zaznamenaj(stary?.den ?? null, { now, tz: NB.pasmo, rele, w, energiaWh, slnkoKw });
         const m = await this.riadenieM2(plant, {
             now,
             rele,
@@ -1197,7 +1207,7 @@ export class UcetHuawei {
         const kluc = `zs:${plant}`;
         const zasuvky = /** @type {Record<string, import('../../shared/zasuvka.js').StavZasuvky>} */ ((await this.storage.get(kluc)) ?? {});
         if (!prijmiZasuvku(zasuvky[vec] ?? null, h)) return { odmietnute: true };
-        const r = krokZasuvky(vec, zasuvky[vec] ?? null, h, NB.pasmo);
+        const r = krokZasuvky(vec, zasuvky[vec] ?? null, h, NB.pasmo, await this.slnkoSpotrebica(plant, `z:${vec}`, now));
         /** @type {Record<string, unknown>} */ const zapis = { [kluc]: { ...zasuvky, [vec]: r.stav } };
         const priebeh = await this.priebehZasuvky(plant, vec, h, r);
         await this.storage.put({ ...zapis, ...(await this.behZasuvky(plant, vec, r, now)), ...priebeh });

@@ -4,6 +4,7 @@
 // Čisté funkcie: Durable Object účtu (worker/src/ucet.js) drží stav a čas dáva v parametroch.
 
 import { MINUTES_PER_DAY, MOZEM_ITEMS, ZASUVKA } from './config.js';
+import { doStvrte, zoSiete } from './slnko-spotrebicov.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { isObj } from './valid.js';
 
@@ -16,20 +17,25 @@ const ID_ZARIADENIA = /^[A-Za-z0-9-]{1,64}$/;
  * Beh, ktorý práve beží: začiatok (ms), počítadlo energie na začiatku (Wh), miestny deň a minúta začiatku, posledná
  * chvíľa s príkonom (ms) a prvá chvíľa pod prahom (ms), kým príkon znova nestúpne; počas pauzy hlásenia nad prahom za
  * sebou (`np`) a či už nameral energiu na potvrdenie (`ok`, beh spred 3. 12. 2026 ho nemá a platí ako potvrdený).
- * @typedef {{ at: number, e0: number, d: string, m: number, nad: number, pod: number | null, np?: number, ok?: boolean }} BehZasuvky
+ * `q`: energia po štvrťhodinách od tej, v ktorej beh začal, [Wh, Wh zo siete] (shared/slnko-spotrebicov.js) - beh spred
+ * 9. 12. 2026 ho nemá.
+ * @typedef {{ at: number, e0: number, d: string, m: number, nad: number, pod: number | null, np?: number, ok?: boolean,
+ *   q?: Array<[number, number]> }} BehZasuvky
  */
 /**
  * Stav jednej zásuvky: zariadenie, posledné hlásenie (čas, príkon W, energia Wh), hlásenia nad prahom za sebou pred
  * začiatkom behu (`nad`, prvé z nich `od` s energiou `e0`), beh a dokončené behy (dĺžka v minútach, energia Wh, miestny
- * deň a minúta začiatku - tie od 28. 11. 2026, staršie ich nemajú).
+ * deň a minúta začiatku - tie od 28. 11. 2026, staršie ich nemajú; od 9. 12. 2026 aj začiatok `od` (ms) a štvrťhodiny `q`).
  * @typedef {{ id: string, at: number, w: number, e: number, nad: number, od: number | null, e0: number,
- *   beh: BehZasuvky | null, behy: Array<{ min: number, wh: number, d?: string, m?: number }> }} StavZasuvky
+ *   beh: BehZasuvky | null, behy: Array<{ min: number, wh: number, d?: string, m?: number, od?: number, q?: Array<[number, number]> }> }} StavZasuvky
  */
 /** Hlásenie zásuvky: zariadenie, čas, príkon (W) a počítadlo energie (Wh). @typedef {{ id: string, at: number, w: number, e: number }} Hlasenie */
 /**
  * Stav zásuvky pre appku: posledné hlásenie, príkon a či spotrebič beží; zmeraná energia bežiaceho behu (`wh`) a dnešných
- * skončených behov podľa minúty začiatku (`dnes`) pre panel spotrebiča - od staršieho Workera chýbajú.
- * @typedef {{ at: number, w: number, bezi: boolean, wh?: number, dnes?: Array<{ m: number, wh: number }> }} ZasuvkaInfo
+ * skončených behov podľa minúty začiatku (`dnes`) pre panel spotrebiča - od staršieho Workera chýbajú. Pri behu so
+ * štvrťhodinami aj jeho začiatok `od` (ms) a `q` - z nich appka vie slnko, sieť a drahú sieť (zdrojeBehu).
+ * @typedef {{ m: number, wh: number, od?: number, q?: Array<[number, number]> }} BehInfo
+ * @typedef {{ at: number, w: number, bezi: boolean, wh?: number, od?: number, q?: Array<[number, number]>, dnes?: BehInfo[] }} ZasuvkaInfo
  */
 
 /** Konečné číslo. @param {unknown} v @returns {v is number} */
@@ -99,7 +105,7 @@ function uzavri(vec, s, beh, koniec, e) {
     if (min < ZASUVKA.minBehMin || wh < minEnergia(vec)) {
         return { zapis: null, zrus: potvrdeny(beh) ? zapis : null, skoncil: null, falosny: { min, wh }, behy: s.behy };
     }
-    const hotovy = { min, wh, d: beh.d, m: beh.m };
+    const hotovy = { min, wh, d: beh.d, m: beh.m, ...(beh.q ? { od: beh.at, q: beh.q } : {}) };
     return { zapis, zrus: null, skoncil: hotovy, behy: [...s.behy, hotovy].slice(-ZASUVKA.typBehov) };
 }
 
@@ -109,16 +115,31 @@ function uzavri(vec, s, beh, koniec, e) {
  * aspoň ZASUVKA.podielTyp typickej dĺžky (inak je to pauza programu), po ZASUVKA.dlhaPauzaMin minútach vždy; koniec je
  * prvá chvíľa pod prahom. Pauzu preruší až ZASUVKA.drzanie hlásení nad prahom za sebou. Medzera v hláseniach nad
  * ZASUVKA.tichoMin beh uzavrie poslednou chvíľou s príkonom. Bežiaci beh sa zapisuje, až keď nameral `minEnergia`,
- * s koncom podľa typickej dĺžky, najskôr o minútu po teraz.
- * @param {string} vec @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz @returns {KrokZasuvky}
+ * s koncom podľa typickej dĺžky, najskôr o minútu po teraz. Energia behu ide po štvrťhodinách, zo slnka najviac diel
+ * spotrebiča `slnkoKw` (slnkoPre), bez neho všetko zo siete.
+ * @param {string} vec @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz
+ * @param {number | null} [slnkoKw] @returns {KrokZasuvky}
  */
-export function krokZasuvky(vec, stary, h, tz) {
+export function krokZasuvky(vec, stary, h, tz, slnkoKw = null) {
     const { s: poTichu, out } = poMedzere(vec, stary, h);
     const s = { ...poTichu, id: h.id, at: h.at, w: h.w, e: h.e };
-    const r = s.beh ? vBehu(vec, s, s.beh, h) : bezBehu(vec, s, stary, h, tz);
+    const r = s.beh
+        ? vBehu(vec, s, sEnergiou(s.beh, { od: poTichu.at, wh: h.e - poTichu.e, h, slnkoKw }), h)
+        : bezBehu(vec, s, stary, h, { tz, slnkoKw });
     if (!r.beh || !potvrdeny(r.beh)) return { ...out, ...r.vysledok, stav: r.stav };
     const k = r.beh.m + Math.min(MINUTES_PER_DAY, Math.max(typickaDlzka(vec, r.stav.behy), minut(r.beh.at, h.at) + 1));
     return { ...out, stav: r.stav, zapis: { id: vec, d: r.beh.d, m: r.beh.m, k } };
+}
+
+/**
+ * Beh s energiou `wh` od chvíle `od` po hlásenie `h` v štvrťhodine stredu úseku; beh bez `q` (spred 9. 12. 2026) ostane.
+ * @param {BehZasuvky} beh @param {{ od: number, wh: number, h: Hlasenie, slnkoKw: number | null }} u @returns {BehZasuvky}
+ */
+function sEnergiou(beh, { od, wh, h, slnkoKw }) {
+    if (!beh.q) return beh;
+    const e = Math.max(0, wh);
+    const siet = zoSiete(e, Math.max(0, h.at - od) / (60 * MIN), slnkoKw);
+    return { ...beh, q: doStvrte(beh.q, beh.at, (od + h.at) / 2, e, siet) };
 }
 
 /**
@@ -137,20 +158,27 @@ function poMedzere(vec, stary, h) {
 }
 
 /**
- * Krok bez behu: hlásenia nad prahom za sebou; po ZASUVKA.potvrdenie z nich beh od prvého.
- * @param {string} vec @param {StavZasuvky} s @param {StavZasuvky | null} stary @param {Hlasenie} h @param {string} tz
- * @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
+ * Krok bez behu: hlásenia nad prahom za sebou; po ZASUVKA.potvrdenie z nich beh od prvého, s energiou od neho.
+ * @param {string} vec @param {StavZasuvky} s @param {StavZasuvky | null} stary @param {Hlasenie} h
+ * @param {{ tz: string, slnkoKw: number | null }} k @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
  */
-function bezBehu(vec, s, stary, h, tz) {
+function bezBehu(vec, s, stary, h, { tz, slnkoKw }) {
     if (h.w < ZASUVKA.zapW) return { stav: { ...s, nad: 0, od: null }, beh: null };
     const od = s.od ?? h.at;
     const e0 = s.od === null ? (stary?.e ?? h.e) : s.e0;
     if (s.nad + 1 < ZASUVKA.potvrdenie) return { stav: { ...s, nad: s.nad + 1, od, e0 }, beh: null };
-    const beh = sPotvrdenim(
-        vec,
-        { at: od, e0, d: localDateKey(new Date(od), tz), m: localMinutes(new Date(od), tz), nad: h.at, pod: null, ok: false },
-        h.e,
-    );
+    const novy = {
+        at: od,
+        e0,
+        d: localDateKey(new Date(od), tz),
+        m: localMinutes(new Date(od), tz),
+        nad: h.at,
+        pod: null,
+        ok: false,
+        q: [],
+    };
+    // Počítadlo `e0` je z hlásenia minútu pred prvým nad prahom - energia od neho patrí aj tej minúte.
+    const beh = sPotvrdenim(vec, sEnergiou(novy, { od: od - MIN, wh: h.e - e0, h, slnkoKw }), h.e);
     return { stav: { ...s, nad: 0, od: null, e0: h.e, beh }, beh };
 }
 
@@ -199,7 +227,10 @@ export const infoZasuviek = (zasuvky, d) =>
                 w: s.w,
                 bezi: !!s.beh && potvrdeny(s.beh),
                 wh: s.beh ? Math.round(Math.max(0, s.e - s.beh.e0)) : 0,
-                dnes: s.behy.flatMap((b) => (b.d === d && typeof b.m === 'number' ? [{ m: b.m, wh: b.wh }] : [])),
+                ...(s.beh?.q ? { od: s.beh.at, q: s.beh.q } : {}),
+                dnes: s.behy.flatMap((b) =>
+                    b.d === d && typeof b.m === 'number' ? [{ m: b.m, wh: b.wh, ...(b.q && b.od ? { od: b.od, q: b.q } : {}) }] : [],
+                ),
             },
         ]),
     );
@@ -214,17 +245,29 @@ export function zasuvkyZ(raw) {
     for (const [vec, z] of Object.entries(raw)) {
         if (!vecZasuvky(vec) || !isObj(z) || !cislo(z.at) || !cislo(z.w)) continue;
         const dnes = Array.isArray(z.dnes)
-            ? z.dnes.flatMap((b) => (isObj(b) && cislo(b.m) && cislo(b.wh) ? [{ m: b.m, wh: Math.max(0, b.wh) }] : []))
+            ? z.dnes.flatMap((b) => (isObj(b) && cislo(b.m) && cislo(b.wh) ? [{ m: b.m, wh: Math.max(0, b.wh), ...stvrteZ(b) }] : []))
             : null;
         out[vec] = {
             at: z.at,
             w: z.w,
             bezi: z.bezi === true,
             ...(cislo(z.wh) ? { wh: Math.max(0, z.wh) } : {}),
+            ...stvrteZ(z),
             ...(dnes ? { dnes } : {}),
         };
     }
     return out;
+}
+
+/**
+ * Začiatok a štvrťhodiny behu od Workera (nedôveryhodné): `od` a `q` s dvojicami nezáporných čísel, inak nič.
+ * @param {Record<string, unknown>} b @returns {{ od?: number, q?: Array<[number, number]> }}
+ */
+function stvrteZ(b) {
+    const q = b.q;
+    if (!cislo(b.od) || !Array.isArray(q)) return {};
+    const ok = q.every((x) => Array.isArray(x) && x.length === 2 && cislo(x[0]) && cislo(x[1]) && x[0] >= 0 && x[1] >= 0);
+    return ok ? { od: b.od, q: /** @type {Array<[number, number]>} */ (q) } : {};
 }
 
 /**

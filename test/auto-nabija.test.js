@@ -33,7 +33,7 @@ const T0 = Date.parse('2026-11-24T12:00:00Z'); // 13:00 SEČ
 const ID = 'shelly3em63g3-abc123';
 
 /**
- * Prejde hlásenia [minúta od T0, príkon W, počítadlo Wh, dodávka do siete kW | null] a vráti posledný stav a všetky zmeny.
+ * Prejde hlásenia [minúta od T0, príkon W, počítadlo Wh, diel slnka auta kW | null] a vráti posledný stav a všetky zmeny.
  * @param {Array<[number, number, number, number | null]>} hlasenia @param {import('../shared/auto-nabija.js').StavAuta} [od]
  */
 function prejdi(hlasenia, od = AUTO_ZACIATOK) {
@@ -47,14 +47,14 @@ function prejdi(hlasenia, od = AUTO_ZACIATOK) {
     return { stav, zmeny };
 }
 
-/** Začiatok nabíjania: 13:01 a 13:02 pri 7,2 kW, dom berie zo siete 2,2 kW. @type {Array<[number, number, number, number | null]>} */
+/** Začiatok nabíjania: 13:01 a 13:02 pri 7,2 kW, slnko pre auto 5 kW (zo siete 2,2 kW). @type {Array<[number, number, number, number | null]>} */
 const ZACIATOK = [
     [0, 0, 1000, 2],
-    [1, 7200, 1000, -2.2],
-    [2, 7200, 1120, -2.2],
+    [1, 7200, 1000, 5],
+    [2, 7200, 1120, 5],
 ];
 
-test('nabíjanie: začne po dvoch hláseniach nad prahom, energia z počítadla, zo siete najviac odber domu', () => {
+test('nabíjanie: začne po dvoch hláseniach nad prahom, energia z počítadla, zo slnka najviac diel auta', () => {
     const { stav, zmeny } = prejdi(ZACIATOK);
     assert.equal(zmeny.length, 1);
     const z = zmeny[0];
@@ -71,7 +71,7 @@ test('nabíjanie: začne po dvoch hláseniach nad prahom, energia z počítadla,
     assert.deepEqual(stav.f, [2400, 2400, 2400]);
 });
 
-test('nabíjanie: jedno hlásenie nad prahom nič nezačne, ani hlásenie po medzere; bez merania Huawei všetko zo siete', () => {
+test('nabíjanie: jedno hlásenie nad prahom nič nezačne, ani hlásenie po medzere; bez rozdelenia slnka všetko zo siete', () => {
     const kratke = prejdi([
         [0, 0, 1000, 2],
         [1, 7200, 1000, 0],
@@ -90,7 +90,7 @@ test('nabíjanie: jedno hlásenie nad prahom nič nezačne, ani hlásenie po med
 });
 
 test('nabíjanie (R2): krátka prestávka beh nepreruší, prestávka AUTO_NABIJA.pauzaMin ho skončí jej začiatkom', () => {
-    const kratka = prejdi([...ZACIATOK, [3, 7200, 1240, -2.2], [4, 50, 1250, 1], [10, 50, 1260, 1], [11, 7200, 1380, 0]]);
+    const kratka = prejdi([...ZACIATOK, [3, 7200, 1240, 5], [4, 50, 1250, 1], [10, 50, 1260, 1], [11, 7200, 1380, 0]]);
     assert.equal(kratka.zmeny.length, 1, 'len začiatok');
     assert.equal(kratka.stav.behy[0].k, null);
     assert.equal(kratka.stav.pod, null);
@@ -98,7 +98,7 @@ test('nabíjanie (R2): krátka prestávka beh nepreruší, prestávka AUTO_NABIJ
     const pauza = AUTO_NABIJA.pauzaMin;
     const dlha = prejdi([
         ...ZACIATOK,
-        [3, 7200, 1240, -2.2],
+        [3, 7200, 1240, 5],
         ...Array.from({ length: pauza + 1 }, (_, i) => /** @type {[number, number, number, number]} */ ([4 + i, 30, 1240 + i, 1])),
     ]);
     assert.equal(dlha.zmeny.length, 2);
