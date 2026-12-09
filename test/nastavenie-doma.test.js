@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOJLER } from '../shared/config.js';
 import { DOMA_TEXTS, domaSekcia, domaUcinne, NS_OKNA, zamknuteVeci } from '../shared/nastavenie-doma.js';
+import { SVETLO_NAST_TEXTS } from '../shared/svetlo.js';
 
 const NOW = new Date('2026-11-26T09:30:00Z');
 const MIN = 60 * 1000;
@@ -253,9 +254,12 @@ test('svetlo Shelly: pripojená žiarovka sa vypnúť nedá, okno má stav a adr
         [o.svetlo?.adresa, o.svetlo?.sprava, o.svetlo?.stav.tone, o.svetlo?.kroky.length],
         ['wss://w/svetlo-ws?k=v1.abc', 'Schránka nie je dostupná. Skopírujte adresu z poľa.', 'wait', 3],
     );
-    // Zapnutá vec bez žiarovky: ešte sa nepripojila, adresa príde od Workera.
+    // Pripojená žiarovka: úvod povie, kde sa svetlo ovláda (dom na karte Teraz je vtedy tlačidlo).
+    assert.equal(o.svetlo?.intro, `${SVETLO_NAST_TEXTS.intro} ${SVETLO_NAST_TEXTS.kde[1]}`);
+    // Zapnutá vec bez žiarovky: ešte sa nepripojila, adresa príde od Workera, dom ešte nereaguje - bez vety o ňom.
     const n = okno({ doma: ['svetlo'], appSheet: 'svetlo', svetloKopia: 'hotovo' });
     assert.deepEqual([n.svetlo?.stav.text, n.svetlo?.adresa, n.svetlo?.sprava], ['ešte sa nepripojila', '', 'Adresa je v schránke.']);
+    assert.equal(n.svetlo?.intro, SVETLO_NAST_TEXTS.intro);
     assert.equal(okno({ doma: ['svetlo'], appSheet: 'svetlo' }).svetlo?.sprava, '');
     // Pri inom meraní okno nie je.
     assert.equal(domaSekcia(stav({ doma: ['svetlo'], appSheet: 'svetlo', zdroj: { sposob: 'huawei-kiosk' } }), 'x').okno, null);
