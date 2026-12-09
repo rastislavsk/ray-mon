@@ -125,7 +125,7 @@ test('dlaždica: hreje zo slnka, hreje so sieťou, čaká, nahriata, mlčí - me
         riadi: 'caka',
         velky: '0 kW',
         meno: 'Bojler',
-        odr: ['čaká na slnko'],
+        odr: ['nehreje'],
         // Pod menom dnešné kWh, nie prah v kW - vyzeral ako výkon bojlera.
         mv: [{ zn: 'kwh', t: '3,9 kWh' }],
         podiel: 94,
@@ -206,8 +206,8 @@ test('Čo riadi bojler? (Shelly / Ray-mon): riadok pod nadpisom a prepínač s p
     const auto = bojlerDetail(info(), NOW, TZ);
     assert.deepEqual(auto.rezim, { rucne: false, popis: TERAZ_BOJLER_TEXTS.rezim.popisAppka });
     const r = bojlerDetail(info({ rucne: true }), NOW, TZ);
-    // Kto bojler riadi, ukáže prepínač v tom istom paneli - riadok stavu to neopakuje; na jeho konci je príkon zásuvky.
-    assert.equal(r.pod, 'Hreje od 12:30 · 2,2 kW');
+    // Riadok stavu povie, že riadi Shelly (docs/navrhy/bojler-hlasky.html); na jeho konci je príkon zásuvky.
+    assert.equal(r.pod, 'Hreje od 12:30 · riadi Shelly · 2,2 kW');
     assert.deepEqual([TERAZ_BOJLER_TEXTS.rezim.riadi(true), TERAZ_BOJLER_TEXTS.rezim.riadi(false)], ['riadi Shelly', 'riadi Ray-mon']);
     assert.equal(r.rezim.rucne, true);
     assert.match(r.rezim.popis, /appke Shelly/);
@@ -220,8 +220,8 @@ test('Čo riadi bojler? (Shelly / Ray-mon): riadok pod nadpisom a prepínač s p
         ['Uložené · riadi Shelly', 'Uložené · riadi Ray-mon'],
     );
     const vyp = bojlerDetail(info({ rucne: true, rele: false, w: 0, den: { ...DEN, behy: [DEN.behy[0]] } }), NOW, TZ);
-    assert.equal(vyp.pod, 'Vypnutý od 11:25');
-    assert.equal(bojlerDetail(info({ rucne: true, rele: false, w: 0, den: null }), NOW, TZ).pod, 'Vypnutý');
+    assert.equal(vyp.pod, 'Vypnutý od 11:25 · riadi Shelly');
+    assert.equal(bojlerDetail(info({ rucne: true, rele: false, w: 0, den: null }), NOW, TZ).pod, 'Vypnutý · riadi Shelly');
     assert.equal(bojlerDetail(info({ den: null }), NOW, TZ).pod, 'Hreje · 2,2 kW');
 });
 
@@ -322,15 +322,16 @@ test('panel so štvrťhodinami (D2): VT presne, sieť na páse tam, kde naozaj b
 
 test('panel: nahriata voda, mlčiaca zásuvka a deň bez behov', () => {
     const hotovo = bojlerDetail(info({ w: 2, den: { ...DEN, hotovo: 835 } }), NOW, TZ);
-    assert.equal(hotovo.pod, 'Voda nahriata o 13:55');
+    // Relé zapnuté, bojler neberie: vypol termostat, nie appka.
+    assert.equal(hotovo.pod, 'Termostat bojlera (nie appka) vypol o 13:55. Teplotu môžeš upraviť na bojleri.');
     // Relé ostalo zapnuté, beh je otvorený: koniec je čas nahriatia, nie „teraz“.
     assert.equal(hotovo.behy[1].cas, '12:30 – 13:55');
     assert.equal(bojlerDetail(info({ w: 2 }), NOW, TZ).behy[1].cas, '12:30 – teraz', 'nahriatie bez času v zázname');
     assert.deepEqual(hotovo.pas.useky.at(-1)?.tone, 'hotovo');
     const mlci = bojlerDetail(info({ kontaktAt: NOW.getTime() - 20 * MIN }), NOW, TZ);
-    assert.deepEqual([mlci.pod, mlci.behy[1].cas], ['Zásuvka sa neozýva od 13:40', '12:30 – 13:40']);
+    assert.deepEqual([mlci.pod, mlci.behy[1].cas], ['Zásuvka sa neozýva od 13:40 · nevieme, či hreje', '12:30 – 13:40']);
     const vcera = bojlerDetail(info({ kontaktAt: NOW.getTime() - 22 * 60 * MIN }), NOW, TZ);
-    assert.equal(vcera.pod, 'Zásuvka sa neozýva od 14. 11. 16:00');
+    assert.equal(vcera.pod, 'Zásuvka sa neozýva od 14. 11. 16:00 · nevieme, či hreje');
     const caka = bojlerDetail(info({ rele: false, w: 0, den: { ...DEN, behy: [DEN.behy[0]] } }), NOW, TZ);
     assert.equal(caka.pod, 'Čaká na prebytok');
     const nic = bojlerDetail(info({ rele: false, w: 0, den: null }), NOW, TZ);
@@ -380,7 +381,7 @@ test('hranica teploty: nahriata na hranicu na dlaždici aj v paneli, čiara hran
         [805, 60.2],
     ]);
     const d = bojlerDetail({ ...b, teploty }, NOW, TZ);
-    assert.equal(d.pod, 'Voda nahriata na 60 °C');
+    assert.equal(d.pod, 'Nehreje · voda má 60 °C, hranica z Nastavenia');
     assert.equal(d.voda?.ciel?.text, 'hranica 60 °C');
 });
 
@@ -500,7 +501,10 @@ test('ohrev M2 v paneli: percentá plného, čo treba a kedy dohreje, naučené 
     const b = /** @type {any} */ (info({ rele: false, w: 0, termin: tm, m2 }));
     const d = bojlerDetail(b, NOW, TZ);
     assert.equal(d.velke, '35 %');
-    assert.equal(d.veta, 'plného bojlera. Na večer treba asi 67 %, dohreje 14:15 – 15:30.');
+    // Istota do času pred termínom: termín a kedy dohreje (docs/navrhy/bojler-hlasky.html).
+    assert.equal(d.veta, 'plného bojlera. Do 16:00 bude mať voda nastavenú teplotu, dohreje 14:15 – 15:30.');
+    const uc = bojlerDetail(/** @type {any} */ (info({ rele: false, w: 0, termin: tm, m2: { ...m2, rezim: 'ucenie' } })), NOW, TZ);
+    assert.equal(uc.veta, 'plného bojlera, na večer treba asi 67 %. Dohreje 14:15 – 15:30.');
     assert.deepEqual(
         d.odbery?.useky.map((u) => u.casto),
         [true, false],
@@ -513,10 +517,121 @@ test('ohrev M2 v paneli: percentá plného, čo treba a kedy dohreje, naučené 
         NOW,
         TZ,
     );
-    assert.deepEqual([u.termin, u.oznam, u.veta], [null, TERAZ_BOJLER_TEXTS.oznam.odber, 'plného bojlera. Zajtra na ráno treba asi 33 %.']);
-    const nic = bojlerDetail(/** @type {any} */ (info({ termin: tm, m2: { ...m2, stvrte: [], dalsi: null } })), NOW, TZ);
+    assert.deepEqual(
+        [u.termin, u.oznam, u.veta],
+        [null, TERAZ_BOJLER_TEXTS.oznam.odber, 'plného bojlera, zajtra ráno treba asi 33 %. Vody je dosť, dnes už hriať netreba.'],
+    );
+    const malo = bojlerDetail(/** @type {any} */ (info({ termin: tm, m2: { ...m2, pct: 10, rezim: 'ucenie', stvrte: [] } })), NOW, TZ);
+    assert.equal(malo.veta, 'plného bojlera, na večer treba asi 67 %.');
+    const nic = bojlerDetail(/** @type {any} */ (info({ termin: tm, m2: { ...m2, rezim: 'ucenie', stvrte: [], dalsi: null } })), NOW, TZ);
     assert.equal(nic.veta, 'plného bojlera.');
+    const uci = bojlerDetail(
+        /** @type {any} */ (info({ termin: tm, m2: { ...m2, rezim: 'ucenie', stvrte: [], dalsi: null, dni: 5 } })),
+        NOW,
+        TZ,
+    );
+    assert.equal(uci.veta, 'plného bojlera. Ešte sa učí tvoje odbery (5 z 14 dní), hreje s rezervou.');
     // Ručný režim: veta plánu, bez odberov a oznámenia.
     const r = bojlerDetail(/** @type {any} */ (info({ rucne: true, termin: tm, m2 })), NOW, TZ);
     assert.deepEqual([r.odbery, r.oznam, r.velke], [null, null, '35 %']);
+});
+
+test('riadok stavu pri ohreve M2 podľa dôvodu (docs/navrhy/bojler-hlasky.html) a denník v paneli', () => {
+    // Teraz 14:00. Plán 15:00 - 15:30, zvyčajný odber 18:00, drahá sieť 13:30 - 15:00.
+    const m2 = {
+        pct: 40,
+        plnyWh: 9000,
+        rezim: 'ucenie',
+        slnkoC: 75,
+        najnizsiaC: 45,
+        stvrte: [60, 61],
+        odbery: [{ od: 1080, do: 1200, wh: 4500, f: 0.8 }],
+        dalsi: { min: 1080, wh: 4500, zajtra: false },
+        prac: [],
+        vik: [],
+        dni: 20,
+        dniVik: 6,
+    };
+    /** VT 13:30 - 15:00. @type {import('../shared/config.js').Tariff} */
+    const vt = {
+        ...TARIFF,
+        schedules: [
+            {
+                days: ALL_DAYS,
+                months: ALL_MONTHS,
+                changes: [
+                    { from: '00:00', band: 'nt' },
+                    { from: '13:30', band: 'vt' },
+                    { from: '15:00', band: 'nt' },
+                ],
+            },
+        ],
+    };
+    const pod = (/** @type {object} */ m, /** @type {object} */ o = {}, t = /** @type {any} */ (null)) =>
+        bojlerDetail(/** @type {any} */ (info({ m2: { ...m2, ...m }, ...o })), NOW, TZ, null, t).pod;
+    assert.equal(pod({ dovod: 'plan' }), 'Hreje od 12:30 · najlacnejší čas pred večerom · 2,2 kW');
+    assert.equal(pod({ dovod: 'plan', odbery: [] }), 'Hreje od 12:30 · najlacnejší čas pred odberom · 2,2 kW');
+    assert.equal(pod({ dovod: 'slnko' }), 'Hreje zo slnka od 12:30 · 2,2 kW');
+    assert.equal(pod({ dovod: 'najnizsia' }), 'Hreje od 12:30 · voda klesla pod 45 °C · 2,2 kW');
+    // Dôvod, ktorý nič nepovie, a hreje bez behu v zázname: ako predtým.
+    assert.equal(pod({ dovod: 'caka' }), 'Hreje od 12:30 · 2,2 kW');
+    assert.equal(pod({ dovod: 'plan' }, { den: null }), 'Hreje · 2,2 kW');
+    const vyp = { rele: false, w: 0 };
+    assert.equal(pod({ dovod: 'caka' }, vyp), 'Nehreje · ďalší ohrev o 15:00');
+    assert.equal(pod({ dovod: 'caka', stvrte: [] }, vyp), 'Nehreje');
+    assert.equal(pod({ dovod: 'caka' }, { ...vyp, den: null }), 'Dnes ešte nehrial · ďalší ohrev o 15:00');
+    assert.equal(pod({ dovod: 'caka', stvrte: [] }, { ...vyp, den: null }), 'Dnes ešte nehrial');
+    assert.equal(pod({ dovod: 'plny' }, vyp), 'Nehreje · teplej vody je dosť do večera');
+    assert.equal(pod({ dovod: 'plny', dalsi: { min: 420, wh: 1, zajtra: true } }, vyp), 'Nehreje · teplej vody je dosť');
+    assert.equal(pod({ dovod: 'bezSlnka' }, vyp), 'Nehreje · slnko neprišlo, ohrev presunutý na 15:00');
+    assert.equal(pod({ dovod: 'bezSlnka', stvrte: [] }, vyp), 'Nehreje · slnko neprišlo');
+    assert.equal(pod({ dovod: 'hranica' }, vyp), 'Čaká na prebytok', 'hranica bez nahriatej vody: ako predtým');
+    // Drahá sieť: plán čaká, alebo voda pod najnižšou - zo siete teraz nehreje.
+    assert.equal(pod({ dovod: 'caka' }, vyp, vt), 'Nehreje · drahá sieť do 15:00');
+    const studena = { ...vyp, voda: { t: 40, at: NOW.getTime() - MIN } };
+    assert.equal(pod({ dovod: 'plny' }, studena, vt), 'Nehreje · drahá sieť do 15:00');
+    assert.equal(pod({ dovod: 'plny' }, vyp, vt), 'Nehreje · teplej vody je dosť do večera');
+
+    // Denník: dnešné zmeny s bodkou zdroja z behov a čo príde (drahá sieť už beží, preto nad čiarou nie je).
+    const h = /** @type {import('../shared/bojler-m2.js').ZaznamM2[]} */ ([
+        [Math.floor(Date.parse('2026-11-15T10:40:00+01:00') / MIN), 30, 400, 1, 'slnko'],
+        [Math.floor(Date.parse('2026-11-15T11:25:00+01:00') / MIN), 50, 500, 0, 'slnko'],
+        [Math.floor(Date.parse('2026-11-15T12:30:00+01:00') / MIN), 50, 500, 1, 'plan'],
+    ]);
+    const d = bojlerDetail(/** @type {any} */ (info({ m2: { ...m2, dovod: 'plan' }, historia: h })), NOW, TZ, null, vt).dennik;
+    assert.deepEqual(
+        d?.riadky.map((r) => ('cara' in r ? r.cara : `${r.cas} ${r.zdroj} ${r.co}`)),
+        [
+            '18:00 null zvyčajný odber',
+            '15:00 null zapne podľa plánu',
+            'teraz 14:00',
+            '12:30 slnko zapol podľa plánu pri 50 %',
+            '11:25 null vypol',
+            '10:40 slnko zapol zo slnka pri 30 %',
+        ],
+    );
+    // Beh so štvrťhodinami: zdroj štvrťhodiny; väčšinou zo siete v drahom pásme je vt.
+    const q = /** @type {Array<[number, number]>} */ ([
+        [500, 500],
+        [500, 500],
+        [500, 500],
+        [500, 500],
+        [500, 500],
+        [500, 0],
+    ]);
+    const den = { ...DEN, behy: [DEN.behy[0], { ...DEN.behy[1], q }] };
+    const h2 = /** @type {import('../shared/bojler-m2.js').ZaznamM2[]} */ ([
+        [Math.floor(Date.parse('2026-11-15T13:30:00+01:00') / MIN), 60, 500, 0, 'caka'],
+        [Math.floor(Date.parse('2026-11-15T13:35:00+01:00') / MIN), 60, 500, 1, 'plan'],
+        [Math.floor(Date.parse('2026-11-15T13:50:00+01:00') / MIN), 60, 500, 0, 'caka'],
+        [Math.floor(Date.parse('2026-11-15T13:55:00+01:00') / MIN), 60, 500, 1, 'plan'],
+    ]);
+    const z = bojlerDetail(/** @type {any} */ (info({ den, m2, historia: h2 })), NOW, TZ, null, vt).dennik;
+    assert.deepEqual(
+        z?.riadky.filter((r) => !('cara' in r) && !r.buduce).map((r) => ('cara' in r ? '' : r.zdroj)),
+        ['slnko', null, 'vt'],
+    );
+    // Ručný režim: denník bez budúcich riadkov.
+    const r = bojlerDetail(/** @type {any} */ (info({ rucne: true, m2, historia: h })), NOW, TZ, null, vt).dennik;
+    assert.ok(r && !r.riadky.some((x) => 'buduce' in x && x.buduce));
 });

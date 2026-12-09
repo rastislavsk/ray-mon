@@ -266,8 +266,8 @@ test('texty: po bojleri pri spotrebiči, zapne okolo na dlaždici bojlera, dohre
     const now = at('10:00');
     const caka = bojlerInfo({ kontaktAt: now.getTime() });
     const plan = { zapne: 675, dohreje: 770, nahriaty: false };
-    assert.deepEqual(bojlerDlazdica(caka, now, SITE.timezone, plan).odr, ['čaká na slnko', 'zapne okolo 11:15']);
-    assert.deepEqual(bojlerDlazdica(caka, now, SITE.timezone).odr, ['čaká na slnko'], 'bez plánu bez času');
+    assert.deepEqual(bojlerDlazdica(caka, now, SITE.timezone, plan).odr, ['nehreje', 'ďalší ohrev okolo 11:15']);
+    assert.deepEqual(bojlerDlazdica(caka, now, SITE.timezone).odr, ['nehreje'], 'bez plánu bez času');
     // Plán je veta pod veľkým číslom (teplotou vody) a obrys na páse od zapnutia po dohriatie.
     const d = bojlerDetail(caka, now, SITE.timezone, plan);
     assert.equal(d.veta, 'Dohreje okolo 12:50');

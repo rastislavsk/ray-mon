@@ -3,7 +3,7 @@
 // textov je messages.js. Čisté funkcie bez DOM.
 
 import { EVERYDAY, TRASY } from './config.js';
-import { dateParts, fmt1, fmtSum } from './format.js';
+import { dateParts, fmt1, fmtSum, plural } from './format.js';
 import { koloZeme } from './trasy.js';
 import { DATE_RE } from './valid.js';
 import { MOZEM_SKY_TEXTS, polite, posterCo2Value, TERAZ_TEXTS } from './messages-core.js';
@@ -124,12 +124,6 @@ export function posterCarbonNote({ gridG, gridSource, pvG, pvSource, debtT, life
 }
 
 // ---- Plagát obdobia na karte Štatistika ----------------------------------------------
-
-/** Tvar podstatného mena podľa počtu: 1 rok, 2 roky, 5 rokov. @param {number} n @param {[string, string, string]} forms */
-export function plural(n, [one, few, many]) {
-    if (n === 1) return one;
-    return n >= 2 && n <= 4 ? few : many;
-}
 
 /** Míľniky v podnadpise km autom (TRASY.milniky v shared/config.js). */
 const MILNIKY = { route66: 'celá Route 66 v USA', transsib: 'celá Transsibírska magistrála' };

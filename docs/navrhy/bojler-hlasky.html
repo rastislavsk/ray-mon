@@ -1,0 +1,586 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Bojler – hlášky a denník dňa</title>
+        <style>
+            /* Návrh (9. 12. 2026): hlášky panela Bojler dnes - prečo hreje či nehreje, čo sa stalo, čo bude ďalej.
+               Koncept D (denník dňa) zvolený v dotazníku. Náhľady v šírke 360 px (vnútro panela 324 px) a písme appky. */
+            @font-face {
+                font-family: 'Archivo';
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --cheap: #7cc4ff;
+                --costly: #ff7a66;
+                --sun: #ffd166;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: -apple-system, 'Segoe UI', Arial, sans-serif;
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1180px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 28px;
+            }
+            h1 {
+                margin: 0;
+                font-size: 2rem;
+            }
+            h2 {
+                margin: 0 0 8px;
+                font-size: 1.2rem;
+            }
+            p,
+            li,
+            td {
+                color: var(--dim);
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                font-size: 0.9rem;
+            }
+            td,
+            th {
+                text-align: left;
+                vertical-align: top;
+                padding: 6px 8px;
+                border-top: 1px solid var(--line);
+            }
+            th {
+                color: #fff;
+            }
+            .grid {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 28px;
+                align-items: flex-start;
+            }
+            .var {
+                display: grid;
+                gap: 10px;
+                width: 360px;
+                max-width: 100%;
+            }
+            .var > h2 small {
+                display: block;
+                font-weight: 400;
+                font-size: 0.85rem;
+                color: var(--dim);
+            }
+            .odp {
+                display: inline-block;
+                font-size: 0.75rem;
+                font-weight: 800;
+                background: var(--sun);
+                color: #0b1226;
+                border-radius: 8px;
+                padding: 1px 8px;
+                margin-left: 6px;
+                vertical-align: middle;
+            }
+            .plus {
+                color: #9fe0b0;
+            }
+            .minus {
+                color: #ff9b85;
+            }
+            .var ul {
+                margin: 0;
+                padding-left: 18px;
+                font-size: 0.9rem;
+            }
+            .novy {
+                color: var(--sun);
+            }
+            /* Telefón: panel Bojler dnes. */
+            .tel {
+                width: 360px;
+                max-width: 100%;
+                box-sizing: border-box;
+                padding: 18px 18px 22px;
+                border-radius: 22px;
+                background: #0d1530;
+                font-family: 'Archivo', sans-serif;
+                font-size: 15px;
+                border: 1px solid var(--line);
+                display: grid;
+                gap: 10px;
+            }
+            .tel p {
+                margin: 0;
+                color: #fff;
+            }
+            .tel h3 {
+                margin: 0;
+                font-size: 1.5rem;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 115;
+                line-height: 1.1;
+            }
+            .pod {
+                margin: 2px 0 0 !important;
+                font-size: 0.875rem;
+                color: var(--dim) !important;
+            }
+            .cas {
+                font-size: 2.25rem;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1;
+            }
+            .veta {
+                font-size: 1rem;
+                font-weight: 600;
+                line-height: 1.4;
+            }
+            /* Os 0 - 24 h: krivka vody len naznačená, pás behov. */
+            .os {
+                position: relative;
+                height: 64px;
+                margin-top: 6px;
+            }
+            .os svg {
+                position: absolute;
+                inset: 0 0 18px;
+                width: 100%;
+                height: 46px;
+            }
+            .pas {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 18px;
+                height: 10px;
+                border-radius: 5px;
+                background: rgba(255, 255, 255, 0.12);
+            }
+            .pas i {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                border-radius: 5px;
+            }
+            .pas i[data-plan] {
+                background: none;
+                box-shadow: inset 0 0 0 2px var(--sun);
+            }
+            .teraz {
+                position: absolute;
+                top: 0;
+                bottom: 14px;
+                width: 2px;
+                background: #fff;
+            }
+            .hod {
+                position: absolute;
+                left: 0;
+                right: 0;
+                bottom: 0;
+                display: flex;
+                justify-content: space-between;
+                font-size: 0.72rem;
+                color: var(--dim);
+            }
+            .zbal {
+                border-top: 1px solid var(--line);
+                min-height: 44px;
+                display: flex;
+                align-items: center;
+                font-weight: 700;
+                justify-content: space-between;
+            }
+            .zbal span {
+                font-weight: 400;
+                color: var(--dim);
+                font-size: 0.875rem;
+            }
+            .energia {
+                display: flex;
+                gap: 2px;
+                height: 12px;
+            }
+            .energia i {
+                border-radius: 3px;
+            }
+            /* Denník dňa: čas, bodka zdroja, čo sa stalo tučne, prečo menšie. Budúce riadky slabšie s obrysovou bodkou. */
+            .dennik {
+                list-style: none;
+                margin: 0;
+                padding: 0;
+                display: grid;
+                gap: 8px;
+                font-size: 0.85rem;
+            }
+            .dennik li {
+                display: grid;
+                grid-template-columns: 40px 10px minmax(0, 1fr);
+                gap: 8px;
+                align-items: start;
+            }
+            .dennik b {
+                color: rgba(255, 255, 255, 0.8);
+                font-variant-numeric: tabular-nums;
+            }
+            .dennik em {
+                font-style: normal;
+                font-weight: 700;
+                color: #fff;
+            }
+            .dennik small {
+                display: block;
+                color: rgba(255, 255, 255, 0.8);
+                font-size: 0.78rem;
+            }
+            .dennik i {
+                width: 10px;
+                height: 10px;
+                border-radius: 50%;
+                margin-top: 5px;
+                background: var(--d, transparent);
+                box-shadow: inset 0 0 0 2px var(--d, rgba(255, 255, 255, 0.5));
+            }
+            .dennik li[data-buduce] em,
+            .dennik li[data-buduce] small,
+            .dennik li[data-buduce] b {
+                opacity: 0.7;
+            }
+            .dennik li[data-buduce] i {
+                background: none;
+            }
+            .dennik li.cara {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                font-size: 0.72rem;
+                font-weight: 800;
+                color: #fff;
+            }
+            .dennik li.cara::before,
+            .dennik li.cara::after {
+                content: '';
+                height: 1px;
+                background: rgba(255, 255, 255, 0.5);
+                flex: 1;
+            }
+            .viac {
+                font-size: 0.85rem;
+                font-weight: 700;
+                color: #fff;
+                text-decoration: underline;
+                text-underline-offset: 3px;
+            }
+            .nadpis-d {
+                font-weight: 700;
+                display: flex;
+                justify-content: space-between;
+            }
+            .nadpis-d span {
+                font-weight: 400;
+                color: var(--dim);
+                font-size: 0.875rem;
+            }
+            .warn {
+                color: #ff9b85;
+                font-size: 0.85rem;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <header>
+                <h1>Bojler – prečo hreje, čo sa stalo, čo bude ďalej</h1>
+                <p>
+                    9. 12. 2026. Panel Bojler dnes hovorí, <em>čo</em> bojler robí, málokedy <em>prečo</em>. Riadok pod nadpisom ešte hovorí
+                    jazykom starých prahov („Čaká na prebytok“), hoci od 2. 12. rozhoduje ohrev M2, a dôvod rozhodnutia
+                    (<code>m2.dovod</code>, história <code>bdg:</code>) je len v zbalenom „Prečo práve vtedy“.
+                </p>
+                <p>
+                    V dotazníku (35 hlášok, 9. 12. 2026) zvolený <b>koncept D – denník dňa</b>: zoznam dnešných zmien aj toho, čo príde, s
+                    časom a dôvodom. Riadok pod nadpisom povie <b>teraz</b>, veta pod percentami <b>ďalej</b>, denník <b>naposledy</b> aj
+                    celý deň. Texty z dotazníka sú v tabuľke na konci. Na rozhodnutie ostáva: kde denník stojí (U), koľko ukáže (R) a čo z
+                    budúcnosti (F).
+                </p>
+                <p class="novy">Žlté v tabuľke na konci sú texty, ktoré v dotazníku neboli (budúce riadky denníka, termostat v denníku).</p>
+            </header>
+
+            <section>
+                <h2>Príklad dňa vo všetkých náhľadoch</h2>
+                <p>
+                    Je 12:20. Ráno voda klesla pod najnižšiu 45 °C a bojler ju dohrial, o 11:15 zapol zo slnka, o 11:45 prebytok klesol.
+                    Bojler má 64 %, na večer treba asi 70 %, plán hreje 13:00 – 14:00 zo slnka. Zvyčajný odber okolo 18:00, drahá sieť 20:30
+                    – 21:30.
+                </p>
+            </section>
+
+            <section>
+                <h2>U – kde denník stojí</h2>
+                <div class="grid" id="u"></div>
+            </section>
+
+            <section>
+                <h2>R – koľko denník ukáže</h2>
+                <p>Oblačný deň: slnko 4× zaplo a vyplo. Náhľady len denníka.</p>
+                <div class="grid" id="r"></div>
+            </section>
+
+            <section>
+                <h2>F – čo z budúcnosti</h2>
+                <div class="grid" id="f"></div>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie (9. 12. 2026): U3 + R1 + F2</h2>
+                <p>
+                    Denník je v časti <b>Prečo práve vtedy</b>, ktorá ostáva predvolene <b>zbalená</b>; graf 48 h (čiara percent, pás dôvodu
+                    a legenda) je preč. Denník ukazuje <b>celý dnešok</b> (R1) a nad čiarou „teraz“ najbližší ohrev plánu, zvyčajný odber a
+                    drahú sieť (F2). Prvá časť (denník a texty bez nového údaja) ide bez zmeny Workera, texty z časti „Čo treba od Workera“
+                    prídu v druhej.
+                </p>
+                <p>
+                    Pôvodné odporúčanie bolo <b>U2 + R2 + F2.</b> Denník pod osou je jej popis slovami – farebná bodka je tá istá ako úsek
+                    pásu, kostra panela ostane (hlava, číslo s vetou, os) a graf nejde nižšie. R2 drží panel rovnako vysoký aj v oblačný
+                    deň. F2 povie, na čo bojler hreje (odber) a prečo niekedy nehreje (drahá sieť), čo inak človek nevidí. Rozhoduješ ty.
+                </p>
+            </section>
+
+            <section>
+                <h2>Čo treba od Workera</h2>
+                <ul>
+                    <li>
+                        Štvrťhodiny plánu so zdrojom (slnečná či sieť) – „Dohreje 13:00 – 14:00 zo slnka“, budúci riadok „zapne podľa
+                        plánu“.
+                    </li>
+                    <li>
+                        Plán aj na zajtra (dnes appka dostáva len dnešné štvrťhodiny) – „zajtra ráno … Dohreje 4:00 – 5:00 v lacnej sieti“.
+                    </li>
+                    <li>Odhad percent v čase odberu – „do 18:00 bude asi 55 %“.</li>
+                    <li>Či ide nad plný zo slnka a či je to dohrev – riadok pod nadpisom.</li>
+                    <li>
+                        Nový dôvod <code>vt</code> v histórii <code>bdg:</code> – „vypol, začala drahá sieť“ (dnes sa zapíše ako „čaká“).
+                    </li>
+                    <li>Najbližší odber v oznámení „Bojler sa zapol“ – „pred večerom, do 14:00“.</li>
+                </ul>
+                <p>
+                    Denník sám nový údaj netreba: minulosť je z <code>historia</code> (zapol/vypol, percentá, teplota, dôvod) a
+                    <code>den.hotovo</code> (termostat), budúcnosť z <code>m2.stvrte</code>, <code>m2.odbery</code> a tarify.
+                </p>
+            </section>
+
+            <section>
+                <h2>Texty z dotazníka (9. 12. 2026)</h2>
+                <table id="texty"></table>
+            </section>
+        </main>
+        <script>
+            {
+                const ROW = (t, d, co, preco, buduce) =>
+                    `<li${buduce ? ' data-buduce' : ''}><b>${t}</b><i style="--d:${d}"></i><span><em>${co}</em><small>${preco}</small></span></li>`;
+                const CARA = '<li class="cara">teraz 12:20</li>';
+                const S = 'var(--sun)',
+                    N = 'var(--cheap)',
+                    V = 'var(--costly)',
+                    X = '';
+                const BUD = [
+                    ROW('20:30', V, 'drahá sieť', 'do 21:30 zo siete nehreje', 1),
+                    ROW('18:00', X, 'zvyčajný odber', 'treba asi 70 %', 1),
+                    ROW('13:00', S, 'zapne podľa plánu', 'zo slnka, ak príde prebytok', 1),
+                ];
+                const MIN = [
+                    ROW('11:45', X, 'vypol', 'prebytok klesol pod polovicu príkonu'),
+                    ROW('11:15', S, 'zapol zo slnka pri 48 %', 'prebytok stačil na bojler'),
+                    ROW('6:50', X, 'vypol', 'voda má znova 48 °C'),
+                    ROW('6:10', N, 'zapol', 'voda klesla na 43 °C, pod najnižšiu 45 °C'),
+                ];
+                const dennik = (rows) => `<ul class="dennik">${rows.join('')}</ul>`;
+                const D2 = dennik([...BUD.slice(1), CARA, ...MIN.slice(0, 3)]) + '<span class="viac">Celý deň · 4 zmeny</span>';
+                const os = `<div class="os"><svg viewBox="0 0 324 46" preserveAspectRatio="none"><polyline points="0,30 70,34 82,22 110,20 150,24 160,12 175,12 190,16" fill="none" stroke="rgba(255,255,255,.7)" stroke-width="2"/></svg>
+                    <div class="pas"><i style="left:25.7%;width:2.8%;background:var(--cheap)"></i><i style="left:46.9%;width:2.1%;background:var(--sun)"></i><i style="left:54.2%;width:4.2%" data-plan></i></div>
+                    <i class="teraz" style="left:51.4%"></i><div class="hod"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>`;
+                const hlava =
+                    '<h3>Bojler</h3><p class="pod">Nehreje · ďalší ohrev o 13:00</p><p class="cas">64 %</p><p class="veta">plného bojlera, na večer treba asi 70 %. Dohreje 13:00 – 14:00 zo slnka.</p>';
+                const energia =
+                    '<div class="zbal" style="border:0;min-height:0">Energia dnes<span>2,1 kWh</span></div><div class="energia"><i style="flex:1.2;background:var(--sun)"></i><i style="flex:.9;background:var(--cheap)"></i></div>';
+                const zbal = (n, v = '') => `<div class="zbal">${n}<span>${v}</span></div>`;
+                const zbalene = zbal('Behy', 'dnes 2') + zbal('Posledných 14 dní') + zbal('Nastavenie', 'riadi Ray-mon');
+                const U = [
+                    {
+                        n: 'U1 · Pod vetou, nad grafom',
+                        s: 'Denník je druhá vec po čísle.',
+                        tel: hlava + '<p class="nadpis-d">Dnes</p>' + D2 + os + energia + zbalene + zbal('Prečo práve vtedy', '48 h'),
+                        plus: ['Odpoveď na „prečo“ hneď po otvorení', 'Číta sa ako príbeh dňa'],
+                        minus: ['Graf ide o 6 riadkov nižšie, na S22 pod okraj', 'Iné panely kostry majú pod číslom hneď os'],
+                    },
+                    {
+                        n: 'U2 · Pod osou, popis grafu',
+                        odp: 1,
+                        s: 'Os ostane pod číslom, denník ju vysvetlí – bodka má farbu úseku pásu.',
+                        tel:
+                            hlava +
+                            os +
+                            dennik([...BUD.slice(1), CARA, ...MIN.slice(0, 3)]) +
+                            '<span class="viac">Celý deň · 4 zmeny</span>' +
+                            energia +
+                            zbalene +
+                            zbal('Prečo práve vtedy', '48 h'),
+                        plus: ['Kostra panela ostane, len pribudne časť', 'Graf a slová vedľa seba – bodka = úsek pásu'],
+                        minus: ['Energia dnes ide nižšie', 'Na prvej obrazovke len 2 – 3 riadky denníka'],
+                    },
+                    {
+                        n: 'U3 · Namiesto zoznamu v Prečo práve vtedy',
+                        s: 'Denník je v zbalenej časti, rozbalenej pri otvorení panela.',
+                        tel: hlava + os + energia + zbalene + '<div class="zbal">Prečo práve vtedy<span>rozbalené</span></div>' + D2,
+                        plus: ['Najmenšia zmena – zoznam zmien tam už je', 'Graf 48 h ostane pri ňom'],
+                        minus: ['Na konci panela, človek musí posunúť', 'Rozbalené predvolene sa bije s ostatnými zbalenými časťami'],
+                    },
+                ];
+                const tile = (v, tel) =>
+                    `<div class="var"><h2>${v.n}${v.odp ? '<span class="odp">Odporúčam</span>' : ''}<small>${v.s}</small></h2><div class="tel">${tel}</div><ul>${v.plus
+                        .map((x) => `<li class="plus">${x}</li>`)
+                        .join('')}${v.minus.map((x) => `<li class="minus">${x}</li>`).join('')}</ul></div>`;
+                document.getElementById('u').innerHTML = U.map((v) => tile(v, v.tel)).join('');
+
+                const OBL = [
+                    ROW('13:40', X, 'vypol', 'prebytok klesol pod polovicu príkonu'),
+                    ROW('13:05', S, 'zapol zo slnka pri 61 %', 'prebytok stačil na bojler'),
+                    ROW('12:30', X, 'vypol', 'prebytok klesol pod polovicu príkonu'),
+                    ROW('12:10', S, 'zapol zo slnka pri 55 %', 'prebytok stačil na bojler'),
+                    ROW('11:45', X, 'vypol', 'prebytok klesol pod polovicu príkonu'),
+                    ROW('11:15', S, 'zapol zo slnka pri 48 %', 'prebytok stačil na bojler'),
+                    ROW('10:50', X, 'vypol', 'prebytok klesol pod polovicu príkonu'),
+                    ROW('10:20', S, 'zapol zo slnka pri 44 %', 'prebytok stačil na bojler'),
+                    ROW('6:50', X, 'vypol', 'voda má znova 48 °C'),
+                    ROW('6:10', N, 'zapol', 'voda klesla na 43 °C, pod najnižšiu 45 °C'),
+                ];
+                const CARA2 = '<li class="cara">teraz 14:00</li>';
+                const BUD2 = [ROW('18:00', X, 'zvyčajný odber', 'treba asi 70 %', 1)];
+                const R = [
+                    {
+                        n: 'R1 · Celý dnešok',
+                        s: 'Všetky zmeny od polnoci.',
+                        d: dennik([...BUD2, CARA2, ...OBL]),
+                        plus: ['Nič sa neskrýva'],
+                        minus: ['V oblačný deň 10 a viac riadkov', 'Výška panela sa mení deň za dňom'],
+                    },
+                    {
+                        n: 'R2 · Posledné 3 + celý deň',
+                        odp: 1,
+                        s: 'Najbližšia budúca, posledné tri zmeny, ostatné po ťuknutí.',
+                        d: dennik([...BUD2, CARA2, ...OBL.slice(0, 3)]) + '<span class="viac">Celý deň · 10 zmien</span>',
+                        plus: ['Panel má vždy podobnú výšku', 'Posledné zmeny sú tie, na ktoré sa človek pýta'],
+                        minus: ['Ranný ohrev v oblačný deň je až po ťuknutí'],
+                    },
+                    {
+                        n: 'R3 · Zbaliť rovnaké',
+                        s: 'Opakované slnko v jednom riadku.',
+                        d: dennik([
+                            ...BUD2,
+                            CARA2,
+                            ROW('10:20 – 13:40', S, 'zo slnka 4×', 'prebytok kolísal, spolu 1 h 55 min').replace(
+                                '<li>',
+                                '<li style="grid-template-columns:40px 10px minmax(0,1fr)">',
+                            ),
+                            ...OBL.slice(8),
+                        ]),
+                        plus: ['Krátke aj v oblačný deň', 'Ranný ohrev ostane vidno'],
+                        minus: ['Zložitejšie pravidlo zbalenia', 'Čas „10:20 – 13:40“ sa do stĺpca nezmestí'],
+                    },
+                ];
+                document.getElementById('r').innerHTML = R.map((v) => tile(v, v.d)).join('');
+
+                const F = [
+                    {
+                        n: 'F1 · Len najbližší ohrev',
+                        s: 'Nad čiarou „teraz“ jediný riadok plánu.',
+                        d: dennik([BUD[2], CARA, ...MIN.slice(0, 3)]),
+                        plus: ['Najkratšie', 'Nič neopakuje veľa po vete'],
+                        minus: ['Nepovie, na čo hreje ani prečo v drahej sieti nezapne'],
+                    },
+                    {
+                        n: 'F2 · Ohrev, odber a drahá sieť',
+                        odp: 1,
+                        s: 'Do konca dňa najviac dva riadky: najbližší ohrev či odber a drahá sieť, keď do nej plán zasahuje.',
+                        d: dennik([...BUD.slice(1), CARA, ...MIN.slice(0, 3)]),
+                        plus: ['Vidno cieľ (odber) aj prekážku (drahá sieť)', 'Odbery sú dnes len úseky nad pásom bez slov'],
+                        minus: ['O riadok dlhšie', 'Ohrev aj odber sú aj vo vete pod percentami'],
+                    },
+                ];
+                document.getElementById('f').innerHTML = F.map((v) => tile(v, v.d)).join('');
+
+                const T = [
+                    ['Teraz – riadok pod nadpisom', ''],
+                    ['plán', 'Hreje od 11:15 · najlacnejší čas pred večerom · 2,0 kW'],
+                    ['slnko', 'Hreje zo slnka od 11:15 · 2,0 kW'],
+                    ['slnko nad plný', 'Hreje navyše zo slnka, najviac do 75 °C · 2,0 kW'],
+                    ['dohrev', 'Dohrieva po pláne, kým voda nemá 60 °C · 2,0 kW'],
+                    ['najnižšia', 'Hreje od 6:10 · voda klesla pod 45 °C · 2,0 kW'],
+                    ['plán neskôr', 'Nehreje · ďalší ohrev o 13:00'],
+                    ['dosť vody', 'Nehreje · teplej vody je dosť do večera'],
+                    ['slnko neprišlo', 'Nehreje · slnko neprišlo, ohrev presunutý na 15:00'],
+                    ['drahá sieť', 'Nehreje · drahá sieť do 8:30'],
+                    ['hranica', 'Nehreje · voda má 60 °C, hranica z Nastavenia'],
+                    ['termostat', 'Termostat bojlera (nie appka) vypol o 12:40. Teplotu môžeš upraviť na bojleri.'],
+                    ['dnes nehrial', 'Dnes ešte nehrial · ďalší ohrev o 13:00'],
+                    ['zásuvka mlčí', 'Zásuvka sa neozýva od 14:05 · nevieme, či hreje'],
+                    ['Shelly hreje', 'Hreje od 9:00 · riadi Shelly · 2,0 kW'],
+                    ['Shelly vypnutý', 'Vypnutý od 10:30 · riadi Shelly'],
+                    ['Ďalej – veta pod percentami', ''],
+                    ['dosť vody', 'plného bojlera, na večer treba asi 40 %. Vody je dosť, dnes už hriať netreba.'],
+                    ['plán zo slnka', 'plného bojlera, na večer treba asi 70 %. Dohreje 13:00 – 14:00 zo slnka.'],
+                    ['plán v sieti', 'plného bojlera, zajtra ráno treba asi 30 %. Dohreje 4:00 – 5:00 v lacnej sieti.'],
+                    [
+                        'nestihne',
+                        'plného bojlera, na večer treba 70 %, do 18:00 bude asi 55 %. Dnes sa bojler nestihne nahriať na nastavenú teplotu.',
+                    ],
+                    ['Istota do času', 'plného bojlera. Do 18:00 bude mať voda nastavenú teplotu, dohreje 15:00 – 16:30.'],
+                    ['učí sa', 'plného bojlera. Ešte sa učí tvoje odbery (5 z 14 dní), hreje s rezervou.'],
+                    ['Denník – čo sa stalo · prečo', ''],
+                    ['zapol, plán', 'zapol podľa plánu pri 42 % · najlacnejší čas pred večerom'],
+                    ['zapol, slnko', 'zapol zo slnka pri 42 % · prebytok stačil na bojler'],
+                    ['zapol, najnižšia', 'zapol · voda klesla na 43 °C, pod najnižšiu 45 °C'],
+                    ['vypol, dosť vody', 'vypol · na zvyčajné odbery je teplej vody dosť'],
+                    ['vypol, úsek skončil', 'vypol · úsek plánu skončil, ďalší o 13:00'],
+                    ['vypol, prebytok', 'vypol · prebytok klesol pod polovicu príkonu'],
+                    ['vypol, slnko neprišlo', 'vypol · predpoveď sľubovala slnko, neprišlo – presunuté na 15:00'],
+                    ['vypol, hranica', 'vypol · voda má 60 °C, hranica z Nastavenia'],
+                    ['vypol, najnižšia', 'vypol · voda má znova 48 °C'],
+                    ['vypol, drahá sieť', 'vypol · začala drahá sieť, do 8:30 nehreje'],
+                    ['nové: termostat', 'termostat vypol · voda nahriata, teplotu môžeš upraviť na bojleri', 1],
+                    ['nové: plán', 'zapne podľa plánu · zo slnka, ak príde prebytok / v lacnej sieti', 1],
+                    ['nové: odber', 'zvyčajný odber · treba asi 70 %', 1],
+                    ['nové: drahá sieť', 'drahá sieť · do 21:30 zo siete nehreje', 1],
+                    ['nové: viac', 'Celý deň · 4 zmeny', 1],
+                    ['Ostatné', ''],
+                    ['legenda', 'plán · slnko · čaká na plán · dosť vody · slnko neprišlo · pod 45 °C · hranica · Shelly'],
+                    [
+                        'popis režimu',
+                        'Hreje na tvoje zvyčajné odbery čo najlacnejšie: slnko, lacnejšia sieť, čo najneskôr. V drahej sieti zo siete nehreje.',
+                    ],
+                    ['dlaždica (čítačka)', 'nehreje, ďalší ohrev okolo 13:00'],
+                    ['oznámenie plán', 'Hreje v najlacnejšom čase pred večerom, do 14:00.'],
+                ];
+                document.getElementById('texty').innerHTML = T.map(([a, b, n]) =>
+                    b ? `<tr><td>${a}</td><td${n ? ' class="novy"' : ''}>${b}</td></tr>` : `<tr><th colspan="2">${a}</th></tr>`,
+                ).join('');
+
+                // Kontrola: nič v telefóne nesmie byť širšie ako panel.
+                for (const t of document.querySelectorAll('.tel'))
+                    if (t.scrollWidth > t.clientWidth + 1) t.insertAdjacentHTML('beforeend', '<p class="warn">Pri 360 px pretečie.</p>');
+            }
+        </script>
+    </body>
+</html>

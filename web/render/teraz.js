@@ -775,7 +775,7 @@ function renderBojlerSheet(state, dom, plan) {
         renderBojlerRezim(state, d.rezim, dom);
         renderBojlerOznam(state, dom, d.oznam ?? null);
         // `?? null`: starý shared/ z cache po nasadení históriu nemá.
-        renderBojlerHistoria(d.historia ?? null, dom);
+        renderBojlerDennik(d.dennik ?? null, dom);
         const riadi = TERAZ_BOJLER_TEXTS.rezim.riadi(d.rezim.rucne);
         zbalene(dom.tzBojlerNastN, dom.tzBojlerNastV, PANEL_TEXTS.nastavenie, d.termin ? `${riadi} · do ${d.termin.cas}` : riadi);
     }
@@ -783,29 +783,25 @@ function renderBojlerSheet(state, dom, plan) {
 }
 
 /**
- * História rozhodnutí (docs/navrhy/bojler-historia.html, H1): včera a dnes - čiara percent plného bojlera a pod ňou pás dôvodu -,
- * legenda a posledné zmeny slovom. Bez záznamov celá časť preč. Či je rozbalená, drží `<details>` sám.
- * @param {ReturnType<typeof bojlerDetail>['historia']} h @param {Dom} dom
+ * Denník dňa v zbalenej časti Prečo práve vtedy (docs/navrhy/bojler-hlasky.html, U3 + R1 + F2): nad čiarou „teraz“ čo príde,
+ * pod ňou všetky dnešné zmeny - čas, bodka zdroja (farba ako úsek pásu), čo sa stalo a prečo. Bez riadkov celá časť preč.
+ * Či je rozbalená, drží `<details>` sám (predvolene zbalená).
+ * @param {ReturnType<typeof bojlerDetail>['dennik']} d @param {Dom} dom
  */
-function renderBojlerHistoria(h, dom) {
-    show(dom.tzBojlerPrecoD, !!h);
-    if (!h) return;
-    zbalene(dom.tzBojlerPrecoN, dom.tzBojlerPrecoV, h.nazov, h.hodiny);
-    const H = 60;
-    const y = (/** @type {number} */ p) => Math.round((H - (Math.min(110, p) / 100) * (H - 6)) * 10) / 10;
-    const den = (/** @type {(typeof h.dni)[number]} */ d) =>
-        `<p class="bj-preco-den">${escapeHtml(d.nazov)}</p>` +
-        `<svg viewBox="0 0 288 ${H}" preserveAspectRatio="none" aria-hidden="true">` +
-        `<line class="bj-preco-plny" x1="0" x2="288" y1="${y(100)}" y2="${y(100)}"/>` +
-        `<polyline points="${d.ciara.map(([x, p]) => `${Math.round(x * 288) / 100},${y(p)}`).join(' ')}"/></svg>` +
-        `<div class="bj-preco-pas">${d.pas.map((u) => `<i data-d="${u.dovod}" style="left:${u.left}%;width:${u.width}%"></i>`).join('')}</div>`;
+function renderBojlerDennik(d, dom) {
+    show(dom.tzBojlerPrecoD, !!d);
+    if (!d) return;
+    zbalene(dom.tzBojlerPrecoN, dom.tzBojlerPrecoV, d.nazov, d.pocet);
     setHtml(
         dom.tzBojlerPreco,
-        h.dni.map(den).join('') +
-            `<p class="bj-leg">${h.legenda.map((l) => `<span><i data-d="${l.dovod}"></i>${escapeHtml(l.text)}</span>`).join('')}</p>` +
-            `<ul class="bj-preco-zm">${h.zmeny
-                .map((z) => `<li><b>${escapeHtml(z.cas)}</b><span>${escapeHtml(z.text)}<small>${escapeHtml(z.pod)}</small></span></li>`)
-                .join('')}</ul>`,
+        `<ul class="bj-dennik">${d.riadky
+            .map((r) =>
+                'cara' in r
+                    ? `<li class="bj-dennik-cara">${escapeHtml(r.cara)}</li>`
+                    : `<li${r.buduce ? ' data-buduce' : ''}><b>${escapeHtml(r.cas)}</b><i${r.zdroj ? ` data-zdroj="${r.zdroj}"` : ''} aria-hidden="true"></i>` +
+                      `<span>${escapeHtml(r.co)}<small>${escapeHtml(r.preco)}</small></span></li>`,
+            )
+            .join('')}</ul>`,
     );
 }
 

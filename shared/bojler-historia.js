@@ -1,119 +1,202 @@
-// História rozhodnutí bojlera v paneli Bojler dnes (docs/navrhy/bojler-historia.html, H1, 2. 12. 2026): včera a dnes na osi
-// 0 - 24 h - čiara percent plného bojlera a pod ňou pás dôvodu (plán, slnko, čaká, plný, čaká na slnko, najnižšia, hranica, ručne) - a posledné zmeny
-// slovom. Záznamy drží Worker (`bdg:`, pridajZaznam v shared/bojler-m2.js). Čistá funkcia - čas a pásmo ako parameter.
+// Denník dňa bojlera v paneli Bojler dnes (docs/navrhy/bojler-hlasky.html, D: U3 + R1 + F2, 9. 12. 2026): v zbalenej časti
+// Prečo práve vtedy všetky dnešné zmeny - kedy, čo sa stalo a prečo - a nad čiarou „teraz“ to, čo príde: najbližší ohrev plánu,
+// zvyčajný odber a drahá sieť. Graf 48 h (čiara percent a pás dôvodu, docs/navrhy/bojler-historia.html) je zrušený. Záznamy
+// drží Worker (`bdg:`, pridajZaznam v shared/bojler-m2.js). Čistá funkcia - čas a pásmo ako parameter.
 
-import { MINUTES_PER_DAY } from './config.js';
-import { minutesToTimeStr } from './format.js';
-import { addDays, localDateKey, localMinutes } from './solar.js';
+import { menoOdberu } from './bojler-m2.js';
+import { minutesToTimeStr, plural } from './format.js';
+import { localDateKey, localMinutes } from './solar.js';
 
 /** @typedef {import('./bojler-m2.js').ZaznamM2} ZaznamM2 */
 /** @typedef {import('./bojler-m2.js').DovodM2} DovodM2 */
+/** Zdroj, ktorým bojler hrial (farba bodky ako úsek pásu), alebo null pri vypnutí. @typedef {'slnko' | 'siet' | 'vt' | null} Zdroj */
 
-export const HISTORIA_TEXTS = {
+/** Pred ktorým odberom (menoOdberu): „pred večerom“. */
+const PRED = /** @type {Record<string, string>} */ ({
+    ráno: 'ránom',
+    'na obed': 'obedom',
+    poobede: 'poobedím',
+    večer: 'večerom',
+    'v noci': 'nocou',
+});
+/** Do ktorého odberu: „do večera“. */
+const DO = /** @type {Record<string, string>} */ ({
+    ráno: 'rána',
+    'na obed': 'obeda',
+    poobede: 'poobedia',
+    večer: 'večera',
+    'v noci': 'noci',
+});
+
+/** Odber v minúte dňa slovom za „pred“: „večerom“. @param {number} min */
+export const predOdberom = (min) => PRED[menoOdberu(min)];
+/** Odber v minúte dňa slovom za „do“: „večera“. @param {number} min */
+export const doOdberu = (min) => DO[menoOdberu(min)];
+
+export const DENNIK_TEXTS = {
     nazov: 'Prečo práve vtedy',
-    hodiny: '48 h',
-    dni: { vcera: 'Včera', dnes: 'Dnes' },
-    plny: 'plný',
-    /** Pás dôvodu - legenda pod grafom. */
-    dovody: /** @type {Record<DovodM2, string>} */ ({
-        plan: 'hreje podľa plánu',
-        slnko: 'zo slnka',
-        caka: 'čaká',
-        plny: 'plný',
-        hranica: 'na hranici',
-        rucne: 'ručne',
-        najnizsia: 'pod najnižšou',
-        bezSlnka: 'čaká na slnko',
-    }),
-    zapol: /** @type {Record<DovodM2, string>} */ ({
-        plan: 'zapol podľa plánu',
-        slnko: 'zapol zo slnka',
-        caka: 'zapol',
-        plny: 'zapol',
-        hranica: 'zapol',
-        rucne: 'zapol ručne',
-        najnizsia: 'zapol, voda pod najnižšou',
-        bezSlnka: 'zapol',
-    }),
+    /** Vpravo v zbalenom riadku: koľko zmien dnes. */
+    pocet: (/** @type {number} */ n) => `dnes ${n} ${plural(n, ['zmena', 'zmeny', 'zmien'])}`,
+    teraz: (/** @type {string} */ cas) => `teraz ${cas}`,
     vypol: 'vypol',
-    vcera: 'včera',
-    naPct: (/** @type {number} */ p) => `bojler na ${p} %`,
-    preco: /** @type {Record<DovodM2, string>} */ ({
-        plan: 'podľa plánu',
-        slnko: 'prebytok klesol',
-        caka: 'teraz netreba, plán hreje neskôr',
+    zapol: {
+        plan: (/** @type {number} */ p) => `zapol podľa plánu pri ${p} %`,
+        slnko: (/** @type {number} */ p) => `zapol zo slnka pri ${p} %`,
+        rucne: 'zapol ručne',
+        ine: 'zapol',
+    },
+    /** Prečo zapol. */
+    precoZapol: {
+        plan: (/** @type {string | null} */ kedy) => (kedy ? `najlacnejší čas pred ${kedy}` : 'najlacnejší čas pred odberom'),
+        slnko: 'prebytok stačil na bojler',
+        najnizsia: (/** @type {string} */ t, /** @type {number} */ min) => `voda klesla na ${t}, pod najnižšiu ${min} °C`,
+        rucne: 'riadi Shelly',
+        ine: (/** @type {number} */ p) => `bojler mal ${p} %`,
+    },
+    /** Prečo vypol (dôvod záznamu, ktorý ho vypol). */
+    precoVypol: {
         plny: 'na zvyčajné odbery je teplej vody dosť',
-        hranica: 'voda dosiahla hranicu teploty',
+        caka: (/** @type {string | null} */ dalsi) => (dalsi ? `úsek plánu skončil, ďalší o ${dalsi}` : 'úsek plánu skončil'),
+        slnko: 'prebytok klesol pod polovicu príkonu',
+        bezSlnka: (/** @type {string | null} */ kam) =>
+            kam ? `predpoveď sľubovala slnko, neprišlo – presunuté na ${kam}` : 'predpoveď sľubovala slnko, neprišlo',
+        hranica: (/** @type {string | null} */ t) => (t ? `voda má ${t}, hranica z Nastavenia` : 'voda dosiahla hranicu z Nastavenia'),
+        najnizsia: (/** @type {string | null} */ t) => (t ? `voda má znova ${t}` : 'voda je znova nad najnižšou'),
         rucne: 'ručne v Shelly',
-        najnizsia: 'voda je znova nad najnižšou',
-        bezSlnka: 'slnko neprišlo, plán hreje inokedy',
-    }),
-    znova: (/** @type {string} */ cas) => `teraz netreba, podľa plánu znova o ${cas}`,
+        plan: 'podľa plánu',
+    },
+    termostat: { co: 'termostat vypol', preco: 'voda nahriata, teplotu môžeš upraviť na bojleri' },
+    /** Čo príde (F2). */
+    plan: { co: 'zapne podľa plánu', preco: (/** @type {string} */ doC) => `do ${doC}` },
+    odber: { co: 'zvyčajný odber', preco: (/** @type {number} */ p) => `treba asi ${p} %` },
+    draha: { co: 'drahá sieť', preco: (/** @type {string} */ doC) => `do ${doC} zo siete nehreje` },
 };
 
-/** Pás legendy v stálom poradí; čaká na slnko, najnižšia, hranica a ručne len keď v histórii sú. @type {DovodM2[]} */
-const PORADIE = ['plan', 'slnko', 'caka', 'plny', 'bezSlnka', 'najnizsia', 'hranica', 'rucne'];
-/** Koľko posledných zmien ukázať. */
-const ZMENY = 4;
-
-/** Pozícia minúty dňa v % osi. @param {number} m */
-const naOsi = (m) => Math.round((m / MINUTES_PER_DAY) * 10000) / 100;
+/** Teplota záznamu (desatiny °C) ako „43 °C“, bez nej null. @param {number | null} t */
+const stupneZ = (t) => (t === null ? null : `${Math.round(t / 10)} °C`);
 
 /**
- * História pre panel. Bez záznamov null. `termin.od` je najbližšia štvrťhodina plánu (minúta dňa) - posledné vypnutie
- * „čaká“ povie, kedy plán zapne znova.
- * @param {ZaznamM2[]} historia @param {Date} now @param {string} tz @param {number | null} [planOd]
+ * Riadok denníka: čas, zdroj (bodka), čo sa stalo a prečo; budúci je slabší. Čiara „teraz“ má len `cara`.
+ * @typedef {{ cas: string, zdroj: Zdroj, co: string, preco: string, buduce?: boolean } | { cara: string }} RiadokDennika
  */
-export function historiaPanela(historia, now, tz, planOd = null) {
-    if (!historia.length) return null;
-    const T = HISTORIA_TEXTS;
+
+/**
+ * Čo príde dnes (F2), minúty dňa: najbližší úsek plánu [od, do], zvyčajný odber (minúta a percentá plného) a drahá sieť [od, do].
+ * @typedef {{ plan: [number, number] | null, odber: { min: number, p: number } | null, draha: [number, number] | null }} Buduce
+ */
+
+/**
+ * Denník pre panel. Bez dnešných zmien aj bez toho, čo príde, null.
+ * @param {ZaznamM2[]} historia @param {Date} now @param {string} tz
+ * @param {{ buduce: Buduce, hotovo: number | null, najnizsiaC: number, odbery: number[], zdroj: (m: number) => Zdroj }} k
+ * `hotovo` minúta, keď dnes vypol termostat; `odbery` minúty dnešných zvyčajných odberov (pre „pred večerom“); `zdroj` čím
+ * bojler hrial v minúte dňa.
+ */
+export function dennikPanela(historia, now, tz, k) {
     const dnes = localDateKey(now, tz);
     const teraz = localMinutes(now, tz);
-    const den = (/** @type {ZaznamM2} */ z) => localDateKey(new Date(z[0] * 60000), tz);
     const minuta = (/** @type {ZaznamM2} */ z) => localMinutes(new Date(z[0] * 60000), tz);
-    const dni = [
-        { d: addDays(dnes, -1), nazov: T.dni.vcera, koniec: MINUTES_PER_DAY },
-        { d: dnes, nazov: T.dni.dnes, koniec: teraz },
-    ].map(({ d, nazov, koniec }) => {
-        const pred = historia.filter((z) => den(z) < d).pop();
-        const body = /** @type {Array<{ m: number, z: ZaznamM2 }>} */ ([
-            ...(pred ? [{ m: 0, z: pred }] : []),
-            ...historia.filter((z) => den(z) === d).map((z) => ({ m: minuta(z), z })),
-        ]);
-        const pas = body
-            .map((b, i) => ({ od: b.m, do: Math.min(koniec, body[i + 1]?.m ?? koniec), dovod: b.z[4] }))
-            .filter((u) => u.do > u.od)
-            .map((u) => ({ left: naOsi(u.od), width: Math.round((naOsi(u.do) - naOsi(u.od)) * 100) / 100, dovod: u.dovod }));
-        return { nazov, ciara: body.map((b) => /** @type {[number, number]} */ ([naOsi(b.m), b.z[1]])), pas };
-    });
-    const pouzite = new Set(historia.map((z) => z[4]));
+    const zmeny = historia
+        .map((z, i) => ({ z, pred: historia[i - 1] }))
+        .filter(({ z, pred }) => localDateKey(new Date(z[0] * 60000), tz) === dnes && (pred ? pred[3] !== z[3] : z[3] === 1))
+        .map(({ z }) => ({ m: minuta(z), z }));
+    // Kedy plán po vypnutí zapol znova: najbližšie zapnutie podľa plánu, pri poslednom vypnutí najbližší úsek plánu.
+    const dalsiPlan = (/** @type {number} */ m) => {
+        const z = zmeny.find((x) => x.m > m && x.z[3] === 1 && x.z[4] === 'plan');
+        const od = z ? z.m : k.buduce.plan?.[0];
+        return od == null ? null : minutesToTimeStr(od);
+    };
+    const kedy = (/** @type {number} */ m) => {
+        const o = k.odbery.find((x) => x > m);
+        return o === undefined ? null : predOdberom(o);
+    };
+    const minule = zmeny.map(({ m, z }) => ({ m, r: riadok(z, m, k, dalsiPlan, kedy) }));
+    if (k.hotovo !== null && k.hotovo <= teraz)
+        minule.push({ m: k.hotovo, r: { cas: minutesToTimeStr(k.hotovo), zdroj: null, ...DENNIK_TEXTS.termostat } });
+    minule.sort((a, b) => b.m - a.m);
+    const buduce = buducie(k.buduce, teraz);
+    if (!minule.length && !buduce.length) return null;
     return {
-        nazov: T.nazov,
-        hodiny: T.hodiny,
-        plny: T.plny,
-        dni,
-        legenda: PORADIE.filter((d) => PORADIE.indexOf(d) < 4 || pouzite.has(d)).map((d) => ({ dovod: d, text: T.dovody[d] })),
-        zmeny: zmenyHistorie(historia, minuta, planOd, (z) => den(z) !== dnes),
+        nazov: DENNIK_TEXTS.nazov,
+        pocet: minule.length ? DENNIK_TEXTS.pocet(minule.length) : '',
+        /** @type {RiadokDennika[]} */
+        riadky: [...buduce, { cara: DENNIK_TEXTS.teraz(minutesToTimeStr(teraz)) }, ...minule.map((x) => x.r)],
     };
 }
 
 /**
- * Posledné zmeny zapnutia, najnovšia prvá: kedy (zmena spred dneška má za slovom „včera“), čo a prečo.
- * @param {ZaznamM2[]} historia @param {(z: ZaznamM2) => number} minuta @param {number | null} planOd
- * @param {(z: ZaznamM2) => boolean} vcera
+ * Riadok jednej zmeny: zapol (zdroj z behu, percentá) či vypol, a prečo.
+ * @param {ZaznamM2} z @param {number} m minúta dňa @param {{ najnizsiaC: number, zdroj: (m: number) => Zdroj }} k
+ * @param {(m: number) => string | null} dalsiPlan @param {(m: number) => string | null} kedy
+ * @returns {RiadokDennika}
  */
-function zmenyHistorie(historia, minuta, planOd, vcera) {
-    const T = HISTORIA_TEXTS;
-    const zmeny = historia.filter((z, i) => i > 0 && z[3] !== historia[i - 1][3]);
-    return zmeny
-        .slice(-ZMENY)
-        .reverse()
-        .map((z, i) => {
-            const cas = minutesToTimeStr(minuta(z));
-            const kedy = vcera(z) ? ` ${T.vcera}` : '';
-            if (z[3] === 1) return { cas, text: T.zapol[z[4]] + kedy, pod: T.naPct(z[1]) };
-            const znova = i === 0 && z[4] === 'caka' && planOd !== null;
-            const pod = znova ? T.znova(minutesToTimeStr(/** @type {number} */ (planOd))) : T.preco[z[4]];
-            return { cas, text: T.vypol + kedy, pod };
+function riadok(z, m, k, dalsiPlan, kedy) {
+    const T = DENNIK_TEXTS;
+    const [, p, t, zapnute, dovod] = z;
+    const cas = minutesToTimeStr(m);
+    if (zapnute === 1) {
+        const P = T.precoZapol;
+        const co =
+            dovod === 'plan' ? T.zapol.plan(p) : dovod === 'slnko' ? T.zapol.slnko(p) : dovod === 'rucne' ? T.zapol.rucne : T.zapol.ine;
+        const preco =
+            dovod === 'plan'
+                ? P.plan(kedy(m))
+                : dovod === 'slnko'
+                  ? P.slnko
+                  : dovod === 'najnizsia' && t !== null
+                    ? P.najnizsia(/** @type {string} */ (stupneZ(t)), k.najnizsiaC)
+                    : dovod === 'rucne'
+                      ? P.rucne
+                      : P.ine(p);
+        return { cas, zdroj: k.zdroj(m) ?? (dovod === 'slnko' ? 'slnko' : 'siet'), co, preco };
+    }
+    return { cas, zdroj: null, co: T.vypol, preco: precoVypol(dovod, stupneZ(t), dalsiPlan(m)) };
+}
+
+/** Prečo vypol. @param {DovodM2} dovod @param {string | null} t @param {string | null} dalsi */
+function precoVypol(dovod, t, dalsi) {
+    const V = DENNIK_TEXTS.precoVypol;
+    if (dovod === 'caka') return V.caka(dalsi);
+    if (dovod === 'bezSlnka') return V.bezSlnka(dalsi);
+    if (dovod === 'hranica') return V.hranica(t);
+    if (dovod === 'najnizsia') return V.najnizsia(t);
+    return V[dovod];
+}
+
+/**
+ * Budúce riadky nad čiarou „teraz“, najneskorší hore: drahá sieť, zvyčajný odber, najbližší ohrev plánu (každé len dnes a po teraz).
+ * @param {Buduce} b @param {number} teraz @returns {RiadokDennika[]}
+ */
+function buducie(b, teraz) {
+    const T = DENNIK_TEXTS;
+    /** @type {Array<{ m: number, r: RiadokDennika }>} */
+    const r = [];
+    if (b.plan && b.plan[0] > teraz)
+        r.push({
+            m: b.plan[0],
+            r: {
+                cas: minutesToTimeStr(b.plan[0]),
+                zdroj: null,
+                co: T.plan.co,
+                preco: T.plan.preco(minutesToTimeStr(b.plan[1])),
+                buduce: true,
+            },
         });
+    if (b.odber && b.odber.min > teraz)
+        r.push({
+            m: b.odber.min,
+            r: { cas: minutesToTimeStr(b.odber.min), zdroj: null, co: T.odber.co, preco: T.odber.preco(b.odber.p), buduce: true },
+        });
+    if (b.draha && b.draha[0] > teraz)
+        r.push({
+            m: b.draha[0],
+            r: {
+                cas: minutesToTimeStr(b.draha[0]),
+                zdroj: 'vt',
+                co: T.draha.co,
+                preco: T.draha.preco(minutesToTimeStr(b.draha[1])),
+                buduce: true,
+            },
+        });
+    return r.sort((a, c) => c.m - a.m).map((x) => x.r);
 }

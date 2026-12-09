@@ -74,7 +74,6 @@ import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/s
 import { buildForecast, localMinutes } from '../../shared/solar.js';
 import { cenyTexty, HESLO_OKO, LINK_ERRORS, vyuctovanieModel } from '../../shared/setup-texts.js';
 import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
-import { historiaPanela } from '../../shared/bojler-historia.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
 
 const { pv } = fixtureData();
@@ -1866,9 +1865,7 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
-    test('história rozhodnutí (docs/navrhy/bojler-historia.html, H1): v paneli Prečo včera a dnes na osi a posledné zmeny', async ({
-        page,
-    }) => {
+    test('denník dňa (docs/navrhy/bojler-hlasky.html, U3 + R1 + F2): v zbalenej časti Prečo dnešné zmeny s dôvodom', async ({ page }) => {
         const m = Math.floor(FIXED_NOW.getTime() / 60000);
         /** @type {import('../../shared/bojler-m2.js').ZaznamM2[]} */
         const historia = [
@@ -1882,14 +1879,18 @@ test.describe('bojler na prebytky', () => {
         await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
         const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, bojler: info });
         await page.locator('#tz-dlazdice [data-vec="bojler"]').click();
-        const h = /** @type {NonNullable<ReturnType<typeof historiaPanela>>} */ (historiaPanela(historia, FIXED_NOW, SITE.timezone));
+        const h = /** @type {NonNullable<ReturnType<typeof bojlerDetail>['dennik']>} */ (
+            bojlerDetail(info, FIXED_NOW, SITE.timezone).dennik
+        );
         const d = page.locator('#tz-bojler-preco-d');
         await expect(d).toBeVisible();
         await expect(page.locator('#tz-bojler-preco-n')).toHaveText(h.nazov);
+        // Predvolene zbalená.
+        await expect(page.locator('.bj-dennik')).toBeHidden();
         await d.locator('summary').click();
-        await expect(page.locator('.bj-preco-den')).toHaveText(h.dni.map((x) => x.nazov));
-        await expect(page.locator('.bj-preco-zm li')).toHaveCount(h.zmeny.length);
-        await expect(page.locator('.bj-preco-zm li').first()).toContainText(h.zmeny[0].pod);
+        await expect(page.locator('.bj-dennik li')).toHaveCount(h.riadky.length);
+        const prvy = /** @type {{ cas: string, co: string, preco: string }} */ (h.riadky.find((r) => !('cara' in r)));
+        await expect(page.locator('.bj-dennik li').filter({ hasText: prvy.preco }).first()).toContainText(prvy.co);
         expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
         await d.scrollIntoViewIfNeeded();
         await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-historia.png') });

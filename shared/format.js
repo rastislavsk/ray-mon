@@ -137,3 +137,9 @@ export function escapeHtml(value) {
 export function weekDayPosition(dateStr, index, count) {
     return `${weekDayLong(dateStr, index)}, deň ${index + 1} zo ${count}`;
 }
+
+/** Tvar podstatného mena podľa počtu: 1 rok, 2 roky, 5 rokov. @param {number} n @param {[string, string, string]} forms */
+export function plural(n, [one, few, many]) {
+    if (n === 1) return one;
+    return n >= 2 && n <= 4 ? few : many;
+}
