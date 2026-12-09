@@ -226,8 +226,9 @@ Shelly H&T Gen3 na batériách spí, pýtať sa ho nedá: pri prebudení sa sám
 (pečať so serverom a menom účtu, spôsob `izba`) a pošle stav. Drží ho Durable Object `Izba` (`worker/src/izba.js`, migrácia v4,
 to isté meno ako `UcetHuawei`): posledné meranie `st` a body `b` (najviac jeden za `IZBA.bodMin`, `IZBA.bodyHod` hodín).
 WebSocket svetla aj teplomera obsluhuje `handleWsZariadenia` / `cezZariadenie` vo `worker/src/index.js` (`WS_ZARIADENIA`).
-Jadro `shared/izba.js` číta `temperature:0`, `humidity:0` a `devicepower:0` podľa API Gen2 - na kuse ešte neoverené, ani ako
-často sa bez zmeny zobúdza (`IZBA.tichoMin`). Appka si stav berie cez `/izba-stav` pri obnove dát a pri ťuknutí na dom (`web/izba.js`).
+Jadro `shared/izba.js` číta `temperature:0`, `humidity:0` a `devicepower:0` podľa API Gen2 - na kuse (firmvér 2.0.3) overené 8. 12. 2026. Z USB hlási každých 5 min, na batérii pri zmene nad prah (meria každú minútu, prahy u nás 0,5 °C a 1 %) a od
+firmvéru 0.12.0 aj bez zmeny raz za 2 h (Shelly, „Wake-Up Schemes and Data Reporting“). `IZBA.tichoMin` 4 h sú preto dve
+vynechané hlásenia - dlhšie ticho je výpadok (8. – 9. 12. vybitá batéria, 15 h). Appka si stav berie cez `/izba-stav` pri obnove dát a pri ťuknutí na dom (`web/izba.js`).
 Ťuk na dom otvorí okno Doma (to isté `#tz-svetlo-sheet` a `tzChip` 'svetlo'): s teplomerom nadpis Doma, veľké čísla, mapa pohodlia
 (vlhkosť × teplota, zelené pole hraníc, stopa dneška, `izbaPanel`) a pod čiarou svetlo s farbou zbalenou v „Farba a biela“
 (`#tz-svetlo-viac`, pri otvorení okna sa zbalí); bez teplomera je to panel Svetlo ako predtým. Scéna čísla nemá (S1).

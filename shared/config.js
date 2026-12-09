@@ -777,8 +777,8 @@ export const SVETLO = {
 
 /**
  * Teplomer a vlhkomer v izbe Shelly H&T Gen3 (docs/navrhy/teplomer-doma.html, P1 + S1 + O3 + C1 + N1, 8. 12. 2026).
- * Na batériách spí a pošle meranie, keď sa zobudí (zmena nad prah alebo raz za čas) - `tichoMin` po poslednom meraní
- * sa „neozýva“ (koľko spí bez zmeny, treba overiť na zariadení). Body dňa vo Workeri: najviac jeden za `bodMin`,
+ * Z USB hlási každých 5 min, na batériách pri zmene nad prah a bez zmeny raz za 2 h - `tichoMin` (dve vynechané
+ * hlásenia) po poslednom meraní sa „neozýva“. Body dňa vo Workeri: najviac jeden za `bodMin`,
  * drží `bodyHod` hodín. `pohodlie`: predvolené hranice pohodlia na mape (°C, % vlhkosti), `rozsah` dovolené hodnoty
  * v Nastavení, `mapa` osi mapy pohodlia (rozšíria sa, keď meranie či hranice vyjdú mimo).
  */
