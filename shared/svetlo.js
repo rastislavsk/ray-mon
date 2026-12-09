@@ -222,6 +222,11 @@ export function pripojenieSvetla(s, now, tz) {
 
 export const SVETLO_NAST_TEXTS = {
     intro: 'Žiarovka Shelly sa sama pripojí k appke. Appka jej mení farbu a jas, zapína ju vypínač alebo appka Shelly.',
+    /** Kde sa svetlo ovláda - len pri žiarovke, ktorú Worker pozná, inak dom na karte Teraz nie je tlačidlo. */
+    kde: /** @type {[string, string]} */ ([
+        'Farbu a jas zmeníš ťuknutím na dom na karte Teraz.',
+        'Farbu a jas zmeníte ťuknutím na dom na karte Teraz.',
+    ]),
     stav: 'Žiarovka',
     nikdy: 'ešte sa nepripojila',
     adresa: 'Adresa pre žiarovku',
@@ -255,7 +260,7 @@ export function svetloSekcia(s) {
     const v = (/** @type {string | [string, string]} */ t) => (typeof t === 'string' ? t : t[polite(s.voice) ? 1 : 0]);
     const kopia = s.svetloKopia ?? 'nic';
     return {
-        intro: T.intro,
+        intro: s.svetlo ? `${T.intro} ${v(T.kde)}` : T.intro,
         stavLabel: T.stav,
         stav: s.svetlo ? pripojenieSvetla(s.svetlo, s.now, s.site.timezone) : { tone: 'wait', text: T.nikdy },
         adresaLabel: T.adresa,
