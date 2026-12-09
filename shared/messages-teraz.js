@@ -170,6 +170,8 @@ export const TERAZ_BEZI = {
         oznam: 'Oznámiť, keď dobehne',
         /** Bežiaci beh zo zásuvky: koniec je odhad, kým zásuvka nezmeria skutočný. */
         why: 'Začiatok zmerala zásuvka. Koniec je odhad podľa predošlých behov, skutočný zmeria tiež.',
+        /** Beh, ktorý trvá dlhšie ako odhad (docs/navrhy/zasuvka-dlhsi-beh.html): koniec nevedno. */
+        whyDlhsi: 'Začiatok zmerala zásuvka. Beží dlhšie ako predošlé behy, koniec zmeria, keď príkon klesne.',
         zakazane: 'Oznámenia appka nemá povolené.',
         chyba: 'Nepodarilo sa to uložiť, skús znova.',
     },
@@ -236,13 +238,28 @@ export function terazBehText(r, nowMin) {
 }
 
 /**
- * Detail spotrebiča, ktorý beží: od-do a pri zvyšku (práčka, sušička), čo s ním urobiť, inak čo s tým plán robí.
- * @param {{ start: number, end: number }} r @param {string} name @param {boolean} zvysok
+ * Dlaždica spotrebiča na zásuvke, ktorý beží dlhšie, než sa čakalo - koniec nevedno (docs/navrhy/zasuvka-dlhsi-beh.html,
+ * V2 + D2, 9. 12. 2026): veľký je zmeraný príkon, malý začiatok. @param {{ start: number }} r @param {number} w príkon (W)
  */
-export function terazBehVecText(r, name, zvysok) {
+export function terazBehDlhsiText(r, w) {
+    return {
+        zn: /** @type {const} */ ('kwh'),
+        velky: fmt1(w / 1000),
+        za: 'kW',
+        odr: ['beží dlhšie ako zvyčajne', 'koniec povie zásuvka'],
+        mv: [male('start', hm(r.start))],
+    };
+}
+
+/**
+ * Detail spotrebiča, ktorý beží: od-do a pri zvyšku (práčka, sušička), čo s ním urobiť, inak čo s tým plán robí.
+ * Beh, ktorého koniec nevedno (`dlhsi`), má len začiatok.
+ * @param {{ start: number, end: number }} r @param {string} name @param {boolean} zvysok @param {boolean} [dlhsi]
+ */
+export function terazBehVecText(r, name, zvysok, dlhsi = false) {
     return {
         kedy: 'Beží',
-        cas: `${hm(r.start)} – ${hm(r.end % MINUTES_PER_DAY)}`,
+        cas: dlhsi ? `od ${hm(r.start)}` : `${hm(r.start)} – ${hm(r.end % MINUTES_PER_DAY)}`,
         why: zvysok
             ? `Nastav, koľko ukazuje ${name.toLowerCase()}.`
             : 'Plán dňa s ňou ráta: čo zo slnka zvýši, dostanú ostatné spotrebiče.',

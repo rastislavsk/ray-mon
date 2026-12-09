@@ -6,6 +6,7 @@
 
 import { behyVeci, prevezmi } from '../shared/bezi.js';
 import { localDateKey } from '../shared/solar.js';
+import { sBeziacimiZasuvkami } from '../shared/zasuvka.js';
 import { spolocneBehy } from './data.js';
 import { loadBeziCaka, saveBezi, saveBeziCaka } from './storage.js';
 
@@ -70,7 +71,7 @@ export async function zladBehy(store, zmena) {
         return !poslana || JSON.stringify(poslana.behy) !== JSON.stringify(behyVeci(lokalne, c.id, c.d));
     });
     saveBeziCaka(ostava);
-    const bezi = prevezmi(lokalne, spolocne.bezi, ostava, d);
+    const bezi = sBeziacimiZasuvkami(prevezmi(lokalne, spolocne.bezi, ostava, d), spolocne.zasuvky, d, s.site.timezone);
     if (JSON.stringify(bezi) === JSON.stringify(lokalne)) return;
     saveBezi(bezi, d);
     store.setState({ bezi });

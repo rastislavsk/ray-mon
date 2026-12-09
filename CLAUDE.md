@@ -283,7 +283,10 @@ vlastnú zásuvku Shelly so skriptom z Nastavenia (`shared/zasuvka-skript.js`, s
 pauze, len keď trval aspoň 0,7 typickej dĺžky (medián posledných behov zásuvky), po dlhej pauze vždy (K2). Pauzu preruší
 až `ZASUVKA.drzanie` hlásení nad prahom za sebou - jeden skok čerpadla nie. Beh sa ukáže, až keď nameria `minEnergia`
 (10 % `runKwh` programu), s menšou energiou sa zahodí (`falosny`): 3. 12. 2026 umývačka bez programu 2 min brala 866 W
-a appka hlásila beh 57 min. Beh ide do spoločných behov `bz:` ako „Už beží“ - kým beží, s koncom podľa typickej dĺžky. Kým sa zásuvka ozýva (`ZASUVKA.ozyvaMin`,
+a appka hlásila beh 57 min. Beh ide do spoločných behov `bz:` ako „Už beží“ - kým beží, s koncom podľa typickej dĺžky. Beh dlhší
+než typický má od Workera koniec minútu po hlásení; telefón ho preto predĺži na `ZASUVKA.ozyvaMin` po hlásení (`sBeziacimiZasuvkami`,
+inak by ho o minútu neskôr mal za skončený) a ukáže ho bez konca - dlaždica príkon a začiatok, detail „od 10:50“ (`koniecNevedno`,
+`docs/navrhy/zasuvka-dlhsi-beh.html`, V2 + D2, 9. 12. 2026). Kým sa zásuvka ozýva (`ZASUVKA.ozyvaMin`,
 stav chodí s odpoveďou `/bezi`), detail spotrebiča nemá „Už beží“ ani nastavenie času, len zmeraný príkon a vypínač
 oznámenia o konci (`zo:`, `web/zasuvka-oznam.js`) - U1. Príkon zásuviek sa odpočíta zo spotreby domu v histórii aj
 pri odhade nabíjania auta (`domBezBojlera`). Spotrebič meria jedna zásuvka, iná dostane 409, kým sa prvá ozýva.

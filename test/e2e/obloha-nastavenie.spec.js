@@ -55,7 +55,7 @@ import { KLIMA_NAST_TEXTS } from '../../shared/nastavenie-klima.js';
 import { SVETLO_NAST_TEXTS, SVETLO_TEXTS, stavSvetla, svetloZ } from '../../shared/svetlo.js';
 import { IZBA_NAST_TEXTS, IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/izba.js';
 import { ZASUVKA_NAST_TEXTS } from '../../shared/nastavenie-zasuvka.js';
-import { TERAZ_BEZI } from '../../shared/messages-teraz.js';
+import { TERAZ_BEZI, terazBehDlhsiText, terazBehVecText, vetaDlazdice } from '../../shared/messages-teraz.js';
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
 import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
 import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
@@ -1625,6 +1625,29 @@ test.describe('bojler na prebytky', () => {
         expect(spolocne).toEqual([]);
         await expect(prDl).not.toHaveAttribute('data-zapnuty');
         expect(errors).toEqual([]);
+    });
+
+    test('spotrebič na zásuvke beží dlhšie ako zvyčajne: ostane zapnutý, dlaždica s príkonom a detail od začiatku', async ({ page }) => {
+        // docs/navrhy/zasuvka-dlhsi-beh.html (9. 12. 2026): Worker za typickou dĺžkou zapíše koniec minútu po hlásení zásuvky,
+        // telefón o tú minútu neskôr ho mal za skončený. Hlásenie 12:59, koniec 13:00 a telefón o 13:00.
+        await page.addInitScript(
+            ([k, v]) => localStorage.setItem(k, v),
+            [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['pracka', 'susicka']))],
+        );
+        const beh = { id: 'susicka', d: '2026-09-05', m: 10 * 60 + 50, k: 13 * 60 };
+        const zasuvky = { susicka: { at: FIXED_NOW.getTime() - 60000, w: 900, bezi: true, wh: 2400, dnes: [] } };
+        await page.route(WORKER_BEZI_URL, (route) => route.fulfill({ json: { bezi: [beh], zasuvky, dni: {} } }));
+        await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const dl = page.locator('#tz-co [data-vec="susicka"]');
+        await expect(dl).toHaveAttribute('data-zapnuty', '');
+        const t = terazBehDlhsiText({ start: beh.m }, 900);
+        await expect(dl.locator('.velky')).toHaveText(`${t.velky} ${t.za}`);
+        await expect(dl.locator('.velky .zn')).toHaveAttribute('data-zn', 'kwh');
+        await expect(dl.locator('.mv span')).toHaveText([t.mv[0].t]);
+        await dl.click();
+        await expect(page.locator('#tz-vec-cas')).toHaveText(terazBehVecText({ start: beh.m, end: beh.k }, 'Sušička', true, true).cas);
+        await expect(page.locator('#tz-vec-veta')).toHaveText(vetaDlazdice(t.odr));
+        await expect(page.locator('#tz-vec-why')).toHaveText(TERAZ_BEZI.zasuvka.whyDlhsi);
     });
 
     test('spotrebič na zásuvke (U1): detail práčky bez „Už beží“, so zmeraným príkonom a oznámením; Nastavenie so skriptom', async ({

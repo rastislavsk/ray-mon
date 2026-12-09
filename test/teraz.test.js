@@ -1055,6 +1055,31 @@ test('spotrebič na zásuvke (U1): bez „Už beží“ a nastavenia času, so z
     assert.equal(TERAZ_BEZI.zasuvka.kw(3), '');
 });
 
+test('spotrebič na zásuvke beží dlhšie ako zvyčajne (V2 + D2): dlaždica s príkonom a začiatkom, detail od začiatku', () => {
+    const teraz = at('13:00').getTime();
+    // Worker zapísal koniec minútu po hlásení (za typickou dĺžkou), telefón ho predĺžil o ZASUVKA.ozyvaMin.
+    const zasuvky = { susicka: { at: teraz - 60000, w: 900, bezi: true } };
+    const beh = { id: 'susicka', d: '2026-09-05', m: hm(10) + 50, k: hm(12) + 59 + 10 };
+    const m = terazModel(input(at('13:00'), { bezi: [beh], zasuvky }));
+    const dl = m.co?.bezi.find((b) => b.id === 'susicka');
+    assert.deepEqual(dl && { zn: dl.zn, velky: dl.velky, za: 'za' in dl ? dl.za : null, mv: dl.mv }, {
+        zn: 'kwh',
+        velky: '0,9',
+        za: 'kW',
+        mv: [{ zn: 'start', t: '10:50' }],
+    });
+    const v = detail(m, 'susicka');
+    assert.equal(v.cas, 'od 10:50');
+    assert.equal(v.why, TERAZ_BEZI.zasuvka.whyDlhsi);
+    // Koniec ďaleko za hlásením je odhad podľa typickej dĺžky: dlaždica s koncom ako doteraz.
+    const odhad = terazModel(input(at('13:00'), { bezi: [{ ...beh, k: hm(14) }], zasuvky }));
+    assert.equal(odhad.co?.bezi.find((b) => b.id === 'susicka')?.zn, 'koniec');
+    assert.equal(detail(odhad, 'susicka').cas, '10:50 – 14:00');
+    // Úsek na osi končí na teraz, nie na predĺženom konci.
+    const w = (/** @type {any} */ x) => x.slot.width;
+    assert.ok(w(v) < w(detail(terazModel(input(at('13:00'), { bezi: [{ ...beh, k: hm(13) + 1 }], zasuvky: {} })), 'susicka')) + 0.5);
+});
+
 test('spotrebič na zásuvke so štvrťhodinami: slnko a sieť zo zmeranej energie, nie z Plánu dňa - aj pásik dlaždice', () => {
     const teraz = at('13:00').getTime();
     const behy = [
