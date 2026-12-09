@@ -143,10 +143,10 @@ function vysledok(zapni, p, v, prebytokKw) {
 
 /**
  * Záznam dňa po dopyte zásuvky. Nový deň začína prázdny (bežiaci beh pokračuje od polnoci).
- * Podiel zo siete: pri odbere (záporný `sietKw`) ide na bojler najviac jeho príkon, za čas od
- * posledného dopytu (najviac BOJLER.tichoMin).
+ * Zo siete je príkon bojlera nad jeho dielom slnka `slnkoKw` (slnkoPre v shared/slnko-spotrebicov.js; bez neho celý
+ * príkon), za čas od posledného dopytu (najviac BOJLER.tichoMin).
  * @param {Den | null} den
- * @param {{ now: Date, tz: string, rele: boolean, w: number, energiaWh: number, sietKw: number | null }} v
+ * @param {{ now: Date, tz: string, rele: boolean, w: number, energiaWh: number, slnkoKw: number | null }} v
  * @returns {Den}
  */
 export function zaznamenaj(den, v) {
@@ -214,13 +214,13 @@ function behyDna(den, dnes, v) {
 
 /**
  * Dopyt do bežiaceho behu: energia z počítadla, podiel zo siete a čas ohrevu za `cas` hodín.
- * @param {Beh} beh @param {{ rele: boolean, w: number, energiaWh: number, sietKw: number | null }} v
+ * @param {Beh} beh @param {{ rele: boolean, w: number, energiaWh: number, slnkoKw: number | null }} v
  * @param {number} cas @param {boolean} hreje @param {number} min
  */
 function zapocitaj(beh, v, cas, hreje, min) {
     const wh = Math.max(0, v.energiaWh - beh.e0);
-    const odber = v.sietKw !== null && v.sietKw < 0 ? -v.sietKw * 1000 : 0;
-    const siet = v.rele ? Math.min(Math.max(0, v.w), odber) * cas : 0;
+    const slnkoW = v.slnkoKw === null ? 0 : v.slnkoKw * 1000;
+    const siet = v.rele ? Math.max(0, Math.max(0, v.w) - slnkoW) * cas : 0;
     // Energia od posledného dopytu patrí štvrťhodine minúty pred ním (dopyt príde každú minútu).
     if (cas > 0) pripocitajQ(beh, Math.max(beh.od, min - 1), wh - beh.wh, siet);
     beh.wh = wh;

@@ -1055,6 +1055,55 @@ test('spotrebič na zásuvke (U1): bez „Už beží“ a nastavenia času, so z
     assert.equal(TERAZ_BEZI.zasuvka.kw(3), '');
 });
 
+test('spotrebič na zásuvke so štvrťhodinami: slnko a sieť zo zmeranej energie, nie z Plánu dňa - aj pásik dlaždice', () => {
+    const teraz = at('13:00').getTime();
+    const behy = [
+        { id: 'pracka', d: '2026-09-05', m: hm(9), k: hm(11) },
+        { id: 'pracka', d: '2026-09-05', m: hm(12), k: hm(14) },
+    ];
+    // Ranné pranie celé zo slnka, bežiace: prvá štvrťhodina zo siete, druhá zo slnka.
+    const zasuvky = {
+        pracka: {
+            at: teraz - 60000,
+            w: 2100,
+            bezi: true,
+            wh: 600,
+            od: at('12:00').getTime(),
+            q: /** @type {Array<[number, number]>} */ ([
+                [400, 400],
+                [200, 0],
+            ]),
+            dnes: [{ m: hm(9), wh: 900, od: at('09:00').getTime(), q: /** @type {Array<[number, number]>} */ ([[900, 0]]) }],
+        },
+    };
+    const m = terazModel(input(at('13:00'), { bezi: behy, zasuvky }));
+    const v = detail(m, 'pracka');
+    const e = 'energia' in v ? v.energia : null;
+    assert.deepEqual(
+        e?.casti.map((c) => [c.tone, c.v]),
+        [
+            ['slnko', '1,1 kWh'],
+            ['siet', '0,4 kWh'],
+            ['vt', '0,0 kWh'],
+        ],
+    );
+    assert.equal(e?.spolu, '1,5 kWh');
+    assert.deepEqual(
+        ('useky' in v ? (v.useky ?? []) : []).map((u) => u.tone),
+        ['slnko', 'siet'],
+        'ráno prevládalo slnko, teraz sieť',
+    );
+    assert.equal(m.co?.bezi.find((t) => t.id === 'pracka')?.podiel, 33, 'pásik bežiacej práčky podľa merania');
+});
+
+test('detail spotrebiča bez merania: podiel slnka z Plánu dňa (0 až 1) rozdelí odhad energie', () => {
+    // Pri 13:00 v septembri je na pranie od 12:00 slnko - nie takmer všetko zo siete ako pri podiele delenom 100.
+    const v = detail(terazModel(input(at('13:00'), { bezi: [{ id: 'pracka', d: '2026-09-05', m: hm(9, 30), k: hm(11, 30) }] })), 'pracka');
+    const e = 'energia' in v ? v.energia : null;
+    const slnko = e?.casti.find((c) => c.tone === 'slnko')?.wh ?? 0;
+    assert.ok(slnko > 500, `zo slnka ${slnko} Wh z 1 kWh`);
+});
+
 test('nastavenie času: po „Už beží“ návrh, ktorý ešte nie je uložený - kolieska práčky, čas zapnutia umývačky', () => {
     const cas = (/** @type {any} */ m, /** @type {string} */ id) => {
         const v = detail(m, id);

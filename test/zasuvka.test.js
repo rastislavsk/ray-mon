@@ -25,15 +25,16 @@ const ID = 'shellyplugmg3-abc123';
 
 /**
  * Pustí hlásenia (príkon W po minútach od T0, energia rastie s príkonom) a vráti posledný stav a všetky výsledky.
- * @param {number[]} watty @param {import('../shared/zasuvka.js').StavZasuvky | null} [zaciatok]
+ * @param {number[]} watty @param {import('../shared/zasuvka.js').StavZasuvky | null} [zaciatok] @param {string} [vec]
+ * @param {number | null} [slnkoKw] diel slnka spotrebiča pri každom hlásení
  */
-function pust(watty, zaciatok = null, vec = 'pracka') {
+function pust(watty, zaciatok = null, vec = 'pracka', slnkoKw = /** @type {number | null} */ (null)) {
     let stav = zaciatok;
     let e = 1000;
     /** @type {import('../shared/zasuvka.js').KrokZasuvky[]} */ const kroky = [];
     watty.forEach((w, i) => {
         e += w / 60;
-        const r = krokZasuvky(vec, stav, { id: ID, at: T0 + i * MIN, w, e }, TZ);
+        const r = krokZasuvky(vec, stav, { id: ID, at: T0 + i * MIN, w, e }, TZ, slnkoKw);
         kroky.push(r);
         stav = r.stav;
     });
@@ -65,10 +66,35 @@ test('krokZasuvky: beh začne po ZASUVKA.potvrdenie hláseniach nad prahom, od p
     assert.equal(stav?.beh?.at, T0 + 2 * MIN);
     // Bežiaci beh so zmeranou energiou od začiatku, dnešné skončené behy zatiaľ žiadne.
     const info = infoZasuviek({ pracka: /** @type {any} */ (stav) }, '2026-11-26');
-    assert.deepEqual({ ...info.pracka, wh: undefined }, { at: T0 + 5 * MIN, w: 2000, bezi: true, wh: undefined, dnes: [] });
+    // Bez rozdelenia slnka je celá energia zo siete, po štvrťhodinách od začiatku behu.
+    assert.deepEqual(
+        { ...info.pracka, wh: undefined },
+        { at: T0 + 5 * MIN, w: 2000, bezi: true, wh: undefined, od: T0 + 2 * MIN, q: [[133.3, 133.3]], dnes: [] },
+    );
     assert.equal(info.pracka.wh, Math.round((stav?.e ?? 0) - (stav?.beh?.e0 ?? 0)));
     // Jedno hlásenie nad prahom a potom pod ním nič nezačne.
     assert.equal(pust([2000, 3, 2000, 3]).stav?.beh, null);
+});
+
+test('krokZasuvky: energia behu po štvrťhodinách, zo slnka najviac diel spotrebiča; skončený beh ich nesie appke', () => {
+    // Práčka 2 kW od 10:02, slnko pre ňu 1,5 kW: zo siete 0,5 kW. 10:15 je nová štvrťhodina.
+    const watty = [2, 2, ...Array(20).fill(2000), ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(0)];
+    const { kroky, stav } = pust(watty, null, 'pracka', 1.5);
+    const bezi = kroky[21].stav.beh;
+    assert.equal(bezi?.q?.length, 2, 'dve štvrťhodiny: 10:00 a 10:15');
+    const [wh, siet] = (bezi?.q ?? []).reduce((a, [x, y]) => [a[0] + x, a[1] + y], [0, 0]);
+    assert.ok(Math.abs(wh - 20 * (2000 / 60)) < 1, 'celá energia behu (desatiny Wh sa zaokrúhľujú)');
+    assert.ok(Math.abs(siet - 20 * (500 / 60)) < 1, 'zo siete len príkon nad slnkom');
+    const hotovy = stav?.behy[stav.behy.length - 1];
+    assert.equal(hotovy?.od, T0 + 2 * MIN);
+    const info = infoZasuviek({ pracka: /** @type {any} */ (stav) }, '2026-11-26').pracka;
+    assert.deepEqual(info.dnes?.[0].q, hotovy?.q);
+    assert.deepEqual(zasuvkyZ({ pracka: info }).pracka.dnes?.[0].q, hotovy?.q, 'appka ich prečíta');
+    assert.deepEqual(zasuvkyZ({ pracka: { ...info, od: T0, q: [[1, -1]] } }).pracka.q, undefined, 'záporné nie');
+    // Beh spred 9. 12. 2026 bez štvrťhodín ich nedostane ani potom.
+    const stary = /** @type {any} */ ({ ...kroky[10].stav, beh: { ...kroky[10].stav.beh, q: undefined } });
+    const dalej = krokZasuvky('pracka', stary, { id: ID, at: T0 + 11 * MIN, w: 2000, e: stary.e + 33 }, TZ, 1.5);
+    assert.equal(dalej.stav.beh?.q, undefined);
 });
 
 test('krokZasuvky (K2): krátka pauza na začiatku programu beh neskončí, krátka pauza po typickej dĺžke áno', () => {

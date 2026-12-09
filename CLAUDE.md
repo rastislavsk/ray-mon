@@ -405,14 +405,27 @@ Nabíjanie auta meria Shelly 3EM-63W Gen3 na ističi wallboxu (`docs/navrhy/auto
 (`shared/auto-skript.js`, profil triphase aj monophase, energia = odber + vrátená) každú minútu pošle `POST /auto-meranie` s príkonom,
 fázami a počítadlom. Durable Object `UcetHuawei` posunie stav (`krokAuta` v `shared/auto-nabija.js`, kľúč `an:`, prahy `AUTO_NABIJA`):
 začne po dvoch hláseniach nad `zapW`, prestávka pod `vypW` beh neukončí, kým netrvá `pauzaMin` (R2) - koniec je jej začiatok.
-Medzera v hláseniach uzavrie beh bez oznámenia. Energia je z počítadla, zo siete najviac odber domu z posledného merania Huawei
-(nie staršieho než `sietMaxMin`, inak všetko zo siete). Body príkonu sú v `ab:` (P2: biela čiara nad výrobou v paneli Auto).
+Medzera v hláseniach uzavrie beh bez oznámenia. Energia je z počítadla, zo slnka najviac diel auta z rozdelenia slnka (sekcia
+nižšie). Body príkonu sú v `ab:` (P2: biela čiara nad výrobou v paneli Auto).
 Behy odhadu spred 6. 12. ostali v `an:` a dobehnú (H2, `stavAutaZ`). Príkon auta sa odpočíta zo spotreby domu vo Workeri
 (`domKw`, ako zásuvky). Pri zmene pošle push tým, čo si to zapli (`/auto-oznamenia`, `ao:`), v noci potichu (`autoTiche`). Appka
 si stav berie cez `/auto` pri každej obnove (`web/auto-nabija.js`). Počas nabíjania je dlaždica zapnutá ako spotrebič (biely kruh,
 T1: km behu, štart a kW); keď Shelly mlčí dlhšie než `ozyvaMin`, má jantárový rám a Off-line. Jedno zariadenie: iné dostane 409,
 kým sa prvé ozýva. Kým sa ozýva, elektromobil sa v Nastavení vypnúť nedá (L5b). 3EM nevie, či je auto nabité, preto texty
 nehovoria „nabité“. Meria sa nezávisle od toho, či sa niekto pýta.
+
+## Slnko pre merané spotrebiče
+
+Návrh a rozhodnutie: `docs/navrhy/slnko-spotrebicov.html` (možnosť 3, 9. 12. 2026 - auto po zotmení hlásilo 10 % zo slnka,
+lebo meranie siete zaostalo za rozbehom). Pri každom novom meraní Huawei Worker rozdelí slnko (`rozdelenieSlnka`, `sl` v `m:`,
+`shared/slnko-spotrebicov.js`): zvyšok domu = výroba − dodávka − príkon meraných spotrebičov z ich posledných hlásení
+(`prikonySpotrebicov`), slnko pre spotrebiče = výroba nad zvyškom domu, v poradí `SLNKO_SPOTREBICOV.poradie` (klíma, bojler,
+zásuvky podľa začiatku behu, auto), každý najviac svoj príkon; nikomu nepridelené (`volne`) smie vziať, kto sa rozbehol po
+meraní. Bojler (`zaznamenaj`), zásuvky (`krokZasuvky`, štvrťhodiny `q` v behu aj skončených behoch) a auto (`krokAuta`) rátajú
+zo slnka najviac svoj diel (`slnkoPre`, platí `platnostMin`), bez rozdelenia všetko zo siete. Klíma ostáva po hodinách
+(`slnkoKlimy`) - je prvá v poradí, pravidlo je to isté. Appka berie podiel spotrebiča na zásuvke zo štvrťhodín (`sMeranim`
+v `shared/teraz.js`) pre Energiu dnes, úseky na osi aj pásik dlaždice; beh bez `q` (spred nasadenia) ide podľa Plánu dňa
+(podiel 0 až 1). Plán dňa sám ďalej ráta s predpoveďou a auto nepozná.
 
 ## Scéna toku energie na karte Teraz
 

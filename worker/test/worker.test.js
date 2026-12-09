@@ -1578,8 +1578,6 @@ test('nabíjanie auta: objekt ho spozná z hlásení Shelly 3EM, pošle push o z
         videne = s.pushe.length;
         return out;
     };
-    // Meranie Huawei: dom berie zo siete 3 kW - z nich ráta podiel slnka.
-    await handlePv(pvRequest(telefon), env, po(1), s.impl);
     const ID = 'shelly3em63g3-abc';
     let e = 1000;
     const hlas = (/** @type {number} */ min, /** @type {number} */ w, id = ID) => {
@@ -1592,6 +1590,8 @@ test('nabíjanie auta: objekt ho spozná z hlásení Shelly 3EM, pošle push o z
     };
     assert.deepEqual(await (await hlas(2, 6800)).json(), { ok: true });
     assert.deepEqual(await nove(), [], 'jedno hlásenie nestačí');
+    // Meranie Huawei s autom: výroba 4,2 kW, dom berie zo siete 3 kW, auto 6,8 kW - zvyšok domu 0,4 kW, auto dostane 3,8 kW.
+    await handlePv(pvRequest(telefon), env, po(2.2), s.impl);
     assert.equal((await hlas(2.5, 6800, 'iny-3em')).status, 409, 'iné zariadenie, kým sa prvé ozýva');
     await hlas(3, 6800);
     const zac = await nove();
@@ -1612,7 +1612,7 @@ test('nabíjanie auta: objekt ho spozná z hlásení Shelly 3EM, pošle push o z
     const kon = await nove();
     assert.equal(kon.length, 1);
     assert.equal(kon[0].title, 'Nabíjanie auta skončilo');
-    assert.match(kon[0].body, /^13:02 – 13:04, 0,1 kWh, 53 % zo slnka\.$/);
+    assert.match(kon[0].body, /^13:02 – 13:04, 0,1 kWh, 55 % zo slnka\.$/);
     // Vypnuté obe: nič.
     await oznam({ z: false, k: false, keys: null });
     await hlas(30, 6800);
@@ -1724,8 +1724,9 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     // Začala o 13:01, koniec podľa programu práčky (120 min).
     const b = await bezi(5);
     assert.deepEqual(b.bezi, [{ id: 'pracka', d: '2026-09-05', m: 13 * 60 + 1, k: 15 * 60 + 1 }]);
-    assert.deepEqual({ ...b.zasuvky.pracka, wh: undefined }, { at: po(4).getTime(), w: 2000, bezi: true, wh: undefined, dnes: [] });
-    assert.ok(b.zasuvky.pracka.wh >= 0, 'energia bežiaceho behu');
+    const { wh, q, ...pracka } = b.zasuvky.pracka; // bez merania Huawei je energia po štvrťhodinách celá zo siete
+    const cakane = { at: po(4).getTime(), w: 2000, bezi: true, od: po(1).getTime(), dnes: [] };
+    assert.deepEqual([pracka, wh >= 0, q.length, q[0][0] === q[0][1]], [cakane, true, 1, true]);
     // Počty behov za 14 dní pre panel spotrebiča (docs/navrhy/teraz-panely-zladenie.html): dnešok je posledný.
     assert.deepEqual(b.dni.pracka, [...Array(13).fill(0), 1]);
     // Iná zásuvka pre práčku, kým sa prvá ozýva: 409. Zlé hlásenie 400.

@@ -121,7 +121,7 @@ test('záznam dňa: behy, energia z počítadla, podiel zo siete, nahriata voda 
         rele: true,
         w: 2200,
         energiaWh: 1000,
-        sietKw: 0.1,
+        slnkoKw: 2.2,
         ...o,
     });
     let den = zaznamenaj(null, v(0, { rele: false, w: 0 }));
@@ -129,8 +129,8 @@ test('záznam dňa: behy, energia z počítadla, podiel zo siete, nahriata voda 
     den = zaznamenaj(den, v(1, {}));
     assert.equal(den.behy.length, 1);
     assert.equal(den.behy[0].od, 10 * 60 + 1);
-    // 30 minút z toho 10 so záporným meraním (odber 1 kW): zo siete ide 1 kW, nie celý bojler.
-    for (let m = 2; m <= 31; m++) den = zaznamenaj(den, v(m, { energiaWh: 1000 + ((m - 1) * 2200) / 60, sietKw: m > 21 ? -1 : 0.1 }));
+    // 30 minút, z toho 10 so slnkom pre bojler len 1,2 kW: zo siete ide 1 kW, nie celý bojler.
+    for (let m = 2; m <= 31; m++) den = zaznamenaj(den, v(m, { energiaWh: 1000 + ((m - 1) * 2200) / 60, slnkoKw: m > 21 ? 1.2 : 2.2 }));
     assert.equal(Math.round(den.behy[0].wh), 1100);
     assert.equal(Math.round(den.behy[0].whSiet), Math.round((10 * 1000) / 60));
     assert.equal(Math.round(den.behy[0].hrejeMin), 30);
@@ -166,7 +166,7 @@ test('záznam dňa: termostat po nahriatí zapne znova pri zapnutom relé - nov�
         rele: true,
         w: 2200,
         energiaWh: 1000,
-        sietKw: 0.1,
+        slnkoKw: 2.2,
         ...o,
     });
     // Ohrev 10:31 - 11:01 (1100 Wh), potom voda nahriata, relé ostáva zapnuté.
@@ -197,13 +197,13 @@ test('záznam dňa: energia a odber zo siete po štvrťhodinách (D2) sedia so s
         rele: true,
         w: 2200,
         energiaWh: 1000,
-        sietKw: 0.1,
+        slnkoKw: 2.2,
         ...o,
     });
     // Beh od 10:01, 40 minút po 36,7 Wh; zo siete 1 kW v dopytoch o 10:22 - 10:31.
     let den = zaznamenaj(null, v(1, {}));
     for (let m = 2; m <= 41; m++)
-        den = zaznamenaj(den, v(m, { energiaWh: 1000 + ((m - 1) * 2200) / 60, sietKw: m >= 22 && m <= 31 ? -1 : 0.1 }));
+        den = zaznamenaj(den, v(m, { energiaWh: 1000 + ((m - 1) * 2200) / 60, slnkoKw: m >= 22 && m <= 31 ? 1.2 : 2.2 }));
     const beh = den.behy[0];
     const q = /** @type {Array<[number, number]>} */ (beh.q);
     // Dopyt patrí štvrťhodine minúty pred ním: 10:00-10:15, 10:15-10:30, 10:30-10:45.
