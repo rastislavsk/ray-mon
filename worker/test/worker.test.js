@@ -1122,6 +1122,8 @@ test('M2: história rozhodnutí v objekte a jeden riadok do logu pri každom hl�
     assert.equal(zaznamy.length, 2);
     assert.deepEqual([zaznamy[0].bojler.zapni, zaznamy[0].bojler.dovod, zaznamy[0].bojler.t], [true, 'slnko', 50]);
     assert.equal(typeof zaznamy[0].model.k, 'number');
+    // Nastavenie z Nastavenia je v riadku logu - predvolené: Istota do 18:00, najnižšia 45 °C, pri slnku 75 °C.
+    assert.deepEqual(zaznamy[0].nast, { rezim: 'istota', termin: 1080, najnizsiaC: 45, slnkoC: 75, objemL: 150 });
     const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
     const kluc = [...u.m.keys()].find((k) => k.startsWith('bdg:'));
     const historia = /** @type {unknown[][]} */ (u.m.get(/** @type {string} */ (kluc)));
