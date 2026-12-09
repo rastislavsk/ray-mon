@@ -799,7 +799,7 @@ export class UcetHuawei {
                 ...zapisBezSlnka(plant, r.dovod, vs.bez, qDnes, d),
                 ...zapisR,
                 ...oznam.zapis,
-                ...this.historiaM2(plant, historia, { at, s, plny, t: x.t, r, q0, plan, x, oprava: { k: vs.k, bez: vs.bez } }),
+                ...this.historiaM2(plant, historia, { at, s, plny, r, q0, plan, x, oprava: vs, nast: { ...nast, terminMin, objemL } }),
             },
         };
     }
@@ -860,12 +860,16 @@ export class UcetHuawei {
 
     /**
      * História rozhodnutí (`bdg:`, docs/navrhy/bojler-historia.html) a jeden riadok do Workers Logs pri každom hlásení zásuvky -
-     * na vyšetrenie, prečo bojler hrial či nie (logy sa držia 3 dni, história v objekte BOJLER_M2.historiaH hodín).
+     * na vyšetrenie, prečo bojler hrial či nie (logy sa držia 3 dni, história v objekte BOJLER_M2.historiaH hodín). Riadok nesie aj
+     * nastavenie z Nastavenia (`nast`: režim, „Istota do“, najnižšia teplota, „Pri slnku najviac“, objem) - 9. 12. 2026 sa bez neho
+     * nedalo z logu povedať, prečo bojler pod 45 °C nehrial (najnižšia bola nastavená na 40 °C).
      * @param {string} plant @param {import('../../shared/bojler-m2.js').ZaznamM2[]} stara história z úložiska
-     * @param {{ at: number, s: StavM2, plny: number, t: number | null, r: ReturnType<typeof rozhodniM2>, q0: number, plan: PlanM2,
-     *   x: Parameters<UcetHuawei['riadenieM2']>[1], oprava: { k: number, bez: number[] } }} o
+     * @param {{ at: number, s: StavM2, plny: number, r: ReturnType<typeof rozhodniM2>, q0: number, plan: PlanM2,
+     *   x: Parameters<UcetHuawei['riadenieM2']>[1], oprava: { k: number, bez: number[] },
+     *   nast: ReturnType<typeof nastavenieM2Z> & { terminMin: number, objemL: number } }} o
      */
-    historiaM2(plant, stara, { at, s, plny, t, r, q0, plan, x, oprava }) {
+    historiaM2(plant, stara, { at, s, plny, r, q0, plan, x, oprava, nast }) {
+        const { t } = x;
         const pct = plny > 0 ? Math.round((100 * s.E) / plny) : 0;
         console.log(
             JSON.stringify({
@@ -874,6 +878,7 @@ export class UcetHuawei {
                 plan: planDoLogu(plan.stvrte, plan.poziadavky, q0),
                 model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
                 oprava: { k: Math.round(oprava.k * 100) / 100, bez: oprava.bez },
+                nast: { rezim: nast.rezim, termin: nast.terminMin, najnizsiaC: nast.najnizsiaC, slnkoC: nast.slnkoC, objemL: nast.objemL },
             }),
         );
         const nova = pridajZaznam(stara, [Math.floor(at / 60000), pct, t === null ? null : Math.round(t * 10), r.zapni ? 1 : 0, r.dovod]);
