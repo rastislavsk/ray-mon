@@ -1694,6 +1694,27 @@ test.describe('karta Teraz', () => {
         expect(errors).toEqual([]);
     });
 
+    test('detail spotrebiča sa vždy otvorí navrchu, aj keď ho človek minule odscrolloval', async ({ page }) => {
+        await page.setViewportSize({ width: 375, height: 480 });
+        const errors = await openTeraz(page, { time: at('13:00') });
+        const panel = page.locator('#tz-vec-sheet');
+        const vec = page.locator('#tz-co [data-vec="pracka"]');
+        await vec.click();
+        await expect(panel).toBeVisible();
+        await panel.locator('details').evaluateAll((d) => d.forEach((x) => x.setAttribute('open', '')));
+        // Panel je vyšší ako okno, scrolluje dialóg sám.
+        expect(await panel.evaluate((d) => d.scrollHeight > d.clientHeight)).toBe(true);
+        await panel.evaluate((d) => d.scrollTo(0, d.scrollHeight));
+        expect(await panel.evaluate((d) => d.scrollTop)).toBeGreaterThan(0);
+        await page.keyboard.press('Escape');
+        await expect(panel).toBeHidden();
+        await vec.click();
+        await expect(panel).toBeVisible();
+        expect(await panel.evaluate((d) => d.scrollTop)).toBe(0);
+        await expect(page.locator('#tz-vec-name')).toBeInViewport();
+        expect(errors).toEqual([]);
+    });
+
     test('„Už beží“: kolieska zvyšku práčky, „Nastaviť“ zavrie panel s bublinou a „Vrátiť“, beh ostane po obnovení, „Nebeží“ ho zruší; umývačka s výberom času', async ({
         page,
     }) => {
