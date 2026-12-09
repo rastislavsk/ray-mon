@@ -46,6 +46,17 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 
 ## Funkcie na neskôr
 
+- **Plán bojlera M2 často mení úseky** (9. 12. 2026, po PR #614 a #623): 9. 12. sa dnešné úseky plánu do 14:26 zmenili
+  29-krát. Násobok opravy predpovede (`bkr:`, `ucOpravu`) pri polooblačnom ráne skákal 0,08 – 1,43 - každé 5-minútové
+  meranie Huawei ho posunie o polovicu (`BOJLER_M2.korekciaUcenie` 0,5) a kľúč plánu sa mení po krokoch 0,25
+  (`korekciaKrok`); hodnoty okolo 0,625 padajú raz na 0,5 a raz na 0,75 (8:39 a 8:41 plán dvakrát prepísal). Správaniu to
+  zatiaľ nevadí: stabilita plánu (`stabilMin` 3, `startDoMin` 7) zastavila štart v druhej polovici štvrťhodiny, krátke
+  ohrevy 8:30 – 8:39 a 9:15 – 9:23 skončili skutočným mrakom (zo siete nehrial), 9:41 – 10:48 hrial takmer celý zo slnka
+  a vo VT zo siete nič. Dôvod `bezSlnka` nenastal ani raz - oprava predpovede slnečnú štvrťhodinu vždy vyhodila skôr.
+  Panel Bojler dnes sa preto ťažko číta (plán sa hýbe). Možnosti na neskôr: menší krok učenia (0,3), hysteréza
+  zaokrúhlenia násobku, prepočet plánu len pri zmene o viac ako jeden krok, alebo prechod na riadenie len podľa
+  Nastavenia (možnosť 1 v `docs/navrhy/bojler-overenie-slnka.html`). Najnižšia teplota je u nás nastavená na 40 °C
+  (zámer). Logy: Workers Observability, riadok `historiaM2` (od #623 aj `nast`), vydrží 3 dni.
 - **Presnejšia predpoveď výroby pre bojler s termínom** (28. 11. 2026): bojler musí byť nahriaty do času z Nastavenia
   a hreje podľa predpovede, tarify a skutočného prebytku (`docs/navrhy/bojler-termin.html`, L3). Čím presnejšia
   predpoveď, tým menej zbytočného ohrevu zo siete. Vlastná session, po zavedení termínu.
