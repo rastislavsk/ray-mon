@@ -32,11 +32,15 @@ export const show = (el, on) => el.classList.toggle('hidden', !on);
 
 /**
  * Otvorí alebo zavrie dialóg podľa stavu; pri zatvorení vráti fokus na prvok, ktorý ho otvoril.
+ * Otvorený panel je vždy na začiatku: dialóg sám scrolluje (`.sheet`) a inak by ostal tam, kde ho
+ * človek minule nechal, či kam ho posunul fokus na prvý ovládací prvok.
  * @param {HTMLDialogElement} d @param {boolean} open @param {() => Element | null} opener
  */
 export function dialog(d, open, opener) {
-    if (open && !d.open) d.showModal();
-    else if (!open && d.open) {
+    if (open && !d.open) {
+        d.showModal();
+        d.scrollTop = 0;
+    } else if (!open && d.open) {
         d.close();
         const btn = opener();
         if (btn instanceof HTMLElement) btn.focus();
