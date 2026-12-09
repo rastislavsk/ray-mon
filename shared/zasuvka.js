@@ -280,6 +280,30 @@ export const meria = (zasuvky, vec, now) => {
 };
 
 /**
+ * Behy dňa `d` s koncom podľa zásuvky: posledný beh spotrebiča, ktorého zásuvka hlási, že beží, platí aspoň
+ * ZASUVKA.ozyvaMin minút po jej poslednom hlásení. Worker beh dlhší než typický zapisuje s koncom minútu po hlásení
+ * (krokZasuvky), a telefón, ktorý dáta stiahol o minútu neskôr, by ho mal za skončený (9. 12. 2026).
+ * @param {import('./bezi.js').Zapis[]} list @param {Record<string, ZasuvkaInfo>} zasuvky @param {string} d @param {string} tz
+ * @returns {import('./bezi.js').Zapis[]}
+ */
+export function sBeziacimiZasuvkami(list, zasuvky, d, tz) {
+    return list.map((z) => {
+        const info = zasuvky[z.id];
+        if (!info?.bezi || z.d !== d || localDateKey(new Date(info.at), tz) !== d) return z;
+        if (list.some((b) => b.id === z.id && b.d === d && b.m > z.m)) return z;
+        return { ...z, k: Math.max(z.k, localMinutes(new Date(info.at), tz) + ZASUVKA.ozyvaMin) };
+    });
+}
+
+/**
+ * Beží spotrebič dlhšie, než sa čakalo, a koniec nevedno (docs/navrhy/zasuvka-dlhsi-beh.html)? Zásuvka hlási beh a jeho
+ * koniec `k` (minúta dňa) je najviac ZASUVKA.ozyvaMin po jej poslednom hlásení - taký koniec je len to, čo dal
+ * sBeziacimiZasuvkami alebo Worker za typickou dĺžkou (krokZasuvky), nie odhad.
+ * @param {ZasuvkaInfo | null} info @param {number} k @param {string} tz
+ */
+export const koniecNevedno = (info, k, tz) => !!info?.bezi && k <= localMinutes(new Date(info.at), tz) + ZASUVKA.ozyvaMin;
+
+/**
  * Príkon spotrebičov na zásuvkách, ktoré sa ozývajú (kW) - do spotreby domu nepatrí, ako bojler.
  * @param {Record<string, StavZasuvky> | undefined} zasuvky @param {number} now
  */

@@ -12,6 +12,7 @@ import { dayPlan } from './day-plan.js';
 import { heroModel } from './hero-model.js';
 import {
     terazAutoText,
+    terazBehDlhsiText,
     terazBehText,
     terazBehVecText,
     terazDalsiText,
@@ -42,7 +43,7 @@ import { tokDnaModel } from './teraz-scena.js';
 import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok, nudzoveCasy } from './tyzden.js';
 import { domProfil, potrebaBojlera } from './ucenie.js';
 import { zdrojeBehu } from './slnko-spotrebicov.js';
-import { meria } from './zasuvka.js';
+import { koniecNevedno, meria } from './zasuvka.js';
 
 /**
  * @typedef {import('./day-plan.js').PlanInput & { zdroj: unknown, loading: boolean,
@@ -233,8 +234,11 @@ function dnesOf(input, rows, teraz, span, voice) {
             ...nudza.map((n) => moze(n.detail)),
             ...bezia.map((b) => {
                 const z = meraZapis(b.id);
-                const d = { ...behDetail(b, span, z ?? { stav: 'bezi', hotove: hotove(b.id), cas: cas(b.id) }), ...dnesBehy(b.id) };
-                return z ? { ...d, why: TERAZ_BEZI.zasuvka.why } : d;
+                const d = {
+                    ...behDetail(b, span, z ?? { stav: 'bezi', hotove: hotove(b.id), cas: cas(b.id) }, teraz.nowMin),
+                    ...dnesBehy(b.id),
+                };
+                return z ? { ...d, why: typeof b.dlhsiW === 'number' ? TERAZ_BEZI.zasuvka.whyDlhsi : TERAZ_BEZI.zasuvka.why } : d;
             }),
         ],
     };
@@ -242,20 +246,23 @@ function dnesOf(input, rows, teraz, span, voice) {
 
 /**
  * Detail spotrebiča, ktorý beží: od-do, jeho úsek na osi dňa a zápis - nastavenie času a čo dnes už dobehlo, pri
- * spotrebiči na zásuvke zmeraný príkon.
- * @param {Beh} b @param {{ from: number, to: number }} span os dňa @param {VecZapis} zapis @returns {VecDetail}
+ * spotrebiči na zásuvke zmeraný príkon. Beh, ktorého koniec nevedno (`dlhsiW`), má len začiatok a úsek po teraz.
+ * @param {Beh} b @param {{ from: number, to: number }} span os dňa @param {VecZapis} zapis @param {number} nowMin
+ * @returns {VecDetail}
  */
-function behDetail(b, span, zapis) {
+function behDetail(b, span, zapis, nowMin) {
+    const dlhsi = typeof b.dlhsiW === 'number';
+    const end = dlhsi ? Math.max(b.start + 1, nowMin) : b.end;
     const slot =
-        b.end <= span.from || b.start >= span.to
+        end <= span.from || b.start >= span.to
             ? null
             : {
                   left: spanPct(span, b.start),
-                  width: Math.round((spanPct(span, b.end) - spanPct(span, b.start)) * 10) / 10,
+                  width: Math.round((spanPct(span, end) - spanPct(span, b.start)) * 10) / 10,
                   tone: /** @type {const} */ ('bezi'),
                   dnes: true,
               };
-    return { id: b.id, name: b.name, tone: 'bezi', den: '', ...terazBehVecText(b, b.name, zoZvysku(b.id)), slot, zapis };
+    return { id: b.id, name: b.name, tone: 'bezi', den: '', ...terazBehVecText(b, b.name, zoZvysku(b.id), dlhsi), slot, zapis };
 }
 
 /**
@@ -291,7 +298,11 @@ function dniVeci(pocty, dnesN, dnes) {
     return dniPanela(dni, dnes, (n) => `${n}×`);
 }
 
-/** Beh spotrebiča s energiou podľa zdroja zo štvrťhodín zásuvky (Wh, `zdroje`). @typedef {import('./plan-dna.js').BehRow & { zdroje?: { slnko: number, siet: number, vt: number } }} BehMerany */
+/**
+ * Beh spotrebiča s energiou podľa zdroja zo štvrťhodín zásuvky (Wh, `zdroje`) a pri behu, ktorého koniec nevedno
+ * (koniecNevedno), zmeraný príkon `dlhsiW` (W).
+ * @typedef {import('./plan-dna.js').BehRow & { zdroje?: { slnko: number, siet: number, vt: number }, dlhsiW?: number }} BehMerany
+ */
 
 /**
  * Behy spotrebičov na zásuvke so štvrťhodinami (docs/navrhy/slnko-spotrebicov.html): podiel slnka a drahej siete
@@ -301,12 +312,14 @@ function dniVeci(pocty, dnesN, dnes) {
 function sMeranim(behy, input) {
     const now = input.now.getTime();
     return behy.map((b) => {
-        const x = zmeraneStvrte(b, meria(input.zasuvky, b.id, now) ? (input.zasuvky?.[b.id] ?? null) : null);
-        if (!x) return b;
+        const z = meria(input.zasuvky, b.id, now) ? (input.zasuvky?.[b.id] ?? null) : null;
+        const d = b.kind === 'run' && koniecNevedno(z, b.end, input.site.timezone) ? { ...b, dlhsiW: z?.w ?? 0 } : b;
+        const x = zmeraneStvrte(b, z);
+        if (!x) return d;
         const e = zdrojeBehu(x.od, x.q, input.tariff, input.site.timezone);
         const wh = e.slnko + e.siet + e.vt;
-        if (wh <= 0) return b;
-        return { ...b, podiel: e.slnko / wh, draha: e.vt / wh, zdroje: { slnko: e.slnko, siet: e.siet, vt: e.vt } };
+        if (wh <= 0) return d;
+        return { ...d, podiel: e.slnko / wh, draha: e.vt / wh, zdroje: { slnko: e.slnko, siet: e.siet, vt: e.vt } };
     });
 }
 
@@ -578,7 +591,7 @@ function soFar(hourly, nowMin) {
  * a kedy beh skončí.
  * @typedef {{ zvysok: { h: number, m: number } | null, od: string | null, max: string, konci: string }} NastavCas
  */
-/** Spotrebič, ktorý človek dnes zapol, s menom (planDnaModel, `behy`). @typedef {import('./plan-dna.js').BehRow & { name: string }} Beh */
+/** Spotrebič, ktorý človek dnes zapol, s menom (planDnaModel, `behy`). @typedef {import('./plan-dna.js').BehRow & { name: string, dlhsiW?: number }} Beh */
 
 // ---- Nová karta Teraz (docs/navrhy/teraz-navrh-2.html) ----------------------------------
 // Čo zapnúť (mriežka dlaždíc z Plánu dňa) a detail spotrebiča. Graf dňa s odčítaním zvoleného času
@@ -653,7 +666,7 @@ export function coZapnutModel(rows, { nowMin, nudza = [], potom = {}, behy = [] 
         id: b.id,
         tone: /** @type {const} */ ('bezi'),
         meno: b.name,
-        ...terazBehText(b, nowMin),
+        ...(typeof b.dlhsiW === 'number' ? terazBehDlhsiText(b, b.dlhsiW) : terazBehText(b, nowMin)),
         podiel: pct(b.podiel),
         draha: pct(b.draha),
     });

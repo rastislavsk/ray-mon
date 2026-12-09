@@ -7,11 +7,13 @@ import { skriptZasuvky } from '../shared/zasuvka-skript.js';
 import {
     hlasenieZ,
     infoZasuviek,
+    koniecNevedno,
     krokZasuvky,
     meria,
     minEnergia,
     prijmiZasuvku,
     prikonZasuviekKw,
+    sBeziacimiZasuvkami,
     typickaDlzka,
     vecZasuvky,
     zasuvkyZ,
@@ -192,6 +194,31 @@ test('krokZasuvky: medzera v hláseniach uzavrie beh poslednou chvíľou s prík
     const po = krokZasuvky('pracka', nad, { id: ID, at: T0 + (ZASUVKA.tichoMin + 1) * MIN, w: 500, e: 2 }, TZ);
     assert.equal(po.stav.beh, null);
     assert.equal(po.stav.nad, 1);
+});
+
+test('sBeziacimiZasuvkami: beh dlhší než typický ostane bežať aj o minútu po hlásení (9. 12. 2026)', () => {
+    const dlhy = pust(Array(130).fill(900), null, 'susicka');
+    const zapis = /** @type {import('../shared/bezi.js').Zapis} */ (dlhy.posledny.zapis);
+    const at = T0 + 129 * MIN;
+    const nowMin = 10 * 60 + 130;
+    assert.equal(nowMin < zapis.k, false, 'bez úpravy by telefón o minútu neskôr beh skončil');
+    const info = infoZasuviek({ susicka: /** @type {any} */ (dlhy.stav) }, zapis.d);
+    const [z] = sBeziacimiZasuvkami([zapis], info, zapis.d, TZ);
+    assert.equal(z.k, 10 * 60 + 129 + ZASUVKA.ozyvaMin);
+    assert.ok(nowMin < z.k);
+    assert.equal(info.susicka.at, at);
+    // Skončený beh, iný deň a starší beh toho istého spotrebiča ostanú.
+    const skoncena = { susicka: { ...info.susicka, bezi: false } };
+    assert.deepEqual(sBeziacimiZasuvkami([zapis], skoncena, zapis.d, TZ), [zapis]);
+    assert.deepEqual(sBeziacimiZasuvkami([zapis], info, '2026-11-27', TZ), [zapis]);
+    const starsi = { ...zapis, m: 300, k: 390 };
+    assert.deepEqual(sBeziacimiZasuvkami([starsi, zapis], info, zapis.d, TZ)[0], starsi);
+    assert.deepEqual(sBeziacimiZasuvkami([zapis], {}, zapis.d, TZ), [zapis]);
+    // Koniec nevedno pri predĺženom behu, pri odhade podľa typickej dĺžky ďaleko za hlásením nie.
+    assert.equal(koniecNevedno(info.susicka, z.k, TZ), true);
+    assert.equal(koniecNevedno(info.susicka, z.k + 1, TZ), false);
+    assert.equal(koniecNevedno(skoncena.susicka, z.k, TZ), false);
+    assert.equal(koniecNevedno(null, z.k, TZ), false);
 });
 
 test('prijmiZasuvku, meria, prikonZasuviekKw, zasuvkyZ', () => {
