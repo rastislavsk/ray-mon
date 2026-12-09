@@ -1408,97 +1408,74 @@
 }
 /* Termín nahriatia (docs/navrhy/bojler-termin.html): prerušovaná čiara cez krivku aj pás, nad ňou čas. Nestihnutý koralový
    ako meškajúca snímka na Radare. */
-/* História rozhodnutí (docs/navrhy/bojler-historia.html, H1): čiara percent a pás dôvodu po dňoch, legenda a zmeny. */
+/* Denník dňa (docs/navrhy/bojler-hlasky.html, U3 + R1 + F2): čas, bodka zdroja v farbe úseku pásu, čo sa stalo a prečo.
+   Nad čiarou „teraz“ budúce riadky slabšie s obrysovou bodkou. */
 .bj-preco {
-    display: grid;
-    gap: 4px;
     padding: 4px 0 8px;
 }
-.bj-preco-den {
-    margin: 6px 0 0;
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.08em;
-    text-transform: uppercase;
-    color: rgba(255, 255, 255, 0.8);
-}
-.bj-preco svg {
-    display: block;
-    width: 100%;
-    height: 60px;
-}
-.bj-preco polyline {
-    fill: none;
-    stroke: #fff;
-    stroke-width: 2;
-    vector-effect: non-scaling-stroke;
-}
-.bj-preco-plny {
-    stroke: rgba(255, 255, 255, 0.3);
-    stroke-dasharray: 3 3;
-    vector-effect: non-scaling-stroke;
-}
-.bj-preco-pas {
-    position: relative;
-    height: 10px;
-    border-radius: 3px;
-    background: rgba(255, 255, 255, 0.06);
-    overflow: hidden;
-}
-.bj-preco-pas i {
-    position: absolute;
-    top: 0;
-    bottom: 0;
-}
-.bj-preco [data-d='plan'] {
-    background: var(--cheap);
-}
-.bj-preco [data-d='slnko'] {
-    background: #ffd166;
-}
-.bj-preco [data-d='caka'] {
-    background: rgba(255, 255, 255, 0.14);
-}
-.bj-preco [data-d='plny'] {
-    background: rgba(255, 255, 255, 0.45);
-}
-/* Slnečná štvrťhodina plánu bez skutočného slnka (docs/navrhy/bojler-overenie-slnka.html): bledá žltá - čaká na slnko. */
-.bj-preco [data-d='bezSlnka'] {
-    background: rgba(255, 209, 102, 0.35);
-}
-/* Voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html): tiež zo siete, svetlejšia modrá ako plán. */
-.bj-preco [data-d='najnizsia'] {
-    background: var(--cheap-text);
-}
-.bj-preco [data-d='hranica'] {
-    background: #ffe3b0;
-}
-.bj-preco [data-d='rucne'] {
-    background: rgba(255, 255, 255, 0.28);
-}
-.bj-preco .bj-leg i {
-    margin: 0 4px 0 0;
-}
-.bj-preco-zm {
+.bj-dennik {
     list-style: none;
-    margin: 8px 0 0;
+    margin: 0;
     padding: 0;
     display: grid;
-    gap: 6px;
+    gap: 8px;
     font-size: 0.85rem;
 }
-.bj-preco-zm li {
+.bj-dennik li {
     display: grid;
-    grid-template-columns: 44px 1fr;
+    grid-template-columns: 40px 10px minmax(0, 1fr);
     gap: 8px;
+    align-items: start;
 }
-.bj-preco-zm b {
+.bj-dennik b {
     color: rgba(255, 255, 255, 0.8);
+    font-variant-numeric: tabular-nums;
 }
-.bj-preco-zm small {
+.bj-dennik span {
+    font-weight: 700;
+}
+.bj-dennik small {
     display: block;
+    font-weight: 400;
     color: rgba(255, 255, 255, 0.8);
     font-size: 0.78rem;
+}
+.bj-dennik i {
+    width: 10px;
+    height: 10px;
+    margin-top: 5px;
+    border-radius: 50%;
+    background: var(--bj-farba, transparent);
+    box-shadow: inset 0 0 0 2px var(--bj-farba, rgba(255, 255, 255, 0.5));
+}
+.bj-dennik [data-zdroj='slnko'] {
+    --bj-farba: #ffd166;
+}
+.bj-dennik [data-zdroj='siet'] {
+    --bj-farba: var(--cheap);
+}
+.bj-dennik [data-zdroj='vt'] {
+    --bj-farba: var(--costly);
+}
+.bj-dennik li[data-buduce] > * {
+    opacity: 0.7;
+}
+.bj-dennik li[data-buduce] i {
+    background: none;
+}
+.bj-dennik .bj-dennik-cara {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 0.72rem;
+    font-weight: 800;
+}
+.bj-dennik-cara::before,
+.bj-dennik-cara::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: rgba(255, 255, 255, 0.5);
 }
 
 /* Naučené odbery nad pásom (ohrev M2, docs/navrhy/bojler-m2.html): svetlé skoro každý deň, tmavšie občas. */

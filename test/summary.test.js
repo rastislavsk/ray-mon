@@ -4,7 +4,8 @@ import { DAYLOG, EVERYDAY, PLANT, SITE, TARIFF } from '../shared/config.js';
 import { lastDays, monthDays, parseDayLog, recordDay, yearDays } from '../shared/daylog.js';
 import { fmt1, fmtSum } from '../shared/format.js';
 import { carbonFacts, carbonPayback, co2SavedKg } from '../shared/carbon.js';
-import { plural, posterCo2Value, posterPayback, STATISTIKA_TEXTS, summaryTexts, suctyOdNote } from '../shared/messages.js';
+import { plural } from '../shared/format.js';
+import { posterCo2Value, posterPayback, STATISTIKA_TEXTS, summaryTexts, suctyOdNote } from '../shared/messages.js';
 import { bestOf, bigText, restToday, summaryModel, yearMonths } from '../shared/summary.js';
 import { FIXED_NOW, fixtureData } from './helpers.js';
 

@@ -187,8 +187,12 @@ zjednoduší sa na riadenie len podľa Nastavenia (možnosť 1 v návrhu).
 Na vyšetrenie (`docs/navrhy/bojler-historia.html`, C, 2. 12. 2026): pri každom hlásení zásuvky ide jeden riadok JSON do Workers
 Logs (`historiaM2`: E, percentá, teplota, zapni, dôvod `DovodM2`, vstupy, najbližší plán a model; `wrangler tail` či Observability,
 3 dni) a do objektu história rozhodnutí `bdg:` (`pridajZaznam`, 48 h, záznam najviac každých 5 min, pri zmene hneď). Telefón ju
-dostane so stavom bojlera (`historia`) a panel Bojler dnes ju ukazuje v zbalenej časti Prečo práve vtedy (H1, `historiaPanela`
-v `shared/bojler-historia.js`): včera a dnes čiara percent plného a pás dôvodu, legenda a posledné 4 zmeny slovom.
+dostane so stavom bojlera (`historia`) a panel Bojler dnes z nej skladá denník dňa v zbalenej časti Prečo práve vtedy
+(`docs/navrhy/bojler-hlasky.html`, D: U3 + R1 + F2, 9. 12. 2026; `dennikPanela` v `shared/bojler-historia.js`): všetky dnešné zmeny
+s časom, bodkou zdroja (farba úseku pásu, `zdrojBehu`), čo sa stalo a prečo, a nad čiarou „teraz“ najbližší úsek plánu, zvyčajný
+odber a drahá sieť. Graf 48 h (H1) je zrušený. Riadok pod nadpisom panela povie dôvod rozhodnutia M2 (`m2.dovod`, `podM2`),
+veta pod percentami koľko treba, kedy dohreje, či je vody dosť (`vetaM2`). Texty, ktoré potrebujú nový údaj od Workera (zdroj
+štvrťhodín plánu, plán na zajtra, odhad percent v odbere, nad plný a dohrev, dôvod `vt`), sú v návrhu v časti „Čo treba od Workera“.
 
 ## Klimatizácia Daikin
 
