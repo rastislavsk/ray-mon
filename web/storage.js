@@ -47,7 +47,7 @@ import { autoDenZ } from '../shared/auto-slnko.js';
 import { parseBezi, parseCaka } from '../shared/bezi.js';
 import { parseDayLog } from '../shared/daylog.js';
 import { parsePredpovedHist, pridajBehy, snimkaPredpovede } from '../shared/historia.js';
-import { parseHistoria, nauceneZ } from '../shared/ucenie.js';
+import { parseHistoria, nauceneZ, staraKlima } from '../shared/ucenie.js';
 import { DATE_RE, isObj } from '../shared/valid.js';
 import { domaToStored, domaZOznameni, parseDoma } from '../shared/doma.js';
 import { teplomerZ } from '../shared/nastavenie-bojler.js';
@@ -389,8 +389,10 @@ export function loadUcenie() {
 
 /**
  * Model učenia od Workera (UCENIE_WORKER_STORAGE_KEY, web/ucenie.js): deň a meranie (`z`, názov zdroja), keď prišiel,
- * či Worker dostal dnešnú snímku predpovede (`s`), či telefón nahral svoje dáta (`n`), čaká „Začať odznova“ (`o`).
- * @typedef {{ d: string, z: string, s: boolean, n: boolean, o: boolean, model: import('../shared/ucenie.js').Naucene | null }} UcenieWorkera
+ * či Worker dostal dnešnú snímku predpovede (`s`), či telefón nahral svoje dáta (`n`), čaká „Začať odznova“ (`o`). `k`: uložený
+ * model mal klímu v starom tvare (priamka spred C + B) - zistí sa pri čítaní, kým ju `nauceneZ` nezmení na null, a telefón si
+ * potom model vypýta znova ešte v ten istý deň (docs/navrhy/ucenie-klima.html, sekcia 6).
+ * @typedef {{ d: string, z: string, s: boolean, n: boolean, o: boolean, k?: boolean, model: import('../shared/ucenie.js').Naucene | null }} UcenieWorkera
  */
 
 /** @returns {UcenieWorkera | null} */
@@ -399,7 +401,7 @@ export function loadUcenieWorkera() {
         UCENIE_WORKER_STORAGE_KEY,
         (/** @type {any} */ x) =>
             x && typeof x.d === 'string' && typeof x.z === 'string'
-                ? { d: x.d, z: x.z, s: x.s === true, n: x.n === true, o: x.o === true, model: nauceneZ(x.model) }
+                ? { d: x.d, z: x.z, s: x.s === true, n: x.n === true, o: x.o === true, k: staraKlima(x.model), model: nauceneZ(x.model) }
                 : null,
         null,
     );

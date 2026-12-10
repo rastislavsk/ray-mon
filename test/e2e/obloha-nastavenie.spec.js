@@ -1822,9 +1822,29 @@ test.describe('bojler na prebytky', () => {
             return { d: addDays(d, -1 - 2 * i), e, c: 0, h: Array(24).fill(Math.round(e / 24)), t, n: 288, s: null, p: true };
         });
         const model = { ...naucene({ dni: [], snimky: [], behy: [], today: d, od: null, klima }), dni: 12 };
-        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['klima']))]);
-        await page.route(WORKER_UCENIE_URL, (route) => route.fulfill({ json: { ucenie: model } }));
+        // Telefón má dnešný model so starou klímou (priamka spred C + B) - nový si musí vypýtať hneď, nie až zajtra.
+        const stara = {
+            d,
+            z: NB_ZDROJ.nazov,
+            s: true,
+            n: true,
+            o: false,
+            model: { ...model, klima: { a: 600, zaklad: 18, b: 0, oprava: 0, tvar: Array(24).fill(1 / 24), body: [], dni: 7 } },
+        };
+        await page.addInitScript(
+            ([kluce, hodnoty]) => kluce.forEach((k, i) => localStorage.getItem(k) || localStorage.setItem(k, hodnoty[i])),
+            [
+                [DOMA_STORAGE_KEY, UCENIE_WORKER_STORAGE_KEY],
+                [JSON.stringify(domaToStored(['klima'])), JSON.stringify(stara)],
+            ],
+        );
+        let dopyty = 0;
+        await page.route(WORKER_UCENIE_URL, (route) => {
+            dopyty++;
+            return route.fulfill({ json: { ucenie: model } });
+        });
         const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await expect.poll(() => dopyty, 'model so starou klímou si telefón vypýta znova').toBe(1);
         await page.locator('#nav-nastavenie').click();
         const ucenie = page.locator('#ns-fold-ucenie');
         if ((await ucenie.getAttribute('aria-expanded')) !== 'true') await ucenie.click();
