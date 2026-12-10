@@ -79,7 +79,7 @@ import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
-import { naucene, spolocneOd, staraKlima } from '../../shared/ucenie.js';
+import { naucene, spolocneOd, staraKlima, zaznamUcenia } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
 import { prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
 import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
@@ -666,14 +666,16 @@ export class UcetHuawei {
         );
         // Model s klímou v starom tvare (priamka spred C + B) sa prepočíta hneď, nie až zajtra.
         let model = ulozeny?.d === today && !v.zmena && !staraKlima(ulozeny.model) ? ulozeny.model : null;
+        const pocital = !model;
+        const klima = /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
         if (!model) {
             const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-            const klima =
-                /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
             model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od, klima });
             v.zapis[um] = { d: today, model };
         }
         if (Object.keys(v.zapis).length) await this.storage.put(v.zapis);
+        // Na vyšetrenie, prečo appka klímu v Nastavení neukazuje (docs/navrhy/ucenie-klima.html): z čoho sa učí a čo vyšlo.
+        console.log(JSON.stringify({ ucenie: zaznamUcenia(model, klima, v.snimky, pocital) }));
         return { ucenie: model };
     }
 

@@ -17,6 +17,7 @@ import {
     spolocneOd,
     staraKlima,
     teplotaDna,
+    zaznamUcenia,
     triedaOblacnosti,
     vikend,
 } from '../shared/ucenie.js';
@@ -648,4 +649,26 @@ test('Nastavenie: klíma v súhrne a graf s krivkou, stropom a vetou, keď je do
     assert.equal(bez.grafy?.klima, null);
     assert.ok(!bez.suhrn?.riadky.some((r) => r.nazov.startsWith('Klíma')));
     assert.ok(!bez.suhrn?.veta.includes('klíma'));
+});
+
+test('zaznamUcenia: riadok do logu Workera - z čoho sa klíma učí a čo vyšlo', () => {
+    const klima = [...obDen([0, 2, 4, 6, 8]), { ...denKlimy(addDays(DNES, -11)), e: null, n: 0, th: Array(24).fill(null) }];
+    const snimky = [snimka(klima[0].d, { t: 1 })];
+    const n = naucene({ dni: [], snimky, behy: [], today: DNES, od: null, klima });
+    const z = zaznamUcenia(n, klima, snimky, true);
+    assert.deepEqual(
+        { ...z, klima: z.klima && Object.keys(z.klima) },
+        {
+            pocital: true,
+            dni: 0,
+            klimaDni: 6,
+            sEnergiou: 5,
+            sCidlom: 5,
+            poHodinach: 1,
+            snimky: 1,
+            snimkyKlimy: 1,
+            klima: ['ua', 'zaklad', 'maxW', 'oprava', 'dni'],
+        },
+    );
+    assert.equal(zaznamUcenia({ ...n, klima: null }, [], [], false).klima, null);
 });
