@@ -612,11 +612,14 @@ test('drahá sieť a najnižšia teplota (docs/navrhy/bojler-najnizsia.html): pl
         vt: false,
         pod: false,
     };
-    assert.deepEqual(rozhodniM2({ ...z, vt: true, planTeraz: true }), { zapni: false, slnkom: false, dovod: 'caka' });
+    // Drahá sieť zastavila plán či ohrev pod najnižšou: dôvod `vt` (docs/navrhy/bojler-hlasky.html, V1).
+    assert.deepEqual(rozhodniM2({ ...z, vt: true, planTeraz: true }), { zapni: false, slnkom: false, dovod: 'vt' });
+    assert.equal(rozhodniM2({ ...z, vt: true }).dovod, 'caka', 'v drahej sieti bez plánu len čaká');
+    assert.equal(rozhodniM2({ ...z, vt: true, planTeraz: true, E: PLNY }).dovod, 'plny', 'plný má prednosť');
     assert.equal(rozhodniM2({ ...z, vt: true, rele: true, dohrev: true }).zapni, false, 'ani dohrev plánu');
     assert.equal(rozhodniM2({ ...z, vt: true, prebytokKw: 3 }).dovod, 'slnko', 'zo slnka áno');
     assert.deepEqual(rozhodniM2({ ...z, pod: true }), { zapni: true, slnkom: false, dovod: 'najnizsia' });
-    assert.equal(rozhodniM2({ ...z, pod: true, vt: true }).zapni, false);
+    assert.deepEqual(rozhodniM2({ ...z, pod: true, vt: true }), { zapni: false, slnkom: false, dovod: 'vt' });
     assert.equal(rozhodniM2({ ...z, pod: true, nahriata: true }).zapni, false, 'nad hranicou nie');
     assert.equal(rozhodniM2({ ...z, pod: true, planTeraz: true }).dovod, 'plan', 'plán má prednosť');
     assert.equal(rozhodniM2({ ...z, pod: true, prebytokKw: 3 }).dovod, 'slnko', 'slnko pred sieťou');

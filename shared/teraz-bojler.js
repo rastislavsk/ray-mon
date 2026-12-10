@@ -3,8 +3,8 @@
 // (docs/navrhy/bojler-panel.html, A) s teplotou a behmi na jednej osi, energiou podľa zdroja a behmi. Čisté funkcie - stav dostanú, texty a čísla vrátia.
 
 import { BOJLER, BOJLER_M2, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
-import { menoOdberu } from './bojler-m2.js';
-import { dennikPanela, doOdberu, predOdberom } from './bojler-historia.js';
+import { blokPlanu, doOdberu, menoOdberu, predOdberom } from './bojler-m2.js';
+import { dennikPanela } from './bojler-historia.js';
 import { bojlerStav, suctyDna } from './bojler.js';
 import { krivkaVody, stupne, vodaTeraz } from './bojler-voda.js';
 import { fmt1, minutesToTimeStr } from './format.js';
@@ -67,12 +67,15 @@ export const TERAZ_BOJLER_TEXTS = {
         plan: (/** @type {string} */ od, /** @type {string | null} */ kedy) => `Hreje od ${od} · najlacnejší čas pred ${kedy ?? 'odberom'}`,
         slnko: (/** @type {string} */ od) => `Hreje zo slnka od ${od}`,
         najnizsia: (/** @type {string} */ od, /** @type {number} */ c) => `Hreje od ${od} · voda klesla pod ${c} °C`,
+        navyse: (/** @type {number} */ c) => `Hreje navyše zo slnka, najviac do ${c} °C`,
+        dohrev: (/** @type {string | null} */ t) =>
+            t ? `Dohrieva po pláne, kým voda nemá ${t}` : 'Dohrieva po pláne, kým voda nie je nahriata',
         dalsi: (/** @type {string} */ c) => `Nehreje · ďalší ohrev o ${c}`,
         nehreje: 'Nehreje',
         dost: (/** @type {string | null} */ kedy) => (kedy ? `Nehreje · teplej vody je dosť do ${kedy}` : 'Nehreje · teplej vody je dosť'),
         bezSlnka: (/** @type {string | null} */ c) =>
             c ? `Nehreje · slnko neprišlo, ohrev presunutý na ${c}` : 'Nehreje · slnko neprišlo',
-        draha: (/** @type {string} */ c) => `Nehreje · drahá sieť do ${c}`,
+        draha: (/** @type {string | null} */ c) => (c ? `Nehreje · drahá sieť do ${c}` : 'Nehreje · drahá sieť'),
         hranica: (/** @type {string} */ t) => `Nehreje · voda má ${t}, hranica z Nastavenia`,
         termostat: (/** @type {string} */ c) => `Termostat bojlera (nie appka) vypol o ${c}. Teplotu môžeš upraviť na bojleri.`,
         nic: (/** @type {string | null} */ c) => (c ? `Dnes ešte nehrial · ďalší ohrev o ${c}` : 'Dnes ešte nehrial'),
@@ -122,7 +125,12 @@ export const TERAZ_BOJLER_TEXTS = {
         plneho: 'plného bojlera',
         treba: (/** @type {string} */ kedy, /** @type {number} */ p) => `na ${kedy} treba asi ${p} %`,
         zajtra: (/** @type {string} */ kedy, /** @type {number} */ p) => `zajtra ${kedy} treba asi ${p} %`,
-        dohreje: (/** @type {string} */ od, /** @type {string} */ doC) => `Dohreje ${od} – ${doC}.`,
+        dohreje: (/** @type {string} */ od, /** @type {string} */ doC, /** @type {string} */ zdroj = '') =>
+            `Dohreje ${od} – ${doC}${zdroj ? ` ${zdroj}` : ''}.`,
+        /** Odkiaľ úsek plánu hreje (docs/navrhy/bojler-hlasky.html, S1). */
+        zdroj: { slnko: 'zo slnka', siet: 'v lacnej sieti' },
+        nestihne: (/** @type {string} */ kedy, /** @type {number} */ p, /** @type {string} */ doC, /** @type {number} */ bude) =>
+            `na ${kedy} treba ${p} %, do ${doC} bude asi ${bude} %. Dnes sa bojler nestihne nahriať na nastavenú teplotu.`,
         dost: 'Vody je dosť, dnes už hriať netreba.',
         termin: (/** @type {string} */ t) => `Do ${t} bude mať voda nastavenú teplotu`,
         uci: (/** @type {number} */ n, /** @type {number} */ z) => `Ešte sa učí tvoje odbery (${n} z ${z} dní), hreje s rezervou.`,
@@ -546,6 +554,7 @@ function podDetail(b, den, now, tz, tariff) {
         teraz: localMinutes(now, tz),
         dnes: localDateKey(now, tz),
         voda: vodaTeraz(b, now.getTime())?.t ?? null,
+        hranica: hranicaText(b),
         tariff,
     };
     if (stav === 'mlci') return TERAZ_BOJLER_TEXTS.stav.mlci(cas(b.kontaktAt, now, tz));
@@ -556,6 +565,9 @@ function podDetail(b, den, now, tz, tariff) {
         velke(podStavu(stav, den))
     );
 }
+
+/** Hranica teploty slovom („60 °C“), bez nej null. @param {BojlerInfo} b */
+const hranicaText = (b) => (typeof b.hranica === 'number' ? stupne(b.hranica) : null);
 
 /**
  * Riadok stavu, ktorý platí v každom režime: termín (staršie riadenie), hranica teploty a termostat. Inak null.
@@ -596,11 +608,14 @@ function podRucne(b, den, stav, odC) {
  * Riadok pod nadpisom pri ohreve M2 podľa dôvodu rozhodnutia (`m2.dovod`): prečo hreje (plán, slnko, najnižšia teplota), prečo
  * nie (drahá sieť, vody je dosť, slnko neprišlo, plán hreje neskôr). Keď dôvod nič nepovie (starší Worker), null.
  * @param {import('./bojler.js').BojlerM2} m @param {import('./bojler.js').Den | null} den
- * @param {{ stav: string, odC: string | null, teraz: number, dnes: string, voda: number | null, tariff: Tariff | null }} k
+ * @param {{ stav: string, odC: string | null, teraz: number, dnes: string, voda: number | null, hranica: string | null,
+ *   tariff: Tariff | null }} k
  */
 function podM2(m, den, k) {
     if (k.stav !== 'hreje') return podM2Nehreje(m, den, k);
     const S = TERAZ_BOJLER_TEXTS.stav;
+    if (m.navyse) return S.navyse(m.slnkoC);
+    if (m.dohrev) return S.dohrev(k.hranica);
     const odber = m.odbery.find((u) => u.od > k.teraz)?.od;
     if (k.odC === null) return null;
     if (m.dovod === 'plan') return S.plan(k.odC, odber === undefined ? null : predOdberom(odber));
@@ -619,7 +634,7 @@ function podM2Nehreje(m, den, { teraz, dnes, voda, tariff }) {
     const blok = blokPlanu(m.stvrte, teraz);
     const dalsi = blok && blok[0] > teraz ? minutesToTimeStr(blok[0]) : null;
     const draha = drahaTeraz(m, { teraz, dnes, voda, tariff });
-    if (draha) return S.draha(draha);
+    if (draha || m.dovod === 'vt') return S.draha(draha);
     if (m.dovod === 'plny') return S.dost(m.dalsi && !m.dalsi.zajtra ? doOdberu(m.dalsi.min) : null);
     if (m.dovod === 'bezSlnka') return S.bezSlnka(dalsi);
     return m.dovod === 'caka' ? podCaka(den, dalsi) : null;
@@ -631,7 +646,7 @@ function podM2Nehreje(m, den, { teraz, dnes, voda, tariff }) {
  */
 function drahaTeraz(m, { teraz, dnes, voda, tariff }) {
     const draha = drahyUsek(tariff, dnes, teraz);
-    const brani = m.dovod === 'caka' || (voda !== null && voda < m.najnizsiaC);
+    const brani = m.dovod === 'caka' || m.dovod === 'vt' || (voda !== null && voda < m.najnizsiaC);
     return draha && draha[0] <= teraz && brani ? minutesToTimeStr(draha[1]) : null;
 }
 
@@ -852,19 +867,57 @@ const trebaPct = (m) => (m.dalsi && m.plnyWh > 0 ? Math.round((100 * m.dalsi.wh)
  * (najbližší úsek plánu dnes), alebo že vody je dosť. Pri Istote do času pred termínom termín, kým sa appka učí (bez odberu)
  * koľko dní už má.
  * @param {BojlerInfo} b @param {import('./bojler.js').BojlerM2} m @param {number} teraz minúta dňa
+ * @param {boolean} sVt tarifa má dnes drahé pásmo
  */
-function vetaM2(b, m, teraz) {
+function vetaM2(b, m, teraz, sVt) {
     const T = TERAZ_BOJLER_TEXTS.m2;
     const blok = blokPlanu(m.stvrte, teraz);
-    const dohreje = blok ? T.dohreje(minutesToTimeStr(blok[0]), minutesToTimeStr(blok[1])) : '';
+    const dohreje = blok ? T.dohreje(minutesToTimeStr(blok[0]), minutesToTimeStr(blok[1]), zdrojUseku(m, blok, sVt)) : '';
     const termin = vetaTerminu(b, m, teraz, dohreje);
     if (termin) return termin;
     const d = m.dalsi;
     if (!d) return m.dni < BOJLER_M2.istychDni ? `${T.plneho}. ${T.uci(m.dni, BOJLER_M2.istychDni)}` : `${T.plneho}.`;
     const p = trebaPct(m);
+    const nestihne = vetaNestihne(d, p);
+    if (nestihne) return `${T.plneho}, ${nestihne}`;
     const treba = d.zajtra ? T.zajtra(menoOdberu(d.min), p) : T.treba(T.kedy[menoOdberu(d.min)], p);
-    const potom = blok ? dohreje : m.pct >= p ? T.dost : '';
+    const potom = blok ? dohreje : (vetaZajtra(m, sVt) ?? (m.pct >= p ? T.dost : ''));
     return `${T.plneho}, ${treba}.${potom ? ` ${potom}` : ''}`;
+}
+
+/**
+ * Plán do dnešného odberu nestihne (O1): koľko bude mať v čase odberu. Bez odhadu od Workera či keď stihne, null.
+ * @param {{ min: number, zajtra: boolean, pct?: number }} d @param {number} p koľko treba
+ */
+function vetaNestihne(d, p) {
+    if (d.zajtra || d.pct === undefined || d.pct >= p) return null;
+    const T = TERAZ_BOJLER_TEXTS.m2;
+    return T.nestihne(T.kedy[menoOdberu(d.min)], p, minutesToTimeStr(d.min), d.pct);
+}
+
+/**
+ * Odkiaľ úsek plánu hreje (S1): zo slnka, keď je väčšina jeho štvrťhodín slnečná, inak z lacnej siete (len pri tarife s drahým
+ * pásmom - inak je sieť jedna). Od staršieho Workera (bez `slnecne`) nič.
+ * @param {import('./bojler.js').BojlerM2} m @param {[number, number]} blok @param {boolean} sVt
+ */
+function zdrojUseku(m, blok, sVt) {
+    if (!m.slnecne) return '';
+    const T = TERAZ_BOJLER_TEXTS.m2.zdroj;
+    const q = m.stvrte.filter((x) => x * BOJLER_TERMIN.stvrtMin >= blok[0] && x * BOJLER_TERMIN.stvrtMin < blok[1]);
+    const slnko = q.filter((x) => m.slnecne?.includes(x)).length;
+    if (2 * slnko > q.length) return T.slnko;
+    return sVt ? T.siet : '';
+}
+
+/**
+ * Úsek plánu zajtra (Z1), keď dnes už žiadny nie je: „Dohreje 4:00 – 5:00 v lacnej sieti.“ Zajtrajšok Worker za slnečný nepovažuje
+ * (predpoveď má len na dnes). Bez zajtrajších štvrťhodín null.
+ * @param {import('./bojler.js').BojlerM2} m @param {boolean} sVt
+ */
+function vetaZajtra(m, sVt) {
+    const blok = m.dalsi?.zajtra && m.zajtraStvrte ? blokPlanu(m.zajtraStvrte, 0) : null;
+    if (!blok) return null;
+    return TERAZ_BOJLER_TEXTS.m2.dohreje(minutesToTimeStr(blok[0]), minutesToTimeStr(blok[1]), sVt ? TERAZ_BOJLER_TEXTS.m2.zdroj.siet : '');
 }
 
 /**
@@ -879,27 +932,15 @@ function vetaTerminu(b, m, teraz, dohreje) {
 }
 
 /**
- * Najbližší súvislý úsek plánu dnes, ktorý ešte neskončil: [od, do] v minútach dňa, alebo null.
- * @param {number[]} stvrte @param {number} teraz
- * @returns {[number, number] | null}
- */
-function blokPlanu(stvrte, teraz) {
-    const q = [...stvrte].sort((a, b) => a - b).filter((x) => (x + 1) * BOJLER_TERMIN.stvrtMin > teraz);
-    if (!q.length) return null;
-    let k = 0;
-    while (k + 1 < q.length && q[k + 1] === q[k] + 1) k++;
-    return [q[0] * BOJLER_TERMIN.stvrtMin, (q[k] + 1) * BOJLER_TERMIN.stvrtMin];
-}
-
-/**
  * Veľké číslo a veta panela: pri ohreve M2 percentá plného bojlera a čo treba na najbližší odber (v ručnom režime veta
  * plánu), inak teplota vody (bez teplomera prázdne) a veta termínu či plánu.
  * @param {BojlerInfo} b @param {import('./plan-dna.js').BojlerPlan | null} plan @param {Date} now @param {number} teraz
+ * @param {boolean} sVt
  */
-function velkeAVeta(b, plan, now, teraz) {
+function velkeAVeta(b, plan, now, teraz, sVt) {
     const voda = vodaTeraz(b, now.getTime());
     const velke = b.m2 ? TERAZ_BOJLER_TEXTS.m2.pct(b.m2.pct) : voda ? stupne(voda.t) : '';
-    return { velke, veta: b.m2 && !b.rucne ? vetaM2(b, b.m2, teraz) : vetaPanela(b, plan, now, teraz) };
+    return { velke, veta: b.m2 && !b.rucne ? vetaM2(b, b.m2, teraz, sVt) : vetaPanela(b, plan, now, teraz) };
 }
 
 /**
@@ -935,11 +976,15 @@ function dennikBojlera(b, den, now, tz, tariff) {
     const teraz = localMinutes(now, tz);
     const jeDraha = drahaDna(tariff, localDateKey(now, tz));
     return dennikPanela(b.historia ?? [], now, tz, {
-        buduce: b.m2 && !b.rucne ? buduceM2(b.m2, teraz, localDateKey(now, tz), tariff) : { plan: null, odber: null, draha: null },
+        buduce:
+            b.m2 && !b.rucne
+                ? buduceM2(b.m2, teraz, localDateKey(now, tz), tariff)
+                : { plan: null, planZdroj: null, odber: null, draha: null },
         hotovo: den?.hotovo ?? null,
         najnizsiaC: b.m2?.najnizsiaC ?? BOJLER_M2.najnizsiaC,
         odbery: (b.m2?.odbery ?? []).map((u) => u.od),
         zdroj: (min) => zdrojBehu(den, min, teraz, jeDraha),
+        drahaDo: (min) => (jeDraha(min) ? (drahyUsek(tariff, localDateKey(now, tz), min)?.[1] ?? null) : null),
     });
 }
 
@@ -950,9 +995,21 @@ function dennikBojlera(b, den, now, tz, tariff) {
  */
 const buduceM2 = (m, teraz, dnes, tariff) => ({
     plan: blokPlanu(m.stvrte, teraz),
+    planZdroj: zdrojBuduceho(m, teraz, maDrahu(tariff, dnes)),
     odber: m.dalsi && !m.dalsi.zajtra ? { min: m.dalsi.min, p: trebaPct(m) } : null,
     draha: drahyUsek(tariff, dnes, teraz),
 });
+
+/**
+ * Odkiaľ bude hriať najbližší úsek plánu pre budúci riadok denníka: slnko, lacná sieť, alebo nevedno (starší Worker, jedna sieť).
+ * @param {import('./bojler.js').BojlerM2} m @param {number} teraz @param {boolean} sVt
+ * @returns {'slnko' | 'siet' | null}
+ */
+function zdrojBuduceho(m, teraz, sVt) {
+    const blok = blokPlanu(m.stvrte, teraz);
+    const z = blok ? zdrojUseku(m, blok, sVt) : '';
+    return z === TERAZ_BOJLER_TEXTS.m2.zdroj.slnko ? 'slnko' : z ? 'siet' : null;
+}
 
 /**
  * Čím bojler hrial v minúte dňa: beh, v ktorom minúta je, zo slnka, keď slnko dalo aspoň polovicu (so štvrťhodinami tá
@@ -1003,7 +1060,7 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
         nadpis: T.meno,
         pod: podDetail(b, den, now, tz, tariff) + prikon(b, now),
         varovanie: teplomerVarovanie(b, now, tz),
-        ...velkeAVeta(b, plan, now, teraz),
+        ...velkeAVeta(b, plan, now, teraz, sVt),
         termin: terminOs(b),
         ...m2Casti(b, den, now, tz, tariff),
         voda: krivkaBojlera(b),

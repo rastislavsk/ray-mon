@@ -382,6 +382,127 @@
             </section>
 
             <section>
+                <h2>Druhá časť – údaje z Workera (10. 12. 2026)</h2>
+                <p>
+                    <b>Rozhodnutie: W1 + S1 + Z1 + O1 + N1 + V1 + Ozn1</b> (namiesto odporúčaného V2 nový dôvod <code>vt</code> vo Workeri).
+                </p>
+                <p>
+                    Prvá časť (PR #625) ide bez Workera. Worker väčšinu toho, čo chýba, už vie, len to appke neposiela: plán má na 36 h
+                    (<code>bmp:</code>), slnečnú štvrťhodinu pozná <code>slnecna()</code>, ohrev nad plný <code>r.slnkom</code>, dohrev
+                    <code>dohrevPovoleny</code> a pripravenosť na odber odhaduje <code>oznamM2</code> (E + štvrťhodiny plánu × krok).
+                </p>
+                <h3>Celkový prístup</h3>
+                <table>
+                    <tr>
+                        <th>Možnosť</th>
+                        <th>Ako</th>
+                        <th>Výhody</th>
+                        <th>Nevýhody</th>
+                    </tr>
+                    <tr>
+                        <td>
+                            <b>W1 · Rozšíriť <code>b.m2</code></b> <span class="odp">Odporúčam</span>
+                        </td>
+                        <td>
+                            Worker pridá do <code>infoM2</code> nepovinné polia (zoznam slnečných štvrťhodín, štvrťhodiny zajtra, odhad % v
+                            odbere, príznaky nad plný a dohrev). Texty skladá appka v <code>shared/</code> ako dnes.
+                        </td>
+                        <td>
+                            Jedno miesto pravdy – appka ukáže to, podľa čoho Worker naozaj rozhoduje (aj s opravou predpovede
+                            <code>bkr:</code>). Výpočet je pár porovnaní, 10 ms stačí. Starší Worker polia nepošle a appka ostane pri
+                            textoch prvej časti.
+                        </td>
+                        <td>Treba nasadiť Worker. Odpoveď <code>/bojler-stav</code> o pár desiatok bajtov väčšia.</td>
+                    </tr>
+                    <tr>
+                        <td><b>W2 · Appka si dopočíta</b></td>
+                        <td>Slnečné štvrťhodiny z vlastnej predpovede, odhad % z percent a plánu, zajtrajšok zo simulácie Plánu dňa.</td>
+                        <td>Bez nasadenia Workera.</td>
+                        <td>
+                            Dva výpočty toho istého – appka nepozná opravu predpovede ani stabilitu plánu, takže môže napísať „zo slnka“,
+                            hoci Worker zapne zo siete. Porušuje „jedno miesto pravdy“.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td><b>W3 · Worker pošle hotové vysvetlenie</b></td>
+                        <td>
+                            Worker pošle kódy pre riadok stavu, vetu a denník (<code>vysvetlenie</code>), appka ich len preloží na text.
+                        </td>
+                        <td>Všetky telefóny presne to isté, aj staršia appka v cache dostane novú logiku.</td>
+                        <td>
+                            Logika textov sa presunie do Workera, ťažšie sa testuje vzhľad, viac práce. Pri riadku stavu zbytočné – appka má
+                            dôvod už teraz.
+                        </td>
+                    </tr>
+                </table>
+                <h3>Po údajoch</h3>
+                <table>
+                    <tr>
+                        <th>Text</th>
+                        <th>Možnosti</th>
+                        <th>Odporúčam</th>
+                    </tr>
+                    <tr>
+                        <td>„Dohreje 13:00 – 14:00 <b>zo slnka / v lacnej sieti</b>“, budúci riadok denníka</td>
+                        <td>
+                            S1: Worker pošle <code>slnecne: number[]</code> (podmnožina <code>stvrte</code>, ktoré sú slnečné podľa
+                            <code>slnecna</code>) · S2: Worker pošle zdroj pri každej štvrťhodine (<code>[q, 's'|'n'|'v']</code>) · S3:
+                            appka podľa vlastnej predpovede
+                        </td>
+                        <td>S1 – najmenej dát, sieť vs. drahá sieť appka vie z tarify.</td>
+                    </tr>
+                    <tr>
+                        <td>„zajtra ráno … Dohreje 4:00 – 5:00“</td>
+                        <td>
+                            Z1: Worker pošle aj zajtrajšie štvrťhodiny (<code>stvrteZajtra</code>, plán má 36 h) · Z2: pridať ich do
+                            <code>stvrte</code> s posunom +96 (rozbije Plán dňa a <code>simulujBojler</code>, ktoré čítajú len dnešok)
+                        </td>
+                        <td>Z1 – staré čítanie <code>stvrte</code> sa nezmení.</td>
+                    </tr>
+                    <tr>
+                        <td>„do 18:00 bude asi 55 %. Dnes sa bojler nestihne nahriať…“</td>
+                        <td>
+                            O1: Worker pošle <code>dalsi.pct</code> – odhad % v čase odberu tým istým vzorcom ako <code>oznamM2</code> · O2:
+                            appka z <code>pct</code>, štvrťhodín plánu a príkonu (bez strát, ktoré pozná len Worker)
+                        </td>
+                        <td>O1 – rovnaké číslo ako oznámenie „Voda nebude pripravená“.</td>
+                    </tr>
+                    <tr>
+                        <td>„Hreje navyše zo slnka, najviac do 75 °C“, „Dohrieva po pláne, kým voda nemá 60 °C“</td>
+                        <td>
+                            N1: príznaky <code>navyse</code> a <code>dohrev</code> v <code>b.m2</code> · N2: nové dôvody
+                            <code>DovodM2</code> (<code>slnkoNavyse</code>, <code>dohrev</code>) aj v histórii – denník by ich vedel povedať
+                            aj spätne
+                        </td>
+                        <td>N1 – staršia appka v cache by záznamy histórie s neznámym dôvodom zahodila (<code>historiaM2Z</code>).</td>
+                    </tr>
+                    <tr>
+                        <td>Denník: „vypol, začala drahá sieť, do 8:30 nehreje“</td>
+                        <td>
+                            V1: nový dôvod <code>vt</code> vo Workeri (aj v logu <code>historiaM2</code>) · V2: appka to odvodí sama –
+                            vypnutie v minúte, ktorá je podľa tarify v drahej sieti, po zapnutí plánom či pre najnižšiu teplotu
+                        </td>
+                        <td>
+                            V2 – bez Workera, tarifa je tá istá, ktorú Worker dostáva (<code>bq:</code>). V1 len keď to bude treba aj v
+                            logoch.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Oznámenie „Bojler sa zapol“: „Hreje v najlacnejšom čase pred večerom, do 14:00.“</td>
+                        <td>
+                            Ozn1: <code>zmenaOhrevu</code> dostane najbližší odber a koniec úseku z plánu, text v
+                            <code>bojlerZmenaText</code> · Ozn2: nechať všeobecný text
+                        </td>
+                        <td>Ozn1 – údaje má Worker po ruke pri tom istom hlásení.</td>
+                    </tr>
+                </table>
+                <p>
+                    Odporúčaná zostava: <b>W1 + S1 + Z1 + O1 + N1 + V2 + Ozn1</b> – jeden PR (shared, Worker, appka, testy), Worker nasadiť
+                    ručne pred zlúčením. Bez novej migrácie Durable Objectu a bez nového kľúča v úložisku.
+                </p>
+            </section>
+
+            <section>
                 <h2>Texty z dotazníka (9. 12. 2026)</h2>
                 <table id="texty"></table>
             </section>

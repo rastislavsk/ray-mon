@@ -46,11 +46,13 @@ import {
     cielTeploty,
     dniM2Z,
     bezSlnkaZ,
+    blokPlanu,
     dohrevPovoleny,
     historiaM2Z,
     jeSlnko,
     krokM2,
     nasobokTeraz,
+    odhadPct,
     opraveneVstupy,
     opravaZ,
     slnecna,
@@ -257,27 +259,60 @@ function terminM2({ terminMin, objemL, plan, q0, zapni, hotova }) {
 }
 
 /**
- * Čo appka ukáže z modelu M2 (BojlerM2): percentá plného bojlera, plán dnes, zvyčajné odbery dnešného typu dňa, najbližší
- * odber a čo sa naučila.
+ * Dôvod rozhodnutia a príznaky pre appku: prečo naposledy zapol, či hreje zo slnka nad plný (`navyse`) a či dohrieva po úseku
+ * plánu (`dohrev`, docs/navrhy/bojler-hlasky.html, N1).
+ * @param {{ zapni: boolean, slnkom: boolean, dovod: import('../../shared/bojler-m2.js').DovodM2 }} r @param {boolean} vPlane
+ * @param {import('../../shared/bojler-m2.js').DovodM2 | null} hrialo
+ */
+const priznakyM2 = (r, vPlane, hrialo) => ({
+    dovod: r.dovod,
+    hrialo: r.zapni ? r.dovod : hrialo,
+    navyse: r.zapni && r.slnkom,
+    dohrev: r.zapni && r.dovod === 'plan' && !vPlane,
+});
+
+/**
+ * Pre oznámenie o zapnutí podľa plánu (docs/navrhy/bojler-hlasky.html, Ozn1): najbližší zvyčajný odber dnes a koniec úseku plánu
+ * (minúty dňa). Bez M2 nič.
+ * @param {import('../../shared/bojler.js').BojlerM2 | undefined} m2 @param {Date} now
+ */
+function planOznamenia(m2, now) {
+    if (!m2) return {};
+    const blok = blokPlanu(m2.stvrte, localMinutes(now, NB.pasmo));
+    return { odber: m2.dalsi && !m2.dalsi.zajtra ? m2.dalsi.min : null, koniec: blok ? blok[1] : null };
+}
+
+/**
+ * Čo appka ukáže z modelu M2 (BojlerM2): percentá plného bojlera, plán dnes (aj ktoré štvrťhodiny sú slnečné) a zajtra, zvyčajné
+ * odbery dnešného typu dňa, najbližší odber s odhadom percent v ňom a čo sa naučila (docs/navrhy/bojler-hlasky.html, W1).
  * @param {{ s: StavM2, plny: number, plan: PlanM2, q0: number, nast: ReturnType<typeof nastavenieM2Z>,
- *   dni: import('../../shared/bojler-m2.js').DenM2[] }} o
+ *   dni: import('../../shared/bojler-m2.js').DenM2[], vstupy: import('../../shared/bojler-termin.js').Vstupy | null,
+ *   prikonW: number, krokWh: number }} o
  * @returns {import('../../shared/bojler.js').BojlerM2}
  */
-function infoM2({ s, plny, plan, q0, nast, dni }) {
+function infoM2({ s, plny, plan, q0, nast, dni, vstupy, prikonW, krokWh }) {
     const posun = q0 >= STVRTI ? STVRTI : 0;
     const dnesD = posun ? addDays(plan.d, 1) : plan.d;
     const odbery = vikend(dnesD) ? plan.profil.vik : plan.profil.prac;
     const dalsi = plan.poziadavky.find((p) => p.q > q0 && p.druh === 'odber');
+    const stvrte = plan.stvrte.map((q) => q - posun).filter((q) => q >= 0 && q < STVRTI);
     return {
         pct: plny > 0 ? Math.round((100 * s.E) / plny) : 0,
         plnyWh: Math.round(plny),
         rezim: nast.rezim,
         slnkoC: nast.slnkoC,
         najnizsiaC: nast.najnizsiaC,
-        stvrte: plan.stvrte.map((q) => q - posun).filter((q) => q >= 0 && q < STVRTI),
+        stvrte,
+        slnecne: stvrte.filter((q) => slnecna(vstupy, q, prikonW)),
+        zajtraStvrte: plan.stvrte.map((q) => q - posun - STVRTI).filter((q) => q >= 0 && q < STVRTI),
         odbery,
         dalsi: dalsi
-            ? { min: ((dalsi.q - posun) % STVRTI) * BOJLER_TERMIN.stvrtMin, wh: dalsi.minie, zajtra: dalsi.q - posun >= STVRTI }
+            ? {
+                  min: ((dalsi.q - posun) % STVRTI) * BOJLER_TERMIN.stvrtMin,
+                  wh: dalsi.minie,
+                  zajtra: dalsi.q - posun >= STVRTI,
+                  pct: odhadPct({ E: s.E, plny, stvrte: plan.stvrte, q0, qOdber: dalsi.q, krokWh }),
+              }
             : null,
         prac: plan.profil.prac,
         vik: plan.profil.vik,
@@ -726,7 +761,7 @@ export class UcetHuawei {
             ...(await this.koniecDna(plant, stary, den)),
         });
         const zmena = zmenaOhrevu(stary ?? null, info);
-        if (zmena) await this.oznamZmenu(plant, bojlerZmenaText(zmena), now);
+        if (zmena) await this.oznamZmenu(plant, bojlerZmenaText({ ...zmena, ...planOznamenia(info.m2, now) }), now);
         if (m.oznam) await this.oznamTermin(plant, m.oznam, now);
         await this.budikTerminu(plant, m.termin, now);
         return { zapni: m.zapni, rucne, prebytokKw: m.prebytokKw, tichoMin: BOJLER.tichoMin, maxC: m.maxC, minC: m.minC };
@@ -788,7 +823,7 @@ export class UcetHuawei {
             zapni: r.zapni,
             prebytokKw: x.prebytokKw,
             termin,
-            info: { ...infoM2({ s, plny, plan, q0, nast, dni }), dovod: r.dovod, hrialo: r.zapni ? r.dovod : x.hrialo },
+            info: { ...infoM2({ s, plny, plan, q0, nast, dni, vstupy: vs.vstupy, prikonW, krokWh }), ...priznakyM2(r, vPlane, x.hrialo) },
             oznam: oznam.oznam,
             ...hranicaZasuvky(r.slnkom ? nast.slnkoC : x.v.hranica),
             zapis: {

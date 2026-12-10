@@ -498,18 +498,26 @@ export function rozhodniM2(v) {
     if (!v.vt && planHreje(v, krokWh)) return { zapni: true, slnkom: false, dovod: 'plan' };
     if (slnkoHreje(v)) return { zapni: true, slnkom: plnyOdhad, dovod: 'slnko' };
     if (!v.vt && v.pod && !v.nahriata) return { zapni: true, slnkom: false, dovod: 'najnizsia' };
-    return { zapni: false, slnkom: false, dovod: dovodVypnuteho(v, plnyOdhad) };
+    return { zapni: false, slnkom: false, dovod: dovodVypnuteho(v, plnyOdhad, krokWh) };
 }
 
 /**
- * Prečo bojler nehreje: slnečná štvrťhodina plánu bez skutočného slnka (`bezSlnka`), plný, alebo plán hreje neskôr.
- * @param {Parameters<typeof rozhodniM2>[0]} v @param {boolean} plnyOdhad @returns {DovodM2}
+ * Prečo bojler nehreje: drahá sieť zastavila plán, jeho dohrev či ohrev pod najnižšou teplotou (`vt`, docs/navrhy/bojler-hlasky.html),
+ * slnečná štvrťhodina plánu bez skutočného slnka (`bezSlnka`), plný, alebo plán hreje neskôr.
+ * @param {Parameters<typeof rozhodniM2>[0]} v @param {boolean} plnyOdhad @param {number} krokWh @returns {DovodM2}
  */
-function dovodVypnuteho(v, plnyOdhad) {
+function dovodVypnuteho(v, plnyOdhad, krokWh) {
     const plny = plnyOdhad || (v.cidlo && v.nahriata);
+    if (!plny && vtBrani(v, krokWh)) return 'vt';
     if (v.bezSlnka && v.planTeraz && !v.vt && !plny) return 'bezSlnka';
     return plny ? 'plny' : 'caka';
 }
+
+/**
+ * Bráni drahá sieť ohrevu, ktorý by inak bežal - plánu, jeho dohrevu či ohrevu pod najnižšou teplotou?
+ * @param {Parameters<typeof rozhodniM2>[0]} v @param {number} krokWh
+ */
+const vtBrani = (v, krokWh) => v.vt && (planHreje(v, krokWh) || (v.pod && !v.nahriata));
 
 /**
  * Hreje plán? S čidlom, kým voda nie je nahriata (aj ohrev, ktorý plán začal, za koniec úseku), bez neho pod plný - vypnutý
@@ -540,8 +548,8 @@ export const podNajnizsou = (t, najnizsiaC, hreje) => t !== null && (t < najnizs
  * Prečo bojler hreje či nie (história rozhodnutí, docs/navrhy/bojler-historia.html): `plan` štvrťhodina plánu, `slnko` prebytok
  * navyše, `plny` bojler je plný, `caka` plán hreje neskôr, `hranica` voda dosiahla hranicu, `rucne` ručný režim, `najnizsia`
  * voda klesla pod najnižšiu teplotu (docs/navrhy/bojler-najnizsia.html), `bezSlnka` slnečná štvrťhodina plánu bez skutočného
- * prebytku (docs/navrhy/bojler-overenie-slnka.html).
- * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne' | 'najnizsia' | 'bezSlnka'} DovodM2
+ * prebytku (docs/navrhy/bojler-overenie-slnka.html), `vt` drahá sieť zastavila ohrev zo siete (docs/navrhy/bojler-hlasky.html).
+ * @typedef {'plan' | 'slnko' | 'plny' | 'caka' | 'hranica' | 'rucne' | 'najnizsia' | 'bezSlnka' | 'vt'} DovodM2
  */
 /** Záznam histórie: minúta od epochy, percentá plného, teplota čidla (desatiny °C, null bez nej), zapnuté (1/0), dôvod. @typedef {[number, number, number | null, 0 | 1, DovodM2]} ZaznamM2 */
 
@@ -557,7 +565,7 @@ export function pridajZaznam(zoznam, z) {
 }
 
 /** Všetky dôvody rozhodnutia. @type {DovodM2[]} */
-export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne', 'najnizsia', 'bezSlnka'];
+export const DOVODY_M2 = ['plan', 'slnko', 'plny', 'caka', 'hranica', 'rucne', 'najnizsia', 'bezSlnka', 'vt'];
 
 /** História z úložiska (nedôveryhodná) - len platné záznamy. @param {unknown} raw @returns {ZaznamM2[]} */
 export function historiaM2Z(raw) {
@@ -802,6 +810,52 @@ export function menoOdberu(min) {
     if (min < 17 * 60) return 'poobede';
     if (min < 22 * 60) return 'večer';
     return 'v noci';
+}
+
+/** Pred ktorým odberom (menoOdberu): „pred večerom“. */
+const PRED = /** @type {Record<string, string>} */ ({
+    ráno: 'ránom',
+    'na obed': 'obedom',
+    poobede: 'poobedím',
+    večer: 'večerom',
+    'v noci': 'nocou',
+});
+/** Do ktorého odberu: „do večera“. */
+const DO = /** @type {Record<string, string>} */ ({
+    ráno: 'rána',
+    'na obed': 'obeda',
+    poobede: 'poobedia',
+    večer: 'večera',
+    'v noci': 'noci',
+});
+
+/** Odber v minúte dňa slovom za „pred“: „večerom“. @param {number} min */
+export const predOdberom = (min) => PRED[menoOdberu(min)];
+/** Odber v minúte dňa slovom za „do“: „večera“. @param {number} min */
+export const doOdberu = (min) => DO[menoOdberu(min)];
+
+/**
+ * Odhad percent plného bojlera v štvrťhodine odberu `qOdber`, keď plán ohreje svoje štvrťhodiny od teraz (`q0`) do nej - každá
+ * o `krokWh` (docs/navrhy/bojler-hlasky.html, O1). Straty a drobné odbery nezráta, najviac 100 %.
+ * @param {{ E: number, plny: number, stvrte: number[], q0: number, qOdber: number, krokWh: number }} o
+ */
+export function odhadPct({ E, plny, stvrte, q0, qOdber, krokWh }) {
+    if (plny <= 0) return 0;
+    const n = stvrte.filter((q) => q >= q0 && q < qOdber).length;
+    return Math.round((100 * Math.min(plny, E + n * krokWh)) / plny);
+}
+
+/**
+ * Najbližší súvislý úsek plánu, ktorý ešte neskončil: [od, do] v minútach dňa, alebo null.
+ * @param {number[]} stvrte štvrťhodiny dňa @param {number} teraz minúta dňa
+ * @returns {[number, number] | null}
+ */
+export function blokPlanu(stvrte, teraz) {
+    const q = [...stvrte].sort((a, b) => a - b).filter((x) => (x + 1) * STVRT > teraz);
+    if (!q.length) return null;
+    let k = 0;
+    while (k + 1 < q.length && q[k + 1] === q[k] + 1) k++;
+    return [q[0] * STVRT, (q[k] + 1) * STVRT];
 }
 
 /**

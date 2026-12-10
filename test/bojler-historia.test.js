@@ -1,7 +1,8 @@
 // Denník dňa bojlera v paneli (docs/navrhy/bojler-hlasky.html, U3 + R1 + F2).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { DENNIK_TEXTS, dennikPanela, doOdberu, predOdberom } from '../shared/bojler-historia.js';
+import { DENNIK_TEXTS, dennikPanela } from '../shared/bojler-historia.js';
+import { doOdberu, predOdberom } from '../shared/bojler-m2.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
 
 const TZ = 'Europe/Bratislava';
@@ -10,7 +11,7 @@ const NOW = new Date('2026-12-02T11:20:00Z');
 /** Minúta od epochy pre miestny čas. @param {string} iso */
 const m = (iso) => Math.floor(Date.parse(iso) / 60000);
 /** @type {import('../shared/bojler-historia.js').Buduce} */
-const ZIADNE = { plan: null, odber: null, draha: null };
+const ZIADNE = { plan: null, planZdroj: null, odber: null, draha: null };
 const K = { buduce: ZIADNE, hotovo: null, najnizsiaC: 45, odbery: [1080], zdroj: () => null };
 
 /** Riadky bez čiary ako [čas, čo, prečo]. @param {ReturnType<typeof dennikPanela>} d */
@@ -28,7 +29,7 @@ test('denník: dnešné zmeny od najnovšej, čo príde nad čiarou teraz, bodka
     ];
     const d = dennikPanela(h, NOW, TZ, {
         ...K,
-        buduce: { plan: [780, 840], odber: { min: 1080, p: 70 }, draha: [1230, 1290] },
+        buduce: { plan: [780, 840], planZdroj: null, odber: { min: 1080, p: 70 }, draha: [1230, 1290] },
         zdroj: (min) => (min === 675 ? 'slnko' : null),
     });
     assert.deepEqual([d?.nazov, d?.pocet], [DENNIK_TEXTS.nazov, 'dnes 4 zmeny']);
@@ -102,7 +103,10 @@ test('denník: plán, čaká na plán, slnko neprišlo, hranica, termostat, ruč
     const len = dennikPanela([], NOW, TZ, { ...K, buduce: { ...ZIADNE, odber: { min: 1080, p: 40 } } });
     assert.deepEqual([len?.pocet, riadky(len)], ['', [['18:00', 'zvyčajný odber', 'treba asi 40 %'], 'teraz 12:20']]);
     // Čo už prešlo, nad čiaru nepatrí.
-    assert.equal(dennikPanela([], NOW, TZ, { ...K, buduce: { plan: [700, 760], odber: { min: 600, p: 1 }, draha: [450, 510] } }), null);
+    assert.equal(
+        dennikPanela([], NOW, TZ, { ...K, buduce: { plan: [700, 760], planZdroj: null, odber: { min: 600, p: 1 }, draha: [450, 510] } }),
+        null,
+    );
     assert.deepEqual([DENNIK_TEXTS.pocet(1), DENNIK_TEXTS.pocet(5)], ['dnes 1 zmena', 'dnes 5 zmien']);
 });
 
