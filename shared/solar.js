@@ -23,7 +23,8 @@ import {
  * @typedef {{ hour: number, kw: number, cloud: number | null, precip?: Precip, mm?: number }} HourPoint
  */
 /** Hodina dňa predpovede: k tomu bezoblačný strop a teplota (°C; predpoveď z cache spred jej pridania ju nemá). */
-/** @typedef {HourPoint & { clearKw: number, temp?: number }} DayHourPoint */
+/** Vlhkosť vzduchu `rh` (%) má len predpoveď od 10. 12. 2026. */
+/** @typedef {HourPoint & { clearKw: number, temp?: number, rh?: number }} DayHourPoint */
 /**
  * @typedef {{ date: string, hourly: DayHourPoint[], kwhTotal: number, clearKwhTotal: number,
  *   peakKw: number, peakHour: number | null, cloudAvgPct: number | null,
@@ -332,7 +333,7 @@ export function daypartFor(dateUtc, timezone) {
     return 'neskôr';
 }
 
-/** @typedef {{ dateUtc: Date, acKw: number, localDate: string, cloudPct: number | null, tempC: number, precip: Precip, mm: number }} HourEntry */
+/** @typedef {{ dateUtc: Date, acKw: number, localDate: string, cloudPct: number | null, tempC: number, rh: number | null, precip: Precip, mm: number }} HourEntry */
 
 /**
  * Hodinové pole pre graf, zoradené podľa miestnej hodiny.
@@ -367,7 +368,8 @@ function buildDay(dayKey, entries, site, plant) {
         const entry = entryByHour.get(h.hour);
         if (!entry) return { ...h, clearKw: 0 };
         const clearKw = round(clearSkyAcKw(entry.dateUtc, site, plant, entry.tempC), 2);
-        return Number.isFinite(entry.tempC) ? { ...h, clearKw, temp: round(entry.tempC, 1) } : { ...h, clearKw };
+        const rh = entry.rh === null ? {} : { rh: Math.round(entry.rh) };
+        return Number.isFinite(entry.tempC) ? { ...h, clearKw, temp: round(entry.tempC, 1), ...rh } : { ...h, clearKw, ...rh };
     });
     let peak = hourly[0] || { hour: null, kw: 0 };
     for (const h of hourly) if (h.kw > peak.kw) peak = h;
@@ -421,7 +423,7 @@ function strongerWindowAhead(hourly, todayKey, nowHourStart, timezone, th) {
     };
 }
 
-/** @typedef {{ dateUtc: Date, irr: Irradiance, tempC: number, cloudPct: number | null, precip: Precip, mm: number }} WeatherHour */
+/** @typedef {{ dateUtc: Date, irr: Irradiance, tempC: number, cloudPct: number | null, rh: number | null, precip: Precip, mm: number }} WeatherHour */
 
 /**
  * Open-Meteo dáva hodiny v UTC. V pásme s polhodinovým posunom (India +5:30, Nepál +5:45,
@@ -451,6 +453,7 @@ function between(a, b, t) {
         irr: { ghi: mix(a.irr.ghi, b.irr.ghi), dni: mix(a.irr.dni, b.irr.dni), dhi: mix(a.irr.dhi, b.irr.dhi) },
         tempC: mix(a.tempC, b.tempC),
         cloudPct: a.cloudPct === null || b.cloudPct === null ? null : mix(a.cloudPct, b.cloudPct),
+        rh: a.rh === null || b.rh === null ? null : mix(a.rh, b.rh),
         // Zrážky sú súčtom za hodinu, ktorá sa končí v čase `b` - posunutá hodina leží v nej.
         precip: b.precip,
         mm: b.mm,
@@ -461,7 +464,7 @@ function between(a, b, t) {
  * Zloží celý výstup predpovede z odpovede Open-Meteo pre danú lokalitu a zostavu. Toto je
  * jediné miesto, kde vzniká formát `forecast` - používa ho Worker aj testy. Žiarenie je
  * okamžité (OPEN_METEO_RADIATION v config.js), teda patrí presne k času záznamu.
- * @param {{ hourly: { time: string[], temperature_2m: number[], cloud_cover?: number[], precipitation?: number[], snowfall?: number[] } & Record<string, number[]> }} data
+ * @param {{ hourly: { time: string[], temperature_2m: number[], cloud_cover?: number[], precipitation?: number[], snowfall?: number[], relative_humidity_2m?: number[] } & Record<string, number[]> }} data
  * @param {Date} now @param {Site} site @param {Plant} plant
  * @returns {Forecast}
  */
@@ -498,7 +501,14 @@ export function buildForecast(data, now, site, plant) {
  * @returns {HourEntry[]}
  */
 function forecastHours(data, site, plant) {
-    const { time, temperature_2m: tempArr, cloud_cover: cloudArr, precipitation: rainArr, snowfall: snowArr } = data.hourly;
+    const {
+        time,
+        temperature_2m: tempArr,
+        cloud_cover: cloudArr,
+        precipitation: rainArr,
+        snowfall: snowArr,
+        relative_humidity_2m: rhArr,
+    } = data.hourly;
     const ghiArr = data.hourly[OPEN_METEO_RADIATION.ghi];
     const dniArr = data.hourly[OPEN_METEO_RADIATION.dni];
     const dhiArr = data.hourly[OPEN_METEO_RADIATION.dhi];
@@ -508,6 +518,8 @@ function forecastHours(data, site, plant) {
         irr: { ghi: ghiArr[i], dni: dniArr[i], dhi: dhiArr[i] },
         tempC: tempArr[i],
         cloudPct: cloudArr ? cloudArr[i] : null,
+        // Vlhkosť chýba v staršej odpovedi z cache aj v hodine, ktorú Open-Meteo nemá.
+        rh: Number.isFinite(rhArr?.[i]) ? /** @type {number} */ (rhArr?.[i]) : null,
         precip: precipOf(rainArr?.[i], snowArr?.[i]),
         mm: Number(rainArr?.[i]) || 0,
     }));
@@ -517,6 +529,7 @@ function forecastHours(data, site, plant) {
         localDate: localDateKey(w.dateUtc, site.timezone),
         cloudPct: w.cloudPct,
         tempC: w.tempC,
+        rh: w.rh,
         precip: w.precip,
         mm: w.mm,
     }));

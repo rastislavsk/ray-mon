@@ -224,13 +224,16 @@ export const OPEN_METEO_RADIATION = {
     dhi: 'diffuse_radiation_instant',
 };
 
-/** Adresa hodinovej predpovede Open-Meteo pre danú lokalitu (časy v UTC). @param {Site} site */
+/**
+ * Adresa hodinovej predpovede Open-Meteo pre danú lokalitu (časy v UTC). Vlhkosť sa zatiaľ len zbiera do snímky predpovede
+ * (docs/navrhy/ucenie-klima.html, D: B, 10. 12. 2026) - na neskoršie vyhodnotenie námrazy klímy. @param {Site} site
+ */
 export function openMeteoUrl(site) {
     const R = OPEN_METEO_RADIATION;
     return (
         'https://api.open-meteo.com/v1/forecast' +
         `?latitude=${site.lat}&longitude=${site.lon}` +
-        `&hourly=${R.ghi},${R.dni},${R.dhi},temperature_2m,cloud_cover,precipitation,snowfall` +
+        `&hourly=${R.ghi},${R.dni},${R.dhi},temperature_2m,cloud_cover,precipitation,snowfall,relative_humidity_2m` +
         `&forecast_days=${FORECAST_API_DAYS}&past_days=${FORECAST_PAST_DAYS}&timezone=UTC`
     );
 }

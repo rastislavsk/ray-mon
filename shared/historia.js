@@ -23,9 +23,10 @@ import { DATE_RE, isObj } from './valid.js';
  * @typedef {{ d: string, h: Array<SuhrnHodiny | null>, b: { wh: number, ws?: number, hotovo: boolean } | null, kd?: number }} DenHistorie
  */
 /**
- * Snímka predpovede dňa: dátum, minúta dňa, keď ju telefón videl, výkon `k` (kW) a oblačnosť `c` (%) po hodinách
- * a priemerná teplota dňa `t` (°C).
- * @typedef {{ d: string, m: number, k: Array<number | null>, c: Array<number | null>, t: number | null }} SnimkaPredpovede
+ * Snímka predpovede dňa: dátum, minúta dňa, keď ju telefón videl, výkon `k` (kW) a oblačnosť `c` (%) po hodinách,
+ * priemerná teplota dňa `t` (°C) a vlhkosť po hodinách `v` (%; od 10. 12. 2026, zatiaľ sa len zbiera na vyhodnotenie
+ * námrazy klímy - docs/navrhy/ucenie-klima.html, D: B; staršie snímky ju nemajú).
+ * @typedef {{ d: string, m: number, k: Array<number | null>, c: Array<number | null>, t: number | null, v?: Array<number | null> }} SnimkaPredpovede
  */
 
 const MIN = 60 * 1000;
@@ -128,6 +129,23 @@ export const bojlerDni = (dni) =>
         });
 
 /**
+ * Výkon (kW), oblačnosť a vlhkosť (%) dňa predpovede po hodinách; hodina mimo 0 – 23 sa nezapíše.
+ * @param {import('./solar.js').DayHourPoint[]} hourly
+ */
+function hodinySnimky(hourly) {
+    /** @type {Array<number | null>} */ const k = Array.from({ length: 24 }, () => null);
+    /** @type {Array<number | null>} */ const c = Array.from({ length: 24 }, () => null);
+    /** @type {Array<number | null>} */ const v = Array.from({ length: 24 }, () => null);
+    for (const p of hourly) {
+        if (!Number.isInteger(p.hour) || p.hour < 0 || p.hour > 23) continue;
+        k[p.hour] = r3(p.kw);
+        c[p.hour] = p.cloud;
+        v[p.hour] = p.rh ?? null;
+    }
+    return { k, c, v };
+}
+
+/**
  * Snímka predpovede na dnešok (`date`), keď ju telefón ešte nemá a je aspoň HISTORIA.snimkaOdMin. Bez dňa
  * v predpovedi či bez zmeny vráti tú istú históriu.
  * @param {SnimkaPredpovede[]} hist @param {import('./solar.js').Forecast | null} forecast @param {string} date @param {number} nowMin
@@ -137,19 +155,22 @@ export function snimkaPredpovede(hist, forecast, date, nowMin) {
     if (nowMin < HISTORIA.snimkaOdMin || hist.some((s) => s.d === date)) return hist;
     const day = forecast?.days.find((x) => x.date === date);
     if (!day) return hist;
-    /** @type {Array<number | null>} */ const k = Array.from({ length: 24 }, () => null);
-    /** @type {Array<number | null>} */ const c = Array.from({ length: 24 }, () => null);
-    for (const p of day.hourly) {
-        if (!Number.isInteger(p.hour) || p.hour < 0 || p.hour > 23) continue;
-        k[p.hour] = r3(p.kw);
-        c[p.hour] = p.cloud;
-    }
+    const { k, c, v } = hodinySnimky(day.hourly);
     const t = cislo(day.tempMinC) && cislo(day.tempMaxC) ? Math.round(((day.tempMinC + day.tempMaxC) / 2) * 10) / 10 : null;
-    return najnovsie([...hist, { d: date, m: nowMin, k, c, t }]);
+    return najnovsie([...hist, { d: date, m: nowMin, k, c, t, ...(v.some((x) => x !== null) ? { v } : {}) }]);
 }
 
 /** Hodnoty po hodinách z úložiska: 24 čísel či null. @param {unknown} a @returns {a is Array<number | null>} */
 const hodiny = (a) => Array.isArray(a) && a.length === 24 && a.every((x) => x === null || cislo(x));
+
+/**
+ * Má záznam z úložiska tvar snímky (bez vlhkosti, tá je nepovinná)?
+ * @param {Record<string, unknown>} x @returns {x is Omit<SnimkaPredpovede, 'v'> & { v?: unknown }}
+ */
+function platnaSnimka(x) {
+    const { d, m, k, c, t } = x;
+    return typeof d === 'string' && DATE_RE.test(d) && Number.isInteger(m) && hodiny(k) && hodiny(c) && (t === null || cislo(t));
+}
 
 /**
  * Snímky predpovede z úložiska. Dáta odtiaľ sú nedôveryhodné: čo nesedí, vypadne.
@@ -160,10 +181,12 @@ export function parsePredpovedHist(raw) {
     /** @type {SnimkaPredpovede[]} */ const out = [];
     for (const x of raw) {
         if (!isObj(x)) continue;
-        const { d, m, k, c, t } = /** @type {Record<string, unknown>} */ (x);
-        if (typeof d !== 'string' || !DATE_RE.test(d) || !Number.isInteger(m) || !hodiny(k) || !hodiny(c)) continue;
-        if (t !== null && !cislo(t)) continue;
-        if (!out.some((s) => s.d === d)) out.push({ d, m: /** @type {number} */ (m), k, c, t });
+        const zaznam = /** @type {Record<string, unknown>} */ (x);
+        if (!platnaSnimka(zaznam)) continue;
+        const { d, m, k, c, t, v } = zaznam;
+        // Poškodená vlhkosť snímku nezahodí, len sa nevezme.
+        const vlhkost = hodiny(v) ? { v } : {};
+        if (!out.some((s) => s.d === d)) out.push({ d, m, k, c, t, ...vlhkost });
     }
     return najnovsie(out);
 }

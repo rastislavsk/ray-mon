@@ -110,7 +110,7 @@ const predpoved = (date) =>
                 tempMinC: 4,
                 tempMaxC: 13,
                 hourly: [
-                    { hour: 9, kw: 1.23456, cloud: 40 },
+                    { hour: 9, kw: 1.23456, cloud: 40, rh: 87 },
                     { hour: 12, kw: 3.5, cloud: null },
                     { hour: 24, kw: 0, cloud: 0 },
                     { hour: 10.5, kw: 2, cloud: 0 },
@@ -132,6 +132,11 @@ test('snimkaPredpovede: prvá predpoveď dňa od rána, raz za deň, len dnešok
     const bezTeploty = /** @type {any} */ (predpoved(D));
     bezTeploty.days[0].tempMinC = null;
     assert.equal(snimkaPredpovede([], bezTeploty, D, 600)[0].t, null);
+    // Vlhkosť po hodinách sa len zbiera (docs/navrhy/ucenie-klima.html, D: B); predpoveď bez nej snímke `v` nedá.
+    assert.deepEqual([h[0].v?.[9], h[0].v?.[12]], [87, null]);
+    const bezVlhkosti = /** @type {any} */ (predpoved(D));
+    delete bezVlhkosti.days[0].hourly[0].rh;
+    assert.equal('v' in snimkaPredpovede([], bezVlhkosti, D, 600)[0], false);
 });
 
 test('parsePredpovedHist: z úložiska len platné snímky, jedna na deň, najviac HISTORIA.dni', () => {
@@ -151,6 +156,11 @@ test('parsePredpovedHist: z úložiska len platné snímky, jedna na deň, najvi
         ]),
         [{ ...ok, d: '2026-09-03', t: null }, ok],
     );
+    // Snímka bez vlhkosti (staršia) aj s poškodenou ostane, poškodená vlhkosť sa len nevezme.
+    const { v, ...bezV } = ok;
+    assert.equal(v?.length, 24);
+    assert.deepEqual(parsePredpovedHist([bezV]), [bezV]);
+    assert.deepEqual(parsePredpovedHist([{ ...ok, v: [1] }]), [bezV]);
     const vela = Array.from({ length: HISTORIA.dni + 5 }, (_, i) => ({ ...ok, d: addDays('2026-01-01', i) }));
     assert.equal(parsePredpovedHist(vela).length, HISTORIA.dni);
 });
