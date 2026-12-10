@@ -5,7 +5,7 @@
 // a behov v telefóne (shared/ucenie.js). Model ide do stavu; karty ho vidia cez render a Plán dňa.
 
 import { localDateKey } from '../shared/solar.js';
-import { naucene, staraKlima } from '../shared/ucenie.js';
+import { naucene } from '../shared/ucenie.js';
 import { ucenieZWorkera } from './data.js';
 import { loadUcenie, loadUcenieWorkera, saveUcenieOd, saveUcenieWorkera } from './storage.js';
 
@@ -45,8 +45,8 @@ async function zWorkera(zdroj, today, fetchImpl) {
     const vstup = loadUcenie();
     const u = mojModel(zdroj);
     const snimka = vstup.snimky.find((s) => s.d === today) ?? null;
-    // Model s klímou v starom tvare (priamka spred C + B) si vypýta znova hneď, nie až zajtra.
-    if (u && u.d === today && (u.s || !snimka) && !u.o && !staraKlima(u.model)) return;
+    // Model s klímou v starom tvare (priamka spred C + B, `k` z úložiska) si vypýta znova hneď, nie až zajtra.
+    if (u && u.d === today && (u.s || !snimka) && !u.o && !u.k) return;
     const model = await ucenieZWorkera(zdroj.pecat, teloDopytu(u, vstup, snimka), fetchImpl);
     if (!model) return;
     // „Začať odznova“ stlačené počas dopytu čaká na ďalší.
