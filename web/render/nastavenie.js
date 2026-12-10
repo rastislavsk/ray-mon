@@ -536,6 +536,22 @@ const popisky = (p, y, cls = '') =>
     p.map((t) => `<text x="${t.x}" y="${t.y ?? y}" text-anchor="middle"${cls ? ` class="${cls}"` : ''}>${escapeHtml(t.t)}</text>`).join('');
 
 /**
+ * Graf klímy (docs/navrhy/ucenie-klima.html, N2): bodky dní, čiara, s ktorou appka ráta, a značka s popiskou pri 0 °C.
+ * @param {NonNullable<NonNullable<Model['ucenie']['grafy']>['klima']>} k @param {string} box
+ */
+function grafKlimyHtml(k, box) {
+    const body = k.body.map((b) => `<circle cx="${b.x}" cy="${b.y}" r="2.6"></circle>`).join('');
+    return (
+        `<figure><figcaption>${escapeHtml(k.nazov)}</figcaption>` +
+        `<svg ${box} role="img" aria-label="${escapeHtml(k.popis)}">` +
+        `<line class="zaklad" x1="0" y1="${UCENIE_GRAF.spodok}" x2="${UCENIE_GRAF.w}" y2="${UCENIE_GRAF.spodok}"></line>` +
+        `${body}<polyline points="${k.ciara}"></polyline><circle class="znacka" cx="${k.znacka.x}" cy="${k.znacka.y}" r="4"></circle>` +
+        `${popisky([k.popiska], 0, 'hodn')}${popisky(k.os, UCENIE_GRAF.os)}</svg>` +
+        `<p class="ns-ucenie-veta">${escapeHtml(k.veta)}</p></figure>`
+    );
+}
+
+/**
  * Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D),
  * vlastná sekcia: dieliky dní, kým sa neučí, súhrn (veta a tabuľka, docs/navrhy/nastavenie-ucenie-suhrn.html), strecha
  * oproti predpovedi a dom ako malé grafy s osami a porovnaním, zbalené „Ako sa appka učí“ a „Začať odznova“.
@@ -589,7 +605,8 @@ function renderUcenie(u, dom) {
                 `<svg ${box} role="img" aria-label="${escapeHtml(d.popis)}">` +
                 `<line class="zaklad" x1="0" y1="${d.zakladY}" x2="${G.w}" y2="${d.zakladY}"></line>` +
                 `<polyline points="${d.body}"></polyline>${popisky([d.max], 0, 'hodn')}${popisky(d.os, G.os)}</svg>` +
-                `<p class="ns-ucenie-veta">${escapeHtml(d.veta)}</p></figure>`,
+                `<p class="ns-ucenie-veta">${escapeHtml(d.veta)}</p></figure>` +
+                (g.klima ? grafKlimyHtml(g.klima, box) : ''),
         );
     }
     setText(dom.nsUcenieAkoH, u.ako.nadpis);

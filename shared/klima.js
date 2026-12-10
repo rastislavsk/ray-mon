@@ -3,8 +3,8 @@
 // z nich skladá stav (`kl:`), bod každých KLIMA.bodKrokMin minút (`kt:`) a pre appku k dnešným hodinám energie aj to,
 // koľko z nich bolo zo slnka (slnkoKlimy). Čisté funkcie - čas a dáta dostanú.
 
-import { KLIMA, MINUTES_PER_DAY } from './config.js';
-import { localDateKey, localMinutes } from './solar.js';
+import { HISTORIA, KLIMA, MINUTES_PER_DAY } from './config.js';
+import { addDays, localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
 const MIN = 60 * 1000;
@@ -18,10 +18,22 @@ const MIN = 60 * 1000;
  *   behMin: number | null, hod: { d: string, k: number[], c: number[] } | null, vcera: number | null,
  *   dni: { d: string, k: number[], c: number[] } | null,
  *   rok: { r: number, k: number[], c: number[], kMin: number[], cMin: number[] } | null,
- *   wifi: number | null, fw: string | null }} KlimaInfo
+ *   wifi: number | null, fw: string | null, vh?: { d: string, k: number[], c: number[] } | null }} KlimaInfo
  */
+/* `vh`: včerajšok po hodinách z počítadla adaptéra (prev_1day, docs/navrhy/ucenie-klima.html) - z neho je záznam dňa klímy. */
 /** @typedef {'kurenie' | 'chladenie' | 'auto' | 'susenie' | 'ventilator'} Rezim */
-/** Body vo Workeri: [minúta od 1970, teplota doma a vonku v desatinách °C (null), príkon v W (null)]. @typedef {Array<[number, number | null, number | null, number | null]>} BodyKlimy */
+/**
+ * Body vo Workeri: [minúta od 1970, teplota doma a vonku v desatinách °C (null), príkon v W (null) a nastavená teplota
+ * v desatinách °C, keď je klimatizácia zapnutá (null; body spred 10. 12. 2026 ju nemajú)].
+ * @typedef {Array<[number, number | null, number | null, number | null, (number | null)?]>} BodyKlimy
+ */
+/**
+ * Deň klimatizácie pre učenie (docs/navrhy/ucenie-klima.html, M2 + T3): energia za deň `e` a z nej chladenie `c` (Wh),
+ * hodiny `h` (Wh, bez nich null), priemer teploty vonkajšej jednotky `t` (°C) z `n` bodov, priemer nastavenej teploty
+ * pri zapnutej klíme `s` (°C, zber pre učenie s teplotou v izbe) a či sú hodiny presne z počítadla adaptéra (`p`).
+ * @typedef {{ d: string, e: number | null, c: number | null, h: number[] | null, t: number | null, n: number,
+ *   s: number | null, p: boolean }} DenKlimy
+ */
 /** Dnešné body pre appku: [minúta dňa, °C doma, °C vonku, W]. @typedef {Array<[number, number | null, number | null, number | null]>} BodyDna */
 /** Hodina energie zo slnka a zo siete vo Wh (bez merania elektrárne null). @typedef {[number, number] | null} HodinaZdroja */
 
@@ -131,12 +143,15 @@ function par(o, heat, cool, n) {
  */
 function hodiny(d, dnes, st) {
     const p = par(d, 'curr_day_heat', 'curr_day_cool', 24);
-    if (p) {
-        const v = par(d, 'prev_1day_heat', 'prev_1day_cool', 24);
-        return { hod: { d: dnes, ...p }, vcera: v ? v.k.reduce((a, b) => a + b, 0) : null };
-    }
+    if (!p) return hodinyZoStarych(dnes, st);
+    const v = par(d, 'prev_1day_heat', 'prev_1day_cool', 24);
+    return { hod: { d: dnes, ...p }, vcera: v ? sum(v.k) : null, vh: v ? { d: addDays(dnes, -1), ...v } : (st?.vh ?? null) };
+}
+
+/** Hodiny bez novej odpovede: dnešné staré, včerajšok po hodinách ostáva. @param {string} dnes @param {KlimaInfo | null} st */
+function hodinyZoStarych(dnes, st) {
     const hod = st?.hod?.d === dnes ? st.hod : null;
-    return { hod, vcera: hod ? (st?.vcera ?? null) : null };
+    return { hod, vcera: hod ? (st?.vcera ?? null) : null, vh: st?.vh ?? null };
 }
 
 /** 14 dní z get_week_power_ex (prvý je dnešok); starý len z dneška. @param {Record<string, string>} w @param {string} dnes @param {KlimaInfo | null} st */
@@ -176,7 +191,103 @@ export function pridajBod(body, k, nowMs) {
     if (posledny && min - posledny[0] < KLIMA.bodKrokMin) return body;
     const od = min - KLIMA.bodyDni * MINUTES_PER_DAY;
     const d = (/** @type {number | null} */ t) => (t === null ? null : Math.round(t * 10));
-    return [...body.filter(([m]) => m > od), [min, d(k.domaC), d(k.vonkuC), k.w]];
+    return [...body.filter(([m]) => m > od), [min, d(k.domaC), d(k.vonkuC), k.w, k.pow ? d(k.stempC) : null]];
+}
+
+/**
+ * Dni klimatizácie s novým hlásením (docs/navrhy/ucenie-klima.html): záznam včerajška, keď ho ešte nie je, a presnejší,
+ * keď prišli hodiny z počítadla adaptéra (`vh`) a záznam ich nemal. Prvý raz (`stare` prázdne) doplní KLIMA.uciDni dní,
+ * z ktorých sú body (hodiny z priemeru príkonu) alebo súčty 14 dní adaptéra. Keď sa nič nezmenilo, vráti to isté pole.
+ * @param {{ stare: DenKlimy[], k: KlimaInfo, stary: KlimaInfo | null | undefined, body: BodyKlimy }} s nový stav `k`,
+ *   predošlý `stary` a body @param {number} nowMs @param {string} tz @returns {DenKlimy[]}
+ */
+export function dniKlimy({ stare, k, stary, body }, nowMs, tz) {
+    const dnes = localDateKey(new Date(nowMs), tz);
+    const vcera = addDays(dnes, -1);
+    const presne = k.vh?.d === vcera;
+    if (!treba(stare, vcera, presne)) return stare;
+    // Bežne treba len včerajšok - Intl na každom bode za 7 dní by stál zbytočne veľa procesora.
+    const poDnoch = bodyPoDnoch(stare.length ? body.filter(([m]) => m >= nowMs / MIN - 2 * MINUTES_PER_DAY) : body, tz);
+    // Včerajšie hodiny: z počítadla adaptéra, inak posledné dnešné hodiny predošlého stavu (pred polnocou).
+    const hodVcera = presne ? k.vh : hodinyDna(stary, vcera);
+    const dni = stare.length ? [vcera] : Array.from({ length: KLIMA.uciDni }, (_, i) => addDays(dnes, -1 - i));
+    const nove = dni.flatMap((d) => {
+        const z = zaznamDna(d, poDnoch.get(d), sucetDna(k.dni, d), d === vcera ? hodVcera : null);
+        return z ? [{ ...z, p: d === vcera && presne }] : [];
+    });
+    if (!nove.length) return stare;
+    const zmenene = new Set(nove.map((x) => x.d));
+    return [...stare.filter((x) => !zmenene.has(x.d)), ...nove].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-HISTORIA.dni);
+}
+
+/**
+ * Treba záznam včerajška? Prvý raz vždy, potom keď ho ešte nie je alebo prišli presné hodiny a on ich nemá.
+ * @param {DenKlimy[]} stare @param {string} vcera @param {boolean} presne
+ */
+function treba(stare, vcera, presne) {
+    const ma = stare.find((x) => x.d === vcera);
+    return !stare.length || !ma || (!ma.p && presne);
+}
+
+/** Dnešné hodiny stavu `st`, keď sú z dňa `d`. @param {KlimaInfo | null | undefined} st @param {string} d */
+const hodinyDna = (st, d) => (st?.hod?.d === d ? st.hod : null);
+
+/** Súčet dňa `d` zo 14 dní adaptéra (prvý je `dni.d`), alebo null. @param {KlimaInfo['dni']} dni @param {string} d */
+function sucetDna(dni, d) {
+    if (!dni) return null;
+    const i = Math.round((Date.parse(dni.d) - Date.parse(d)) / 86400000);
+    return i >= 0 && i < dni.k.length ? { e: dni.k[i], c: dni.c[i] } : null;
+}
+
+/** @typedef {{ t: number[], s: number[], w: number[][] }} BodyDnaKlimy */
+
+/**
+ * Záznam dňa: hodiny z počítadla (`hod`), inak z bodov príkonu, energia a chladenie z hodín či súčtu adaptéra, teploty
+ * z bodov. Bez hodín aj súčtu null.
+ * @param {string} d @param {BodyDnaKlimy | undefined} b @param {{ e: number, c: number } | null} sucet
+ * @param {{ k: number[], c: number[] } | null | undefined} hod @returns {Omit<DenKlimy, 'p'> | null}
+ */
+function zaznamDna(d, b, sucet, hod) {
+    const teploty = { t: b ? priemer(b.t) : null, n: b ? b.t.length : 0, s: b ? priemer(b.s) : null };
+    if (hod) return { d, e: sum(hod.k), c: sum(hod.c), h: hod.k, ...teploty };
+    const h = b ? hodinyZBodov(b.w, sucet?.e ?? null) : null;
+    if (!h && !sucet) return null;
+    return { d, e: sucet ? sucet.e : sum(/** @type {number[]} */ (h)), c: sucet ? sucet.c : null, h, ...teploty };
+}
+
+/** @param {number[]} a */
+const sum = (a) => a.reduce((x, y) => x + y, 0);
+/** Priemer na desatinu, bez hodnôt null. @param {number[]} a */
+const priemer = (a) => (a.length ? Math.round((sum(a) / a.length) * 10) / 10 : null);
+
+/**
+ * Body rozdelené po miestnych dňoch: teploty vonku a nastavené (°C, bez null) a príkon po hodinách (W, zoznamy).
+ * @param {BodyKlimy} body @param {string} tz
+ */
+function bodyPoDnoch(body, tz) {
+    /** @type {Map<string, BodyDnaKlimy>} */ const out = new Map();
+    for (const [m, , vonku, w, stemp] of body) {
+        const at = new Date(m * MIN);
+        const d = localDateKey(at, tz);
+        let x = out.get(d);
+        if (!x) out.set(d, (x = { t: [], s: [], w: Array.from({ length: 24 }, () => []) }));
+        if (vonku !== null) x.t.push(vonku / 10);
+        if (typeof stemp === 'number') x.s.push(stemp / 10);
+        if (w !== null) x.w[Math.floor(localMinutes(at, tz) / 60)].push(w);
+    }
+    return out;
+}
+
+/**
+ * Hodiny energie (Wh) z bodov príkonu: priemer príkonu hodiny (hodina bez bodu 0), prepočítané na súčet dňa adaptéra
+ * `e`, keď ho appka pozná. Bez jediného bodu null.
+ * @param {number[][]} w @param {number | null} e
+ */
+function hodinyZBodov(w, e) {
+    if (w.every((x) => !x.length)) return null;
+    const h = w.map((x) => (x.length ? sum(x) / x.length : 0));
+    const k = e !== null && sum(h) > 0 ? e / sum(h) : 1;
+    return h.map((x) => Math.round(x * k));
 }
 
 /**
@@ -198,7 +309,8 @@ export function bodyDna(body, now, tz) {
  * Koľko z dnešnej energie klimatizácie bolo zo slnka, po hodinách: zo slnka je to, čo ostalo z výroby po zvyšku domu
  * (klimatizácia ide pred bojlerom - ten berie len prebytok domu aj s ňou, shared/bojler.js), najviac celá hodina
  * klimatizácie. Hodina bez súhrnu elektrárne je null (appka ju ráta zo siete). Súhrn je priemer výroby a medián
- * domu bez bojlera v kW (shared/historia.js), za hodinu teda kWh.
+ * domu bez bojlera v kW (shared/historia.js), za hodinu teda kWh. Od hodiny `kd` dňa je dom už bez klimatizácie
+ * (docs/navrhy/ucenie-klima.html), pred ňou sa jej energia od domu odpočíta.
  * @param {number[]} hodK Wh klimatizácie po hodinách @param {import('./historia.js').DenHistorie | null | undefined} den
  * @returns {HodinaZdroja[]}
  */
@@ -206,7 +318,8 @@ export function slnkoKlimy(hodK, den) {
     return hodK.map((wh, h) => {
         const s = den?.h[h];
         if (!s || s[0] === null || s[1] === null) return null;
-        const prebytok = s[0] * 1000 - Math.max(0, s[1] * 1000 - wh);
+        const bezKlimy = den && den.kd !== undefined && h >= den.kd;
+        const prebytok = s[0] * 1000 - (bezKlimy ? s[1] * 1000 : Math.max(0, s[1] * 1000 - wh));
         const slnko = Math.round(Math.min(wh, Math.max(0, prebytok)));
         return [slnko, wh - slnko];
     });

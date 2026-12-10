@@ -743,7 +743,8 @@ export const REZIMY_M2 = ['istota', 'ucenie'];
  * na mesiace roka; na jeden dopyt čaká `getS` sekúnd. Daikin hlási príkon (`mompow`) a energiu po `jednotkaWh` Wh.
  * Worker drží bod (teplota doma, vonku, príkon) každých `bodKrokMin` minút za `bodyDni` dní. Hlásenie staršie ako
  * `tichoMin` minút je bez spojenia; po `ukazHod` hodinách ticha dlaždica zmizne. Údaj, ktorý klimatizácia hlási ako
- * nezmysel (`-`), sa nepoužije; teploty mimo `minC` až `maxC` tiež nie.
+ * nezmysel (`-`), sa nepoužije; teploty mimo `minC` až `maxC` tiež nie. Pri prvom zázname dní pre učenie
+ * (docs/navrhy/ucenie-klima.html) doplní `uciDni` dní spätne (toľko dní pozná adaptér).
  */
 export const KLIMA = {
     hodinyMin: 15,
@@ -756,6 +757,7 @@ export const KLIMA = {
     ukazHod: 24,
     minC: -40,
     maxC: 60,
+    uciDni: 14,
 };
 
 /**
@@ -1010,6 +1012,23 @@ export const UCENIE = {
     oblacnost: [30, 70],
     teploty: [5, 15],
     bojlerWh: [500, 6000],
+};
+/**
+ * Učenie klimatizácie (docs/navrhy/ucenie-klima.html, M2 + T3, 10. 12. 2026): kúrenie za deň = a × (základ − teplota dňa),
+ * základ sa hľadá v `zaklad` po `zakladKrok` °C, chladenie = b × (teplota − `chladOd`). Teplota dňa je priemer vonkajšej
+ * jednotky, keď má aspoň `minBodov` bodov (z 288 za deň), inak predpoveď + naučený rozdiel čidla oproti nej (najviac
+ * `oprava` °C). Sklon najviac `maxWh` Wh na stupeň. Graf v Nastavení má najviac `bodov` dní; riadky súhrnu sú pri
+ * teplotách `riadky` (°C).
+ */
+export const UCENIE_KLIMA = {
+    zaklad: [10, 22],
+    zakladKrok: 0.5,
+    chladOd: 22,
+    minBodov: 144,
+    oprava: [-5, 5],
+    maxWh: 3000,
+    bodov: 60,
+    riadky: [0, 10],
 };
 /** História elektrárne z Workera (`/historia`): { d, dni }. Nová appka ju už len číta, keď nemá model od Workera. */
 export const HISTORIA_STORAGE_KEY = 'historia-v1';

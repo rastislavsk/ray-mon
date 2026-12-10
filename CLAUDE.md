@@ -372,6 +372,16 @@ raz za deň, s novou dnešnou snímkou a pri „Začať odznova“ (`web/ucenie.
 prvýkrát pošle aj všetky svoje snímky, behy a `ucenie-od-v1`. Kým model od Workera nemá, a pri inom zdroji merania,
 počíta ho telefón sám. `/historia` ostáva len pre staršiu appku v cache, `historia-v1` sa už len číta.
 
+Klimatizácia sa učí zvlášť (`docs/navrhy/ucenie-klima.html`, C: M2 + T3 + S1 + N2, 10. 12. 2026): Worker ju odpočíta
+z domu ako bojler a auto (`domKw`), hodina celá bez nej zapíše dňu `kd` a `slnkoKlimy` od nej klímu od domu neodpočíta.
+Dni klímy `kh:` (`dniKlimy` v `shared/klima.js`: hodiny z počítadla adaptéra `vh`, prvý raz 14 dní z bodov `kt:` a súčtov
+adaptéra) drží `UcetHuawei` a idú do `/ucenie`. Model (`nauceneKlimy` v `shared/ucenie.js`, `UCENIE_KLIMA`): kúrenie za deň
+= a × (základ − teplota), chladenie b nad 22 °C, teplota z vonkajšej jednotky a naučený rozdiel oproti predpovedi (T3, deň
+bez čidla na predpovedi), tvar dňa po hodinách. Dom sa učí bez klímy (S1): pred `kd` sa očistí hodinou klímy, deň bez nej
+vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto berú `domSKlimou` (dom + `klimaKw` pri teplote
+dňa z predpovede), Nastavenie má riadky pri 0 a 10 °C a graf. Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
+V3 → V4 v `docs/to do later.md`).
+
 Plán dňa ráta so živými dátami (`PLAN_ZIVE`): predpoveď za posledným meraním opravuje pomer meranie / predpoveď
 za poslednú hodinu (`opravaPredpovede` v `shared/chart-model.js`, jediné miesto - `dayKwAt` aj graf dňa), štvrťhodina
 teraz je z výkonu teraz a spotreba domu z elektromera bez bežiacich spotrebičov a bojlera (`ziveMeranie`, `freeKw`

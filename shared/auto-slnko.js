@@ -53,7 +53,7 @@ export function autoDnes(input, dom = null) {
  * Odhad auta zo slnka pre iný deň predpovede (`index` v `forecast.days`): z predpovede toho dňa, s domom podľa toho,
  * či je víkend (dom z kontextu dneška je pre dnešok), a bojlerom zo studenej vody (bojlerInyDen).
  * @param {import('./day-plan.js').PlanInput & { forecast: import('./solar.js').Forecast }} input @param {number} index
- * @param {number[]} dom spotreba domu v ten deň po hodinách (domProfil) @returns {AutoSlnko}
+ * @param {number[]} dom spotreba domu v ten deň po hodinách (domSKlimou) @returns {AutoSlnko}
  */
 export function autoDna(input, index, dom) {
     const date = input.forecast.days[index].date;
@@ -64,17 +64,20 @@ export function autoDna(input, index, dom) {
 /**
  * Skutočná spotreba domu dneška `d` po hodinách na večerný prepis: uzavretá hodina z histórie Workera (medián domu bez
  * bojlera), keď je bežná (`hodinaDomu` v shared/ucenie.js: dosť meraní, nie nad PLAN_ZIVE.domMax) a nebežal v nej
- * spotrebič z „Už beží“ (`behy`). Inak naučený `profil`.
+ * spotrebič z „Už beží“ (`behy`). Inak naučený `profil`. Od hodiny `kd` je dom histórie bez klimatizácie
+ * (docs/navrhy/ucenie-klima.html), pripočíta sa k nemu jej hodina `klimaKw` (kW).
  * @param {number[]} profil @param {import('./historia.js').DenHistorie[]} dni @param {import('./bezi.js').Zapis[]} behy
- * @param {string} d @returns {number[]}
+ * @param {string} d @param {number[] | null} [klimaKw] @returns {number[]}
  */
-export function domDnes(profil, dni, behy, d) {
+export function domDnes(profil, dni, behy, d, klimaKw = null) {
     const den = dni.find((x) => x.d === d);
     const bezi = behy.filter((z) => z.d === d);
     return profil.map((kw, hod) => {
         const x = den?.h[hod];
         if (!hodinaDomu(x)) return kw;
-        return bezi.some((z) => z.m < (hod + 1) * 60 && z.k > hod * 60) ? kw : x[1];
+        if (bezi.some((z) => z.m < (hod + 1) * 60 && z.k > hod * 60)) return kw;
+        const bezKlimy = den && den.kd !== undefined && hod >= den.kd;
+        return bezKlimy && klimaKw ? Math.round((x[1] + klimaKw[hod]) * 1000) / 1000 : x[1];
     });
 }
 

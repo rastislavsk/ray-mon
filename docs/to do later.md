@@ -74,14 +74,21 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   domácnosti zdieľa cez objekt účtu Huawei (`UcetHuawei`, možnosť A). Pri inom zdroji merania (kiosk FusionSolar,
   iné meniče) taký objekt nie je a každý telefón si behy drží sám. Doplniť, napr. samostatnú „domácnosť“
   s kódom na spárovanie (možnosť B: vlastný Durable Object, párovanie cez QR).
-- **Riadenie klimatizácie a celého domu** (26. 11. 2026): klimatizácia Daikin Sensira (BRP069B4X, lokálne API) sa
-  zatiaľ len sleduje. Neskôr ju riadiť podľa prebytku (napr. pri slnku zvýšiť nastavenú teplotu o 1 – 2 °C a „nabiť“
-  dom teplom) a zarátať do Plánu dňa a učenia. Počkať, kým bude doma viac Shelly zariadení, aby učenie a riadenie
-  celého domu stálo na meraní jednotlivých spotrebičov, nie na odhade zo zvyšku domu.
-- **Odhad nabíjania auta bez klimatizácie** (26. 11. 2026, `docs/navrhy/klima-daikin.html`, S1): `krokAuta`
-  (`shared/auto-nabija.js`) berie dom bez bojlera, v ktorom je aj klimatizácia (pri plnom kúrení 1,2 – 2 kW). Spolu
-  s varením môže prekročiť `AUTO_SLNKO.minKw` a ohlásiť nabíjanie, ktoré nie je. Keď Worker bude mať príkon
-  klimatizácie (`/klima`), odčítať ho od domu rovnako ako bojler. Urobiť v ďalšej session po nasadení dlaždice Klíma.
+- **Riadenie klimatizácie a celého domu** (26. 11. 2026, doplnené 10. 12. 2026): klimatizácia Daikin Sensira (BRP069B4X,
+  lokálne API) sa zatiaľ len sleduje. Cieľ: človek si nastaví teplotu v izbe a hysterézu, appka podľa teplomera v izbe
+  (Shelly H&T) riadi Daikin (nastavená teplota, otáčky). Možnosti na návrh: R1 zapínať a vypínať (invertoru neprospieva),
+  R2 posúvať nastavenú teplotu Daikinu - kaskáda, kompresor riadi Daikin sám (odporúčané), R3 R2 + predkúrenie zo slnka
+  (teplo do domu ako do batérie, kúrenie v Pláne dňa ako bojler M2). Zápis do Daikinu musí robiť skript na Shelly (Worker
+  na domácu sieť nevidí), Worker rozhoduje o cieli, skript drží poistku aj bez internetu (ako `strazVodu`); keď teplomer či
+  Worker mlčí, vrátiť Daikinu pôvodnú nastavenú teplotu. Teplomer na batérii hlási až zmenu 0,5 °C či raz za 2 h - na
+  reguláciu USB alebo nižší prah. Aktualizácia firmvéru adaptéra môže lokálne API zrušiť.
+- **Učenie klímy s teplotou v izbe - V4** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, sekcia 5; pozrieť okolo 24. 12. 2026): od 10. 12. sa zbiera teplota izby po hodinách (`dn` v objekte `Izba`, `dniIzby`) a nastavená teplota
+  Daikinu (`s` v `kh:`). Keď bude aspoň 14 dní s teplomerom a pár dní s inou teplotou doma, učiť kúrenie z rozdielu izba
+  − vonku; Plán dňa do budúcna s bežnou teplotou izby, pri riadení appkou s cieľom z Nastavenia. Treba spojiť objekt
+  `Izba` s učením v `UcetHuawei` (iný Durable Object).
+- **Teplota vonkajšej jednotky pri vypnutej klíme** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3): neoverené, či
+  adaptér hlási `otemp` aj pri vypnutej klíme. Pozrieť v `kh:` (`n` bodov za deň). Keď dní s čidlom bude málo, záloha T4 =
+  spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu, pozor na limit 429.
 - **Zmazať `historia-v1`** (24. 11. 2026): model učenia počíta Worker (`docs/navrhy/ucenie-vo-workeri.html`),
   `historia-v1` už len číta telefón bez modelu od Workera. Po pár týždňoch zmazať `HISTORIA_STORAGE_KEY` a jeho čítanie.
   `/historia` ostáva - appka si ňou večer berie dnešné hodiny domu pre auto zo slnka (`docs/navrhy/auto-mimo-planu.html`).

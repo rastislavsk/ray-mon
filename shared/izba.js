@@ -3,7 +3,7 @@
 // NotifyStatus): teplotu, vlhkosť a batériu. Objekt drží posledné meranie a body za `IZBA.bodyHod` hodín. Appka ich ukáže
 // v okne Doma po ťuknutí na dom karty Teraz ako mapu pohodlia (teplota × vlhkosť) s hranicami z Nastavenia. Čisté funkcie.
 
-import { IZBA } from './config.js';
+import { HISTORIA, IZBA } from './config.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-zaklad.js';
 import { localDateKey, localMinutes } from './solar.js';
@@ -17,6 +17,10 @@ import { isObj } from './valid.js';
 /** Bod dňa: čas (ms), teplota, vlhkosť. @typedef {[number, number, number]} IzbaBod */
 /** Stav pre appku: posledné meranie a body. @typedef {IzbaInfo & { body: IzbaBod[] }} IzbaStav */
 /** Hranice pohodlia z Nastavenia. @typedef {{ tOd: number, tDo: number, rhOd: number, rhDo: number }} Pohodlie */
+/**
+ * Deň teploty v izbe po hodinách (°C, hodina bez merania null) - zber pre učenie klímy s teplotou v izbe
+ * (docs/navrhy/ucenie-klima.html, V3, 10. 12. 2026). @typedef {{ d: string, t: Array<number | null> }} DenIzby
+ */
 
 /** @param {unknown} v @param {number} min @param {number} max @returns {v is number} */
 const vRozsahu = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -111,6 +115,56 @@ export function pridajBod(body, m) {
     const posl = body.at(-1);
     const zvysok = posl && m.at - posl[0] < IZBA.bodMin * 60e3 ? body.slice(0, -1) : body;
     return [...zvysok.filter((b) => b[0] >= od && b[0] < m.at), [m.at, m.t, m.rh]];
+}
+
+/**
+ * Dni izby s novými bodmi: každý celý deň pred dneškom, ktorý body pokrývajú a dni ho ešte nemajú, po hodinách. Hodina
+ * je priemer jej bodov; bez bodu platí posledná teplota pred ňou, najviac IZBA.tichoMin (na batérii teplomer hlási len
+ * zmenu). Najviac HISTORIA.dni dní. Keď nepribudlo nič, vráti to isté pole.
+ * @param {DenIzby[]} dni @param {IzbaBod[]} body @param {number} nowMs @param {string} tz @returns {DenIzby[]}
+ */
+export function dniIzby(dni, body, nowMs, tz) {
+    const dnes = localDateKey(new Date(nowMs), tz);
+    const ma = new Set(dni.map((x) => x.d));
+    /** @type {Map<string, Array<number[]>>} */ const nove = new Map();
+    for (const [at, t] of body) {
+        const d = localDateKey(new Date(at), tz);
+        if (d >= dnes || ma.has(d)) continue;
+        let h = nove.get(d);
+        if (!h) nove.set(d, (h = Array.from({ length: 24 }, () => [])));
+        h[Math.floor(localMinutes(new Date(at), tz) / 60)].push(t);
+    }
+    if (!nove.size) return dni;
+    const pridane = [...nove].map(([d, h]) => {
+        // Posledná teplota pred dňom - z nej sa pokračuje, keď prvé hodiny dňa nemajú bod.
+        const pred = body.filter((b) => localDateKey(new Date(b[0]), tz) < d).at(-1);
+        let posl = pred ? pred[1] : null;
+        let ticho = 0;
+        const t = h.map((x) => {
+            if (x.length) {
+                posl = Math.round((x.reduce((a, b) => a + b, 0) / x.length) * 10) / 10;
+                ticho = 0;
+                return posl;
+            }
+            ticho += 60;
+            return ticho <= IZBA.tichoMin ? posl : null;
+        });
+        return { d, t };
+    });
+    return [...dni, ...pridane].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-HISTORIA.dni);
+}
+
+/** Dni izby z úložiska: len platné. @param {unknown} raw @returns {DenIzby[]} */
+export function dniIzbyZ(raw) {
+    if (!Array.isArray(raw)) return [];
+    return raw.filter(
+        (x) =>
+            isObj(x) &&
+            typeof x.d === 'string' &&
+            Array.isArray(x.t) &&
+            x.t.length === 24 &&
+            x.t.every((/** @type {unknown} */ v) => v === null || typeof v === 'number'),
+    );
 }
 
 /**

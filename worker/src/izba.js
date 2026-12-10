@@ -4,10 +4,12 @@
 // Shelly H&T Gen3 má v nastavení Outbound WebSocket adresu `/izba-ws` s vlastným kľúčom. Na batériách spí, pri prebudení
 // sa pripojí, pošle stav a zaspí - objekt spojenie prijme cez hibernáciu (kým sa nič nedeje, nebeží), z jeho správ
 // skladá posledné meranie (`st`) a body (`b`, shared/izba.js). Teplomeru nič neposiela. Novšie spojenie zatvorí staršie.
+// Celé dni po hodinách drží `dn` (dniIzby) - zber pre učenie klímy s teplotou v izbe (docs/navrhy/ucenie-klima.html, V3).
 //
 // Bez `cloudflare:workers` (Node by ho v testoch nenačítal): staršia podoba s `fetch` a `state.acceptWebSocket`.
 
-import { izbaZ, izbaZSpravy, bodyZ, pridajBod } from '../../shared/izba.js';
+import { NB } from '../../shared/huawei-nb.js';
+import { izbaZ, izbaZSpravy, bodyZ, dniIzby, dniIzbyZ, pridajBod } from '../../shared/izba.js';
 
 /** @typedef {import('./svetlo.js').StavObjektu} StavObjektu @typedef {import('./svetlo.js').Spojenie} Spojenie */
 
@@ -53,8 +55,12 @@ export class Izba {
         if (typeof sprava !== 'string') return;
         const st = izbaZSpravy(izbaZ(await this.storage.get('st')), sprava, Date.now());
         if (!st) return;
+        const body = pridajBod(bodyZ(await this.storage.get('b')), st);
+        const stare = dniIzbyZ(await this.storage.get('dn'));
+        const dni = dniIzby(stare, body, st.at, NB.pasmo);
         await this.storage.put('st', st);
-        await this.storage.put('b', pridajBod(bodyZ(await this.storage.get('b')), st));
+        await this.storage.put('b', body);
+        if (dni !== stare) await this.storage.put('dn', dni);
     }
 
     /** Teplomer spojenie zavrel (zaspal). @param {Spojenie} ws @param {number} code */

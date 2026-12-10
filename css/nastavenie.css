@@ -731,6 +731,16 @@
     stroke: rgba(255, 255, 255, 0.55);
     stroke-dasharray: 4 4;
 }
+/* Graf klímy (docs/navrhy/ucenie-klima.html, N2): bodky dní a značka pri 0 °C. */
+.ns-ucenie-grafy circle {
+    fill: #fff;
+    opacity: 0.7;
+}
+.ns-ucenie-grafy circle.znacka {
+    opacity: 1;
+    stroke: rgba(8, 16, 40, 0.6);
+    stroke-width: 2;
+}
 .ns-ucenie-grafy text {
     fill: var(--dim);
     font-family: var(--font);

@@ -41,7 +41,7 @@ import { bojlerRiadeny, maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { tokDnaModel } from './teraz-scena.js';
 import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok, nudzoveCasy } from './tyzden.js';
-import { domProfil, potrebaBojlera } from './ucenie.js';
+import { domSKlimou, potrebaBojlera, teplotaDna } from './ucenie.js';
 import { zdrojeBehu } from './slnko-spotrebicov.js';
 import { koniecNevedno, meria } from './zasuvka.js';
 
@@ -121,16 +121,17 @@ function tyzdenOf(input, rows, teraz, { span, devices, den, voice }) {
 
 /**
  * Tok iného dňa pod pásom dní (docs/navrhy/teraz-pole-ine-dni.html, B): výroba dňa z predpovede (s učením, ak ho
- * volajúci pridal) a spotreba domu za deň - naučený profil domu (domProfil, bez učenia HOUSE_BASE_KW), bojler podľa
+ * volajúci pridal) a spotreba domu za deň - naučený profil domu s klimatizáciou pri teplote dňa (domSKlimou, bez učenia
+ * HOUSE_BASE_KW), bojler podľa
  * naučenej potreby pri teplote dňa (keď je doma alebo ho riadi zásuvka) a typický program každého ďalšieho spotrebiča
  * Plánu dňa, lebo plán iného dňa ich rozvrhne všetky (zo slnka alebo núdzovo). Auto v pláne nie je, nie je ani tu.
  * @param {TerazInput} input @param {import('./solar.js').ForecastDay} day @param {readonly string[]} devices
  */
 function tokDna(input, day, devices) {
-    const teplota = day.tempMinC !== null && day.tempMaxC !== null ? (day.tempMinC + day.tempMaxC) / 2 : null;
+    const teplota = teplotaDna(day);
     const bojler = devices.includes('bojler') || (!!input.bojler && bojlerRiadeny(input.bojler, input.now));
     const veci = chosen(devices).reduce((sum, { item }) => (item.id === 'bojler' ? sum : sum + (item.runKwh ?? 0)), 0);
-    const dom = domProfil(input.ucenie, day.date).reduce((a, b) => a + b, 0);
+    const dom = domSKlimou(input.ucenie, day.date, teplota).reduce((a, b) => a + b, 0);
     return tokDnaModel(day.kwhTotal, dom + veci + (bojler ? potrebaBojlera(input.ucenie, teplota) / 1000 : 0));
 }
 
@@ -162,7 +163,9 @@ function autoDlazdica(input, index) {
 function autoSlnkoDna(input, index) {
     const den = input.forecast?.days[index];
     if (index > 0)
-        return input.forecast && den ? autoDna({ ...input, forecast: input.forecast }, index, domProfil(input.ucenie, den.date)) : null;
+        return input.forecast && den
+            ? autoDna({ ...input, forecast: input.forecast }, index, domSKlimou(input.ucenie, den.date, teplotaDna(den)))
+            : null;
     return input.autoDen?.d === localDateKey(input.now, input.site.timezone) ? input.autoDen : null;
 }
 

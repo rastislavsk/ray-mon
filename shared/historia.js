@@ -11,15 +11,16 @@ import { DATE_RE, isObj } from './valid.js';
 
 /**
  * Hodina, ktorá sa práve zbiera: miestny dátum `d`, hodina `hod`, čas posledného merania `t` (ms) a merania
- * výroby `v` a domu `dom` v kW.
- * @typedef {{ d: string, hod: number, t: number, v: number[], dom: number[] }} Hodina
+ * výroby `v` a domu `dom` v kW. `k`: dom je bez klimatizácie od začiatku hodiny (docs/navrhy/ucenie-klima.html).
+ * @typedef {{ d: string, hod: number, t: number, v: number[], dom: number[], k?: boolean }} Hodina
  */
 /** Súhrn hodiny: priemer výroby, medián domu (kW, bez merania null) a počet meraní. @typedef {[number | null, number | null, number]} SuhrnHodiny */
 /**
  * Deň histórie: dátum, 24 hodín (bez merania null) a bojler - energia ohrevu vo Wh (aj zo siete), z toho zo siete
  * (`ws`, od 28. 11. 2026, staršie dni ho nemajú) a či ho na konci dňa držal vypnutý termostat (voda nahriata).
- * Bez zásuvky `b` null.
- * @typedef {{ d: string, h: Array<SuhrnHodiny | null>, b: { wh: number, ws?: number, hotovo: boolean } | null }} DenHistorie
+ * Bez zásuvky `b` null. `kd`: od tejto hodiny dňa je dom bez klimatizácie (docs/navrhy/ucenie-klima.html, 10. 12. 2026);
+ * staršie dni ho nemajú a klimatizácia je v ich dome.
+ * @typedef {{ d: string, h: Array<SuhrnHodiny | null>, b: { wh: number, ws?: number, hotovo: boolean } | null, kd?: number }} DenHistorie
  */
 /**
  * Snímka predpovede dňa: dátum, minúta dňa, keď ju telefón videl, výkon `k` (kW) a oblačnosť `c` (%) po hodinách
@@ -71,10 +72,11 @@ const sDnom = (dni, novy) => najnovsie([...dni.filter((z) => z.d !== novy.d), no
  * než posledné, sa nepočíta. Vracia novú hodinu a históriu dní - tú istú, keď sa žiadna hodina neuzavrela (volajúci
  * podľa toho vie, či ju treba zapísať).
  * @param {{ hodina: Hodina | null, dni: DenHistorie[] }} stav
- * @param {{ at: number, tz: string, vyrobaKw: number | null | undefined, domKw: number | null }} m
+ * `bezKlimy`: dom v meraní je bez klimatizácie (Worker ju odpočíta, keď sa ozýva).
+ * @param {{ at: number, tz: string, vyrobaKw: number | null | undefined, domKw: number | null, bezKlimy?: boolean }} m
  * @returns {{ hodina: Hodina, dni: DenHistorie[] }}
  */
-export function zapisMeranie({ hodina, dni }, { at, tz, vyrobaKw, domKw }) {
+export function zapisMeranie({ hodina, dni }, { at, tz, vyrobaKw, domKw, bezKlimy = false }) {
     const d = localDateKey(new Date(at), tz);
     const hod = Math.floor(localMinutes(new Date(at), tz) / 60);
     if (hodina && at <= hodina.t) return { hodina, dni };
@@ -83,7 +85,7 @@ export function zapisMeranie({ hodina, dni }, { at, tz, vyrobaKw, domKw }) {
     if (hodina && hodina.d === d && hodina.hod === hod) {
         return { hodina: { ...hodina, t: at, v: [...hodina.v, ...v], dom: [...hodina.dom, ...dom] }, dni };
     }
-    return { hodina: { d, hod, t: at, v, dom }, dni: hodina ? uzavri(dni, hodina) : dni };
+    return { hodina: { d, hod, t: at, v, dom, ...(bezKlimy ? { k: true } : {}) }, dni: hodina ? uzavri(dni, hodina) : dni };
 }
 
 /** História s uzavretou hodinou. @param {DenHistorie[]} dni @param {Hodina} h */
@@ -92,6 +94,7 @@ function uzavri(dni, h) {
     const n = Math.max(h.v.length, h.dom.length);
     const v = h.v.length ? r3(h.v.reduce((s, k) => s + k, 0) / h.v.length) : null;
     x.h[h.hod] = [v, h.dom.length ? r3(median(h.dom)) : null, n];
+    if (h.k && x.kd === undefined) x.kd = h.hod;
     return sDnom(dni, x);
 }
 

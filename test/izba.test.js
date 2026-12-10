@@ -6,6 +6,8 @@ import assert from 'node:assert/strict';
 import { IZBA } from '../shared/config.js';
 import {
     bodyZ,
+    dniIzby,
+    dniIzbyZ,
     IZBA_NAST_TEXTS,
     IZBA_TEXTS,
     izbaPanel,
@@ -190,4 +192,32 @@ test('Nastavenie: stav pripojenia, adresa, kroky a hranice', () => {
     const vy = izbaSekcia({ ...base, voice: 'slusny', izbaKopia: 'rucne' });
     assert.equal(vy.sprava, IZBA_NAST_TEXTS.rucne[1]);
     assert.equal(vy.kroky[0], IZBA_NAST_TEXTS.kroky[0][1]);
+});
+
+test('dniIzby: celé dni pred dneškom po hodinách, bez bodu posledná teplota najviac IZBA.tichoMin (V3)', () => {
+    const h = (/** @type {string} */ iso) => Date.parse(iso);
+    /** @type {import('../shared/izba.js').IzbaBod[]} */
+    const body = [
+        [h('2026-12-06T22:30:00Z'), 20, 50], // 23:30 miestne 6. 12.
+        [h('2026-12-07T05:10:00Z'), 21, 50], // 6:10
+        [h('2026-12-07T05:40:00Z'), 22, 50],
+        [h('2026-12-08T10:00:00Z'), 23, 50], // dnes
+    ];
+    const dni = dniIzby([], body, NOW, TZ);
+    assert.deepEqual(
+        dni.map((x) => x.d),
+        ['2026-12-06', '2026-12-07'],
+    );
+    const d7 = dni[1].t;
+    assert.equal(d7[0], 20, 'pokračuje teplota z predošlého dňa');
+    assert.equal(d7[3], 20);
+    assert.equal(d7[4], null, 'po 4 h ticha nevedno');
+    assert.equal(d7[6], 21.5, 'priemer bodov hodiny');
+    assert.equal(d7[10], 21.5);
+    assert.equal(d7[11], null);
+    assert.equal(dni[0].t[0], null, 'pred prvým bodom nič');
+    assert.equal(dniIzby(dni, body, NOW, TZ), dni, 'nič nové');
+    assert.deepEqual(dniIzbyZ(JSON.parse(JSON.stringify(dni))), dni);
+    assert.deepEqual(dniIzbyZ([{ d: 'x', t: [1] }, null, 5]), []);
+    assert.deepEqual(dniIzbyZ('x'), []);
 });

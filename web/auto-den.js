@@ -4,7 +4,7 @@
 
 import { autoDnes, autoKrok, domDnes } from '../shared/auto-slnko.js';
 import { daylightSpan, localDateKey, localMinutes } from '../shared/solar.js';
-import { domProfil, naucenaPredpoved } from '../shared/ucenie.js';
+import { domSKlimou, klimaKw, naucenaPredpoved, teplotaDna } from '../shared/ucenie.js';
 import { historiaZWorkera } from './data.js';
 import { loadAutoDen, saveAutoDen } from './storage.js';
 
@@ -40,11 +40,17 @@ export async function obnovAutoDen(store, fetchImpl = fetch) {
 
 /**
  * Spotreba domu dneška `d` po hodinách na večerný prepis (domDnes): pri Huawei Northbound z histórie Workera, inak
- * naučený profil. Keď história neprišla, undefined - prepis počká na ďalšiu obnovu.
+ * naučený profil s klimatizáciou. K domu histórie (je bez klímy) sa pripočíta skutočná hodina klimatizácie z adaptéra,
+ * bez nej naučená. Keď história neprišla, undefined - prepis počká na ďalšiu obnovu.
  * @param {Store} store @param {string} d @param {typeof fetch} fetchImpl @returns {Promise<number[] | undefined>}
  */
 async function domVecer(store, d, fetchImpl) {
     const s = store.get();
     const dni = s.zdroj?.sposob === 'huawei-northbound' ? await historiaZWorkera(s.zdroj.pecat, fetchImpl) : [];
-    return dni ? domDnes(domProfil(s.ucenie, d), dni, s.bezi ?? [], d) : undefined;
+    if (!dni) return undefined;
+    const teplota = teplotaDna(s.forecast?.days.find((x) => x.date === d));
+    const naucena = klimaKw(s.ucenie, teplota);
+    const hod = s.klima?.hod?.d === d ? s.klima.hod.k : null;
+    const klima = naucena.map((kw, h) => (hod ? hod[h] / 1000 : kw));
+    return domDnes(domSKlimou(s.ucenie, d, teplota), dni, s.bezi ?? [], d, klima);
 }
