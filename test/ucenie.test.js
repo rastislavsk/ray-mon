@@ -660,6 +660,7 @@ test('zaznamUcenia: riadok do logu Workera - z čoho sa klíma učí a čo vyšl
         { ...z, klima: z.klima && Object.keys(z.klima) },
         {
             pocital: true,
+            od: null,
             dni: 0,
             klimaDni: 6,
             sEnergiou: 5,
