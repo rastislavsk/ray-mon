@@ -124,8 +124,9 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 - **Koniec behu zo zásuvky Shelly mešká** (3. 12. 2026): práčka doprala 18:14, appka to vedela až o ~18:44 - beh 28 min
   bol pod 0,7 typickej dĺžky, preto čakal 30 min (`vBehu` v `shared/zasuvka.js`). Dočasne sa zbiera priebeh príkonu
   (`priebehZasuvky` vo `worker/src/ucet.js`: riadok `zasuvka` v logu, priebehy behov v KV `ODBERY` pod `zp:` na 21 dní,
-  `npx wrangler kv key list --binding ODBERY --prefix zp: --remote`). Po pár praniach podľa pauz vybrať možnosť
-  (1 bez podmienky, 2a–2d iná hranica, 3 predbežný koniec, 4 vypnutie) a dočasný zber aj s `zpb:` zmazať.
+  `npx wrangler kv key list --binding ODBERY --prefix zp: --remote`). Vyhodnotené 7. 12. (14 behov), 10. 12. zvolené
+  2a + 4 (`najkratsiBeh`, `ZASUVKA.koniecW`). Do ~17. 12. 2026 z nových `zp:` overiť, že sa žiadne pranie nerozdelilo
+  (rezerva práčky: pauza v 15. min, hranica 0,7 × najkratší ≈ 17,5 min), potom dočasný zber aj s `zpb:` zmazať.
   Od 3. 12. 2026 jeden skok nad prahom pauzu nepreruší (`ZASUVKA.drzanie`) a beh bez `minEnergia` sa zahodí
   (`falosny` v `zp:`) - pri vyhodnotení overiť aj prah 10 % `runKwh` (studené pranie, krátky program umývačky).
 - **Mapa Radaru na širokej obrazovke prekrýva navigáciu** (zistené pri audite, neopravené).

@@ -956,9 +956,12 @@ export const BEZI_STORAGE_KEY = 'bezi-v1';
  * príkon a energiu (shared/zasuvka-skript.js), Durable Object účtu z toho rozozná beh (shared/zasuvka.js) a zapíše ho
  * do spoločných behov ako „Už beží“. Zásuvka nikdy neprepína relé. `veci`: čo môže na zásuvke byť.
  * Beh začne, keď je príkon aspoň `zapW` W v `potvrdenie` hláseniach za sebou (od prvého z nich). Skončí (K2), keď je
- * príkon pod `zapW` aspoň `pauzaMin` minút a beh trval aspoň `podielTyp` typickej dĺžky, alebo vždy po `dlhaPauzaMin`
- * minútach pod prahom; koniec je prvá chvíľa pod prahom. Typická dĺžka je medián posledných `typBehov` behov, od
- * `typMinBehov` behov, dovtedy `runMin` z MOZEM_ITEMS. Počas pauzy beh drží až `drzanie` hlásení nad prahom za sebou -
+ * príkon pod `zapW` aspoň `pauzaMin` minút a beh trval aspoň `podielNajkratsi` najkratšieho behu (z posledných `typBehov`
+ * behov aspoň `najkratsiOdMin` minút, od `typMinBehov` takých behov, dovtedy `runMin` z MOZEM_ITEMS), alebo vždy po
+ * `dlhaPauzaMin` minútach pod prahom; koniec je prvá chvíľa pod prahom. Príkon pod `koniecW` spotrebiča (vypnutý,
+ * len pohotovosť) beh skončí hneď (možnosti 2a + 4 z priebehov `zp:`, 10. 12. 2026: práčka má v pauze
+ * programu 8,3 - 9,9 W, po konci do 1,7 W; umývačka po konci drží 5 W, preto prah nemá). Typická dĺžka na odhad konca
+ * je medián posledných `typBehov` behov, od `typMinBehov` behov, dovtedy `runMin` z MOZEM_ITEMS. Počas pauzy beh drží až `drzanie` hlásení nad prahom za sebou -
  * jedno samé (krátky skok čerpadla) pauzu nepreruší. Beh sa appke ukáže, až keď od začiatku zmeria aspoň `minPodielWh`
  * energie programu (`runKwh` z MOZEM_ITEMS); beh kratší než `minBehMin` alebo s menšou energiou sa zahodí (falošný beh
  * umývačky 3. 12. 2026: 2 min 866 W, 39 Wh). Zásuvka bez hlásenia
@@ -973,7 +976,9 @@ export const ZASUVKA = {
     minPodielWh: 0.1,
     pauzaMin: 5,
     dlhaPauzaMin: 30,
-    podielTyp: 0.7,
+    podielNajkratsi: 0.7,
+    najkratsiOdMin: 15,
+    koniecW: { pracka: 3, susicka: 3 },
     typBehov: 10,
     typMinBehov: 3,
     minBehMin: 5,
