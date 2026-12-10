@@ -71,7 +71,7 @@ import { kwpText, minutesToTimeStr } from '../../shared/format.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
-import { addDays, buildForecast, localMinutes } from '../../shared/solar.js';
+import { addDays, buildForecast, localDateKey, localMinutes } from '../../shared/solar.js';
 import { cenyTexty, HESLO_OKO, LINK_ERRORS, vyuctovanieModel } from '../../shared/setup-texts.js';
 import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
@@ -2087,6 +2087,41 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         body: Array.from({ length: 37 }, (_, i) => [teraz - (36 - i) * 5, 21.6 + (i % 4) * 0.1, 1 + i / 36, 1200]),
         zdroje: Array.from({ length: 24 }, (_, i) => (i >= 9 && i < 12 ? [600, 600] : null)),
     };
+
+    test('učenie: klíma, ktorej Shelly sa ozýva, hoci nie je v Čo máš doma - telefón si model s ňou vypýta a Nastavenie ju ukáže', async ({
+        page,
+    }) => {
+        const d = localDateKey(FIXED_NOW, SITE.timezone);
+        const dniK = [-2, 0, 2, 4, 6].map((tc, i) => {
+            const e = 20000 - 1000 * tc;
+            return { d: addDays(d, -1 - 2 * i), e, c: 0, h: Array(24).fill(Math.round(e / 24)), t: tc, n: 288, s: null, p: true };
+        });
+        const sKlimou = { ...naucene({ dni: [], snimky: [], behy: [], today: d, od: null, klima: dniK }), dni: 12 };
+        const bez = { d, z: NB_ZDROJ.nazov, s: true, n: true, o: false, model: { ...sKlimou, klima: null } };
+        await page.addInitScript(
+            ([kluce, hodnoty]) => kluce.forEach((k, i) => localStorage.getItem(k) || localStorage.setItem(k, hodnoty[i])),
+            [
+                [DOMA_STORAGE_KEY, UCENIE_WORKER_STORAGE_KEY],
+                [JSON.stringify(domaToStored(['pracka'])), JSON.stringify(bez)],
+            ],
+        );
+        await page.route(WORKER_KLIMA_STAV_URL, (route) => route.fulfill({ json: { klima: KLIMA } }));
+        let dopyty = 0;
+        await page.route(WORKER_UCENIE_URL, (route) => {
+            dopyty++;
+            return route.fulfill({ json: { ucenie: sKlimou } });
+        });
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await expect(page.locator('#tz-dlazdice [data-vec="klima"]')).toBeVisible();
+        // Stav klímy príde s obnovou dát - pri ďalšej sa telefón Workera spýta.
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await expect.poll(() => dopyty).toBe(1);
+        await page.locator('#nav-nastavenie').click();
+        const ucenie = page.locator('#ns-fold-ucenie');
+        if ((await ucenie.getAttribute('aria-expanded')) !== 'true') await ucenie.click();
+        await expect(page.locator('#ns-ucenie-grafy figure').filter({ hasText: UCENIE_TEXTS.klima })).toBeVisible();
+        expect(errors).toEqual([]);
+    });
 
     test('dlaždica Klíma pod autom, biely kruh, panel s grafom, 14 dňami, rokom a podrobnosťami', async ({ page }) => {
         /** @type {string[]} */
