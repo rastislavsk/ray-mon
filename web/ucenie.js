@@ -5,6 +5,7 @@
 // a behov v telefóne (shared/ucenie.js). Model ide do stavu; karty ho vidia cez render a Plán dňa.
 
 import { UCENIE_KLIMA } from '../shared/config.js';
+import { klimaUkaz } from '../shared/klima.js';
 import { localDateKey } from '../shared/solar.js';
 import { naucene } from '../shared/ucenie.js';
 import { ucenieZWorkera } from './data.js';
@@ -82,7 +83,9 @@ export async function obnovUcenie(store, fetchImpl = fetch) {
     const today = localDateKey(new Date(), s.site.timezone);
     const zdroj = s.zdroj?.sposob === 'huawei-northbound' ? s.zdroj : null;
     if (zdroj) {
-        beziDopyt ??= zWorkera(zdroj, today, s.doma.includes('klima'), fetchImpl).finally(() => (beziDopyt = null));
+        // Klíma je doma, aj keď nie je zapnutá v Čo máš doma, ale jej Shelly sa ozýva (L5b, ako dlaždica a Nastavenie).
+        const chceKlimu = s.doma.includes('klima') || klimaUkaz(s.klima ?? null, Date.now());
+        beziDopyt ??= zWorkera(zdroj, today, chceKlimu, fetchImpl).finally(() => (beziDopyt = null));
         await beziDopyt;
     }
     const model = mojModel(zdroj)?.model ?? vTelefone(today);
