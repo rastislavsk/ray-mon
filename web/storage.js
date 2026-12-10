@@ -391,8 +391,9 @@ export function loadUcenie() {
  * Model učenia od Workera (UCENIE_WORKER_STORAGE_KEY, web/ucenie.js): deň a meranie (`z`, názov zdroja), keď prišiel,
  * či Worker dostal dnešnú snímku predpovede (`s`), či telefón nahral svoje dáta (`n`), čaká „Začať odznova“ (`o`). `k`: uložený
  * model mal klímu v starom tvare (priamka spred C + B) - zistí sa pri čítaní, kým ju `nauceneZ` nezmení na null, a telefón si
- * potom model vypýta znova ešte v ten istý deň (docs/navrhy/ucenie-klima.html, sekcia 6).
- * @typedef {{ d: string, z: string, s: boolean, n: boolean, o: boolean, k?: boolean, model: import('../shared/ucenie.js').Naucene | null }} UcenieWorkera
+ * potom model vypýta znova ešte v ten istý deň (docs/navrhy/ucenie-klima.html, sekcia 6). `t`: kedy sa telefón Workera naposledy pýtal
+ * (ms; staršie záznamy ho nemajú - 0).
+ * @typedef {{ d: string, z: string, s: boolean, n: boolean, o: boolean, k?: boolean, t?: number, model: import('../shared/ucenie.js').Naucene | null }} UcenieWorkera
  */
 
 /** @returns {UcenieWorkera | null} */
@@ -401,7 +402,16 @@ export function loadUcenieWorkera() {
         UCENIE_WORKER_STORAGE_KEY,
         (/** @type {any} */ x) =>
             x && typeof x.d === 'string' && typeof x.z === 'string'
-                ? { d: x.d, z: x.z, s: x.s === true, n: x.n === true, o: x.o === true, k: staraKlima(x.model), model: nauceneZ(x.model) }
+                ? {
+                      d: x.d,
+                      z: x.z,
+                      s: x.s === true,
+                      n: x.n === true,
+                      o: x.o === true,
+                      k: staraKlima(x.model),
+                      t: Number.isFinite(x.t) ? x.t : 0,
+                      model: nauceneZ(x.model),
+                  }
                 : null,
         null,
     );

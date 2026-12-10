@@ -1858,6 +1858,41 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
+    test('učenie: dnešný model bez klímy, ktorú domácnosť má, si telefón vypýta znova (najviac raz za hodinu)', async ({ page }) => {
+        const d = '2026-09-05';
+        const klima = [-2, 0, 2, 4, 6].map((t, i) => {
+            const e = 20000 - 1000 * t;
+            return { d: addDays(d, -1 - 2 * i), e, c: 0, h: Array(24).fill(Math.round(e / 24)), t, n: 288, s: null, p: true };
+        });
+        const sKlimou = { ...naucene({ dni: [], snimky: [], behy: [], today: d, od: null, klima }), dni: 12 };
+        // Model prišiel ráno, skôr než Worker mal dni klímy (10. 12. 2026).
+        const bez = { d, z: NB_ZDROJ.nazov, s: true, n: true, o: false, model: { ...sKlimou, klima: null } };
+        await page.addInitScript(
+            ([kluce, hodnoty]) => kluce.forEach((k, i) => localStorage.getItem(k) || localStorage.setItem(k, hodnoty[i])),
+            [
+                [DOMA_STORAGE_KEY, UCENIE_WORKER_STORAGE_KEY],
+                [JSON.stringify(domaToStored(['klima'])), JSON.stringify(bez)],
+            ],
+        );
+        let dopyty = 0;
+        await page.route(WORKER_UCENIE_URL, (route) => {
+            dopyty++;
+            return route.fulfill({ json: { ucenie: sKlimou } });
+        });
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await expect.poll(() => dopyty).toBe(1);
+        await expect
+            .poll(() =>
+                page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null')?.model?.klima?.ua ?? null, UCENIE_WORKER_STORAGE_KEY),
+            )
+            .toBe(sKlimou.klima?.ua);
+        // Ďalšia obnova dát už nič nepýta - model klímu má.
+        await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+        await page.waitForTimeout(500);
+        expect(dopyty).toBe(1);
+        expect(errors).toEqual([]);
+    });
+
     test('ručný režim: prepínač v paneli Bojler dnes uloží režim a dlaždica prestane radiť', async ({ page }) => {
         await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['bojler']))]);
         /** @type {any[]} */ const ulozene = [];

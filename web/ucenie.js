@@ -4,6 +4,7 @@
 // (snímky, behy, od kedy sa učí). Kým model od Workera nemá, alebo pri inom zdroji merania, ho počíta sám zo snímok
 // a behov v telefóne (shared/ucenie.js). Model ide do stavu; karty ho vidia cez render a Plán dňa.
 
+import { UCENIE_KLIMA } from '../shared/config.js';
 import { localDateKey } from '../shared/solar.js';
 import { naucene } from '../shared/ucenie.js';
 import { ucenieZWorkera } from './data.js';
@@ -38,20 +39,38 @@ function teloDopytu(u, vstup, snimka) {
 }
 
 /**
- * Model od Workera: pošle, čo Worker ešte nemá, a uloží, čo vrátil. Bez odpovede ostáva, čo telefón mal.
- * @param {import('../shared/zdroje.js').Zdroj} zdroj @param {string} today @param {typeof fetch} fetchImpl
+ * Má telefón dnešný model, ktorý netreba obnoviť? Nie, keď Worker ešte nemá dnešnú snímku, čaká „Začať odznova“ alebo
+ * má model klímu v starom tvare (priamka spred C + B, `k` z úložiska - vypýta sa hneď, nie až zajtra).
+ * @param {import('./storage.js').UcenieWorkera} u @param {string} today @param {boolean} snimka má telefón dnešnú snímku
  */
-async function zWorkera(zdroj, today, fetchImpl) {
+const aktualny = (u, today, snimka) => u.d === today && (u.s || !snimka) && !u.o && !u.k;
+
+/**
+ * Chýba v modeli klíma, ktorú má domácnosť v Čo máš doma, a od posledného dopytu prešlo UCENIE_KLIMA.znovaMin minút?
+ * @param {import('./storage.js').UcenieWorkera} u @param {boolean} chceKlimu @param {number} nowMs
+ */
+const bezKlimy = (u, chceKlimu, nowMs) => chceKlimu && !u.model?.klima && nowMs - (u.t ?? 0) >= UCENIE_KLIMA.znovaMin * 60000;
+
+/**
+ * Model od Workera: pošle, čo Worker ešte nemá, a uloží, čo vrátil. Bez odpovede ostáva, čo telefón mal.
+ * @param {import('../shared/zdroje.js').Zdroj} zdroj @param {string} today @param {boolean} chceKlimu je klíma v Čo máš doma
+ * @param {typeof fetch} fetchImpl
+ */
+async function zWorkera(zdroj, today, chceKlimu, fetchImpl) {
     const vstup = loadUcenie();
     const u = mojModel(zdroj);
     const snimka = vstup.snimky.find((s) => s.d === today) ?? null;
-    // Model s klímou v starom tvare (priamka spred C + B, `k` z úložiska) si vypýta znova hneď, nie až zajtra.
-    if (u && u.d === today && (u.s || !snimka) && !u.o && !u.k) return;
+    const nowMs = Date.now();
+    if (u && aktualny(u, today, !!snimka) && !bezKlimy(u, chceKlimu, nowMs)) return;
     const model = await ucenieZWorkera(zdroj.pecat, teloDopytu(u, vstup, snimka), fetchImpl);
-    if (!model) return;
+    // Bez odpovede ostáva, čo telefón mal - s časom pokusu, nech sa kvôli klíme nepýta pri každej obnove.
+    if (!model) {
+        if (u) saveUcenieWorkera({ ...u, t: nowMs });
+        return;
+    }
     // „Začať odznova“ stlačené počas dopytu čaká na ďalší.
     const o = loadUcenieWorkera()?.o === true && !u?.o;
-    saveUcenieWorkera({ d: today, z: zdroj.nazov, s: !!snimka, n: true, o, model });
+    saveUcenieWorkera({ d: today, z: zdroj.nazov, s: !!snimka, n: true, o, t: nowMs, model });
 }
 
 /**
@@ -63,7 +82,7 @@ export async function obnovUcenie(store, fetchImpl = fetch) {
     const today = localDateKey(new Date(), s.site.timezone);
     const zdroj = s.zdroj?.sposob === 'huawei-northbound' ? s.zdroj : null;
     if (zdroj) {
-        beziDopyt ??= zWorkera(zdroj, today, fetchImpl).finally(() => (beziDopyt = null));
+        beziDopyt ??= zWorkera(zdroj, today, s.doma.includes('klima'), fetchImpl).finally(() => (beziDopyt = null));
         await beziDopyt;
     }
     const model = mojModel(zdroj)?.model ?? vTelefone(today);
