@@ -79,7 +79,7 @@ import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
-import { naucene, spolocneOd } from '../../shared/ucenie.js';
+import { naucene, spolocneOd, staraKlima } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
 import { prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
 import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
@@ -664,7 +664,8 @@ export class UcetHuawei {
         const ulozeny = /** @type {{ d: string, model: import('../../shared/ucenie.js').Naucene } | null | undefined} */ (
             await this.storage.get(um)
         );
-        let model = ulozeny?.d === today && !v.zmena ? ulozeny.model : null;
+        // Model s klímou v starom tvare (priamka spred C + B) sa prepočíta hneď, nie až zajtra.
+        let model = ulozeny?.d === today && !v.zmena && !staraKlima(ulozeny.model) ? ulozeny.model : null;
         if (!model) {
             const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
             const klima =

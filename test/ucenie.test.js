@@ -7,6 +7,7 @@ import {
     domProfil,
     domSKlimou,
     klimaKw,
+    klimaNestaci,
     klimaWh,
     naucenaPredpoved,
     naucene,
@@ -14,6 +15,7 @@ import {
     parseHistoria,
     potrebaBojlera,
     spolocneOd,
+    staraKlima,
     teplotaDna,
     triedaOblacnosti,
     vikend,
@@ -417,81 +419,138 @@ test('nauceneZ: model zo zrkadla pre ranné oznámenie, poškodený null', () =>
     assert.equal(nauceneZ({ ...n, bojler: null }), null);
 });
 
-// --- Klimatizácia v učení zvlášť (docs/navrhy/ucenie-klima.html, M2 + T3 + S1 + N2, 10. 12. 2026) ---
+// --- Klimatizácia v učení zvlášť (docs/navrhy/ucenie-klima.html, C + B + S3 + T3 + S1 + N2, 10. 12. 2026) ---
 
-/** Tvar dňa klímy: ráno a večer viac. */
-const TVAR = Array.from({ length: 24 }, (_, h) => (h >= 6 && h <= 9 ? 3 : h >= 17 && h <= 21 ? 2 : 1));
-const TVAR_SPOLU = TVAR.reduce((a, b) => a + b, 0);
+/** Model, z ktorého testy vyrábajú dni klímy: dom stráca 0,3 kW na stupeň pod 16 °C, strop len z tabuľky stroja. */
+const VZOR = /** @type {import('../shared/ucenie.js').NaucenaKlima} */ ({
+    ua: 0.3,
+    zaklad: 16,
+    maxW: 0,
+    b: 0,
+    oprava: 0,
+    vcera: null,
+    body: [],
+    dni: 0,
+});
 /**
- * Deň klímy: teplota čidla `t` (null = bez čidla), energia podľa a × (18 − t) + chladenie, hodiny podľa TVAR.
- * @param {string} d @param {{ t?: number | null, a?: number, c?: number, n?: number, h?: boolean }} [o]
+ * Deň klímy so stálou teplotou čidla `t` (null = bez čidla): energia podľa VZOR + chladenie `c`, hodiny rovnomerne.
+ * Dni sú ob deň, aby ich zotrvačnosť neposúvala (predošlý deň nemá záznam).
+ * @param {string} d @param {{ t?: number | null, c?: number, n?: number, h?: boolean }} [o]
  * @returns {import('../shared/klima.js').DenKlimy}
  */
-function denKlimy(d, { t = 5, a = 600, c = 0, n = 288, h = true } = {}) {
-    const e = a * Math.max(0, 18 - (t ?? 5)) + c;
-    return { d, e, c, h: h ? TVAR.map((x) => Math.round((e * x) / TVAR_SPOLU)) : null, t, n, s: 22, p: true };
+function denKlimy(d, { t = 5, c = 0, n = 288, h = true } = {}) {
+    const e = Math.round(klimaWh(VZOR, t ?? 5)) + c;
+    return { d, e, c, h: h ? Array.from({ length: 24 }, () => Math.round(e / 24)) : null, t, n, s: 22, p: true };
 }
+/** Deň predpovede s priemerom `t` (min a max ± 1 °C) a hodinami `hod` ([hodina, °C]). @param {string} date @param {number} t @param {Array<[number, number]>} [hod] */
+const denPredpovede = (date, t, hod = []) =>
+    /** @type {import('../shared/solar.js').ForecastDay} */ ({
+        date,
+        hourly: hod.map(([hour, temp]) => ({ hour, kw: 0, cloud: null, clearKw: 0, temp })),
+        kwhTotal: 0,
+        clearKwhTotal: 0,
+        peakKw: 0,
+        peakHour: null,
+        cloudAvgPct: null,
+        tempMinC: t - 1,
+        tempMaxC: t + 1,
+    });
+/** Dni klímy ob deň pred dneškom. @param {number[]} teploty @param {object} [o] */
+const obDen = (teploty, o = {}) => teploty.map((t, i) => denKlimy(addDays(DNES, -1 - 2 * i), { ...o, t }));
 
-test('klíma: sklon kúrenia, základ, rozdiel čidla oproti predpovedi a tvar dňa (M2 + T3)', () => {
-    const teploty = [-2, 0, 1, 3, 4, 6, 7, 8, 10, 12];
-    const klima = teploty.map((t, i) => denKlimy(addDays(DNES, -1 - i), { t }));
+test('klíma: strata tepla, základ a rozdiel čidla oproti predpovedi sa naučia z dní (C + T3)', () => {
+    const teploty = [5, 0, 1, 3, 4, 6, 7, 8, 10, 12];
+    const klima = obDen(teploty);
     // Predpoveď o stupeň chladnejšia, než meria vonkajšia jednotka.
-    const snimky = teploty.map((t, i) => snimka(addDays(DNES, -1 - i), { t: t - 1 }));
+    const snimky = klima.map((k) => snimka(k.d, { t: Number(k.t) - 1 }));
     const n = naucene({ dni: [], snimky, behy: [], today: DNES, od: null, klima });
     const k = /** @type {NonNullable<typeof n.klima>} */ (n.klima);
-    assert.equal(k.a, 600);
-    assert.equal(k.zaklad, 18);
+    assert.equal(k.ua, 0.3);
+    assert.equal(k.zaklad, 16);
     assert.equal(k.b, 0);
     assert.equal(k.oprava, 1);
     assert.equal(k.dni, 10);
-    assert.ok(Math.abs(k.tvar.reduce((a, b) => a + b, 0) - 1) < 0.001);
-    assert.ok(k.tvar[7] > k.tvar[2], 'ráno kúri viac ako v noci');
-    assert.deepEqual(k.body[0], [-2, 12]);
-    // Predpoveď 4 °C je na čidle 5 °C: 600 × 13 = 7,8 kWh za deň, rozdelené tvarom dňa.
-    assert.equal(klimaWh(k, 5), 7800);
-    const kw = klimaKw(n, 4);
-    assert.ok(Math.abs(kw.reduce((a, b) => a + b, 0) - 7.8) < 0.01);
-    assert.deepEqual(klimaKw(n, null), Array(24).fill(0));
-    assert.deepEqual(klimaKw(null, 4), Array(24).fill(0));
-    const s = domSKlimou(n, DNES, 4);
+    assert.deepEqual(k.vcera, [addDays(DNES, -1), 5]);
+    // Druhá najväčšia hodina - deň pri 0 °C má všetky hodiny rovnaké, takže aj druhá je z neho.
+    assert.equal(k.maxW, Math.round(Math.round(klimaWh(VZOR, 0)) / 24));
+    assert.deepEqual(k.body[0], [5, Math.round(klimaWh(VZOR, 5) / 10) / 100]);
+    // Predpoveď 4 °C je na čidle 5 °C a včerajšok mal tiež 5 °C - bez posunu, celý deň ako pri stálych 5 °C.
+    const days = [denPredpovede(DNES, 4)];
+    const kw = klimaKw(n, days, DNES);
+    assert.ok(Math.abs(kw.reduce((a, b) => a + b, 0) - klimaWh(k, 5) / 1000) < 0.01);
+    assert.deepEqual(klimaKw(n, days, addDays(DNES, 1)), Array(24).fill(0), 'deň, ktorý predpoveď nemá');
+    assert.deepEqual(klimaKw(n, [{ ...days[0], tempMinC: null }], DNES), Array(24).fill(0));
+    assert.deepEqual(klimaKw(null, days, DNES), Array(24).fill(0));
+    const s = domSKlimou(n, days, DNES);
     assert.equal(s[7], Math.round((HOUSE_BASE_KW + kw[7]) * 1000) / 1000);
-    assert.deepEqual(domSKlimou(n, DNES, null), domProfil(n, DNES));
+    assert.deepEqual(domSKlimou(n, null, DNES), domProfil(n, DNES));
     assert.equal(teplotaDna({ tempMinC: 2, tempMaxC: 8 }), 5);
     assert.equal(teplotaDna({ tempMinC: null, tempMaxC: 8 }), null);
     assert.equal(teplotaDna(undefined), null);
 });
 
-test('klíma: deň bez čidla berie predpoveď + rozdiel, chladenie nad chladOd, málo dní null', () => {
+test('klíma: po hodinách s poklesom COP pri 0 °C, zotrvačnosť domu a strop (C + B + S3)', () => {
+    const k = { ...VZOR, vcera: null };
+    const n = /** @type {any} */ ({ ...naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null }), klima: k });
+    // Hodina o 3:00 je mrazivá: klíma v nej berie viac než cez deň.
+    const kw = klimaKw(n, [denPredpovede(DNES, 6, [[3, -2]])], DNES);
+    assert.ok(kw[3] > kw[12]);
+    // Námraza: pri 0 °C je COP nižší ako pri −5 °C, za stupeň straty pri 0 °C viac elektriny.
+    assert.ok(klimaWh(k, 0) / 16 > klimaWh(k, -5) / 21);
+    // Zotrvačnosť: po studenom dni z predpovede kúri viac, po teplom menej; bez predošlého dňa nič.
+    const sucet = (/** @type {number[]} */ a) => a.reduce((x, y) => x + y, 0);
+    const sam = sucet(klimaKw(n, [denPredpovede(DNES, 5)], DNES));
+    const poStudenom = sucet(klimaKw(n, [denPredpovede(addDays(DNES, -1), -5), denPredpovede(DNES, 5)], DNES));
+    const poTeplom = sucet(klimaKw(n, [denPredpovede(addDays(DNES, -1), 12), denPredpovede(DNES, 5)], DNES));
+    assert.ok(poStudenom > sam && poTeplom < sam);
+    // Dnešok bez včerajška v predpovedi berie posledný deň modelu, ale len keď je to naozaj včerajšok.
+    const sVcerom = { ...n, klima: { ...k, vcera: [addDays(DNES, -1), -5] } };
+    assert.equal(sucet(klimaKw(sVcerom, [denPredpovede(DNES, 5)], DNES)), poStudenom);
+    const stareVcera = { ...n, klima: { ...k, vcera: [addDays(DNES, -3), -5] } };
+    assert.equal(sucet(klimaKw(stareVcera, [denPredpovede(DNES, 5)], DNES)), sam);
+    // Strop: pri −15 °C dom chce 9,3 kW tepla, klíma dá len strop tabuľky; nameraná hodina 3 kW ho zdvihne.
+    const mraz = klimaKw(n, [denPredpovede(DNES, -15)], DNES);
+    assert.ok(mraz[0] < (0.3 * 31) / 2.5, 'pod stropom');
+    assert.ok(klimaKw({ ...n, klima: { ...k, maxW: 3000 } }, [denPredpovede(DNES, -15)], DNES)[0] === 3);
+    assert.equal(klimaNestaci(k), -1, 'pri −2 °C chce viac, než tabuľka dovolí');
+    assert.equal(klimaNestaci({ ...k, maxW: 5000 }), null);
+    assert.equal(klimaNestaci({ ...k, ua: 0 }), null);
+});
+
+test('klíma: hodiny z čidla, deň bez čidla berie predpoveď + rozdiel, chladenie nad chladOd, málo dní null', () => {
     const dniK = [
-        ...[0, 2, 4, 6, 8].map((t, i) => denKlimy(addDays(DNES, -1 - i), { t })),
+        ...obDen([0, 2, 4, 6, 8]),
         // Bez čidla (výpadok): predpoveď 9 °C + naučený rozdiel 1 °C = 10 °C.
-        { ...denKlimy(addDays(DNES, -6), { t: 10 }), t: null, n: 0 },
+        { ...denKlimy(addDays(DNES, -11), { t: 10 }), t: null, n: 0 },
         // Málo bodov čidla tiež ako bez neho.
-        { ...denKlimy(addDays(DNES, -7), { t: 12 }), n: UCENIE_KLIMA.minBodov - 1 },
+        { ...denKlimy(addDays(DNES, -13), { t: 12 }), n: UCENIE_KLIMA.minBodov - 1 },
         // Leto: 26 °C, 4 kWh chladenia.
-        denKlimy(addDays(DNES, -8), { t: 26, c: 4000 }),
+        denKlimy(addDays(DNES, -15), { t: 26, c: 4000 }),
         // Bez energie sa nepočíta.
-        { ...denKlimy(addDays(DNES, -9)), e: null },
+        { ...denKlimy(addDays(DNES, -17)), e: null },
     ];
-    const snimky = dniK.map((x) => snimka(x.d, { t: (x.t ?? (x.d === addDays(DNES, -6) ? 10 : 12)) - 1 }));
+    const snimky = dniK.map((x) => snimka(x.d, { t: (x.t ?? 10) - 1 }));
+    // Deň s hodinami čidla: priemer 2 °C, ale hodiny 0 – 11 pri 4 °C a hodina bez bodu = priemer.
+    dniK[1] = { ...dniK[1], th: Array.from({ length: 24 }, (_, h) => (h < 12 ? 4 : null)) };
     const n = naucene({ dni: [], snimky, behy: [], today: DNES, od: null, klima: dniK });
     const k = /** @type {NonNullable<typeof n.klima>} */ (n.klima);
     assert.equal(k.dni, 8);
     assert.equal(k.b, 1000, '4 kWh pri 4 °C nad začiatkom chladenia');
-    assert.equal(k.a, 600);
+    assert.ok(Math.abs(k.ua - 0.3) < 0.03, `ua ${k.ua}`);
     assert.ok(
         k.body.some(([t]) => t === 10),
         'deň bez čidla na predpovedi + rozdiel',
     );
     assert.equal(naucene({ dni: [], snimky, behy: [], today: DNES, od: null, klima: dniK.slice(0, 4) }).klima, null);
-    // Bez rozdielu (menej ako minDni dní s čidlom aj predpoveďou) je oprava 0.
+    // Bez rozdielu (menej ako minDni dní s čidlom aj predpoveďou) je oprava 0 a deň bez čidla aj snímky vypadne.
     const bezSnimok = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, klima: dniK });
     assert.equal(bezSnimok.klima?.oprava, 0);
-    // Teplé dni bez kúrenia: sklon 0, tvar rovnomerný, keď dni nemajú hodiny.
-    const teple = [19, 20, 21, 19, 20].map((t, i) => ({ ...denKlimy(addDays(DNES, -1 - i), { t, h: false }), e: 0 }));
+    assert.equal(bezSnimok.klima?.dni, 6);
+    // Teplé dni bez kúrenia a bez hodín: strata 0, strop len z tabuľky.
+    const teple = obDen([19, 20, 21, 19, 20], { h: false }).map((x) => ({ ...x, e: 0 }));
     const t = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, klima: teple }).klima;
-    assert.equal(t?.a, 0);
-    assert.equal(t?.tvar[0], 1 / 24);
+    assert.equal(t?.ua, 0);
+    assert.equal(t?.maxW, 0);
 });
 
 test('spotreba domu bez klímy (S1): od kd z Workera, pred ním očistená hodinami klímy, deň bez nich vypadne', () => {
@@ -522,32 +581,39 @@ test('spotreba domu bez klímy (S1): od kd z Workera, pred ním očistená hodin
     assert.equal(naucene({ dni: stare, snimky: [], behy: [], today: DNES, od: null }).dom.prac[10], 2);
 });
 
-test('nauceneZ: klíma od Workera v platnom tvare orezaná, poškodená null, starší Worker bez nej', () => {
-    const klima = [0, 2, 4, 6, 8].map((t, i) => denKlimy(addDays(DNES, -1 - i), { t }));
-    const n = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, klima });
+test('nauceneZ: klíma od Workera v platnom tvare orezaná, poškodená či stará priamka null, starší Worker bez nej', () => {
+    const n = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, klima: obDen([0, 2, 4, 6, 8]) });
     const z = nauceneZ(JSON.parse(JSON.stringify(n)));
     assert.deepEqual(z?.klima, n.klima);
-    const orezane = nauceneZ({ ...n, klima: { ...n.klima, a: 99999, oprava: 20 } })?.klima;
-    assert.deepEqual([orezane?.a, orezane?.oprava], [UCENIE_KLIMA.maxWh, UCENIE_KLIMA.oprava[1]]);
-    assert.equal(nauceneZ({ ...n, klima: { ...n.klima, tvar: [1] } })?.klima, null);
+    const orezane = nauceneZ({ ...n, klima: { ...n.klima, ua: 99, oprava: 20, maxW: -5 } })?.klima;
+    assert.deepEqual([orezane?.ua, orezane?.oprava, orezane?.maxW], [UCENIE_KLIMA.maxUa, UCENIE_KLIMA.oprava[1], 0]);
+    assert.equal(nauceneZ({ ...n, klima: { ...n.klima, vcera: ['vcera', 1] } })?.klima, null);
+    assert.equal(nauceneZ({ ...n, klima: { ...n.klima, vcera: null } })?.klima?.vcera, null);
     assert.equal(nauceneZ({ ...n, klima: { ...n.klima, body: [[1]] } })?.klima, null);
+    // Model spred C + B (priamka M2) klímu nemá a Worker aj telefón ho prepočítajú hneď.
+    const priamka = { ...n, klima: { a: 600, zaklad: 18, b: 0, oprava: 0, tvar: Array(24).fill(1 / 24), body: [], dni: 5 } };
+    assert.equal(nauceneZ(priamka)?.klima, null);
+    assert.equal(staraKlima(priamka), true);
+    assert.equal(staraKlima(n), false);
+    assert.equal(staraKlima({ ...n, klima: null }), false);
+    assert.equal(staraKlima(null), false);
     const stary = { ...n, klima: undefined };
     assert.equal(nauceneZ(stary)?.klima, null);
 });
 
-test('plán dňa: dom aj s klímou pri teplote dňa z predpovede', () => {
+test('plán dňa: dom aj s klímou podľa predpovede dňa', () => {
     const now = new Date('2026-09-05T10:00:00+02:00');
     const { forecast } = fixtureData(now);
-    const klima = [0, 2, 4, 6, 8].map((t, i) => denKlimy(addDays('2026-09-05', -1 - i), { t }));
+    const klima = [0, 2, 4, 6, 8].map((t, i) => denKlimy(addDays('2026-09-05', -1 - 2 * i), { t }));
     const ucenie = naucene({ dni: [], snimky: [], behy: [], today: '2026-09-05', od: null, klima });
     const i = { now, site: SITE, plant: PLANT, tariff: TARIFF, loading: false, pv: null, forecast, ucenie };
-    const den0 = forecast?.days.find((d) => d.date === '2026-09-05');
-    assert.deepEqual(dayCtx(i).dom, domSKlimou(ucenie, '2026-09-05', teplotaDna(den0)));
+    assert.deepEqual(dayCtx(i).dom, domSKlimou(ucenie, forecast?.days, '2026-09-05'));
 });
 
-test('Nastavenie: klíma v súhrne a graf, keď je doma a naučená (N2)', () => {
-    const klima = [-2, 0, 2, 4, 6, 8, 10].map((t, i) => denKlimy(addDays(DNES, -1 - i), { t }));
+test('Nastavenie: klíma v súhrne a graf s krivkou, stropom a vetou, keď je doma a naučená (N2 + S3)', () => {
+    const klima = obDen([-2, 0, 2, 4, 6, 8, 10]);
     const n = naucene({ dni: dni(6, (d) => den(d)), snimky: [], behy: [], today: DNES, od: null, klima });
+    const k = /** @type {NonNullable<typeof n.klima>} */ (n.klima);
     const s = ucenieSekcia({ ucenie: n, doma: ['klima', 'bojler'], spolocne: true, hranica: null });
     const sh = /** @type {NonNullable<typeof s.suhrn>} */ (s.suhrn);
     assert.match(sh.veta, /koľko berie dom sám, koľko kúri klíma a koľko energie za deň potrebuje bojler\./);
@@ -555,22 +621,28 @@ test('Nastavenie: klíma v súhrne a graf, keď je doma a naučená (N2)', () =>
     assert.deepEqual(
         riadky.map((r) => [r.nazov, r.bez, r.naucene]),
         [
-            ['Klíma, vonku 0 °C', '0,0 kWh', '10,8 kWh'],
-            ['Klíma, vonku 10 °C', '0,0 kWh', '4,8 kWh'],
+            ['Klíma, vonku 0 °C', '0,0 kWh', UCENIE_TEXTS.suhrn.kwh(klimaWh(k, 0) / 1000)],
+            ['Klíma, vonku 10 °C', '0,0 kWh', UCENIE_TEXTS.suhrn.kwh(klimaWh(k, 10) / 1000)],
         ],
     );
     assert.match(sh.pozn, /Klíma: koľko spotrebuje za deň pri tejto priemernej teplote vonku\. Bojler:/);
     const g = /** @type {NonNullable<NonNullable<typeof s.grafy>['klima']>} */ (s.grafy?.klima);
     assert.equal(g.nazov, UCENIE_TEXTS.klima);
-    assert.equal(g.veta, UCENIE_TEXTS.klimaVeta(18, false));
+    const nestaci = klimaNestaci(k);
+    assert.notEqual(nestaci, null, 'dom zo VZOR pri −10 °C klíma neutiahne');
+    assert.equal(g.veta, UCENIE_TEXTS.klimaVeta(16, false, nestaci));
+    assert.ok(g.strop && g.strop.x > 0);
     assert.equal(g.body.length, 7);
-    assert.equal(g.popiska.t, 'pri 0 °C 10,8 kWh');
     assert.deepEqual(
         g.os.map((o) => o.t),
         ['-10', '0', '10', '20 °C'],
     );
-    assert.equal(g.ciara.split(' ').length, 4);
-    assert.match(UCENIE_TEXTS.klimaVeta(17.5, true), /Nad 17,5 °C klíma nekúri, nad 22 °C chladí\./);
+    assert.equal(g.ciara.split(' ').length, 71, 'krivka po pol stupni od −10 do 25 °C');
+    assert.match(UCENIE_TEXTS.klimaVeta(17.5, true), /Nad 17,5 °C klíma nekúri, nad 22 °C chladí\.$/);
+    assert.match(UCENIE_TEXTS.klimaVeta(9.5, false, -6), /v lete pribudne chladenie\. Pod −6\u00a0°C klíma nestačí\.$/);
+    // Klíma, ktorá stačí všade: bez čiary stropu.
+    const silna = ucenieSekcia({ ucenie: { ...n, klima: { ...k, maxW: 9000 } }, doma: ['klima'], spolocne: true, hranica: null });
+    assert.equal(silna.grafy?.klima?.strop, null);
     // Bez klímy doma ani riadky, ani graf.
     const bez = ucenieSekcia({ ucenie: n, doma: ['bojler'], spolocne: true, hranica: null });
     assert.equal(bez.grafy?.klima, null);

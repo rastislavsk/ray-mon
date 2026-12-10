@@ -86,6 +86,11 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   Daikinu (`s` v `kh:`). Keď bude aspoň 14 dní s teplomerom a pár dní s inou teplotou doma, učiť kúrenie z rozdielu izba
   − vonku; Plán dňa do budúcna s bežnou teplotou izby, pri riadení appkou s cieľom z Nastavenia. Treba spojiť objekt
   `Izba` s učením v `UcetHuawei` (iný Durable Object).
+- **Klíma: strop a základ pri skutočnom mraze a teple** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, sekcia 6, S3;
+  pozrieť pri prvom dni pod −8 °C a na jar nad 8 °C): model sa učil len na dňoch −6 až +1 °C. Strop pod −6 °C je odhad
+  z tabuľky (prepočet na triedu 50) zdvihnutý nameranou hodinou; používateľ zažil −12 °C, keď išla naplno a dokurovalo sa
+  olejovými radiátormi (tie sú v dome, nie v klíme). Základ 9,5 °C (pri 10 °C nekúri) spresnia teplejšie dni. Ďalší krok
+  je D - námraza podľa vlhkosti (vlhký teplomer).
 - **Teplota vonkajšej jednotky pri vypnutej klíme** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3): neoverené, či
   adaptér hlási `otemp` aj pri vypnutej klíme. Pozrieť v `kh:` (`n` bodov za deň). Keď dní s čidlom bude málo, záloha T4 =
   spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu, pozor na limit 429.

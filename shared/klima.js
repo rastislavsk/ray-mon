@@ -28,11 +28,12 @@ const MIN = 60 * 1000;
  * @typedef {Array<[number, number | null, number | null, number | null, (number | null)?]>} BodyKlimy
  */
 /**
- * Deň klimatizácie pre učenie (docs/navrhy/ucenie-klima.html, M2 + T3): energia za deň `e` a z nej chladenie `c` (Wh),
- * hodiny `h` (Wh, bez nich null), priemer teploty vonkajšej jednotky `t` (°C) z `n` bodov, priemer nastavenej teploty
- * pri zapnutej klíme `s` (°C, zber pre učenie s teplotou v izbe) a či sú hodiny presne z počítadla adaptéra (`p`).
+ * Deň klimatizácie pre učenie (docs/navrhy/ucenie-klima.html, C + B + T3): energia za deň `e` a z nej chladenie `c` (Wh),
+ * hodiny `h` (Wh, bez nich null), priemer teploty vonkajšej jednotky `t` (°C) z `n` bodov a po hodinách `th` (°C, hodina
+ * bez bodu null; dni spred 10. 12. 2026 ho nemajú), priemer nastavenej teploty pri zapnutej klíme `s` (°C, zber pre učenie
+ * s teplotou v izbe) a či sú hodiny presne z počítadla adaptéra (`p`).
  * @typedef {{ d: string, e: number | null, c: number | null, h: number[] | null, t: number | null, n: number,
- *   s: number | null, p: boolean }} DenKlimy
+ *   th?: Array<number | null>, s: number | null, p: boolean }} DenKlimy
  */
 /** Dnešné body pre appku: [minúta dňa, °C doma, °C vonku, W]. @typedef {Array<[number, number | null, number | null, number | null]>} BodyDna */
 /** Hodina energie zo slnka a zo siete vo Wh (bez merania elektrárne null). @typedef {[number, number] | null} HodinaZdroja */
@@ -239,7 +240,7 @@ function sucetDna(dni, d) {
     return i >= 0 && i < dni.k.length ? { e: dni.k[i], c: dni.c[i] } : null;
 }
 
-/** @typedef {{ t: number[], s: number[], w: number[][] }} BodyDnaKlimy */
+/** @typedef {{ t: number[], th: number[][], s: number[], w: number[][] }} BodyDnaKlimy */
 
 /**
  * Záznam dňa: hodiny z počítadla (`hod`), inak z bodov príkonu, energia a chladenie z hodín či súčtu adaptéra, teploty
@@ -248,11 +249,22 @@ function sucetDna(dni, d) {
  * @param {{ k: number[], c: number[] } | null | undefined} hod @returns {Omit<DenKlimy, 'p'> | null}
  */
 function zaznamDna(d, b, sucet, hod) {
-    const teploty = { t: b ? priemer(b.t) : null, n: b ? b.t.length : 0, s: b ? priemer(b.s) : null };
+    const teploty = teplotyZBodov(b);
     if (hod) return { d, e: sum(hod.k), c: sum(hod.c), h: hod.k, ...teploty };
     const h = b ? hodinyZBodov(b.w, sucet?.e ?? null) : null;
     if (!h && !sucet) return null;
     return { d, e: sucet ? sucet.e : sum(/** @type {number[]} */ (h)), c: sucet ? sucet.c : null, h, ...teploty };
+}
+
+/** 24 prázdnych zoznamov. @returns {number[][]} */
+const prazdneHodiny = () => Array.from({ length: 24 }, () => []);
+/**
+ * Teploty dňa z bodov: priemer vonku `t` z `n` bodov, po hodinách `th` a nastavená `s`; bez bodov prázdne.
+ * @param {BodyDnaKlimy | undefined} b @returns {Pick<DenKlimy, 't' | 'n' | 'th' | 's'>}
+ */
+function teplotyZBodov(b) {
+    if (!b) return { t: null, n: 0, s: null };
+    return { t: priemer(b.t), n: b.t.length, th: b.th.map(priemer), s: priemer(b.s) };
 }
 
 /** @param {number[]} a */
@@ -261,7 +273,8 @@ const sum = (a) => a.reduce((x, y) => x + y, 0);
 const priemer = (a) => (a.length ? Math.round((sum(a) / a.length) * 10) / 10 : null);
 
 /**
- * Body rozdelené po miestnych dňoch: teploty vonku a nastavené (°C, bez null) a príkon po hodinách (W, zoznamy).
+ * Body rozdelené po miestnych dňoch: teploty vonku (°C, za deň aj po hodinách) a nastavené (°C, bez null) a príkon po
+ * hodinách (W, zoznamy).
  * @param {BodyKlimy} body @param {string} tz
  */
 function bodyPoDnoch(body, tz) {
@@ -270,10 +283,14 @@ function bodyPoDnoch(body, tz) {
         const at = new Date(m * MIN);
         const d = localDateKey(at, tz);
         let x = out.get(d);
-        if (!x) out.set(d, (x = { t: [], s: [], w: Array.from({ length: 24 }, () => []) }));
-        if (vonku !== null) x.t.push(vonku / 10);
+        if (!x) out.set(d, (x = { t: [], th: prazdneHodiny(), s: [], w: prazdneHodiny() }));
+        const hod = Math.floor(localMinutes(at, tz) / 60);
+        if (vonku !== null) {
+            x.t.push(vonku / 10);
+            x.th[hod].push(vonku / 10);
+        }
         if (typeof stemp === 'number') x.s.push(stemp / 10);
-        if (w !== null) x.w[Math.floor(localMinutes(at, tz) / 60)].push(w);
+        if (w !== null) x.w[hod].push(w);
     }
     return out;
 }

@@ -10,7 +10,7 @@
 import { HISTORIA, HOUSE_BASE_KW, UCENIE, UCENIE_KLIMA } from './config.js';
 import { fmt1 } from './format.js';
 import { dniSlovo } from './messages-zaklad.js';
-import { klimaWh, potrebaBojlera } from './ucenie.js';
+import { klimaNestaci, klimaWh, potrebaBojlera } from './ucenie.js';
 
 /** @typedef {import('./ucenie.js').Naucene} Naucene */
 
@@ -18,6 +18,8 @@ import { klimaWh, potrebaBojlera } from './ucenie.js';
 const dni = (n) => `${n} ${n === 0 ? 'dní' : dniSlovo(n)}`;
 /** Stupne bez zbytočnej desatiny: „18“, „17,5“. @param {number} t */
 const stupne = (t) => (Number.isInteger(t) ? `${t}` : fmt1(t));
+/** Stupne s naozajstným mínusom: „−6“, „17,5“. @param {number} t */
+const minus = (t) => `${t < 0 ? '−' : ''}${stupne(Math.abs(t))}`;
 /** Percento so znamienkom: „+12 %“, „−20 %“. @param {number} d rozdiel od 1 */
 const percento = (d) => `${d < 0 ? '−' : '+'}${Math.abs(Math.round(d * 100))} %`;
 
@@ -40,9 +42,11 @@ export const UCENIE_TEXTS = {
     domMax: (/** @type {string} */ kw, /** @type {number} */ hod) => `${kw} kW o ${hod}:00`,
     klima: 'Klíma za deň podľa teploty vonku',
     klimaPopis: 'Energia klímy za deň podľa priemernej teploty vonku: bodky sú dni, čiara je to, s čím appka ráta.',
-    klimaVeta: (/** @type {number} */ zaklad, /** @type {boolean} */ chladi) =>
+    klimaVeta: (/** @type {number} */ zaklad, /** @type {boolean} */ chladi, /** @type {number | null} */ nestaci = null) =>
         `Každá bodka je jeden deň, čiara je to, s čím appka ráta. Nad ${stupne(zaklad)} °C klíma nekúri` +
-        (chladi ? `, nad ${UCENIE_KLIMA.chladOd} °C chladí.` : ', v lete pribudne chladenie.'),
+        (chladi ? `, nad ${UCENIE_KLIMA.chladOd} °C chladí.` : ', v lete pribudne chladenie.') +
+        // Číslo a °C sa nezalomia od seba.
+        (nestaci === null ? '' : ` Pod ${minus(nestaci)}\u00a0°C klíma nestačí.`),
     klimaBod: (/** @type {number} */ t, /** @type {string} */ kwh) => `pri ${stupne(t)} °C ${kwh} kWh`,
     stupne: (/** @type {number} */ t) => `${t}`,
     stupneKoniec: (/** @type {number} */ t) => `${t} °C`,
@@ -153,7 +157,14 @@ function grafyUcenia(ucenie, klima) {
     return {
         strecha: { nazov: T.strecha, popis: T.strechaPopis, veta: T.strechaVeta, ...grafStrechy(ucenie.oprava[0]) },
         dom: { nazov: T.dom, popis: T.domPopis, veta: T.domVeta, ...grafDomu(ucenie.dom.prac) },
-        klima: klima ? { nazov: T.klima, popis: T.klimaPopis, veta: T.klimaVeta(klima.zaklad, klima.b > 0), ...grafKlimy(klima) } : null,
+        klima: klima
+            ? {
+                  nazov: T.klima,
+                  popis: T.klimaPopis,
+                  veta: T.klimaVeta(klima.zaklad, klima.b > 0, klimaNestaci(klima)),
+                  ...grafKlimy(klima),
+              }
+            : null,
     };
 }
 
@@ -217,25 +228,33 @@ function grafDomu(dom) {
     };
 }
 
-/** Rozsah teploty v grafe klímy (°C). */
-const KLIMA_OS = [-10, 25];
+/** Rozsah teploty v grafe klímy (°C) a krok bodov krivky. */
+const KLIMA_OS = UCENIE_KLIMA.os;
+const KLIMA_KROK = 0.5;
 
 /**
- * Graf klímy (N2): bodka za každý deň (teplota, kWh), čiara M2 - s čím appka ráta - od -10 °C cez základ a začiatok
- * chladenia po 25 °C, značka a popiska pri 0 °C a teploty -10, 0, 10 a 20 °C pod kresbou.
+ * Graf klímy (N2): bodka za každý deň (teplota, kWh), krivka - s čím appka ráta pri stálej teplote, s poklesom COP pri
+ * 0 °C a stropom - po KLIMA_KROK °C od -10 do 25 °C, zvislá čiara pri teplote, pod ktorou klíma nestačí (S3, inak null),
+ * značka a popiska pri 0 °C a teploty -10, 0, 10 a 20 °C pod kresbou.
  * @param {import('./ucenie.js').NaucenaKlima} k
  */
 function grafKlimy(k) {
     const kwh = (/** @type {number} */ t) => klimaWh(k, t) / 1000;
-    const max = Math.max(1, kwh(KLIMA_OS[0]), ...k.body.map(([, e]) => e));
+    const teploty = Array.from(
+        { length: Math.round((KLIMA_OS[1] - KLIMA_OS[0]) / KLIMA_KROK) + 1 },
+        (_, i) => KLIMA_OS[0] + i * KLIMA_KROK,
+    );
+    const max = Math.max(1, ...teploty.map(kwh), ...k.body.map(([, e]) => e));
     const tx = (/** @type {number} */ t) =>
         Math.round(((Math.min(KLIMA_OS[1], Math.max(KLIMA_OS[0], t)) - KLIMA_OS[0]) / (KLIMA_OS[1] - KLIMA_OS[0])) * G.w);
     const ky = (/** @type {number} */ e) => Math.round(G.spodok - (Math.min(e, max) / max) * (G.spodok - G.hore));
-    const ciara = [KLIMA_OS[0], k.zaklad, UCENIE_KLIMA.chladOd, KLIMA_OS[1]].map((t) => `${tx(t)},${ky(kwh(t))}`).join(' ');
+    const ciara = teploty.map((t) => `${tx(t)},${ky(kwh(t))}`).join(' ');
     const t0 = UCENIE_KLIMA.riadky[0];
+    const nestaci = klimaNestaci(k);
     return {
         body: k.body.map(([t, e]) => ({ x: tx(t), y: ky(e) })),
         ciara,
+        strop: nestaci === null ? null : { x: tx(nestaci) },
         znacka: { x: tx(t0), y: ky(kwh(t0)) },
         popiska: {
             x: Math.max(48, Math.min(G.w - 48, tx(t0) + 40)),

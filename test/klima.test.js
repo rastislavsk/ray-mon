@@ -468,6 +468,7 @@ test('dniKlimy: prvý raz dni z počítadla, z bodov aj zo súčtov adaptéra (d
     const vcera = /** @type {import('../shared/klima.js').DenKlimy} */ (dni.at(-1));
     assert.deepEqual([vcera.d, vcera.e, vcera.c, vcera.p, vcera.t, vcera.s], ['2026-11-25', 26700, 0, true, 3, 22]);
     assert.equal(vcera.h?.[20], 1600);
+    assert.deepEqual(vcera.th, Array(24).fill(3), 'teplota vonku po hodinách z bodov (C + B)');
     const predvcerom = /** @type {import('../shared/klima.js').DenKlimy} */ (dni.at(-2));
     assert.equal(predvcerom.d, '2026-11-24');
     assert.equal(predvcerom.e, 19800, 'súčet dňa adaptéra');
@@ -477,7 +478,7 @@ test('dniKlimy: prvý raz dni z počítadla, z bodov aj zo súčtov adaptéra (d
         'hodiny z bodov prepočítané na súčet adaptéra',
     );
     assert.equal(predvcerom.p, false);
-    assert.deepEqual([dni[0].d, dni[0].h, dni[0].t, dni[0].n], ['2026-11-13', null, null, 0]);
+    assert.deepEqual([dni[0].d, dni[0].h, dni[0].t, dni[0].n, dni[0].th], ['2026-11-13', null, null, 0, undefined]);
     // Ten istý deň znova: nič nové.
     assert.equal(dniKlimy({ stare: dni, k, stary: k, body }, NOW + 60000, TZ), dni);
 });

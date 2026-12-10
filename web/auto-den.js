@@ -4,7 +4,7 @@
 
 import { autoDnes, autoKrok, domDnes } from '../shared/auto-slnko.js';
 import { daylightSpan, localDateKey, localMinutes } from '../shared/solar.js';
-import { domSKlimou, klimaKw, naucenaPredpoved, teplotaDna } from '../shared/ucenie.js';
+import { domSKlimou, klimaKw, naucenaPredpoved } from '../shared/ucenie.js';
 import { historiaZWorkera } from './data.js';
 import { loadAutoDen, saveAutoDen } from './storage.js';
 
@@ -48,9 +48,8 @@ async function domVecer(store, d, fetchImpl) {
     const s = store.get();
     const dni = s.zdroj?.sposob === 'huawei-northbound' ? await historiaZWorkera(s.zdroj.pecat, fetchImpl) : [];
     if (!dni) return undefined;
-    const teplota = teplotaDna(s.forecast?.days.find((x) => x.date === d));
-    const naucena = klimaKw(s.ucenie, teplota);
+    const naucena = klimaKw(s.ucenie, s.forecast?.days, d);
     const hod = s.klima?.hod?.d === d ? s.klima.hod.k : null;
     const klima = naucena.map((kw, h) => (hod ? hod[h] / 1000 : kw));
-    return domDnes(domSKlimou(s.ucenie, d, teplota), dni, s.bezi ?? [], d, klima);
+    return domDnes(domSKlimou(s.ucenie, s.forecast?.days, d), dni, s.bezi ?? [], d, klima);
 }

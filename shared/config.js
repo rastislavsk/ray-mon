@@ -1014,20 +1014,48 @@ export const UCENIE = {
     bojlerWh: [500, 6000],
 };
 /**
- * Učenie klimatizácie (docs/navrhy/ucenie-klima.html, M2 + T3, 10. 12. 2026): kúrenie za deň = a × (základ − teplota dňa),
- * základ sa hľadá v `zaklad` po `zakladKrok` °C, chladenie = b × (teplota − `chladOd`). Teplota dňa je priemer vonkajšej
- * jednotky, keď má aspoň `minBodov` bodov (z 288 za deň), inak predpoveď + naučený rozdiel čidla oproti nej (najviac
- * `oprava` °C). Sklon najviac `maxWh` Wh na stupeň. Graf v Nastavení má najviac `bodov` dní; riadky súhrnu sú pri
- * teplotách `riadky` (°C).
+ * Klimatizácia Daikin Sensira (vonkajšia RXF50D5V1B, vnútorná FTXF50D2V1B) pri kúrení, z výrobných údajov
+ * (docs/navrhy/ucenie-klima.html, C, 10. 12. 2026). `tabulka` je z data booku RXF-D9 (EEDEN24), FTXF60D/RXF60D9 pri 20 °C
+ * v izbe: [vonku °C WB, tepelný výkon kW, príkon kW] pri menovitej frekvencii; COP = výkon / príkon, pokles pri 0 °C je
+ * námraza a odmrazovanie. Pre triedu 50 výrobca tabuľku nemá - prepočet je ODHAD z katalógu: COP × `copPomer` (COP triedy
+ * 50 3,71 / triedy 60 3,93), strop tepla × `stropPomer` (nominál 6,0 / 6,4 kW krát max 7,7 / nominál 6,0 kW). Medzi riadkami
+ * lineárne, za krajmi krajný riadok. Dáta (3. 12. 2026, 40 kWh pri −5,7 °C) ukázali, že strop je nízky, preto ho učenie
+ * zdvíha nameranou hodinou (S3).
+ */
+export const KLIMA_STROJ = {
+    tabulka: [
+        [-15, 2.86, 1.08],
+        [-10, 3.47, 1.13],
+        [-5, 4.09, 1.18],
+        [0, 4.7, 1.55],
+        [6, 6.4, 1.63],
+        [10, 6.98, 1.68],
+    ],
+    copPomer: 3.71 / 3.93,
+    stropPomer: 7.7 / 6.4,
+};
+/**
+ * Učenie klimatizácie (docs/navrhy/ucenie-klima.html, C + B + S3 + T3, 10. 12. 2026): appka sa učí stratu tepla domu - `ua`
+ * kW tepla na stupeň pod základom, základ sa hľadá v `zaklad` po `zakladKrok` °C. Elektrina hodiny = teplo / COP
+ * (KLIMA_STROJ), najviac strop. Teplota hodiny sa pre teplo posunie o `zotrvacnost` × (priemer predošlého dňa − priemer
+ * dňa) - dom si teplo pamätá (B, na 13 dňoch chyba 2,45 → 2,13 kWh). Strata tepla sa hľadá z `dniHodin` najnovších dní (pri
+ * polčase UCENIE.polcasDni staršie skoro nevážia, bezplatný Worker má 10 ms). Chladenie = b × (teplota dňa − `chladOd`), sklon
+ * najviac `maxWh` Wh na stupeň. Teplota je z vonkajšej jednotky, keď má deň aspoň `minBodov` bodov (z 288), inak predpoveď
+ * + naučený rozdiel čidla oproti nej (najviac `oprava` °C). Graf v Nastavení má najviac `bodov` dní a os `os` °C, riadky
+ * súhrnu sú pri teplotách `riadky` (°C).
  */
 export const UCENIE_KLIMA = {
-    zaklad: [10, 22],
+    zaklad: [8, 22],
     zakladKrok: 0.5,
+    maxUa: 2,
+    zotrvacnost: 0.3,
+    dniHodin: 30,
     chladOd: 22,
     minBodov: 144,
     oprava: [-5, 5],
     maxWh: 3000,
     bodov: 60,
+    os: [-10, 25],
     riadky: [0, 10],
 };
 /** História elektrárne z Workera (`/historia`): { d, dni }. Nová appka ju už len číta, keď nemá model od Workera. */
