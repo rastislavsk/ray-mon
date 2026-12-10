@@ -386,7 +386,8 @@ so zhodnou teplotou sa pri hľadaní zlúčia a strata tepla sa hľadá z `dniHo
 prepočítajú hneď. Dom sa učí bez klímy (S1): pred `kd` sa očistí hodinou klímy, deň bez nej
 vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto berú `domSKlimou(n, days, d)` (dom + `klimaKw`
 po hodinách z predpovede, predošlý deň z predpovede alebo `vcera` modelu), Nastavenie má riadky pri 0 a 10 °C a krivku
-s vetou „Pod X °C klíma nestačí“ (`klimaNestaci`). Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
+s vetou „Pod X °C klíma nestačí“ (`klimaNestaci`). Námraza podľa vlhkosti (D) bola v šume, vlhkosť sa preto len zbiera
+(B): predpoveď má `rh` po hodinách a snímka predpovede `v` (staršie snímky bez nej ostávajú platné). Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
 V3 → V4 v `docs/to do later.md`).
 
 Plán dňa ráta so živými dátami (`PLAN_ZIVE`): predpoveď za posledným meraním opravuje pomer meranie / predpoveď

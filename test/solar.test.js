@@ -112,6 +112,7 @@ test('alignToLocalHours: celé hodiny nechá, polhodinové posunie na celú mies
         irr: { ghi, dni: 2 * ghi, dhi: ghi / 2 },
         tempC: ghi / 10,
         cloudPct,
+        rh: ghi > 0 ? 90 : 70,
         precip: /** @type {import('../shared/solar.js').Precip} */ (ghi > 0 ? 'dazd' : null),
     });
     const raw = [hodina('2026-09-05T05:00:00Z', 0), hodina('2026-09-05T06:00:00Z', 100, null)];
@@ -125,6 +126,8 @@ test('alignToLocalHours: celé hodiny nechá, polhodinové posunie na celú mies
     assert.deepEqual(india[0].irr, { ghi: 50, dni: 100, dhi: 25 });
     assert.equal(india[0].tempC, 5);
     assert.equal(india[0].cloudPct, null, 'chýbajúca oblačnosť sa nedopočítava');
+    assert.equal(india[0].rh, 80, 'vlhkosť v polovici cesty');
+    assert.equal(alignToLocalHours([raw[0], { ...raw[1], rh: null }], 'Asia/Kolkata')[0].rh, null, 'chýbajúca vlhkosť sa nedopočítava');
     assert.equal(india[0].precip, 'dazd', 'zrážky patria hodine, ktorá sa končí neskoršou UTC hodinou');
     // Nepál (+5:45): 06:00 UTC je 11:45 miestneho, 11:00 je 05:15 UTC - štvrtina cesty.
     const nepal = alignToLocalHours(raw, 'Asia/Kathmandu');
@@ -225,6 +228,18 @@ test('buildForecast: teplota dňa je najnižšia a najvyššia hodina celého d�
     const prazdny = buildForecast(bezTeploty, FIXED_NOW, SITE, PLANT).days[0];
     assert.equal(prazdny.tempMinC, null);
     assert.equal(prazdny.tempMaxC, null);
+});
+
+test('buildForecast: vlhkosť po hodinách, keď ju Open-Meteo pošle; bez nej hodiny vlhkosť nemajú', () => {
+    const weather = fixture('open-meteo.json');
+    assert.equal(
+        buildForecast(weather, FIXED_NOW, SITE, PLANT).days[0].hourly.some((h) => 'rh' in h),
+        false,
+    );
+    const sVlhkostou = { ...weather, hourly: { ...weather.hourly, relative_humidity_2m: weather.hourly.time.map(() => 84.6) } };
+    const den = buildForecast(sVlhkostou, FIXED_NOW, SITE, PLANT).days[0];
+    assert.ok(den.hourly.every((h) => h.rh === 85));
+    assert.match(openMeteoUrl(SITE), /relative_humidity_2m/);
 });
 
 test('iná lokalita: na južnej pologuli je slnko na poludnie na severe a hodiny idú podľa jej pásma', () => {
