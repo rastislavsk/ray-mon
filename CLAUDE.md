@@ -287,7 +287,10 @@ Návrh a rozhodnutie: `docs/navrhy/pracka-zasuvka.html` (A + U1 + K2 + S2, 26. 1
 vlastnú zásuvku Shelly so skriptom z Nastavenia (`shared/zasuvka-skript.js`, spotrebič je v skripte): každú minútu pošle
 `POST /spotrebic` s príkonom a počítadlom energie, relé **nikdy neprepína**. Beh rozoznáva Durable Object `UcetHuawei`
 (`krokZasuvky` v `shared/zasuvka.js`, stav `zs:`, prahy `ZASUVKA`): začne po dvoch hláseniach nad prahom, skončí po krátkej
-pauze, len keď trval aspoň 0,7 typickej dĺžky (medián posledných behov zásuvky), po dlhej pauze vždy (K2). Pauzu preruší
+pauze, len keď trval aspoň 0,7 najkratšieho behu (z behov aspoň 15 min, `najkratsiBeh`), po dlhej pauze vždy (K2) a hneď,
+keď príkon klesne pod `ZASUVKA.koniecW` spotrebiča - spotrebič je vypnutý (2a + 4, 10. 12. 2026). Medián krátke programy
+práčky (25 – 31 min) nechával čakať 30 min; práčka má v pauze programu 8,3 – 9,9 W a pauzy do 7 min v 11. – 15. minúte,
+po konci do 1,7 W (priebehy `zp:` 3. – 7. 12.). Umývačka po konci drží 5 W, prah vypnutia preto nemá. Pauzu preruší
 až `ZASUVKA.drzanie` hlásení nad prahom za sebou - jeden skok čerpadla nie. Beh sa ukáže, až keď nameria `minEnergia`
 (10 % `runKwh` programu), s menšou energiou sa zahodí (`falosny`): 3. 12. 2026 umývačka bez programu 2 min brala 866 W
 a appka hlásila beh 57 min. Beh ide do spoločných behov `bz:` ako „Už beží“ - kým beží, s koncom podľa typickej dĺžky. Beh dlhší

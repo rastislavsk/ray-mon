@@ -69,6 +69,24 @@ export function typickaDlzka(vec, behy) {
     return MOZEM_ITEMS.find((i) => i.id === vec)?.runMin ?? 60;
 }
 
+/**
+ * Najkratší beh spotrebiča (min) na rozoznanie konca (2a): najkratší z posledných behov aspoň ZASUVKA.najkratsiOdMin
+ * minút - kratší kúsok (napr. rozdelený beh) by hranicu stiahol. Kým ich nie je ZASUVKA.typMinBehov, program z MOZEM_ITEMS.
+ * Medián nie: pri krátkych aj dlhých programoch leží medzi nimi a krátky program by čakal ZASUVKA.dlhaPauzaMin.
+ * @param {string} vec @param {StavZasuvky['behy']} behy
+ */
+export function najkratsiBeh(vec, behy) {
+    const dlzky = behy.map((b) => b.min).filter((min) => min >= ZASUVKA.najkratsiOdMin);
+    if (dlzky.length >= ZASUVKA.typMinBehov) return Math.min(...dlzky);
+    return MOZEM_ITEMS.find((i) => i.id === vec)?.runMin ?? 60;
+}
+
+/** Je príkon spotrebiča pod hranicou vypnutia (4, ZASUVKA.koniecW)? @param {string} vec @param {number} w */
+const vypnuty = (vec, w) => {
+    /** @type {Record<string, number>} */ const prahy = ZASUVKA.koniecW;
+    return w < (prahy[vec] ?? 0);
+};
+
 /** Celé minúty medzi dvoma chvíľami (ms). @param {number} od @param {number} po */
 const minut = (od, po) => Math.round((po - od) / MIN);
 
@@ -112,7 +130,8 @@ function uzavri(vec, s, beh, koniec, e) {
 /**
  * Jedno hlásenie zásuvky spotrebiča `vec` (K2). Bez behu: príkon aspoň ZASUVKA.zapW v ZASUVKA.potvrdenie hláseniach za
  * sebou začne beh od prvého z nich. Počas behu: príkon pod prahom aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval
- * aspoň ZASUVKA.podielTyp typickej dĺžky (inak je to pauza programu), po ZASUVKA.dlhaPauzaMin minútach vždy; koniec je
+ * aspoň ZASUVKA.podielNajkratsi najkratšieho behu (inak je to pauza programu), po ZASUVKA.dlhaPauzaMin minútach vždy,
+ * pod ZASUVKA.koniecW hneď; koniec je
  * prvá chvíľa pod prahom. Pauzu preruší až ZASUVKA.drzanie hlásení nad prahom za sebou. Medzera v hláseniach nad
  * ZASUVKA.tichoMin beh uzavrie poslednou chvíľou s príkonom. Bežiaci beh sa zapisuje, až keď nameral `minEnergia`,
  * s koncom podľa typickej dĺžky, najskôr o minútu po teraz. Energia behu ide po štvrťhodinách, zo slnka najviac diel
@@ -184,8 +203,9 @@ function bezBehu(vec, s, stary, h, { tz, slnkoKw }) {
 
 /**
  * Krok počas behu (K2): príkon nad prahom beh drží, počas pauzy až ZASUVKA.drzanie hlásení za sebou (jeden skok čerpadla
- * pauzu nepreruší); pod ním aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval aspoň ZASUVKA.podielTyp typickej dĺžky,
- * po ZASUVKA.dlhaPauzaMin minútach vždy - koniec je prvá chvíľa pod prahom.
+ * pauzu nepreruší); pod ním aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval aspoň ZASUVKA.podielNajkratsi najkratšieho
+ * behu (2a), po ZASUVKA.dlhaPauzaMin minútach vždy a pod ZASUVKA.koniecW spotrebiča hneď (4) - koniec je prvá chvíľa
+ * pod prahom.
  * @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh0 @param {Hlasenie} h
  * @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
  */
@@ -198,8 +218,8 @@ function vBehu(vec, s, beh0, h) {
     }
     const pod = beh.pod ?? h.at;
     const ticho = minut(pod, h.at);
-    const dlhy = minut(beh.at, pod) >= ZASUVKA.podielTyp * typickaDlzka(vec, s.behy);
-    if (ticho >= ZASUVKA.dlhaPauzaMin || (ticho >= ZASUVKA.pauzaMin && dlhy)) {
+    const dlhy = minut(beh.at, pod) >= ZASUVKA.podielNajkratsi * najkratsiBeh(vec, s.behy);
+    if (ticho >= ZASUVKA.dlhaPauzaMin || (ticho >= ZASUVKA.pauzaMin && dlhy) || vypnuty(vec, h.w)) {
         const { behy, ...vysledok } = uzavri(vec, s, beh, pod, h.e);
         return { stav: { ...s, beh: null, behy }, beh: null, vysledok };
     }

@@ -15,6 +15,7 @@ import {
     prikonZasuviekKw,
     sBeziacimiZasuvkami,
     typickaDlzka,
+    najkratsiBeh,
     vecZasuvky,
     zasuvkyZ,
 } from '../shared/zasuvka.js';
@@ -104,8 +105,9 @@ test('krokZasuvky (K2): krátka pauza na začiatku programu beh neskončí, krá
     const pauza = pust([...Array(20).fill(500), ...Array(10).fill(3), ...Array(5).fill(500)]);
     assert.ok(pauza.stav?.beh, 'beh trvá');
     assert.equal(pauza.kroky.filter((k) => k.skoncil).length, 0);
-    // Program 90 min (aspoň 0,7 × 120), potom ticho: skončí po ZASUVKA.pauzaMin minútach, koniec je prvá chvíľa pod prahom.
-    const hotovo = pust([...Array(90).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(2)]);
+    // Program 90 min (aspoň 0,7 × 120), potom ticho s elektronikou (8 W): skončí po ZASUVKA.pauzaMin minútach, koniec je
+    // prvá chvíľa pod prahom.
+    const hotovo = pust([...Array(90).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)]);
     const k = hotovo.kroky.findIndex((x) => x.skoncil);
     assert.equal(k, 90 + ZASUVKA.pauzaMin);
     assert.deepEqual(hotovo.kroky[k].zapis, { id: 'pracka', d: '2026-11-26', m: 600, k: 690 });
@@ -116,7 +118,7 @@ test('krokZasuvky (K2): krátka pauza na začiatku programu beh neskončí, krá
 });
 
 test('krokZasuvky (K2): dlhá pauza skončí beh vždy, krátky beh sa zmaže', () => {
-    const dlha = pust([...Array(20).fill(500), ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(0)]);
+    const dlha = pust([...Array(20).fill(500), ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(8)]);
     const k = dlha.kroky.find((x) => x.skoncil);
     assert.equal(k?.skoncil?.min, 20);
     // 3 minúty nad prahom s veľkým príkonom - zapísaný beh po konci zmizne (kratší než ZASUVKA.minBehMin).
@@ -177,9 +179,35 @@ test('krokZasuvky: bežiaci beh dlhší než typický sa predlžuje, typická d�
     const r = pust(Array(70).fill(500), zac);
     // Začal o 10:00, typicky 50 min - po 69 minútach koniec o minútu po teraz.
     assert.deepEqual(r.posledny.zapis, { id: 'pracka', d: '2026-11-26', m: 600, k: 670 });
-    // Po typickej dĺžke stačí krátka pauza (0,7 × 50 = 35 min behu).
-    const k = pust([...Array(40).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(0)], zac);
+    // Po 0,7 najkratšieho behu (0,7 × 40 = 28 min) stačí krátka pauza.
+    const k = pust([...Array(40).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)], zac);
     assert.equal(k.kroky.find((x) => x.skoncil)?.skoncil?.min, 40);
+});
+
+test('najkratsiBeh (2a): najkratší z behov aspoň ZASUVKA.najkratsiOdMin minút, inak program', () => {
+    const behy = [88, 10, 28, 74].map((min) => ({ min, wh: 1 }));
+    assert.equal(najkratsiBeh('pracka', behy), 28, 'kúsok 10 min sa nepočíta');
+    assert.equal(najkratsiBeh('pracka', behy.slice(0, 3)), 120, 'dva behy nad hranicou nestačia, program z MOZEM_ITEMS');
+});
+
+test('krokZasuvky (2a + 4): krátke pranie zo 6. 12. 2026 skončí hneď po vypnutí, pauza v 11. minúte ho nerozdelí', () => {
+    // Priebeh zo zberu zp: 6. 12. 2026 08:45 (zjednodušený): 11 min pranie, 7 min pauza 8,5 W so skokom 30 W, pranie do
+    // 31. minúty, potom elektronika 8 W dve minúty a pohotovosť 1,6 W. Predtým čakal ZASUVKA.dlhaPauzaMin.
+    const behy = [88, 28, 88, 74].map((min) => ({ min, wh: 600 }));
+    const zac = { id: ID, at: T0 - MIN, w: 0, e: 1000, nad: 0, od: null, e0: 1000, beh: null, behy };
+    const priebeh = [...Array(11).fill(500), 8.5, 8.5, 30, 8.5, 8.5, 8.5, 8.5, ...Array(13).fill(500), 8, 8, 1.6, 1.6];
+    const r = pust(priebeh, zac);
+    const konce = r.kroky.filter((x) => x.skoncil);
+    assert.equal(konce.length, 1, 'jeden beh');
+    assert.equal(r.kroky.indexOf(konce[0]), 33, 'koniec pri prvom hlásení pod ZASUVKA.koniecW');
+    assert.equal(konce[0].skoncil?.min, 31);
+    // Umývačka ZASUVKA.koniecW nemá (po konci drží 5 W): krátky program skončí po ZASUVKA.pauzaMin, lebo 0,7 × 46 < 47.
+    const umyvacka = [102, 47, 46].map((min) => ({ min, wh: 600 }));
+    const u = pust([...Array(47).fill(800), ...Array(ZASUVKA.pauzaMin + 1).fill(5)], { ...zac, behy: umyvacka }, 'umyvacka');
+    assert.equal(
+        u.kroky.findIndex((x) => x.skoncil),
+        47 + ZASUVKA.pauzaMin,
+    );
 });
 
 test('krokZasuvky: medzera v hláseniach uzavrie beh poslednou chvíľou s príkonom', () => {
