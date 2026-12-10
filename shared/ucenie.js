@@ -546,7 +546,7 @@ function klimaZ(raw) {
 }
 
 /**
- * Riadok do logu Workera o učení (`/ucenie`): či sa model počítal, z koľkých dní sa učil, dni klímy (všetky, s energiou,
+ * Riadok do logu Workera o učení (`/ucenie`): či sa model počítal, od kedy (`od`, „Začať odznova“) a z koľkých dní sa učil, dni klímy (všetky, s energiou,
  * s čidlom aspoň UCENIE_KLIMA.minBodov bodov, s teplotou po hodinách), snímky predpovede a čo vyšlo z klímy (null = nenaučená).
  * @param {Naucene} model @param {DenKlimy[]} klima @param {SnimkaPredpovede[]} snimky @param {boolean} pocital
  */
@@ -554,6 +554,7 @@ export function zaznamUcenia(model, klima, snimky, pocital) {
     const k = model.klima;
     return {
         pocital,
+        od: model.od,
         dni: model.dni,
         klimaDni: klima.length,
         sEnergiou: klima.filter((x) => x.e !== null).length,
