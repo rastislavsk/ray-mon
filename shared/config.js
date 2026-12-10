@@ -1050,7 +1050,8 @@ export const KLIMA_STROJ = {
  * polčase UCENIE.polcasDni staršie skoro nevážia, bezplatný Worker má 10 ms). Chladenie = b × (teplota dňa − `chladOd`), sklon
  * najviac `maxWh` Wh na stupeň. Teplota je z vonkajšej jednotky, keď má deň aspoň `minBodov` bodov (z 288), inak predpoveď
  * + naučený rozdiel čidla oproti nej (najviac `oprava` °C). Graf v Nastavení má najviac `bodov` dní a os `os` °C, riadky
- * súhrnu sú pri teplotách `riadky` (°C).
+ * súhrnu sú pri teplotách `riadky` (°C). Telefón s klímou v Čo máš doma, ktorého model od Workera klímu nemá, sa pýta znova
+ * najviac raz za `znovaMin` minút - klíma sa naučí aj počas dňa (10. 12. 2026 model prišiel skôr, než Worker mal jej dni).
  */
 export const UCENIE_KLIMA = {
     zaklad: [8, 22],
@@ -1065,6 +1066,7 @@ export const UCENIE_KLIMA = {
     bodov: 60,
     os: [-10, 25],
     riadky: [0, 10],
+    znovaMin: 60,
 };
 /** História elektrárne z Workera (`/historia`): { d, dni }. Nová appka ju už len číta, keď nemá model od Workera. */
 export const HISTORIA_STORAGE_KEY = 'historia-v1';
