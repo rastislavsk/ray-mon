@@ -3,11 +3,11 @@
 // (docs/navrhy/ucenie-vo-workeri.html, 24. 11. 2026); telefón s iným zdrojom merania ho počíta sám. Nie je to neurónová sieť, ale pár desiatok čísel z histórie jednej domácnosti:
 // a) o koľko sa strecha líši od predpovede podľa hodiny a oblačnosti, b) spotreba domu bez spotrebičov po hodinách
 // v pracovný deň a cez víkend, c) koľko energie potrebuje bojler podľa teploty dňa, d) koľko kúri a chladí klimatizácia
-// podľa teploty vonku (docs/navrhy/ucenie-klima.html, M2 + T3 + S1, 10. 12. 2026 - dom je od vtedy bez nej). Model nemá vlastný stav - každý
+// podľa teploty vonku (docs/navrhy/ucenie-klima.html, C + B + S3 + T3 + S1, 10. 12. 2026 - dom je od vtedy bez nej). Model nemá vlastný stav - každý
 // deň sa prepočíta z histórie (shared/historia.js), takže „Začať odznova“ len posunie deň, od ktorého sa učí. Bez
 // histórie vráti presne predvolené hodnoty. Čisté funkcie, čas a dáta prichádzajú v parametroch.
 
-import { HISTORIA, HOUSE_BASE_KW, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA } from './config.js';
+import { HISTORIA, HOUSE_BASE_KW, KLIMA_STROJ, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA } from './config.js';
 import { addDays } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -22,10 +22,12 @@ import { DATE_RE, isObj } from './valid.js';
  *   bojler: { pasma: Array<number | null>, vsetky: number | null }, klima?: NaucenaKlima | null }} Naucene
  */
 /**
- * Klimatizácia (M2): kúrenie za deň `a` Wh na každý stupeň pod `zaklad` °C, chladenie `b` Wh na stupeň nad
- * UCENIE_KLIMA.chladOd, rozdiel čidla vonkajšej jednotky oproti predpovedi `oprava` °C (T3), podiel hodín dňa `tvar`
- * (súčet 1), dni grafu `body` ([°C, kWh]) a z koľkých dní (`dni`). Teplota vo vzorci je v mierke čidla jednotky.
- * @typedef {{ a: number, zaklad: number, b: number, oprava: number, tvar: number[], body: Array<[number, number]>, dni: number }} NaucenaKlima
+ * Klimatizácia (C + B + S3): strata tepla domu `ua` kW na stupeň pod `zaklad` °C, druhá najväčšia nameraná hodina klímy
+ * `maxW` (W, zdvíha strop z KLIMA_STROJ), chladenie `b` Wh za deň na stupeň nad UCENIE_KLIMA.chladOd, rozdiel čidla
+ * vonkajšej jednotky oproti predpovedi `oprava` °C (T3), priemer posledného dňa s teplotou `vcera` ([deň, °C], pre
+ * zotrvačnosť dneška), dni grafu `body` ([°C, kWh]) a z koľkých dní (`dni`). Teplota vo vzorci je v mierke čidla jednotky.
+ * @typedef {{ ua: number, zaklad: number, maxW: number, b: number, oprava: number, vcera: [string, number] | null,
+ *   body: Array<[number, number]>, dni: number }} NaucenaKlima
  */
 /** @typedef {import('./klima.js').DenKlimy} DenKlimy */
 
@@ -121,86 +123,262 @@ function domBezKlimy(w, k, prisne) {
 }
 
 /**
- * Klimatizácia z jej dní (M2 + T3): rozdiel čidla oproti predpovedi z dní, ktoré majú oboje, teplota dňa z čidla (inak
- * predpoveď + rozdiel) a vážené najmenšie štvorce - pre každý základ z UCENIE_KLIMA.zaklad sklon kúrenia, vyhrá základ
- * s najmenšou chybou; chladenie zvlášť nad UCENIE_KLIMA.chladOd. Menej ako UCENIE.minDni dní s teplotou: null.
+ * Riadok tabuľky stroja (KLIMA_STROJ) pri teplote `t`: lineárne medzi riadkami, za krajmi krajný. Vráti [výkon, príkon] kW.
+ * @param {number} t @returns {[number, number]}
+ */
+function stroj(t) {
+    const tab = KLIMA_STROJ.tabulka;
+    if (t <= tab[0][0]) return [tab[0][1], tab[0][2]];
+    for (let i = 1; i < tab.length; i++) {
+        const [t1, q1, p1] = tab[i];
+        if (t <= t1) {
+            const [t0, q0, p0] = tab[i - 1];
+            const k = (t - t0) / (t1 - t0);
+            return [q0 + (q1 - q0) * k, p0 + (p1 - p0) * k];
+        }
+    }
+    const posledny = tab[tab.length - 1];
+    return [posledny[1], posledny[2]];
+}
+
+/**
+ * COP klímy a strop elektriny hodiny (kW) pri teplote `t` (S3): väčšie zo stropu tepla tabuľky / COP a najväčšej nameranej
+ * hodiny `maxW`. @param {number} t @param {number} maxW @returns {{ cop: number, strop: number }}
+ */
+function strojPri(t, maxW) {
+    const [q, p] = stroj(t);
+    const cop = (q / p) * KLIMA_STROJ.copPomer;
+    return { cop, strop: Math.max((q * KLIMA_STROJ.stropPomer) / cop, maxW / 1000) };
+}
+
+/**
+ * Elektrina kúrenia v hodine (kW): teplo ua × (základ − teplota s posunom zotrvačnosti `teff`) / COP pri teplote hodiny
+ * `t`, najviac strop. @param {{ ua: number, zaklad: number, maxW: number }} k @param {number} t @param {number} teff
+ */
+function kurenieHodiny(k, t, teff) {
+    const { cop, strop } = strojPri(t, k.maxW);
+    return Math.min((k.ua * Math.max(0, k.zaklad - teff)) / cop, strop);
+}
+
+/** Posun teploty hodiny zotrvačnosťou domu (B): podiel rozdielu priemeru predošlého dňa a dňa. @param {number | null} predosla @param {number} priemer */
+const posun = (predosla, priemer) => (predosla === null ? 0 : UCENIE_KLIMA.zotrvacnost * (predosla - priemer));
+
+/** Druhá najväčšia hodina klímy zo všetkých dní (Wh) - jedna podivná hodina strop nezdvihne. @param {Array<number[] | null>} hodiny */
+function maxHodina(hodiny) {
+    const naj = [0, 0];
+    for (const h of hodiny)
+        for (const x of h ?? [])
+            if (x > naj[0]) [naj[0], naj[1]] = [x, naj[0]];
+            else if (x > naj[1]) naj[1] = x;
+    return naj[1];
+}
+
+/**
+ * Teploty dňa klímy po hodinách v mierke čidla: z čidla (hodina bez bodu = priemer dňa), keď má deň aspoň
+ * UCENIE_KLIMA.minBodov bodov, inak všetky hodiny = predpoveď dňa + rozdiel `oprava`. Bez oboch null.
+ * @param {DenKlimy} k @param {number | null} snimka @param {number} oprava @returns {{ priemer: number, hod: number[] } | null}
+ */
+function teplotyDna(k, snimka, oprava) {
+    if (k.t !== null && k.n >= UCENIE_KLIMA.minBodov) {
+        const t = k.t;
+        return { priemer: t, hod: Array.from({ length: 24 }, (_, h) => k.th?.[h] ?? t) };
+    }
+    if (snimka === null) return null;
+    return { priemer: snimka + oprava, hod: Array.from({ length: 24 }, () => snimka + oprava) };
+}
+
+/**
+ * Základ a strata tepla s najmenšou chybou (C + S3). Hodiny všetkých dní idú do typovaných polí raz (teplota s posunom
+ * zotrvačnosti, počet hodín / COP, počet hodín × strop), základ sa hľadá najprv po 4 × UCENIE_KLIMA.zakladKrok a potom o 2 kroky a o krok vedľa najlepšieho -
+ * studený kód bezplatného Workera (10 ms) by celú mriežku nestihol. Pre každý základ `ua` váženými najmenšími štvorcami
+ * bez stropu (kúrenie dňa je ua × súčet (z − teff) / COP), chyba so stropom.
+ * @param {Array<{ hod: number[], teff: number, kur: number, vaha: number }>} body @param {number} maxW
+ * @returns {{ ua: number, zaklad: number }}
+ */
+function najlepsiZaklad(body, maxW) {
+    const K = UCENIE_KLIMA;
+    // Hodiny dňa so zhodnou teplotou (na pol stupňa) sú jedna skupina s počtom hodín - deň bez hodín čidla je jedna.
+    /** @type {number[]} */ const od = [0];
+    // COP a strop pri teplote (na pol stupňa) sa rátajú raz - teploty sa v dňoch opakujú.
+    /** @type {Map<number, { cop: number, strop: number }>} */ const pri = new Map();
+    const strojT2 = (/** @type {number} */ t2) => pri.get(t2) ?? pri.set(t2, strojPri(t2 / 2, maxW)).get(t2);
+    /** @type {number[][]} */ const sk = [[], [], []];
+    for (const b of body) {
+        /** @type {Map<number, number>} */ const pocet = new Map();
+        for (const th of b.hod) pocet.set(Math.round(th * 2), (pocet.get(Math.round(th * 2)) ?? 0) + 1);
+        for (const [t2, n] of pocet) {
+            const s = /** @type {{ cop: number, strop: number }} */ (strojT2(t2));
+            sk[0].push(t2 / 2 + b.teff);
+            sk[1].push(n / s.cop);
+            sk[2].push(n * s.strop);
+        }
+        od.push(sk[0].length);
+    }
+    const [teff, ncop, nstrop] = sk.map((x) => Float64Array.from(x));
+    /** @param {number} z */
+    const skus = (z) => {
+        let xx = 0;
+        let xy = 0;
+        for (let j = 0; j < body.length; j++) {
+            let fx = 0;
+            for (let i = od[j]; i < od[j + 1]; i++) if (z > teff[i]) fx += (z - teff[i]) * ncop[i];
+            xx += body[j].vaha * fx * fx;
+            xy += body[j].vaha * fx * body[j].kur;
+        }
+        const ua = xx > 0 ? orez(xy / xx / 1000, [0, K.maxUa]) : 0;
+        let chyba = 0;
+        for (let j = 0; j < body.length; j++) {
+            let kw = 0;
+            for (let i = od[j]; i < od[j + 1]; i++) if (z > teff[i]) kw += Math.min(ua * (z - teff[i]) * ncop[i], nstrop[i]);
+            chyba += body[j].vaha * (body[j].kur - kw * 1000) ** 2;
+        }
+        return { ua, zaklad: z, chyba };
+    };
+    let naj = skus(K.zaklad[1]);
+    for (let z = K.zaklad[0]; z < K.zaklad[1]; z += 4 * K.zakladKrok) {
+        const x = skus(z);
+        if (x.chyba < naj.chyba) naj = x;
+    }
+    // Spresnenie okolo najlepšieho: o 2 kroky, potom o krok.
+    for (const krok of [2 * K.zakladKrok, K.zakladKrok]) {
+        const stred = naj.zaklad;
+        for (const z of [stred - krok, stred + krok]) {
+            const x = z >= K.zaklad[0] && z <= K.zaklad[1] ? skus(z) : naj;
+            if (x.chyba < naj.chyba) naj = x;
+        }
+    }
+    return naj;
+}
+
+/**
+ * Klimatizácia z jej dní (C + B + S3 + T3): rozdiel čidla oproti predpovedi z dní, ktoré majú oboje, teploty dňa po
+ * hodinách (teplotyDna) a strop z tabuľky stroja zdvihnutý druhou najväčšou nameranou hodinou. Pre každý základ
+ * z UCENIE_KLIMA.zaklad sa nájde `ua` váženými najmenšími štvorcami bez stropu, chyba sa ráta so stropom a vyhrá základ
+ * s najmenšou. Cieľ dňa je kúrenie (energia − chladenie). COP a strop každej hodiny sa rátajú raz - bezplatný Worker má
+ * 10 ms. Chladenie zvlášť nad UCENIE_KLIMA.chladOd. Menej ako UCENIE.minDni dní s teplotou: null.
  * @param {DenKlimy[]} klima @param {SnimkaPredpovede[]} snimky @param {string} today @returns {NaucenaKlima | null}
  */
 function nauceneKlimy(klima, snimky, today) {
     const K = UCENIE_KLIMA;
-    const dni = klima.flatMap((k) =>
-        k.e === null ? [] : [{ k, e: k.e, s: snimky.find((x) => x.d === k.d)?.t ?? null, vaha: vahaDna(today, k.d) }],
-    );
+    const dni = klima.flatMap((k) => (k.e === null ? [] : [{ k, e: k.e, s: snimky.find((x) => x.d === k.d)?.t ?? null }]));
     const cidlo = (/** @type {DenKlimy} */ k) => k.t !== null && k.n >= K.minBodov;
     const par = dni.filter((x) => cidlo(x.k) && x.s !== null);
-    const vahy = par.reduce((a, x) => a + x.vaha, 0);
-    const rozdiel = par.reduce((a, x) => a + x.vaha * (Number(x.k.t) - Number(x.s)), 0);
-    const oprava = par.length >= UCENIE.minDni ? orez(rozdiel / vahy, K.oprava) : 0;
+    const vahyPar = par.reduce((a, x) => a + vahaDna(today, x.k.d), 0);
+    const rozdiel = par.reduce((a, x) => a + vahaDna(today, x.k.d) * (Number(x.k.t) - Number(x.s)), 0);
+    const oprava = par.length >= UCENIE.minDni ? orez(rozdiel / vahyPar, K.oprava) : 0;
+    const maxW = maxHodina(klima.map((k) => k.h));
+    /** Teploty všetkých dní klímy (aj bez energie - predošlý deň pre zotrvačnosť). */
+    const teploty = new Map(klima.map((k) => [k.d, teplotyDna(k, snimky.find((x) => x.d === k.d)?.t ?? null, oprava)]));
     const body = dni.flatMap((x) => {
-        const t = cidlo(x.k) ? /** @type {number} */ (x.k.t) : x.s !== null ? x.s + oprava : null;
-        return t === null ? [] : [{ t, kur: Math.max(0, x.e - (x.k.c ?? 0)), chlad: x.k.c ?? 0, vaha: x.vaha, h: x.k.h, e: x.e }];
+        const t = teploty.get(x.k.d);
+        if (!t) return [];
+        const chlad = x.k.c ?? 0;
+        const predosla = teploty.get(addDays(x.k.d, -1))?.priemer ?? null;
+        return [
+            {
+                d: x.k.d,
+                t: t.priemer,
+                hod: t.hod,
+                teff: posun(predosla, t.priemer),
+                kur: Math.max(0, x.e - chlad),
+                chlad,
+                vaha: vahaDna(today, x.k.d),
+                e: x.e,
+            },
+        ];
     });
     if (body.length < UCENIE.minDni) return null;
-    /** Sklon cez nulu vážene: súčet w·x·y delený súčtom w·x², bez dní nad nulou null. @param {(b: (typeof body)[number]) => [number, number]} xy */
-    const sklon = (xy) => {
-        let xx = 0;
-        let xy2 = 0;
-        for (const b of body) {
-            const [x, y] = xy(b);
-            xx += b.vaha * x * x;
-            xy2 += b.vaha * x * y;
-        }
-        return xx > 0 ? orez(xy2 / xx, [0, K.maxWh]) : null;
-    };
-    let naj = { a: 0, zaklad: K.zaklad[1], chyba: Infinity };
-    for (let i = 0; i <= Math.round((K.zaklad[1] - K.zaklad[0]) / K.zakladKrok); i++) {
-        const z = K.zaklad[0] + i * K.zakladKrok;
-        const a = sklon((b) => [Math.max(0, z - b.t), b.kur]);
-        if (a === null) continue;
-        const chyba = body.reduce((sum, b) => sum + b.vaha * (b.kur - a * Math.max(0, z - b.t)) ** 2, 0);
-        if (chyba < naj.chyba) naj = { a, zaklad: z, chyba };
+    // Strata tepla len z UCENIE_KLIMA.dniHodin najnovších dní - staršie pri polčase váhy skoro nevážia a stáli by procesor.
+    const naj = najlepsiZaklad([...body].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, K.dniHodin), maxW);
+    let xx = 0;
+    let xy = 0;
+    for (const b of body) {
+        const x = Math.max(0, b.t - K.chladOd);
+        xx += b.vaha * x * x;
+        xy += b.vaha * x * b.chlad;
     }
-    const tvar = Array.from({ length: 24 }, (_, h) => body.reduce((sum, b) => sum + (b.h ? b.vaha * b.h[h] : 0), 0));
-    const spolu = tvar.reduce((a, x) => a + x, 0);
+    // Najnovší deň s teplotou (dni nemusia prísť zoradené).
+    /** @type {[string, number] | null} */ let vcera = null;
+    for (const [d, t] of teploty) if (t && (!vcera || d > vcera[0])) vcera = [d, Math.round(t.priemer * 10) / 10];
     return {
-        a: Math.round(naj.a),
+        ua: r3(naj.ua),
         zaklad: naj.zaklad,
-        b: Math.round(sklon((b) => [Math.max(0, b.t - K.chladOd), b.chlad]) ?? 0),
+        maxW: Math.round(maxW),
+        b: Math.round(xx > 0 ? orez(xy / xx, [0, K.maxWh]) : 0),
         oprava: Math.round(oprava * 10) / 10,
-        tvar: tvar.map((x) => (spolu > 0 ? Math.round((x / spolu) * 10000) / 10000 : 1 / 24)),
+        vcera,
         body: body.slice(-K.bodov).map((b) => /** @type {[number, number]} */ ([Math.round(b.t * 10) / 10, Math.round(b.e / 10) / 100])),
         dni: body.length,
     };
 }
 
+/** Chladenie za deň (Wh) pri priemere dňa `t`. @param {NaucenaKlima} k @param {number} t */
+const chladenieWh = (k, t) => k.b * Math.max(0, t - UCENIE_KLIMA.chladOd);
+
 /**
- * Energia klimatizácie za deň (Wh) pri teplote `t` v mierke čidla vonkajšej jednotky (M2).
+ * Energia klimatizácie za deň (Wh) pri stálej teplote `t` v mierke čidla vonkajšej jednotky (graf a riadky v Nastavení).
  * @param {NaucenaKlima} k @param {number} t
  */
-export const klimaWh = (k, t) => k.a * Math.max(0, k.zaklad - t) + k.b * Math.max(0, t - UCENIE_KLIMA.chladOd);
+export const klimaWh = (k, t) => 24 * 1000 * kurenieHodiny(k, t, t) + chladenieWh(k, t);
+
+/**
+ * Pod akou teplotou (celé °C, v rozsahu osi grafu UCENIE_KLIMA.os) klíma nestačí - teplo, ktoré dom pri stálej teplote
+ * stratí, je nad stropom. Keď strop v rozsahu nezaberie nikde, null.
+ * @param {NaucenaKlima} k @returns {number | null}
+ */
+export function klimaNestaci(k) {
+    const [od, po] = UCENIE_KLIMA.os;
+    let hranica = null;
+    for (let t = od; t <= po; t++) {
+        const { cop, strop } = strojPri(t, k.maxW);
+        if ((k.ua * Math.max(0, k.zaklad - t)) / cop > strop) hranica = t + 1;
+    }
+    return hranica;
+}
 
 /** Priemerná teplota dňa predpovede (°C), ako ju berie snímka predpovede; bez nej null. @param {{ tempMinC: number | null, tempMaxC: number | null } | null | undefined} day */
 export const teplotaDna = (day) => (day && cislo(day.tempMinC) && cislo(day.tempMaxC) ? (day.tempMinC + day.tempMaxC) / 2 : null);
 
 /**
- * Klimatizácia po hodinách dňa (kW) pri teplote dňa z predpovede `tempC` (T3: + naučený rozdiel čidla). Bez naučenej
- * klímy či teploty nuly.
- * @param {Naucene | null | undefined} n @param {number | null} tempC @returns {number[]}
+ * Priemer dňa pred `d` v mierke čidla pre zotrvačnosť: z predpovede + rozdiel, inak posledný deň modelu, keď je to
+ * práve predošlý deň; inak null. @param {NaucenaKlima} k
+ * @param {readonly import('./solar.js').ForecastDay[] | null | undefined} days @param {string} d
  */
-export function klimaKw(n, tempC) {
-    const k = n?.klima;
-    if (!k || !cislo(tempC)) return Array.from({ length: 24 }, () => 0);
-    const wh = klimaWh(k, tempC + k.oprava);
-    return k.tvar.map((p) => r3((wh * p) / 1000));
+function predoslaTeplota(k, days, d) {
+    const vcera = addDays(d, -1);
+    const zPredpovede = teplotaDna(days?.find((x) => x.date === vcera));
+    if (zPredpovede !== null) return zPredpovede + k.oprava;
+    return k.vcera?.[0] === vcera ? k.vcera[1] : null;
 }
 
 /**
- * Spotreba domu po hodinách v deň `d` aj s klimatizáciou pri teplote dňa `tempC` - s tým rátajú Plán dňa, tok iného
- * dňa a auto zo slnka (dom sa učí bez klímy, docs/navrhy/ucenie-klima.html).
- * @param {Naucene | null | undefined} n @param {string} d @param {number | null} tempC
+ * Klimatizácia po hodinách dňa `d` (kW) z predpovede `days` (C + B + T3): teplota hodiny z predpovede (hodina bez nej
+ * = priemer dňa) + naučený rozdiel čidla, posun zotrvačnosťou podľa predošlého dňa - z predpovede, inak priemer
+ * posledného dňa modelu, keď je to práve predošlý deň. Chladenie dňa sa rozloží rovnomerne. Bez naučenej klímy či
+ * teploty dňa nuly.
+ * @param {Naucene | null | undefined} n @param {readonly import('./solar.js').ForecastDay[] | null | undefined} days
+ * @param {string} d @returns {number[]}
  */
-export function domSKlimou(n, d, tempC) {
-    const k = klimaKw(n, tempC);
+export function klimaKw(n, days, d) {
+    const k = n?.klima;
+    const den = days?.find((x) => x.date === d);
+    const priemer = teplotaDna(den);
+    if (!k || !den || priemer === null) return Array.from({ length: 24 }, () => 0);
+    const predosla = predoslaTeplota(k, days, d);
+    const t = priemer + k.oprava;
+    const hod = Array.from({ length: 24 }, () => t);
+    for (const h of den.hourly) if (cislo(h.temp) && h.hour >= 0 && h.hour < 24) hod[h.hour] = h.temp + k.oprava;
+    const chlad = chladenieWh(k, t) / 24 / 1000;
+    return hod.map((th) => r3(kurenieHodiny(k, th, th + posun(predosla, t)) + chlad));
+}
+
+/**
+ * Spotreba domu po hodinách v deň `d` aj s klimatizáciou pri predpovedi `days` - s tým rátajú Plán dňa, tok iného
+ * dňa a auto zo slnka (dom sa učí bez klímy, docs/navrhy/ucenie-klima.html).
+ * @param {Naucene | null | undefined} n @param {readonly import('./solar.js').ForecastDay[] | null | undefined} days @param {string} d
+ */
+export function domSKlimou(n, days, d) {
+    const k = klimaKw(n, days, d);
     return domProfil(n, d).map((kw, h) => r3(kw + k[h]));
 }
 
@@ -344,23 +522,34 @@ const cisla = (a, n) => Array.isArray(a) && a.length === n && a.every(cislo);
 /** @param {unknown} x @returns {x is number | null} */
 const cisloAleboNic = (x) => x === null || cislo(x);
 
-/** Klimatizácia z modelu od Workera či z úložiska, len v platnom tvare, inak null. @param {unknown} raw @returns {NaucenaKlima | null} */
+/**
+ * Klimatizácia z modelu od Workera či z úložiska, len v platnom tvare, inak null - aj starý tvar priamky (M2, `a` a `tvar`
+ * spred C + B). @param {unknown} raw @returns {NaucenaKlima | null}
+ */
 function klimaZ(raw) {
     if (!isObj(raw)) return null;
-    const { a, zaklad, b, oprava, tvar, body, dni } = /** @type {Record<string, any>} */ (raw);
+    const { ua, zaklad, maxW, b, oprava, vcera, body, dni } = /** @type {Record<string, any>} */ (raw);
     const bodyOk = Array.isArray(body) && body.every((x) => Array.isArray(x) && x.length === 2 && cislo(x[0]) && cislo(x[1]));
-    if (![a, zaklad, b, oprava].every(cislo) || !cisla(tvar, 24) || !bodyOk || !Number.isInteger(dni)) return null;
+    const vceraOk = vcera === null || (Array.isArray(vcera) && vcera.length === 2 && DATE_RE.test(String(vcera[0])) && cislo(vcera[1]));
+    if (![ua, zaklad, maxW, b, oprava].every(cislo) || !vceraOk || !bodyOk || !Number.isInteger(dni)) return null;
     const K = UCENIE_KLIMA;
     return {
-        a: orez(a, [0, K.maxWh]),
+        ua: orez(ua, [0, K.maxUa]),
         zaklad: orez(zaklad, K.zaklad),
+        maxW: Math.max(0, maxW),
         b: orez(b, [0, K.maxWh]),
         oprava: orez(oprava, K.oprava),
-        tvar: tvar.map((/** @type {number} */ x) => Math.max(0, x)),
+        vcera,
         body: body.slice(-K.bodov),
         dni,
     };
 }
+
+/**
+ * Má uložený model klimatizáciu v starom tvare (priamka M2)? Worker ho potom prepočíta a telefón si ho vypýta znova,
+ * nečaká do zajtra. @param {unknown} model
+ */
+export const staraKlima = (model) => isObj(model) && isObj(model.klima) && !klimaZ(model.klima);
 
 /** Má model od Workera či z úložiska tvar Naucene? @param {unknown} raw */
 function tvarNaucene(raw) {

@@ -375,11 +375,18 @@ počíta ho telefón sám. `/historia` ostáva len pre staršiu appku v cache, `
 Klimatizácia sa učí zvlášť (`docs/navrhy/ucenie-klima.html`, C: M2 + T3 + S1 + N2, 10. 12. 2026): Worker ju odpočíta
 z domu ako bojler a auto (`domKw`), hodina celá bez nej zapíše dňu `kd` a `slnkoKlimy` od nej klímu od domu neodpočíta.
 Dni klímy `kh:` (`dniKlimy` v `shared/klima.js`: hodiny z počítadla adaptéra `vh`, prvý raz 14 dní z bodov `kt:` a súčtov
-adaptéra) drží `UcetHuawei` a idú do `/ucenie`. Model (`nauceneKlimy` v `shared/ucenie.js`, `UCENIE_KLIMA`): kúrenie za deň
-= a × (základ − teplota), chladenie b nad 22 °C, teplota z vonkajšej jednotky a naučený rozdiel oproti predpovedi (T3, deň
-bez čidla na predpovedi), tvar dňa po hodinách. Dom sa učí bez klímy (S1): pred `kd` sa očistí hodinou klímy, deň bez nej
-vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto berú `domSKlimou` (dom + `klimaKw` pri teplote
-dňa z predpovede), Nastavenie má riadky pri 0 a 10 °C a graf. Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
+adaptéra, s teplotou vonku po hodinách `th`) drží `UcetHuawei` a idú do `/ucenie`. Model je z výrobných údajov Daikinu
+po hodinách so zotrvačnosťou (sekcia 6 návrhu, C + B + S3, 10. 12. 2026; nahradil priamku M2): appka sa učí len stratu tepla
+domu `ua` a základ (`nauceneKlimy`, `najlepsiZaklad` v `shared/ucenie.js`, `UCENIE_KLIMA`), elektrina hodiny = teplo / COP
+z tabuľky stroja (`KLIMA_STROJ`, pokles pri 0 °C = námraza; prepočet na triedu 50 je odhad), najviac strop - strop tabuľky
+zdvihnutý druhou najväčšou nameranou hodinou `maxW` (S3; tabuľka sama 3. 12. 2026 studené dni podstrelila). Teplota hodiny
+sa posunie o `zotrvacnost` × (priemer predošlého dňa − dňa), chladenie b nad 22 °C za deň, teplota z vonkajšej jednotky
+a naučený rozdiel oproti predpovedi (T3, deň bez čidla na predpovedi). Na 13 dňoch chyba 2,17 kWh (priamka 2,62). Hodiny
+so zhodnou teplotou sa pri hľadaní zlúčia a strata tepla sa hľadá z `dniHodin` (30) najnovších dní - bezplatný Worker má 10 ms. Starý tvar modelu (`staraKlima`) Worker aj telefón
+prepočítajú hneď. Dom sa učí bez klímy (S1): pred `kd` sa očistí hodinou klímy, deň bez nej
+vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto berú `domSKlimou(n, days, d)` (dom + `klimaKw`
+po hodinách z predpovede, predošlý deň z predpovede alebo `vcera` modelu), Nastavenie má riadky pri 0 a 10 °C a krivku
+s vetou „Pod X °C klíma nestačí“ (`klimaNestaci`). Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
 V3 → V4 v `docs/to do later.md`).
 
 Plán dňa ráta so živými dátami (`PLAN_ZIVE`): predpoveď za posledným meraním opravuje pomer meranie / predpoveď

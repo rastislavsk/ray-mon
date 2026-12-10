@@ -545,6 +545,9 @@ function grafKlimyHtml(k, box) {
         `<figure><figcaption>${escapeHtml(k.nazov)}</figcaption>` +
         `<svg ${box} role="img" aria-label="${escapeHtml(k.popis)}">` +
         `<line class="zaklad" x1="0" y1="${UCENIE_GRAF.spodok}" x2="${UCENIE_GRAF.w}" y2="${UCENIE_GRAF.spodok}"></line>` +
+        (k.strop
+            ? `<line class="strop" x1="${k.strop.x}" y1="${UCENIE_GRAF.hore}" x2="${k.strop.x}" y2="${UCENIE_GRAF.spodok}"></line>`
+            : '') +
         `${body}<polyline points="${k.ciara}"></polyline><circle class="znacka" cx="${k.znacka.x}" cy="${k.znacka.y}" r="4"></circle>` +
         `${popisky([k.popiska], 0, 'hodn')}${popisky(k.os, UCENIE_GRAF.os)}</svg>` +
         `<p class="ns-ucenie-veta">${escapeHtml(k.veta)}</p></figure>`

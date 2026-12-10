@@ -731,6 +731,12 @@
     stroke: rgba(255, 255, 255, 0.55);
     stroke-dasharray: 4 4;
 }
+/* Teplota, pod ktorou klíma nestačí (docs/navrhy/ucenie-klima.html, S3). */
+.ns-ucenie-grafy line.strop {
+    stroke: var(--amber-text);
+    stroke-width: 1;
+    stroke-dasharray: 2 3;
+}
 /* Graf klímy (docs/navrhy/ucenie-klima.html, N2): bodky dní a značka pri 0 °C. */
 .ns-ucenie-grafy circle {
     fill: #fff;

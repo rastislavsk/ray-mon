@@ -62,7 +62,7 @@ import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
 import { ucenieSekcia, UCENIE_TEXTS } from '../../shared/nastavenie-ucenie.js';
 import { TEPLOMER_TEXTS, teplomerVarovanie } from '../../shared/teplomer.js';
-import { naucene } from '../../shared/ucenie.js';
+import { klimaWh, naucene } from '../../shared/ucenie.js';
 import { bojlerDetail, bojlerDlazdica, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { PANEL_TEXTS } from '../../shared/teraz-panel.js';
 import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
@@ -71,7 +71,7 @@ import { kwpText, minutesToTimeStr } from '../../shared/format.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { odmietnute, pristupModel } from '../../shared/pristup.js';
 import { settingsFrom, settingsFromLink, shareUrl, toUser } from '../../shared/settings.js';
-import { buildForecast, localMinutes } from '../../shared/solar.js';
+import { addDays, buildForecast, localMinutes } from '../../shared/solar.js';
 import { cenyTexty, HESLO_OKO, LINK_ERRORS, vyuctovanieModel } from '../../shared/setup-texts.js';
 import { prazdneZlozky, sCenami } from '../../shared/tarifa-ceny.js';
 import { FIXED_NOW, fixture, fixtureData } from '../helpers.js';
@@ -1799,6 +1799,42 @@ test.describe('bojler na prebytky', () => {
         await expect
             .poll(() => page.evaluate((k) => JSON.parse(localStorage.getItem(k) ?? 'null'), UCENIE_WORKER_STORAGE_KEY))
             .toMatchObject({ d, z: NB_ZDROJ.nazov, s: true, n: true, o: false, model: { od: d } });
+        expect(errors).toEqual([]);
+    });
+
+    test('učenie: klíma od Workera má v Nastavení krivku, čiaru stropu a vetu „klíma nestačí“ (docs/navrhy/ucenie-klima.html, S3)', async ({
+        page,
+    }) => {
+        const d = '2026-09-05';
+        const vzor = /** @type {import('../../shared/ucenie.js').NaucenaKlima} */ ({
+            ua: 0.3,
+            zaklad: 16,
+            maxW: 0,
+            b: 0,
+            oprava: 0,
+            vcera: null,
+            body: [],
+            dni: 0,
+        });
+        // Dni ob deň (bez zotrvačnosti) so spotrebou podľa vzoru: dom 0,3 kW na stupeň pod 16 °C.
+        const klima = [-2, 0, 2, 4, 6, 8, 10].map((t, i) => {
+            const e = Math.round(klimaWh(vzor, t));
+            return { d: addDays(d, -1 - 2 * i), e, c: 0, h: Array(24).fill(Math.round(e / 24)), t, n: 288, s: null, p: true };
+        });
+        const model = { ...naucene({ dni: [], snimky: [], behy: [], today: d, od: null, klima }), dni: 12 };
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['klima']))]);
+        await page.route(WORKER_UCENIE_URL, (route) => route.fulfill({ json: { ucenie: model } }));
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await page.locator('#nav-nastavenie').click();
+        const ucenie = page.locator('#ns-fold-ucenie');
+        if ((await ucenie.getAttribute('aria-expanded')) !== 'true') await ucenie.click();
+        const g = ucenieSekcia({ ucenie: model, doma: ['klima'], spolocne: true, hranica: null }).grafy?.klima;
+        const graf = page.locator('#ns-ucenie-grafy figure').filter({ hasText: UCENIE_TEXTS.klima });
+        await expect(graf.locator('.ns-ucenie-veta')).toHaveText(g?.veta ?? '');
+        await expect(graf.locator('.ns-ucenie-veta')).toContainText('klíma nestačí');
+        await expect(graf.locator('line.strop')).toHaveAttribute('x1', String(g?.strop?.x));
+        await expect(graf.locator('polyline')).toHaveAttribute('points', g?.ciara ?? '');
+        await graf.screenshot({ path: test.info().outputPath('klima-graf.png') });
         expect(errors).toEqual([]);
     });
 

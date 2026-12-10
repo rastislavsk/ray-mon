@@ -5,7 +5,7 @@
 import { DEVICES, EVERYDAY, HOUSE_BASE_KW, MOZEM_ITEMS, PLAN_ZIVE, powerThresholds, TARIFF_LIMITS } from './config.js';
 import { dayPlan } from './day-plan.js';
 import { domBezBojlera } from './historia.js';
-import { domSKlimou, teplotaDna } from './ucenie.js';
+import { domSKlimou } from './ucenie.js';
 import { weekDayName } from './format.js';
 import { daylightSpan, localDateKey, localMinutes } from './solar.js';
 import { bandAt, scheduleFor } from './tariff.js';
@@ -298,7 +298,7 @@ export function dayCtx(input) {
         weakToday: !!days[0] && days[0].date === today && days[0].peakKw < th.weakPeakKw,
         later: days.map((day, index) => ({ day, index })).filter((x) => x.day.date > today),
         zive: ziveMeranie(input, nowMin),
-        // Dom aj s klimatizáciou pri teplote dneška (dom sa učí bez nej, docs/navrhy/ucenie-klima.html).
-        dom: domSKlimou(input.ucenie, today, teplotaDna(days.find((d) => d.date === today))),
+        // Dom aj s klimatizáciou podľa predpovede dneška (dom sa učí bez nej, docs/navrhy/ucenie-klima.html).
+        dom: domSKlimou(input.ucenie, days, today),
     };
 }

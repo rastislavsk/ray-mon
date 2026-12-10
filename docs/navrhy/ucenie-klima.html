@@ -489,6 +489,29 @@
             .zmena {
                 color: var(--yes);
             }
+            svg .krivka.inak {
+                stroke-dasharray: 3 3;
+                opacity: 0.55;
+            }
+            svg .strop {
+                stroke: var(--amber-text);
+                stroke-width: 1;
+                stroke-dasharray: 2 3;
+            }
+            .over {
+                border-collapse: collapse;
+                font-size: 0.92rem;
+            }
+            .over td,
+            .over th {
+                padding: 4px 10px;
+                border-bottom: 1px solid var(--line);
+                text-align: left;
+            }
+            .over td.c {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
         </style>
     </head>
     <body>
@@ -500,6 +523,12 @@
                     klimatizácie Daikin (ako bez bojlera, zásuviek a auta) a klíma má vlastný naučený profil podľa teploty vonku. Plán dňa,
                     tok iného dňa a dlaždica Auto ho pripočítajú späť, aby nesľubovali slnko, ktoré si klíma vezme. Teplota v izbe sa zatiaľ
                     len zbiera (sekcia 5).
+                </p>
+                <p class="odpor">
+                    <b>Rozhodnuté 10. 12. 2026 (druhý krok): model M2 nahrádza C + B + S3</b> - model z výrobných údajov Daikin po hodinách,
+                    so zotrvačnosťou domu a stropom výkonu z tabuľky, ktorý zdvihne nameraná hodina (sekcia 6). Graf v Nastavení podľa
+                    náhľadu v sekcii 6. D - námraza podľa vlhkosti - som vyskúšal (2,16 → 2,13 kWh, v šume) a nerobí sa, pozri
+                    <code>docs/to do later.md</code>.
                 </p>
                 <p class="pozn">
                     Náhľady som nakreslil ručne v šírke 360 px a v písme appky, nie sú to snímky appky. Čísla (0,55 kWh na stupeň, body dní)
@@ -809,6 +838,146 @@
                     <b>Rozhodnuté: V3 s cieľom V4.</b> Od 10. 12. sa zbiera teplota izby po hodinách a nastavená teplota Daikinu, prechod na
                     V4 je v <code>docs/to do later.md</code>.
                 </p>
+            </section>
+
+            <section>
+                <h2>6. Model z výrobných údajov Daikin (C + B) – overenie a strop výkonu</h2>
+                <p>
+                    Namiesto priamky za deň sa appka učí len, koľko tepla dom stráca (<i>ua</i> kW na stupeň pod <i>základom</i>). Elektrina
+                    hodiny = teplo / COP pri teplote tej hodiny, COP z tabuľky Daikinu (pokles pri 0 °C je námraza a odmrazovanie). B:
+                    teplota hodiny sa posunie o 0,3 × (priemer včerajška − priemer dňa), dom si teplo či chlad pamätá.
+                </p>
+                <p class="pozn">
+                    Tabuľka je pre RXF60D9 (data book RXF-D9, EEDEN24), na triedu 50 je prepočítaná pomerom katalógových čísel - COP ×
+                    3,71/3,93, strop × 7,7/6,4. Je to <b>môj odhad</b>, výrobca pre triedu 50 tabuľku nemá.
+                </p>
+                <h3>Overenie na 13 dňoch (27. 11. – 9. 12. 2026)</h3>
+                <p>
+                    Energia dní z adaptéra (<code>get_week_power_ex</code>, prečítaná 10. 12.), teploty po hodinách z Open-Meteo pre polohu
+                    appky (nie čidlo jednotky). RMSE = typická chyba dňa, dni mali 24 – 40 kWh. Prepočítal som to sám skriptom, základ aj
+                    <i>ua</i> hľadané mriežkou.
+                </p>
+                <table class="over">
+                    <tr>
+                        <th>Model</th>
+                        <th>RMSE</th>
+                    </tr>
+                    <tr>
+                        <td>Priamka za deň (dnes M2)</td>
+                        <td class="c">2,62 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>Po hodinách, COP bez poklesu pri 0 °C</td>
+                        <td class="c">3,97 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>C so stropom z tabuľky</td>
+                        <td class="c">2,96 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>C + B so stropom z tabuľky (S1)</td>
+                        <td class="c">2,72 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>C + B bez stropu (S2)</td>
+                        <td class="c">2,13 kWh</td>
+                    </tr>
+                    <tr>
+                        <td>C + B, strop aspoň zmeraný 1,8 kW (S3)</td>
+                        <td class="c">2,16 kWh</td>
+                    </tr>
+                </table>
+                <p>
+                    <b>Čo z toho vyšlo:</b> pokles COP pri 0 °C pomáha (3,97 → 2,45 bez stropu) a zotrvačnosť tiež (2,45 → 2,13). Strop
+                    výkonu z tabuľky ale dáta <b>vyvracajú</b>: 3. 12. (priemer −5,7 °C) klíma zobrala 40,3 kWh, teda 1,68 kW celý deň, a
+                    odhad stropu pri −5 °C dovoľuje len 1,5 kW elektriny. Model so stropom preto studené dni podstrelí o 4 – 5 kWh. Prieskum
+                    v predošlej relácii (2,44 a 2,32) počítal bez stropu - moje čísla bez stropu mu zodpovedajú.
+                </p>
+                <p class="pozn">
+                    Pozor: všetkých 13 dní bolo medzi −6 a +1 °C. Základ (vyšlo 9,5 °C, teda pri 10 °C klíma nekúri) je preto skôr odhad -
+                    spresní sa s teplejšími dňami. Rovnako, čo spraví klíma pod −6 °C, dáta zatiaľ nevidia. Hodiny dňa adaptér dáva len za
+                    dnešok a včerajšok (9. 12. najviac 1,8 kWh za hodinu).
+                </p>
+                <h3>Strop výkonu – tri možnosti</h3>
+                <div class="var">
+                    <figure>
+                        <div class="tel">
+                            <div class="sekcia">
+                                <div class="graf blok">
+                                    <span class="gc">Klíma za deň podľa teploty vonku</span>
+                                    <svg viewBox="0 0 260 94">
+                                        <line class="zaklad" x1="0" y1="74" x2="260" y2="74"></line>
+                                        <line class="strop" x1="26" y1="14" x2="26" y2="74"></line>
+                                        <polyline
+                                            class="krivka inak"
+                                            points="0,39.4 4,39.3 7,39.1 11,38.9 15,38.8 19,38.6 22,38.5 26,38.3 30,38.2 33,38 37,37.9 41,37.1 45,37.9 48,38.8 52,39.7 56,40.7 59,41.6 63,42.6 67,43.6 71,44.7 74,45.7 78,47.9 82,49.9 85,51.8 89,53.7 93,55.4 97,57.1 100,58.8 104,60.3 108,61.8 111,63.2 115,64.6 119,66 123,67.2 126,68.3 130,69.5 134,70.6 137,71.8 141,72.9 145,74 260,74"
+                                        ></polyline>
+                                        <polyline
+                                            class="krivka inak"
+                                            points="0,16.7 4,18.9 7,21 11,23.1 15,25.1 19,27.1 22,29 26,30.9 30,32.7 33,34.5 37,36.2 41,37.1 45,37.9 48,38.8 52,39.7 56,40.7 59,41.6 63,42.6 67,43.6 71,44.7 74,45.7 78,47.9 82,49.9 85,51.8 89,53.7 93,55.4 97,57.1 100,58.8 104,60.3 108,61.8 111,63.2 115,64.6 119,66 123,67.2 126,68.3 130,69.5 134,70.6 137,71.8 141,72.9 145,74 260,74"
+                                        ></polyline>
+                                        <circle class="bod" cx="80" cy="50" r="2.6"></circle>
+                                        <circle class="bod" cx="84" cy="50.2" r="2.6"></circle>
+                                        <circle class="bod" cx="71" cy="49.1" r="2.6"></circle>
+                                        <circle class="bod" cx="71" cy="45.8" r="2.6"></circle>
+                                        <circle class="bod" cx="53" cy="42.9" r="2.6"></circle>
+                                        <circle class="bod" cx="35" cy="34.5" r="2.6"></circle>
+                                        <circle class="bod" cx="32" cy="33.7" r="2.6"></circle>
+                                        <circle class="bod" cx="53" cy="42.2" r="2.6"></circle>
+                                        <circle class="bod" cx="58" cy="36.9" r="2.6"></circle>
+                                        <circle class="bod" cx="49" cy="40.8" r="2.6"></circle>
+                                        <circle class="bod" cx="59" cy="37.4" r="2.6"></circle>
+                                        <circle class="bod" cx="63" cy="40.5" r="2.6"></circle>
+                                        <circle class="bod" cx="73" cy="43.5" r="2.6"></circle>
+                                        <polyline
+                                            class="krivka"
+                                            points="0,30.8 22,30.8 26,30.9 30,32.7 33,34.5 37,36.2 41,37.1 45,37.9 48,38.8 52,39.7 56,40.7 59,41.6 63,42.6 67,43.6 71,44.7 74,45.7 78,47.9 82,49.9 85,51.8 89,53.7 93,55.4 97,57.1 100,58.8 104,60.3 108,61.8 111,63.2 115,64.6 119,66 123,67.2 126,68.3 130,69.5 134,70.6 137,71.8 141,72.9 145,74 260,74"
+                                        ></polyline>
+                                        <circle class="znacka" cx="74" cy="45.7" r="4"></circle>
+                                        <text class="hodn" x="140" y="26" text-anchor="middle">pri 0 °C 28 kWh</text>
+                                        <text x="8" y="91" text-anchor="middle">−10</text>
+                                        <text x="74" y="91" text-anchor="middle">0</text>
+                                        <text x="149" y="91" text-anchor="middle">10</text>
+                                        <text x="243" y="91" text-anchor="middle">20 °C</text>
+                                    </svg>
+                                    <p class="veta">Každá bodka je jeden deň, čiara je to, s čím appka ráta. Pod −6 °C klíma nestačí.</p>
+                                </div>
+                            </div>
+                        </div>
+                        <figcaption class="cap">
+                            Plná čiara S3, prerušované S2 (pri mraze hore) a S1 (dole). Bodky sú 13 dní z adaptéra pri teplote z Open-Meteo,
+                            čiara je model s nimi naučený.
+                        </figcaption>
+                    </figure>
+                    <div>
+                        <div class="moznost">
+                            <b>S1 – strop z tabuľky výrobcu (ako v zadaní).</b> + Fyzikálne čistý, „klíma nestačí“ už pod −4 °C. − Dáta ho
+                            vyvracajú, studené dni podstrelí (RMSE 2,72). Pri −10 °C by appka rátala 35 kWh.
+                        </div>
+                        <div class="moznost">
+                            <b>S2 – bez stropu.</b> + Najjednoduchšie a na týchto dňoch najpresnejšie (2,13). − Pri −10 °C ráta 57 kWh, teda
+                            2,4 kW elektriny celý deň, čo jednotka asi nezvládne; veta „klíma nestačí“ nebude.
+                        </div>
+                        <div class="moznost">
+                            <b>S3 – strop z tabuľky, zdvihnutý tým, čo appka namerala.</b> Strop elektriny hodiny = väčšie z (strop tabuľky
+                            / COP) a najväčšej hodiny klímy z jej dní (<code>h</code> v <code>kh:</code>). + Presný (2,16), strop rastie
+                            sám, keď klíma ukáže viac. − Kým nepríde mráz, strop pod −6 °C je len odhad; jedna podivná hodina ho zdvihne (dá
+                            sa brať napr. druhá najväčšia).
+                        </div>
+                        <p>Odporúčam <b>S3</b>: berie výrobcu aj skutočnosť a stále vie povedať, kedy klíma nestačí.</p>
+                        <p>
+                            <b>Rozhodnuté 10. 12. 2026: S3 a náhľad tak, ako je (aj s jantárovou čiarou).</b> Strop zdvíha druhá najväčšia
+                            hodina, nie najväčšia. Skúsenosť používateľa: výrobca uvádza kúrenie do −15 °C, pri −12 °C klíma išla naplno a
+                            bolo treba dokurovať olejovými radiátormi - sedí s tým, že model pri takom mraze hlási strop. Kód v appke na
+                            týchto 13 dňoch: chyba 2,17 kWh, <i>ua</i> 0,356 kW/°C, základ 9,5 °C, „Pod −6 °C klíma nestačí“.
+                        </p>
+                        <p class="pozn">
+                            Graf v Nastavení: krivka za deň pri stálej teplote od −10 do 25 °C (pokles pri 0 °C je zub na krivke), riadky 0
+                            a 10 °C z toho istého vzorca, veta „Pod X °C klíma nestačí.“ len keď strop v rozsahu grafu niekde zaberie.
+                            Jantárová zvislá čiara na hranici je návrh navyše - nemusí byť.
+                        </p>
+                    </div>
+                </div>
             </section>
 
             <section>
