@@ -1,6 +1,7 @@
 // Texty ranného oznámenia a pripomienky (shared/oznamenia.js). Čisté funkcie bez DOM.
 
 import { kmBehu } from './auto-nabija.js';
+import { predOdberom } from './bojler-m2.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { mozemTexts, planDnaRowText } from './messages-mozem.js';
 import { andList, cap, dniSlovo, hm, onDay, polite } from './messages-zaklad.js';
@@ -235,11 +236,13 @@ export function koniecText({ id, name, caka }) {
  * `rucne` - prepnutý v Shelly pri ručnom režime, `spojenie` - zásuvka nemala spojenie a vypla sa sama, `hranica` - voda
  * dosiahla hranicu teploty (docs/navrhy/bojler-hranica.html), `termin` - zapol ho, aby bola voda v termíne (minúta dňa)
  * nahriata (docs/navrhy/bojler-termin.html), `najnizsia` - voda klesla pod najnižšiu teplotu `najnizsia`, `najnizsiaKoniec` -
- * je znova nad ňou (docs/navrhy/bojler-najnizsia.html).
+ * je znova nad ňou (docs/navrhy/bojler-najnizsia.html), `draha` - vypol, lebo začala drahá sieť. Pri zapnutí podľa plánu
+ * `odber` (minúta dňa najbližšieho zvyčajného odberu) a `koniec` (koniec úseku plánu) povedia, pre čo a do kedy hreje
+ * (docs/navrhy/bojler-hlasky.html, Ozn1).
  * @param {{ zapol: boolean, dovod: import('./bojler.js').DovodZmeny, kw: number | null, hranica?: number | null,
- *   termin?: number | null, najnizsia?: number }} z
+ *   termin?: number | null, najnizsia?: number, odber?: number | null, koniec?: number | null }} z
  */
-export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia }) {
+export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia, odber, koniec }) {
     const title = zapol ? 'Bojler sa zapol' : 'Bojler sa vypol';
     const prebytok = kw === null ? '' : `${fmt1(kw)} kW`;
     /** @type {Record<typeof dovod, string>} */
@@ -250,7 +253,8 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia }
         spojenie: 'Zásuvka nemala spojenie, vypla sa pre istotu.',
         hranica: `Voda má ${hranica ?? ''} °C, viac nehreje.`,
         termin: `Aby bola voda do ${minutesToTimeStr(termin ?? 0)} nahriata, hreje aj zo siete.`,
-        plan: 'Hreje v najlacnejšom čase, aby bola voda pripravená.',
+        plan: textPlanu(odber, koniec),
+        draha: 'Začala drahá sieť, zo siete teraz nehreje.',
         nahriata: 'Voda je nahriata, viac netreba.',
         najnizsia: `Voda klesla pod ${najnizsia ?? ''} °C, dohrieva ju.`,
         najnizsiaKoniec: `Voda má znova viac ako ${najnizsia ?? ''} °C.`,
@@ -258,6 +262,16 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia }
             termin == null ? 'Na zvyčajné odbery je teplej vody dosť.' : `Teraz netreba, podľa plánu znova o ${minutesToTimeStr(termin)}.`,
     };
     return { title, body: body[dovod] };
+}
+
+/**
+ * Text zapnutia podľa plánu: pred ktorým odberom a do kedy, keď to plán vie.
+ * @param {number | null | undefined} odber @param {number | null | undefined} koniec
+ */
+function textPlanu(odber, koniec) {
+    if (koniec == null) return 'Hreje v najlacnejšom čase, aby bola voda pripravená.';
+    const pred = odber == null ? '' : ` pred ${predOdberom(odber)}`;
+    return `Hreje v najlacnejšom čase${pred}, do ${minutesToTimeStr(koniec)}.`;
 }
 
 /**

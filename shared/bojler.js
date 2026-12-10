@@ -263,10 +263,14 @@ function pripocitajQ(beh, min, wh, siet) {
  * Wh plného, režim, „Pri slnku najviac“ a najnižšia teplota (od staršieho Workera predvolená), dnešné štvrťhodiny plánu, zvyčajné odbery dnešného typu dňa, najbližší odber
  * (minúta dňa, Wh, či zajtra) a čo sa naučil - odbery pracovných dní a víkendu a z koľkých dní.
  * @typedef {{ pct: number, plnyWh: number, rezim: import('./config.js').RezimM2, slnkoC: number, najnizsiaC: number, stvrte: number[],
- *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean } | null,
+ *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean, pct?: number } | null,
  *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number,
- *   dovod?: import('./bojler-m2.js').DovodM2, hrialo?: import('./bojler-m2.js').DovodM2 | null }} BojlerM2
+ *   dovod?: import('./bojler-m2.js').DovodM2, hrialo?: import('./bojler-m2.js').DovodM2 | null, slnecne?: number[],
+ *   zajtraStvrte?: number[], navyse?: boolean, dohrev?: boolean }} BojlerM2
  * `dovod`: prečo pri hlásení rozhodol, ako rozhodol, `hrialo`: prečo naposledy zapol (od staršieho Workera chýbajú).
+ * Pre hlášky panela (docs/navrhy/bojler-hlasky.html, druhá časť; od staršieho Workera chýbajú): `slnecne` dnešné štvrťhodiny
+ * plánu, ktoré sú slnečné, `zajtraStvrte` štvrťhodiny plánu zajtra, `dalsi.pct` odhad percent plného v čase odberu podľa plánu,
+ * `navyse` hreje zo slnka nad plný, `dohrev` dohrieva po úseku plánu.
  */
 
 /**
@@ -296,7 +300,7 @@ const hrejeTo = (b) => b.rele && b.w >= BOJLER.hotovoW;
 /**
  * Prečo sa ohrev bojlera zmenil (zmenaOhrevu, text bojlerZmenaText v shared/messages-oznamenia.js).
  * @typedef {'appka' | 'termostat' | 'rucne' | 'spojenie' | 'hranica' | 'termin' | 'plan' | 'planKoniec' | 'nahriata' | 'najnizsia'
- *   | 'najnizsiaKoniec'} DovodZmeny
+ *   | 'najnizsiaKoniec' | 'draha'} DovodZmeny
  */
 
 /**
@@ -337,9 +341,19 @@ function dovodM2(stary, novy, dovod, termin) {
     const n = dovodNajnizsej(stary, novy);
     if (n) return { dovod: n, termin, najnizsia: novy.m2.najnizsiaC };
     if (hrejeTo(novy)) return { dovod, termin };
-    if (stary.m2?.dovod === 'plny') return { dovod: /** @type {const} */ ('nahriata'), termin };
+    const v = dovodVypnutia(stary, novy);
+    if (v) return { dovod: v, termin };
     const zPlanu = novy.m2.hrialo === 'plan' || !!stary.termin?.nasilu;
     return zPlanu ? { dovod: /** @type {const} */ ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
+}
+
+/**
+ * Vypol, lebo začala drahá sieť (`draha`, docs/navrhy/bojler-hlasky.html, V1), alebo je bojler plný (`nahriata`); inak null.
+ * @param {BojlerInfo} stary @param {BojlerInfo} novy
+ */
+function dovodVypnutia(stary, novy) {
+    if (novy.m2?.dovod === 'vt') return /** @type {const} */ ('draha');
+    return stary.m2?.dovod === 'plny' ? /** @type {const} */ ('nahriata') : null;
 }
 
 /**
@@ -348,7 +362,8 @@ function dovodM2(stary, novy, dovod, termin) {
  */
 function dovodNajnizsej(stary, novy) {
     if (hrejeTo(novy)) return novy.m2?.dovod === 'najnizsia' ? /** @type {const} */ ('najnizsia') : null;
-    return stary.m2?.dovod === 'najnizsia' ? /** @type {const} */ ('najnizsiaKoniec') : null;
+    // Ohrev pod najnižšou, ktorý zastavila drahá sieť, nie je koniec - povie to `draha`.
+    return stary.m2?.dovod === 'najnizsia' && novy.m2?.dovod !== 'vt' ? /** @type {const} */ ('najnizsiaKoniec') : null;
 }
 
 /**
@@ -445,6 +460,7 @@ function m2Z(raw) {
             ...(DOVODY_M2.includes(/** @type {any} */ (o.dovod))
                 ? { dovod: /** @type {import('./bojler-m2.js').DovodM2} */ (o.dovod) }
                 : {}),
+            ...hlaskyM2Z(o),
             ...(DOVODY_M2.includes(/** @type {any} */ (o.hrialo))
                 ? { hrialo: /** @type {import('./bojler-m2.js').DovodM2} */ (o.hrialo) }
                 : {}),
@@ -456,7 +472,35 @@ function m2Z(raw) {
 function dalsiZ(d) {
     if (!isObj(d) || typeof d.min !== 'number' || typeof d.wh !== 'number' || !Number.isFinite(d.min) || !Number.isFinite(d.wh))
         return null;
-    return { min: d.min, wh: d.wh, zajtra: d.zajtra === true };
+    return {
+        min: d.min,
+        wh: d.wh,
+        zajtra: d.zajtra === true,
+        ...(typeof d.pct === 'number' && Number.isFinite(d.pct) ? { pct: d.pct } : {}),
+    };
+}
+
+/**
+ * Údaje pre hlášky panela (docs/navrhy/bojler-hlasky.html, W1) - každý len keď je platný.
+ * @param {Record<string, unknown>} o
+ */
+function hlaskyM2Z(o) {
+    return {
+        ...stvrteZ('slnecne', o.slnecne),
+        ...stvrteZ('zajtraStvrte', o.zajtraStvrte),
+        ...(typeof o.navyse === 'boolean' ? { navyse: o.navyse } : {}),
+        ...(typeof o.dohrev === 'boolean' ? { dohrev: o.dohrev } : {}),
+    };
+}
+
+/**
+ * Nepovinný zoznam štvrťhodín dňa od Workera (len celé 0 - 95); keď nie je pole, nič.
+ * @template {string} K @param {K} kluc @param {unknown} a @returns {Partial<Record<K, number[]>>}
+ */
+function stvrteZ(kluc, a) {
+    if (!Array.isArray(a)) return {};
+    const n = MINUTES_PER_DAY / BOJLER_TERMIN.stvrtMin;
+    return /** @type {Partial<Record<K, number[]>>} */ ({ [kluc]: a.filter((q) => Number.isInteger(q) && q >= 0 && q < n) });
 }
 
 /** Zvyčajné odbery od Workera - len s platnými číslami. @param {unknown} a */

@@ -3,35 +3,13 @@
 // zvyčajný odber a drahá sieť. Graf 48 h (čiara percent a pás dôvodu, docs/navrhy/bojler-historia.html) je zrušený. Záznamy
 // drží Worker (`bdg:`, pridajZaznam v shared/bojler-m2.js). Čistá funkcia - čas a pásmo ako parameter.
 
-import { menoOdberu } from './bojler-m2.js';
+import { predOdberom } from './bojler-m2.js';
 import { minutesToTimeStr, plural } from './format.js';
 import { localDateKey, localMinutes } from './solar.js';
 
 /** @typedef {import('./bojler-m2.js').ZaznamM2} ZaznamM2 */
 /** @typedef {import('./bojler-m2.js').DovodM2} DovodM2 */
 /** Zdroj, ktorým bojler hrial (farba bodky ako úsek pásu), alebo null pri vypnutí. @typedef {'slnko' | 'siet' | 'vt' | null} Zdroj */
-
-/** Pred ktorým odberom (menoOdberu): „pred večerom“. */
-const PRED = /** @type {Record<string, string>} */ ({
-    ráno: 'ránom',
-    'na obed': 'obedom',
-    poobede: 'poobedím',
-    večer: 'večerom',
-    'v noci': 'nocou',
-});
-/** Do ktorého odberu: „do večera“. */
-const DO = /** @type {Record<string, string>} */ ({
-    ráno: 'rána',
-    'na obed': 'obeda',
-    poobede: 'poobedia',
-    večer: 'večera',
-    'v noci': 'noci',
-});
-
-/** Odber v minúte dňa slovom za „pred“: „večerom“. @param {number} min */
-export const predOdberom = (min) => PRED[menoOdberu(min)];
-/** Odber v minúte dňa slovom za „do“: „večera“. @param {number} min */
-export const doOdberu = (min) => DO[menoOdberu(min)];
 
 export const DENNIK_TEXTS = {
     nazov: 'Prečo práve vtedy',
@@ -64,10 +42,16 @@ export const DENNIK_TEXTS = {
         najnizsia: (/** @type {string | null} */ t) => (t ? `voda má znova ${t}` : 'voda je znova nad najnižšou'),
         rucne: 'ručne v Shelly',
         plan: 'podľa plánu',
+        vt: (/** @type {string | null} */ doC) => (doC ? `začala drahá sieť, do ${doC} nehreje` : 'začala drahá sieť'),
     },
     termostat: { co: 'termostat vypol', preco: 'voda nahriata, teplotu môžeš upraviť na bojleri' },
     /** Čo príde (F2). */
-    plan: { co: 'zapne podľa plánu', preco: (/** @type {string} */ doC) => `do ${doC}` },
+    plan: {
+        co: 'zapne podľa plánu',
+        preco: (/** @type {string} */ doC) => `do ${doC}`,
+        slnko: 'zo slnka, ak príde prebytok',
+        siet: 'v lacnej sieti',
+    },
     odber: { co: 'zvyčajný odber', preco: (/** @type {number} */ p) => `treba asi ${p} %` },
     draha: { co: 'drahá sieť', preco: (/** @type {string} */ doC) => `do ${doC} zo siete nehreje` },
 };
@@ -82,13 +66,16 @@ const stupneZ = (t) => (t === null ? null : `${Math.round(t / 10)} °C`);
 
 /**
  * Čo príde dnes (F2), minúty dňa: najbližší úsek plánu [od, do], zvyčajný odber (minúta a percentá plného) a drahá sieť [od, do].
- * @typedef {{ plan: [number, number] | null, odber: { min: number, p: number } | null, draha: [number, number] | null }} Buduce
+ * `planZdroj` odkiaľ úsek plánu hreje (bez neho povie, do kedy).
+ * @typedef {{ plan: [number, number] | null, planZdroj: 'slnko' | 'siet' | null, odber: { min: number, p: number } | null,
+ *   draha: [number, number] | null }} Buduce
  */
 
 /**
  * Denník pre panel. Bez dnešných zmien aj bez toho, čo príde, null.
  * @param {ZaznamM2[]} historia @param {Date} now @param {string} tz
- * @param {{ buduce: Buduce, hotovo: number | null, najnizsiaC: number, odbery: number[], zdroj: (m: number) => Zdroj }} k
+ * @param {{ buduce: Buduce, hotovo: number | null, najnizsiaC: number, odbery: number[], zdroj: (m: number) => Zdroj,
+ *   drahaDo: (m: number) => number | null }} k
  * `hotovo` minúta, keď dnes vypol termostat; `odbery` minúty dnešných zvyčajných odberov (pre „pred večerom“); `zdroj` čím
  * bojler hrial v minúte dňa.
  */
@@ -126,34 +113,38 @@ export function dennikPanela(historia, now, tz, k) {
 
 /**
  * Riadok jednej zmeny: zapol (zdroj z behu, percentá) či vypol, a prečo.
- * @param {ZaznamM2} z @param {number} m minúta dňa @param {{ najnizsiaC: number, zdroj: (m: number) => Zdroj }} k
+ * @param {ZaznamM2} z @param {number} m minúta dňa
+ * @param {{ najnizsiaC: number, zdroj: (m: number) => Zdroj, drahaDo: (m: number) => number | null }} k
  * @param {(m: number) => string | null} dalsiPlan @param {(m: number) => string | null} kedy
  * @returns {RiadokDennika}
  */
 function riadok(z, m, k, dalsiPlan, kedy) {
     const T = DENNIK_TEXTS;
-    const [, p, t, zapnute, dovod] = z;
+    const [, , t, zapnute, dovod] = z;
     const cas = minutesToTimeStr(m);
-    if (zapnute === 1) {
-        const P = T.precoZapol;
-        const co =
-            dovod === 'plan' ? T.zapol.plan(p) : dovod === 'slnko' ? T.zapol.slnko(p) : dovod === 'rucne' ? T.zapol.rucne : T.zapol.ine;
-        const preco =
-            dovod === 'plan'
-                ? P.plan(kedy(m))
-                : dovod === 'slnko'
-                  ? P.slnko
-                  : dovod === 'najnizsia' && t !== null
-                    ? P.najnizsia(/** @type {string} */ (stupneZ(t)), k.najnizsiaC)
-                    : dovod === 'rucne'
-                      ? P.rucne
-                      : P.ine(p);
-        return { cas, zdroj: k.zdroj(m) ?? (dovod === 'slnko' ? 'slnko' : 'siet'), co, preco };
+    if (zapnute === 1) return { cas, zdroj: k.zdroj(m) ?? (dovod === 'slnko' ? 'slnko' : 'siet'), ...zapol(z, kedy(m), k.najnizsiaC) };
+    if (dovod === 'vt') {
+        const doC = k.drahaDo(m);
+        return { cas, zdroj: null, co: T.vypol, preco: T.precoVypol.vt(doC === null ? null : minutesToTimeStr(doC)) };
     }
     return { cas, zdroj: null, co: T.vypol, preco: precoVypol(dovod, stupneZ(t), dalsiPlan(m)) };
 }
 
-/** Prečo vypol. @param {DovodM2} dovod @param {string | null} t @param {string | null} dalsi */
+/**
+ * Čo a prečo pri zapnutí: plán (pred ktorým odberom), slnko, najnižšia teplota, ručne.
+ * @param {ZaznamM2} z @param {string | null} kedy pred ktorým odberom @param {number} najnizsiaC
+ */
+function zapol([, p, t, , dovod], kedy, najnizsiaC) {
+    const T = DENNIK_TEXTS;
+    const P = T.precoZapol;
+    if (dovod === 'plan') return { co: T.zapol.plan(p), preco: P.plan(kedy) };
+    if (dovod === 'slnko') return { co: T.zapol.slnko(p), preco: P.slnko };
+    if (dovod === 'rucne') return { co: T.zapol.rucne, preco: P.rucne };
+    const preco = dovod === 'najnizsia' && t !== null ? P.najnizsia(/** @type {string} */ (stupneZ(t)), najnizsiaC) : P.ine(p);
+    return { co: T.zapol.ine, preco };
+}
+
+/** Prečo vypol (drahú sieť rieši riadok). @param {Exclude<DovodM2, 'vt'>} dovod @param {string | null} t @param {string | null} dalsi */
 function precoVypol(dovod, t, dalsi) {
     const V = DENNIK_TEXTS.precoVypol;
     if (dovod === 'caka') return V.caka(dalsi);
@@ -176,9 +167,9 @@ function buducie(b, teraz) {
             m: b.plan[0],
             r: {
                 cas: minutesToTimeStr(b.plan[0]),
-                zdroj: null,
+                zdroj: b.planZdroj,
                 co: T.plan.co,
-                preco: T.plan.preco(minutesToTimeStr(b.plan[1])),
+                preco: b.planZdroj ? T.plan[b.planZdroj] : T.plan.preco(minutesToTimeStr(b.plan[1])),
                 buduce: true,
             },
         });

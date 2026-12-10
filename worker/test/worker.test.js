@@ -1321,9 +1321,11 @@ test('M2 Istota: bez slnka hreje zo siete, aby bol bojler plný v termíne; keď
     const b = await stav(1);
     assert.deepEqual([b.termin.min, b.termin.nasilu, b.termin.stvrte.slice(0, 3)], [960, true, [52, 53, 54]]);
     assert.ok(b.m2.pct < 50);
+    // Údaje pre hlášky panela (docs/navrhy/bojler-hlasky.html, W1): bez vstupov dňa nič slnečné, príznaky a zajtrajšok sú.
+    assert.deepEqual([b.m2.slnecne, Array.isArray(b.m2.zajtraStvrte), b.m2.navyse, b.m2.dohrev], [[], true, false, false]);
     assert.deepEqual(await nove(), ['Voda nestihne 16:00: Má 15 °C, bojler hreje.']);
     assert.equal((await hlas(2, 15, true)).zapni, true);
-    assert.deepEqual(await nove(), ['Bojler sa zapol: Hreje v najlacnejšom čase, aby bola voda pripravená.'], 'nestihne len raz za deň');
+    assert.deepEqual(await nove(), ['Bojler sa zapol: Hreje v najlacnejšom čase, do 16:00.'], 'nestihne len raz za deň');
 });
 
 test('M2: vstupy dňa od telefónu - hreje v lacných štvrťhodinách čo najneskôr; zlé vstupy 400', async () => {
@@ -1442,7 +1444,7 @@ test('najnižšia teplota (docs/navrhy/bojler-najnizsia.html): pod ňou dohreje 
     const stav = async (/** @type {number} */ min) =>
         (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler;
     assert.equal((await hlas(1, 40, false)).zapni, false, 'v drahej sieti nehreje ani pod najnižšou');
-    assert.deepEqual([(await stav(1)).m2.dovod, (await stav(1)).m2.najnizsiaC], ['caka', 45]);
+    assert.deepEqual([(await stav(1)).m2.dovod, (await stav(1)).m2.najnizsiaC], ['vt', 45]);
     assert.equal((await hlas(61, 40, false)).zapni, true, 'po drahej sieti dohreje');
     assert.equal((await stav(61)).m2.dovod, 'najnizsia');
     assert.equal((await hlas(62, 47, true)).zapni, true, 'drží do najnižšej + BOJLER.vodaHystC');
@@ -1529,7 +1531,7 @@ test('oznámenia bojlera: telefón si ich zapne, pri každej zmene ohrevu príde
     await hlas(2, false, 0);
     assert.deepEqual(await nove(), [], 'prvé hlásenia nič nemenia');
     await hlas(3, true, 2200);
-    assert.deepEqual(await nove(), ['Hreje v najlacnejšom čase, aby bola voda pripravená.']);
+    assert.deepEqual(await nove(), ['Hreje v najlacnejšom čase, do 16:00.']);
     await hlas(4, true, 2200);
     assert.deepEqual(await nove(), [], 'bez zmeny bez oznámenia');
     await hlas(5, true, 10);

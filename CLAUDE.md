@@ -191,8 +191,11 @@ dostane so stavom bojlera (`historia`) a panel Bojler dnes z nej skladá denník
 (`docs/navrhy/bojler-hlasky.html`, D: U3 + R1 + F2, 9. 12. 2026; `dennikPanela` v `shared/bojler-historia.js`): všetky dnešné zmeny
 s časom, bodkou zdroja (farba úseku pásu, `zdrojBehu`), čo sa stalo a prečo, a nad čiarou „teraz“ najbližší úsek plánu, zvyčajný
 odber a drahá sieť. Graf 48 h (H1) je zrušený. Riadok pod nadpisom panela povie dôvod rozhodnutia M2 (`m2.dovod`, `podM2`),
-veta pod percentami koľko treba, kedy dohreje, či je vody dosť (`vetaM2`). Texty, ktoré potrebujú nový údaj od Workera (zdroj
-štvrťhodín plánu, plán na zajtra, odhad percent v odbere, nad plný a dohrev, dôvod `vt`), sú v návrhu v časti „Čo treba od Workera“.
+veta pod percentami koľko treba, kedy dohreje a odkiaľ, či je vody dosť (`vetaM2`). Údaje na to dáva Worker v `b.m2` (druhá časť
+návrhu, W1 + S1 + Z1 + O1 + N1 + V1 + Ozn1, 10. 12. 2026): `slnecne` (štvrťhodiny plánu dnes, ktoré sú slnečné, `slnecna`),
+`zajtraStvrte`, `dalsi.pct` (odhad % v odbere, `odhadPct`), `navyse` a `dohrev`; dôvod `vt` (drahá sieť zastavila plán, dohrev
+či ohrev pod najnižšou, `vtBrani`) ide aj do histórie `bdg:` a oznámenia (`draha`). Oznámenie o zapnutí podľa plánu povie,
+pred ktorým odberom a do kedy (`planOznamenia`). Starší Worker polia nepošle a texty ostanú ako v prvej časti.
 
 ## Klimatizácia Daikin
 
