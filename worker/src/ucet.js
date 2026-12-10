@@ -77,7 +77,7 @@ import { behyVeci, parseBezi, pocetBehov, zapisZmeny } from '../../shared/bezi.j
 import { dovodTicha, hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna } from '../../shared/bojler-voda.js';
 import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
 import { NB } from '../../shared/huawei-nb.js';
-import { bodyDna, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
+import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
@@ -478,7 +478,10 @@ export class UcetHuawei {
         const hodina = /** @type {import('../../shared/historia.js').Hodina | undefined} */ (await this.storage.get(`hh:${plant}`));
         const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
         const domKw = await this.domKw(plant, pv, now);
-        const r = zapisMeranie({ hodina: hodina ?? null, dni }, { at: now.getTime(), tz: NB.pasmo, vyrobaKw: pv.realTimePowerKw, domKw });
+        const r = zapisMeranie(
+            { hodina: hodina ?? null, dni },
+            { at: now.getTime(), tz: NB.pasmo, vyrobaKw: pv.realTimePowerKw, domKw, bezKlimy: true },
+        );
         // Uzavretá hodina staršieho dňa mení vstup modelu učenia - prepočíta sa pri ďalšom /ucenie.
         const minulyDen = r.dni !== dni && hodina && hodina.d !== r.hodina.d;
         return {
@@ -489,7 +492,8 @@ export class UcetHuawei {
     }
 
     /**
-     * Spotreba domu z merania bez bojlera, bez spotrebičov na zásuvkách a bez auta, ktoré sa ozývajú (posledné hlásenia).
+     * Spotreba domu z merania bez bojlera, bez spotrebičov na zásuvkách, bez auta a bez klimatizácie, ktoré sa ozývajú
+     * (posledné hlásenia). Klimatizácia sa učí zvlášť (docs/navrhy/ucenie-klima.html, 10. 12. 2026).
      * @param {string} plant @param {PvData} pv @param {Date} now
      */
     async domKw(plant, pv, now) {
@@ -498,7 +502,11 @@ export class UcetHuawei {
             await this.storage.get(`zs:${plant}`)
         );
         const auto = stavAutaZ(await this.storage.get(`an:${plant}`));
-        const ine = prikonZasuviekKw(zasuvky, now.getTime()) + prikonAutaKw(auto, now.getTime());
+        const klima = /** @type {import('../../shared/klima.js').KlimaInfo | undefined} */ (await this.storage.get(`kl:${plant}`));
+        const ine =
+            prikonZasuviekKw(zasuvky, now.getTime()) +
+            prikonAutaKw(auto, now.getTime()) +
+            prikonySpotrebicov({ klima: klima ?? null }, now.getTime()).klima;
         return domBezBojlera(pv.realTimePowerKw, pv.sietKw, bojler, now.getTime(), ine);
     }
 
@@ -659,7 +667,9 @@ export class UcetHuawei {
         let model = ulozeny?.d === today && !v.zmena ? ulozeny.model : null;
         if (!model) {
             const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-            model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od });
+            const klima =
+                /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
+            model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od, klima });
             v.zapis[um] = { d: today, model };
         }
         if (Object.keys(v.zapis).length) await this.storage.put(v.zapis);
@@ -1328,8 +1338,9 @@ export class UcetHuawei {
     }
 
     /**
-     * Hlásenie klimatizácie od skriptu na Shelly (docs/navrhy/klima-daikin.html): nový stav (`kl:`) a bod (`kt:`).
-     * `ok` false, keď v hlásení chýba stav či teploty.
+     * Hlásenie klimatizácie od skriptu na Shelly (docs/navrhy/klima-daikin.html): nový stav (`kl:`), bod (`kt:`) a deň
+     * pre učenie (`kh:`, dniKlimy, docs/navrhy/ucenie-klima.html) - ten mení vstup staršieho dňa, model učenia sa preto
+     * prepočíta (`um:`). `ok` false, keď v hlásení chýba stav či teploty.
      * @param {{ pristup: Record<string, unknown>, odpovede: Record<string, string> }} req @param {Date} now
      */
     async klima(req, now) {
@@ -1339,7 +1350,14 @@ export class UcetHuawei {
         if (!k) return { ok: false };
         const body = /** @type {import('../../shared/klima.js').BodyKlimy | undefined} */ (await this.storage.get(`kt:${plant}`)) ?? [];
         const nove = pridajBod(body, k, now.getTime());
-        await this.storage.put({ [`kl:${plant}`]: k, ...(nove === body ? {} : { [`kt:${plant}`]: nove }) });
+        const stareDni =
+            /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
+        const dni = dniKlimy({ stare: stareDni, k, stary, body: nove }, now.getTime(), NB.pasmo);
+        await this.storage.put({
+            [`kl:${plant}`]: k,
+            ...(nove === body ? {} : { [`kt:${plant}`]: nove }),
+            ...(dni === stareDni ? {} : { [`kh:${plant}`]: dni, [`um:${plant}`]: null }),
+        });
         return { ok: true };
     }
 

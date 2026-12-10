@@ -5,7 +5,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import { ALL_DAYS, ALL_MONTHS, KLIMA, TARIFF, WORKER_KLIMA_URL } from '../shared/config.js';
-import { bodyDna, daikin, klimaSpojena, klimaStavZ, klimaUkaz, pridajBod, slnkoKlimy, zHlasenia } from '../shared/klima.js';
+import { bodyDna, daikin, dniKlimy, klimaSpojena, klimaStavZ, klimaUkaz, pridajBod, slnkoKlimy, zHlasenia } from '../shared/klima.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS, klimaNastZ, klimaSekcia } from '../shared/nastavenie-klima.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../shared/teraz-klima.js';
@@ -100,7 +100,8 @@ test('zHlasenia: bez novej energie ostane stará z dneška, po polnoci nie', () 
 test('pridajBod a bodyDna: bod najviac každých KLIMA.bodKrokMin minút, staré odpadnú, dnešné pre appku', () => {
     const k = stav();
     const b1 = pridajBod([], k, NOW);
-    assert.deepEqual(b1, [[Math.floor(NOW / 60000), 220, 20, 1200]]);
+    assert.deepEqual(b1, [[Math.floor(NOW / 60000), 220, 20, 1200, 235]], 'nastavená teplota, keď je zapnutá');
+    assert.equal(pridajBod([], { ...k, pow: false }, NOW)[0][4], null);
     assert.equal(pridajBod(b1, k, NOW + 60000), b1);
     const b2 = pridajBod(b1, { ...k, domaC: null }, NOW + KLIMA.bodKrokMin * 60000);
     assert.equal(b2.length, 2);
@@ -439,4 +440,78 @@ test('klimaNastZ: adresa z úložiska, inak prázdna', () => {
     assert.deepEqual(klimaNastZ({ ip: '10.10.10.148' }), { ip: '10.10.10.148' });
     assert.deepEqual(klimaNastZ(null), { ip: '' });
     assert.deepEqual(klimaNastZ({ ip: 5 }), { ip: '' });
+});
+
+test('zHlasenia: včerajšok po hodinách z počítadla (vh) ostáva aj bez novej energie', () => {
+    const k = stav();
+    assert.equal(k.vh?.d, '2026-11-25');
+    assert.equal(k.vh?.k[20], 1600);
+    const zajtra = zHlasenia({ s: ODPOVEDE.s, c: ODPOVEDE.c }, k, NOW + 24 * 3600 * 1000, TZ);
+    assert.deepEqual(zajtra?.vh, k.vh);
+    const bezPrev = zHlasenia({ ...ODPOVEDE, d: ODPOVEDE.d.replace(/prev_1day_heat=[^,]*,/, '') }, k, NOW, TZ);
+    assert.deepEqual(bezPrev?.vh, k.vh, 'bez prev_1day ostane staré');
+});
+
+/** Body každých 5 minút od `od` po `po` (ms): vonku 3 °C, príkon 600 W, nastavená 22 °C. @param {number} od @param {number} po */
+function bodyKlimy(od, po) {
+    /** @type {import('../shared/klima.js').BodyKlimy} */ let body = [];
+    const k = { ...stav(), vonkuC: 3, w: 600, stempC: 22 };
+    for (let t = od; t <= po; t += KLIMA.bodKrokMin * 60000) body = pridajBod(body, k, t);
+    return body;
+}
+
+test('dniKlimy: prvý raz dni z počítadla, z bodov aj zo súčtov adaptéra (docs/navrhy/ucenie-klima.html)', () => {
+    const k = stav();
+    const body = bodyKlimy(Date.parse('2026-11-23T23:00:00Z'), NOW);
+    const dni = dniKlimy({ stare: [], k, stary: null, body }, NOW, TZ);
+    assert.equal(dni.length, KLIMA.uciDni - 1, 'adaptér pozná 13 dní pred dneškom');
+    const vcera = /** @type {import('../shared/klima.js').DenKlimy} */ (dni.at(-1));
+    assert.deepEqual([vcera.d, vcera.e, vcera.c, vcera.p, vcera.t, vcera.s], ['2026-11-25', 26700, 0, true, 3, 22]);
+    assert.equal(vcera.h?.[20], 1600);
+    const predvcerom = /** @type {import('../shared/klima.js').DenKlimy} */ (dni.at(-2));
+    assert.equal(predvcerom.d, '2026-11-24');
+    assert.equal(predvcerom.e, 19800, 'súčet dňa adaptéra');
+    assert.equal(
+        predvcerom.h?.reduce((a, b) => a + b, 0),
+        19800,
+        'hodiny z bodov prepočítané na súčet adaptéra',
+    );
+    assert.equal(predvcerom.p, false);
+    assert.deepEqual([dni[0].d, dni[0].h, dni[0].t, dni[0].n], ['2026-11-13', null, null, 0]);
+    // Ten istý deň znova: nič nové.
+    assert.equal(dniKlimy({ stare: dni, k, stary: k, body }, NOW + 60000, TZ), dni);
+});
+
+test('dniKlimy: po polnoci včerajšok z posledných hodín, s počítadlom presnejší, potom nič', () => {
+    const k = stav();
+    const stare = dniKlimy({ stare: [], k, stary: null, body: [] }, NOW, TZ);
+    const zajtra = NOW + 24 * 3600 * 1000;
+    const len = zHlasenia({ s: ODPOVEDE.s, c: ODPOVEDE.c }, k, zajtra, TZ);
+    const body = bodyKlimy(NOW, zajtra);
+    const a = dniKlimy({ stare, k: /** @type {any} */ (len), stary: k, body }, zajtra, TZ);
+    const den = /** @type {import('../shared/klima.js').DenKlimy} */ (a.find((x) => x.d === '2026-11-26'));
+    assert.deepEqual([den.e, den.p, den.h?.[10]], [12900, false, 1500]);
+    const plne = zHlasenia(ODPOVEDE, len, zajtra, TZ);
+    const b = dniKlimy({ stare: a, k: /** @type {any} */ (plne), stary: len, body }, zajtra, TZ);
+    const presny = /** @type {import('../shared/klima.js').DenKlimy} */ (b.find((x) => x.d === '2026-11-26'));
+    assert.deepEqual([presny.e, presny.p], [26700, true]);
+    assert.equal(b.length, a.length);
+    assert.equal(dniKlimy({ stare: b, k: /** @type {any} */ (plne), stary: plne, body }, zajtra + 60000, TZ), b);
+    // Bez akýchkoľvek údajov o včerajšku ostanú staré.
+    const nic = { ...stav(), dni: null, vh: null, hod: null };
+    assert.equal(dniKlimy({ stare, k: nic, stary: null, body: [] }, zajtra + 86400000, TZ), stare);
+});
+
+test('slnkoKlimy: od hodiny kd je dom histórie už bez klímy', () => {
+    const hod = [1000, 1000, 1000, ...Array.from({ length: 21 }, () => 0)];
+    /** @type {import('../shared/historia.js').DenHistorie} */
+    const den = {
+        d: '2026-12-10',
+        h: [[1.6, 1.4, 12], [1.6, 1.4, 12], [1.6, 0.4, 12], ...Array.from({ length: 21 }, () => null)],
+        b: null,
+        kd: 2,
+    };
+    const z = slnkoKlimy(hod, den);
+    assert.deepEqual(z[0], [1000, 0], 'pred kd: dom s klímou 1,4 - klíma 1 = 0,4, slnko 1,2 kWh');
+    assert.deepEqual(z[2], [1000, 0], 'od kd: dom bez klímy 0,4');
 });

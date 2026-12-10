@@ -88,6 +88,10 @@ test('domDnes: uzavreté hodiny histórie, okrem behov z „Už beží“, malý
     assert.equal(dom[12], 0.4, 'bez merania domu');
     assert.equal(dom[13], 0.4, 'hodina ešte nie je uzavretá');
     assert.deepEqual(domDnes(profil, dni, behy, '2026-09-06'), profil, 'iný deň histórie nič');
+    // Od kd je dom histórie bez klímy (docs/navrhy/ucenie-klima.html) - pripočíta sa jej hodina.
+    const klima = Array.from({ length: 24 }, () => 0.7);
+    assert.equal(domDnes(profil, [{ d: D, h, b: null, kd: 8 }], behy, D, klima)[8], 1.3);
+    assert.equal(domDnes(profil, [{ d: D, h, b: null, kd: 9 }], behy, D, klima)[8], 0.6, 'pred kd je klíma v dome');
 });
 
 test('autoKrok: ráno zamrazí odhad, po západe raz prepíše skutočnosťou', () => {

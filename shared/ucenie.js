@@ -2,11 +2,12 @@
 // Pri Huawei Northbound model počíta Worker (Durable Object účtu, raz za deň) a telefóny domácnosti ho dostanú hotový
 // (docs/navrhy/ucenie-vo-workeri.html, 24. 11. 2026); telefón s iným zdrojom merania ho počíta sám. Nie je to neurónová sieť, ale pár desiatok čísel z histórie jednej domácnosti:
 // a) o koľko sa strecha líši od predpovede podľa hodiny a oblačnosti, b) spotreba domu bez spotrebičov po hodinách
-// v pracovný deň a cez víkend, c) koľko energie potrebuje bojler podľa teploty dňa. Model nemá vlastný stav - každý
+// v pracovný deň a cez víkend, c) koľko energie potrebuje bojler podľa teploty dňa, d) koľko kúri a chladí klimatizácia
+// podľa teploty vonku (docs/navrhy/ucenie-klima.html, M2 + T3 + S1, 10. 12. 2026 - dom je od vtedy bez nej). Model nemá vlastný stav - každý
 // deň sa prepočíta z histórie (shared/historia.js), takže „Začať odznova“ len posunie deň, od ktorého sa učí. Bez
 // histórie vráti presne predvolené hodnoty. Čisté funkcie, čas a dáta prichádzajú v parametroch.
 
-import { HISTORIA, HOUSE_BASE_KW, MOZEM_ITEMS, PLAN_ZIVE, UCENIE } from './config.js';
+import { HISTORIA, HOUSE_BASE_KW, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA } from './config.js';
 import { addDays } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -15,10 +16,18 @@ import { DATE_RE, isObj } from './valid.js';
 /**
  * Čo sa appka naučila: z koľkých dní (\`dni\`) a od ktorého (\`od\`, null = odjakživa), násobok predpovede po
  * triedach oblačnosti a hodinách (\`oprava[trieda][hodina]\`, 1 = bez opravy), spotreba domu po hodinách (kW) v pracovný
- * deň a cez víkend a potreba bojlera (Wh) po pásmach teploty a za všetky dni (null = nenaučené).
+ * deň a cez víkend, potreba bojlera (Wh) po pásmach teploty a za všetky dni (null = nenaučené) a klimatizácia
+ * (NaucenaKlima; null, kým nie je UCENIE.minDni jej dní, a od staršieho Workera chýba).
  * @typedef {{ dni: number, od: string | null, oprava: number[][], dom: { prac: number[], vik: number[] },
- *   bojler: { pasma: Array<number | null>, vsetky: number | null } }} Naucene
+ *   bojler: { pasma: Array<number | null>, vsetky: number | null }, klima?: NaucenaKlima | null }} Naucene
  */
+/**
+ * Klimatizácia (M2): kúrenie za deň `a` Wh na každý stupeň pod `zaklad` °C, chladenie `b` Wh na stupeň nad
+ * UCENIE_KLIMA.chladOd, rozdiel čidla vonkajšej jednotky oproti predpovedi `oprava` °C (T3), podiel hodín dňa `tvar`
+ * (súčet 1), dni grafu `body` ([°C, kWh]) a z koľkých dní (`dni`). Teplota vo vzorci je v mierke čidla jednotky.
+ * @typedef {{ a: number, zaklad: number, b: number, oprava: number, tvar: number[], body: Array<[number, number]>, dni: number }} NaucenaKlima
+ */
+/** @typedef {import('./klima.js').DenKlimy} DenKlimy */
 
 /** @param {number} x @param {number[]} rozsah */
 const orez = (x, [od, po]) => Math.min(po, Math.max(od, x));
@@ -41,6 +50,9 @@ const pasmoTeploty = (c) => (c < UCENIE.teploty[0] ? 0 : c < UCENIE.teploty[1] ?
 /** Je deň (YYYY-MM-DD) víkend? @param {string} d */
 export const vikend = (d) => [0, 6].includes(new Date(`${d}T12:00:00Z`).getUTCDay());
 
+/** Váha dňa `d` podľa veku: deň starý UCENIE.polcasDni dní váži polovicu. @param {string} today @param {string} d */
+const vahaDna = (today, d) => 2 ** (-(Date.parse(today) - Date.parse(d)) / 86400000 / UCENIE.polcasDni);
+
 /** Vážený priemer v políčkach tabuľky: súčet váh, vážených hodnôt a počet dní. */
 function tabulka() {
     return { w: 0, x: 0, n: 0 };
@@ -48,20 +60,28 @@ function tabulka() {
 
 /**
  * Model učenia z histórie. Počítajú sa dokončené dni pred dneškom, nie staršie než HISTORIA.dni a nie pred \`od\`.
- * @param {{ dni: DenHistorie[], snimky: SnimkaPredpovede[], behy: import('./bezi.js').Zapis[], today: string, od: string | null }} h
+ * `klima`: dni klimatizácie od Workera (shared/klima.js dniKlimy). Keď sú, dom sa učí bez nej (S1): hodina, v ktorej je
+ * dom ešte s klímou, sa očistí jej hodinou, a keď ju deň nemá, do domu sa ráta, len kým nie je UCENIE.minDni čistých dní.
+ * @param {{ dni: DenHistorie[], snimky: SnimkaPredpovede[], behy: import('./bezi.js').Zapis[], today: string, od: string | null,
+ *   klima?: DenKlimy[] }} h
  * @returns {Naucene}
  */
-export function naucene({ dni, snimky, behy, today, od }) {
+export function naucene({ dni, snimky, behy, today, od, klima = [] }) {
     const zaciatok = addDays(today, -HISTORIA.dni);
     const platny = (/** @type {string} */ d) => d < today && d >= zaciatok && (!od || d >= od);
     const oprava = [0, 1, 2].map(() => Array.from({ length: 24 }, tabulka));
     const dom = { prac: Array.from({ length: 24 }, tabulka), vik: Array.from({ length: 24 }, tabulka) };
     /** @type {Array<{ wh: number, t: number | null }>} */ const bojler = [];
     /** @type {Set<string>} */ const pouzite = new Set();
-    for (const w of dni.filter((x) => platny(x.d))) {
-        const vaha = 2 ** (-(Date.parse(today) - Date.parse(w.d)) / 86400000 / UCENIE.polcasDni);
+    const kDni = new Map(klima.map((k) => [k.d, k]));
+    const platne = dni.filter((x) => platny(x.d));
+    const ciste = (/** @type {DenHistorie} */ w) => w.kd !== undefined || !!kDni.get(w.d)?.h;
+    const prisne = klima.length > 0 && platne.filter(ciste).length >= UCENIE.minDni;
+    for (const w of platne) {
+        const vaha = vahaDna(today, w.d);
         const s = snimky.find((x) => x.d === w.d) ?? null;
-        if (opravaDna(oprava, w, s, vaha) + domDna(vikend(w.d) ? dom.vik : dom.prac, w, behy, vaha) > 0) pouzite.add(w.d);
+        const domW = domBezKlimy(w, kDni.get(w.d), prisne);
+        if (opravaDna(oprava, w, s, vaha) + domDna(vikend(w.d) ? dom.vik : dom.prac, w, behy, vaha, domW) > 0) pouzite.add(w.d);
         if (w.b?.hotovo) {
             bojler.push({ wh: w.b.wh, t: s?.t ?? null });
             pouzite.add(w.d);
@@ -78,7 +98,110 @@ export function naucene({ dni, snimky, behy, today, od }) {
             vik: dom.vik.map((p) => priemer(p, HOUSE_BASE_KW, [PLAN_ZIVE.domMin, PLAN_ZIVE.domMax])),
         },
         bojler: potrebaZDni(bojler),
+        klima: nauceneKlimy(
+            klima.filter((k) => platny(k.d)),
+            snimky,
+            today,
+        ),
     };
+}
+
+/**
+ * Spotreba domu bez klimatizácie v hodine dňa `w` (S1): od hodiny `kd` je dom bez nej už z Workera, pred ňou sa od neho
+ * odpočíta hodina klimatizácie (`k.h`). Deň bez nej: v prísnom režime (dosť čistých dní) null - hodina sa nepočíta.
+ * @param {DenHistorie} w @param {DenKlimy | undefined} k @param {boolean} prisne
+ * @returns {(hod: number, kw: number) => number | null}
+ */
+function domBezKlimy(w, k, prisne) {
+    return (hod, kw) => {
+        if (w.kd !== undefined && hod >= w.kd) return kw;
+        if (k?.h) return Math.max(0, kw - k.h[hod] / 1000);
+        return prisne ? null : kw;
+    };
+}
+
+/**
+ * Klimatizácia z jej dní (M2 + T3): rozdiel čidla oproti predpovedi z dní, ktoré majú oboje, teplota dňa z čidla (inak
+ * predpoveď + rozdiel) a vážené najmenšie štvorce - pre každý základ z UCENIE_KLIMA.zaklad sklon kúrenia, vyhrá základ
+ * s najmenšou chybou; chladenie zvlášť nad UCENIE_KLIMA.chladOd. Menej ako UCENIE.minDni dní s teplotou: null.
+ * @param {DenKlimy[]} klima @param {SnimkaPredpovede[]} snimky @param {string} today @returns {NaucenaKlima | null}
+ */
+function nauceneKlimy(klima, snimky, today) {
+    const K = UCENIE_KLIMA;
+    const dni = klima.flatMap((k) =>
+        k.e === null ? [] : [{ k, e: k.e, s: snimky.find((x) => x.d === k.d)?.t ?? null, vaha: vahaDna(today, k.d) }],
+    );
+    const cidlo = (/** @type {DenKlimy} */ k) => k.t !== null && k.n >= K.minBodov;
+    const par = dni.filter((x) => cidlo(x.k) && x.s !== null);
+    const vahy = par.reduce((a, x) => a + x.vaha, 0);
+    const rozdiel = par.reduce((a, x) => a + x.vaha * (Number(x.k.t) - Number(x.s)), 0);
+    const oprava = par.length >= UCENIE.minDni ? orez(rozdiel / vahy, K.oprava) : 0;
+    const body = dni.flatMap((x) => {
+        const t = cidlo(x.k) ? /** @type {number} */ (x.k.t) : x.s !== null ? x.s + oprava : null;
+        return t === null ? [] : [{ t, kur: Math.max(0, x.e - (x.k.c ?? 0)), chlad: x.k.c ?? 0, vaha: x.vaha, h: x.k.h, e: x.e }];
+    });
+    if (body.length < UCENIE.minDni) return null;
+    /** Sklon cez nulu vážene: súčet w·x·y delený súčtom w·x², bez dní nad nulou null. @param {(b: (typeof body)[number]) => [number, number]} xy */
+    const sklon = (xy) => {
+        let xx = 0;
+        let xy2 = 0;
+        for (const b of body) {
+            const [x, y] = xy(b);
+            xx += b.vaha * x * x;
+            xy2 += b.vaha * x * y;
+        }
+        return xx > 0 ? orez(xy2 / xx, [0, K.maxWh]) : null;
+    };
+    let naj = { a: 0, zaklad: K.zaklad[1], chyba: Infinity };
+    for (let i = 0; i <= Math.round((K.zaklad[1] - K.zaklad[0]) / K.zakladKrok); i++) {
+        const z = K.zaklad[0] + i * K.zakladKrok;
+        const a = sklon((b) => [Math.max(0, z - b.t), b.kur]);
+        if (a === null) continue;
+        const chyba = body.reduce((sum, b) => sum + b.vaha * (b.kur - a * Math.max(0, z - b.t)) ** 2, 0);
+        if (chyba < naj.chyba) naj = { a, zaklad: z, chyba };
+    }
+    const tvar = Array.from({ length: 24 }, (_, h) => body.reduce((sum, b) => sum + (b.h ? b.vaha * b.h[h] : 0), 0));
+    const spolu = tvar.reduce((a, x) => a + x, 0);
+    return {
+        a: Math.round(naj.a),
+        zaklad: naj.zaklad,
+        b: Math.round(sklon((b) => [Math.max(0, b.t - K.chladOd), b.chlad]) ?? 0),
+        oprava: Math.round(oprava * 10) / 10,
+        tvar: tvar.map((x) => (spolu > 0 ? Math.round((x / spolu) * 10000) / 10000 : 1 / 24)),
+        body: body.slice(-K.bodov).map((b) => /** @type {[number, number]} */ ([Math.round(b.t * 10) / 10, Math.round(b.e / 10) / 100])),
+        dni: body.length,
+    };
+}
+
+/**
+ * Energia klimatizácie za deň (Wh) pri teplote `t` v mierke čidla vonkajšej jednotky (M2).
+ * @param {NaucenaKlima} k @param {number} t
+ */
+export const klimaWh = (k, t) => k.a * Math.max(0, k.zaklad - t) + k.b * Math.max(0, t - UCENIE_KLIMA.chladOd);
+
+/** Priemerná teplota dňa predpovede (°C), ako ju berie snímka predpovede; bez nej null. @param {{ tempMinC: number | null, tempMaxC: number | null } | null | undefined} day */
+export const teplotaDna = (day) => (day && cislo(day.tempMinC) && cislo(day.tempMaxC) ? (day.tempMinC + day.tempMaxC) / 2 : null);
+
+/**
+ * Klimatizácia po hodinách dňa (kW) pri teplote dňa z predpovede `tempC` (T3: + naučený rozdiel čidla). Bez naučenej
+ * klímy či teploty nuly.
+ * @param {Naucene | null | undefined} n @param {number | null} tempC @returns {number[]}
+ */
+export function klimaKw(n, tempC) {
+    const k = n?.klima;
+    if (!k || !cislo(tempC)) return Array.from({ length: 24 }, () => 0);
+    const wh = klimaWh(k, tempC + k.oprava);
+    return k.tvar.map((p) => r3((wh * p) / 1000));
+}
+
+/**
+ * Spotreba domu po hodinách v deň `d` aj s klimatizáciou pri teplote dňa `tempC` - s tým rátajú Plán dňa, tok iného
+ * dňa a auto zo slnka (dom sa učí bez klímy, docs/navrhy/ucenie-klima.html).
+ * @param {Naucene | null | undefined} n @param {string} d @param {number | null} tempC
+ */
+export function domSKlimou(n, d, tempC) {
+    const k = klimaKw(n, tempC);
+    return domProfil(n, d).map((kw, h) => r3(kw + k[h]));
 }
 
 /**
@@ -115,17 +238,20 @@ export function hodinaDomu(x) {
 
 /**
  * Spotreba domu dňa do tabuľky: len bežné hodiny (`hodinaDomu` - bez nabíjania auta a veľkých odberov nad
- * PLAN_ZIVE.domMax), bez hodín, keď bežal spotrebič z „Už beží“ (jeho odber by sa rátal ako dom). Vráti počet použitých hodín.
+ * PLAN_ZIVE.domMax), bez hodín, keď bežal spotrebič z „Už beží“ (jeho odber by sa rátal ako dom). Dom hodiny je bez
+ * klimatizácie (`domW`, null = hodina sa nepočíta). Vráti počet použitých hodín.
  * @param {Array<{ w: number, x: number, n: number }>} t @param {DenHistorie} w @param {import('./bezi.js').Zapis[]} behy @param {number} vaha
+ * @param {(hod: number, kw: number) => number | null} domW
  */
-function domDna(t, w, behy, vaha) {
+function domDna(t, w, behy, vaha, domW) {
     const dnes = behy.filter((z) => z.d === w.d);
     let n = 0;
     w.h.forEach((x, hod) => {
-        if (!hodinaDomu(x)) return;
+        const kw = x && x[1] !== null ? domW(hod, x[1]) : null;
+        if (kw === null || !hodinaDomu([x?.[0] ?? null, kw, x?.[2] ?? 0])) return;
         if (dnes.some((z) => z.m < (hod + 1) * 60 && z.k > hod * 60)) return;
         t[hod].w += vaha;
-        t[hod].x += vaha * x[1];
+        t[hod].x += vaha * kw;
         t[hod].n++;
         n++;
     });
@@ -218,6 +344,24 @@ const cisla = (a, n) => Array.isArray(a) && a.length === n && a.every(cislo);
 /** @param {unknown} x @returns {x is number | null} */
 const cisloAleboNic = (x) => x === null || cislo(x);
 
+/** Klimatizácia z modelu od Workera či z úložiska, len v platnom tvare, inak null. @param {unknown} raw @returns {NaucenaKlima | null} */
+function klimaZ(raw) {
+    if (!isObj(raw)) return null;
+    const { a, zaklad, b, oprava, tvar, body, dni } = /** @type {Record<string, any>} */ (raw);
+    const bodyOk = Array.isArray(body) && body.every((x) => Array.isArray(x) && x.length === 2 && cislo(x[0]) && cislo(x[1]));
+    if (![a, zaklad, b, oprava].every(cislo) || !cisla(tvar, 24) || !bodyOk || !Number.isInteger(dni)) return null;
+    const K = UCENIE_KLIMA;
+    return {
+        a: orez(a, [0, K.maxWh]),
+        zaklad: orez(zaklad, K.zaklad),
+        b: orez(b, [0, K.maxWh]),
+        oprava: orez(oprava, K.oprava),
+        tvar: tvar.map((/** @type {number} */ x) => Math.max(0, x)),
+        body: body.slice(-K.bodov),
+        dni,
+    };
+}
+
 /** Má model od Workera či z úložiska tvar Naucene? @param {unknown} raw */
 function tvarNaucene(raw) {
     if (!isObj(raw)) return false;
@@ -243,7 +387,7 @@ function tvarBojlera(b) {
  */
 export function nauceneZ(raw) {
     if (!tvarNaucene(raw)) return null;
-    const { dni, od, oprava, dom, bojler } = /** @type {Naucene} */ (raw);
+    const { dni, od, oprava, dom, bojler, klima } = /** @type {Naucene} */ (raw);
     const domKw = (/** @type {number[]} */ a) => a.map((x) => orez(x, [PLAN_ZIVE.domMin, PLAN_ZIVE.domMax]));
     const wh = (/** @type {number | null} */ x) => (x === null ? null : orez(x, UCENIE.bojlerWh));
     return {
@@ -252,6 +396,7 @@ export function nauceneZ(raw) {
         oprava: oprava.map((r) => r.map((/** @type {number} */ k) => orez(k, UCENIE.oprava))),
         dom: { prac: domKw(dom.prac), vik: domKw(dom.vik) },
         bojler: { pasma: bojler.pasma.map(wh), vsetky: wh(bojler.vsetky) },
+        klima: klimaZ(klima),
     };
 }
 

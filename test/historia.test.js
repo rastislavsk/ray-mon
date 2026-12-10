@@ -190,3 +190,17 @@ test('zlucBehy: behy z histórie telefónu len pred dneškom a HISTORIA.dni dní
     assert.deepEqual(zlucBehy([vcera], [{ ...vcera, k: 800 }], D), [vcera], 'Worker má prednosť');
     assert.deepEqual(zlucBehy(undefined, null, D), []);
 });
+
+test('zapisMeranie: hodina celá bez klímy zapíše dňu kd (docs/navrhy/ucenie-klima.html)', () => {
+    /** @type {any} */ let s = { hodina: null, dni: [] };
+    const zapis = (/** @type {number} */ m, /** @type {boolean} */ bezKlimy) =>
+        (s = zapisMeranie(s, { at: min(m), tz: TZ, vyrobaKw: 1, domKw: 0.5, bezKlimy }));
+    zapis(0, false);
+    zapis(30, true);
+    zapis(60, true);
+    assert.equal(s.dni[0].kd, undefined, 'hodina začala ešte s klímou');
+    zapis(120, true);
+    assert.equal(s.dni[0].kd, 11);
+    zapis(180, true);
+    assert.equal(s.dni[0].kd, 11, 'ostáva prvá');
+});
