@@ -1700,6 +1700,24 @@ test('klimatizácia: skript na Shelly hlási odpovede adaptéra, telefón dostan
     assert.deepEqual(zajtra.klima.zdroje, []);
 });
 
+/**
+ * Učenie vlastnej zásuvky vo Workeri (docs/navrhy/spotrebice-vlastne.html): zásuvka pribudla pred 10 dňami a merala 4 celé
+ * dni - model ju pozná a uloží sa (`um:`). @param {any} env @param {string} telefon @param {any} u @param {string} plant @param {string} k
+ */
+async function overUcenieZasuvky(env, telefon, u, plant, k) {
+    const dnes = new Date(NOW.getTime() + 2 * 3600000).toISOString().slice(0, 10);
+    const pred = (/** @type {number} */ n) => new Date(Date.parse(dnes) - n * 86400000).toISOString().slice(0, 10);
+    u.m.set(`zl:${plant}`, [{ k, n: 'Pekáreň', od: NOW.getTime() - 10 * 86400000 }]);
+    const st0 = u.m.get(`zv:${plant}:${k}`);
+    const h = Array.from({ length: 24 }, () => 100);
+    u.m.set(`zv:${plant}:${k}`, { ...st0, dni: [1, 2, 3, 4].map((n) => ({ d: pred(n), h, s: h })) });
+    const ucenie = async () => (await (await handleUcenie(post('/ucenie', JSON.stringify({ pecat: telefon })), env, po(8))).json()).ucenie;
+    const m = await ucenie();
+    assert.equal(m.zasuvky.length, 1);
+    assert.deepEqual([m.zasuvky[0].k, m.zasuvky[0].dni, m.zasuvky[0].prac[0]], [k, 4, 0.1]);
+    assert.equal(u.m.has(`um:${plant}`), true);
+}
+
 test('vlastné zásuvky: appka pridá, premenuje a odstráni, skript hlási energiu, dom je bez nich', async () => {
     const { env, telefon, zasuvka } = await sBojlerom();
     const zasuvky = async (/** @type {object} */ navyse, /** @type {number} */ min) => {
@@ -1739,12 +1757,14 @@ test('vlastné zásuvky: appka pridá, premenuje a odstráni, skript hlási ener
     const pv = /** @type {any} */ ({ realTimePowerKw: 3, sietKw: 0 });
     assert.equal(await o.domKw(plant, pv, po(7)), 1.5);
     assert.equal(await o.domKw(plant, pv, po(60)), 3, 'zásuvka mlčí');
-    // Premenovať a odstrániť - odstránená stratí stav a jej hlásenia neprejdú.
+    await overUcenieZasuvky(env, telefon, u, plant, k);
+    // Premenovať a odstrániť - odstránená stratí stav a jej hlásenia neprejdú, model učenia sa prepočíta.
     const tv = await zasuvky({ akcia: { a: 'premenuj', k, n: 'Rúra' } }, 8);
     assert.equal(tv.zasuvky[0].n, 'Rúra');
     assert.equal(tv.zasuvky[0].w, 1500);
     assert.deepEqual((await zasuvky({ akcia: { a: 'zmaz', k } }, 9)).zasuvky, []);
     assert.equal(u.m.has(`zv:${plant}:${k}`), false);
+    assert.equal(u.m.has(`um:${plant}`), false);
     assert.equal((await hlas({ z: k }, 10)).status, 404);
     assert.equal((await zasuvky({ akcia: { a: 'zmaz', k } }, 10)).chyba, 'nie');
     // Cesty v handleRequest a bez objektov.

@@ -1792,6 +1792,7 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#ns-okno-title')).toHaveText('Rúra');
         await expect(page.locator('#ns-zasuvky')).toBeHidden();
         await expect(page.locator('#ns-vlastna-stav')).toHaveText(T.nikdy);
+        await expect(page.locator('#ns-vlastna-ucenie')).toHaveText(T.ucenieDni(0));
         await expect(page.locator('#ns-zasuvky-sprava')).toBeHidden();
         await page.locator('#ns-vlastna-skript').click();
         await expect(page.locator('#ns-vlastna-skript-sprava')).toHaveText(ZASUVKA_NAST_TEXTS.hotovo[0]);

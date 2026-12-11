@@ -125,3 +125,17 @@ test('okno jednej zásuvky: stav, meno, skript, odstránenie s otázkou; zásuvk
     assert.equal(domaSekcia(stav({ appSheet: 'zasuvky', doma: [], vlastne: [] }), 'x').okno, null);
     assert.equal(zasuvkaOkno(stav({ appSheet: 'zasuvky' })), null);
 });
+
+test('okno zásuvky: riadok Učenie - celé dni merania, potom z koľkých dní je naučená', () => {
+    const den = (/** @type {string} */ d) => ({ d, wh: 100, s: 0 });
+    // Pribudla 9. 12. (od: 0 je 1. 1. 1970 - všetky dni celé), preto vlastné `od`.
+    const od = Date.parse('2026-12-09T10:00:00Z');
+    const z = { ...ZOZNAM[0], od, dni: [den('2026-12-09'), den('2026-12-10')] };
+    const okno = (/** @type {any} */ patch) => zasuvkaOkno(stav({ appSheet: 'zv:aaaa0001', vlastne: [z], ...patch }));
+    assert.equal(okno({})?.ucenieLabel, T.ucenie);
+    assert.equal(okno({})?.ucenie, T.ucenieDni(1), 'deň, keď pribudla, nie je celý');
+    const vela = { ...z, od: 0, dni: ['2026-12-05', '2026-12-06', '2026-12-07', '2026-12-08'].map(den) };
+    assert.equal(okno({ vlastne: [vela] })?.ucenie, T.ucenieDni(ZASUVKY.ucenieDni), 'najviac 3 z 3, kým model nepríde');
+    const ucenie = { zasuvky: [{ k: 'aaaa0001', dni: 4, prac: [], vik: [], podiel: { prac: 1, vik: 1 } }] };
+    assert.equal(okno({ ucenie })?.ucenie, T.naucene(4));
+});

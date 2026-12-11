@@ -95,7 +95,8 @@ export const DOMA_TEXTS = {
  *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia,
  *   izba?: import('./izba.js').IzbaStav | null, izbaAdresa?: string, izbaKopia?: import('./svetlo.js').SvetloKopia,
  *   izbaPohodlie?: import('./izba.js').Pohodlie, vlastne?: import('./zasuvky.js').ZasuvkaInfo[] | null,
- *   zasuvkyUi?: import('./nastavenie-zasuvky.js').ZasuvkyUi, vlastnaSkript?: import('./nastavenie-klima.js').KlimaSkript }} DomaState
+ *   zasuvkyUi?: import('./nastavenie-zasuvky.js').ZasuvkyUi, vlastnaSkript?: import('./nastavenie-klima.js').KlimaSkript,
+ *   ucenie?: import('./ucenie.js').Naucene | null }} DomaState
  */
 
 /**

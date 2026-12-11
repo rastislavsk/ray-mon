@@ -39,6 +39,9 @@ export const ZASUVKY_NAST_TEXTS = {
     nikdy: 'ešte sa neozvala',
     ok: (/** @type {string} */ kedy, /** @type {number} */ w) => `ozvala sa o ${kedy} · ${Math.round(w)} W`,
     mlci: (/** @type {string} */ kedy) => `neozýva sa od ${kedy}`,
+    ucenie: 'Učenie',
+    ucenieDni: (/** @type {number} */ n) => `${n} z ${ZASUVKY.ucenieDni} dní merania`,
+    naucene: (/** @type {number} */ n) => `naučené z ${n} dní, Plán dňa a bojler s ním rátajú`,
     premenovat: 'Premenovať',
     skript: 'Skript do zásuvky',
     kroky: /** @type {Array<[string, string]>} */ ([
@@ -89,7 +92,7 @@ export function stavVlastnej(z, now, tz) {
  * Stav, z ktorého sa okná skladajú. `vlastne` chýba, kým appka zoznam od Workera nemá (alebo starý web/state.js z cache).
  * @typedef {{ zdroj: { sposob: string } | null, vlastne?: import('./zasuvky.js').ZasuvkaInfo[] | null, zasuvkyUi?: ZasuvkyUi,
  *   vlastnaSkript?: import('./nastavenie-klima.js').KlimaSkript, now: Date, site: { timezone: string },
- *   voice: import('./messages-core.js').Voice, appSheet?: string | null }} ZasuvkyState
+ *   voice: import('./messages-core.js').Voice, appSheet?: string | null, ucenie?: import('./ucenie.js').Naucene | null }} ZasuvkyState
  */
 
 /** Text podľa tónu (tykanie, vykanie). @param {ZasuvkyState} s */
@@ -144,6 +147,8 @@ export function zasuvkaOkno(s) {
         title: z.n,
         stavLabel: T.stav,
         stav: stavVlastnej(z, s.now, s.site.timezone),
+        ucenieLabel: T.ucenie,
+        ucenie: ucenieZasuvky(s, z),
         menoLabel: T.meno,
         meno: z.n,
         premenovat: T.premenovat,
@@ -155,6 +160,19 @@ export function zasuvkaOkno(s) {
         busy: ui.uklada,
         sprava: ui.uklada ? { text: T.uklada, chyba: false } : ui.chyba ? { text: v(T.chyba[ui.chyba]), chyba: true } : null,
     };
+}
+
+/**
+ * Riadok Učenie: kým model od Workera zásuvku nepozná, koľko celých dní (po dni, keď pribudla) sa už merala z
+ * ZASUVKY.ucenieDni; potom z koľkých dní je naučená.
+ * @param {ZasuvkyState} s @param {import('./zasuvky.js').ZasuvkaInfo} z
+ */
+function ucenieZasuvky(s, z) {
+    const T = ZASUVKY_NAST_TEXTS;
+    const n = s.ucenie?.zasuvky?.find((x) => x.k === z.k);
+    if (n) return T.naucene(n.dni);
+    const zac = localDateKey(new Date(z.od), s.site.timezone);
+    return T.ucenieDni(Math.min(ZASUVKY.ucenieDni, z.dni.filter((d) => d.d > zac).length));
 }
 
 /**

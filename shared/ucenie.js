@@ -7,7 +7,7 @@
 // deň sa prepočíta z histórie (shared/historia.js), takže „Začať odznova“ len posunie deň, od ktorého sa učí. Bez
 // histórie vráti presne predvolené hodnoty. Čisté funkcie, čas a dáta prichádzajú v parametroch.
 
-import { HISTORIA, HOUSE_BASE_KW, KLIMA_STROJ, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA } from './config.js';
+import { HISTORIA, HOUSE_BASE_KW, KLIMA_STROJ, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA, ZASUVKY } from './config.js';
 import { addDays } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -19,7 +19,17 @@ import { DATE_RE, isObj } from './valid.js';
  * deň a cez víkend, potreba bojlera (Wh) po pásmach teploty a za všetky dni (null = nenaučené) a klimatizácia
  * (NaucenaKlima; null, kým nie je UCENIE.minDni jej dní, a od staršieho Workera chýba).
  * @typedef {{ dni: number, od: string | null, oprava: number[][], dom: { prac: number[], vik: number[] },
- *   bojler: { pasma: Array<number | null>, vsetky: number | null }, klima?: NaucenaKlima | null }} Naucene
+ *   bojler: { pasma: Array<number | null>, vsetky: number | null }, klima?: NaucenaKlima | null, zasuvky?: NaucenaZasuvka[] }} Naucene
+ */
+/**
+ * Vlastná zásuvka (docs/navrhy/spotrebice-vlastne.html): z koľkých celých dní merania, odber po hodinách (kW) v pracovný
+ * deň a cez víkend a `podiel` - akú váhu majú v naučenom dome dni, keď sa už merala (Worker ju od vtedy z domu odpočíta,
+ * staršie dni ju v dome majú). Plán ráta s profilom krát podiel, takže sa nič nezaráta dvakrát.
+ * @typedef {{ k: string, dni: number, prac: number[], vik: number[], podiel: { prac: number, vik: number } }} NaucenaZasuvka
+ */
+/**
+ * Dni vlastnej zásuvky od Workera: kľúč, deň, keď pribudla (`zac`, ten nie je celý), a dni s Wh po hodinách.
+ * @typedef {{ k: string, zac: string, dni: Array<{ d: string, h: number[] }> }} DniZasuvky
  */
 /**
  * Klimatizácia (C + B + S3): strata tepla domu `ua` kW na stupeň pod `zaklad` °C, druhá najväčšia nameraná hodina klímy
@@ -65,16 +75,18 @@ function tabulka() {
  * `klima`: dni klimatizácie od Workera (shared/klima.js dniKlimy). Keď sú, dom sa učí bez nej (S1): hodina, v ktorej je
  * dom ešte s klímou, sa očistí jej hodinou, a keď ju deň nemá, do domu sa ráta, len kým nie je UCENIE.minDni čistých dní.
  * @param {{ dni: DenHistorie[], snimky: SnimkaPredpovede[], behy: import('./bezi.js').Zapis[], today: string, od: string | null,
- *   klima?: DenKlimy[] }} h
+ *   klima?: DenKlimy[], zasuvky?: DniZasuvky[] }} h
  * @returns {Naucene}
  */
-export function naucene({ dni, snimky, behy, today, od, klima = [] }) {
+export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = [] }) {
     const zaciatok = addDays(today, -HISTORIA.dni);
     const platny = (/** @type {string} */ d) => d < today && d >= zaciatok && (!od || d >= od);
     const oprava = [0, 1, 2].map(() => Array.from({ length: 24 }, tabulka));
     const dom = { prac: Array.from({ length: 24 }, tabulka), vik: Array.from({ length: 24 }, tabulka) };
     /** @type {Array<{ wh: number, t: number | null }>} */ const bojler = [];
     /** @type {Set<string>} */ const pouzite = new Set();
+    /** Dni s váhou v dome (0, keď sa z dňa dom neučil) - z nich podiel vlastných zásuviek. @type {Array<{ d: string, vaha: number }>} */
+    const domDni = [];
     const kDni = new Map(klima.map((k) => [k.d, k]));
     const platne = dni.filter((x) => platny(x.d));
     const ciste = (/** @type {DenHistorie} */ w) => w.kd !== undefined || !!kDni.get(w.d)?.h;
@@ -83,7 +95,9 @@ export function naucene({ dni, snimky, behy, today, od, klima = [] }) {
         const vaha = vahaDna(today, w.d);
         const s = snimky.find((x) => x.d === w.d) ?? null;
         const domW = domBezKlimy(w, kDni.get(w.d), prisne);
-        if (opravaDna(oprava, w, s, vaha) + domDna(vikend(w.d) ? dom.vik : dom.prac, w, behy, vaha, domW) > 0) pouzite.add(w.d);
+        const domN = domDna(vikend(w.d) ? dom.vik : dom.prac, w, behy, vaha, domW);
+        domDni.push({ d: w.d, vaha: vaha * Math.sign(domN) });
+        if (opravaDna(oprava, w, s, vaha) + domN > 0) pouzite.add(w.d);
         if (w.b?.hotovo) {
             bojler.push({ wh: w.b.wh, t: s?.t ?? null });
             pouzite.add(w.d);
@@ -105,7 +119,41 @@ export function naucene({ dni, snimky, behy, today, od, klima = [] }) {
             snimky,
             today,
         ),
+        zasuvky: zasuvky.flatMap((z) => nauceneZasuvky(z, platny, today, domDni)),
     };
+}
+
+/**
+ * Vlastná zásuvka (docs/navrhy/spotrebice-vlastne.html): z celých dní merania (po dni, keď pribudla) odber po hodinách,
+ * novší deň váži viac; víkend bez dní berie pracovný deň a naopak. Od ZASUVKY.ucenieDni dní, inak nič - dovtedy je
+ * zásuvka v odhade ako súčasť domu. `podiel`: váha dní domu, keď sa zásuvka merala, z váhy všetkých dní domu.
+ * @param {DniZasuvky} z @param {(d: string) => boolean} platny @param {string} today
+ * @param {Array<{ d: string, vaha: number }>} domDni @returns {NaucenaZasuvka[]}
+ */
+function nauceneZasuvky(z, platny, today, domDni) {
+    const cele = z.dni.filter((x) => x.d > z.zac && platny(x.d) && x.h.length === 24);
+    if (cele.length < ZASUVKY.ucenieDni) return [];
+    const meral = new Set(cele.map((x) => x.d));
+    /** @param {boolean} vik */
+    const profil = (vik) => {
+        const dni = cele.filter((x) => vikend(x.d) === vik);
+        const w = dni.reduce((s, x) => s + vahaDna(today, x.d), 0);
+        return w > 0
+            ? Array.from({ length: 24 }, (_, h) => r3(dni.reduce((s, x) => s + vahaDna(today, x.d) * x.h[h], 0) / w / 1000))
+            : null;
+    };
+    /** @param {boolean} vik */
+    const podiel = (vik) => {
+        const dni = domDni.filter((x) => vikend(x.d) === vik);
+        const w = dni.reduce((s, x) => s + x.vaha, 0);
+        return w > 0 ? r3(dni.filter((x) => meral.has(x.d)).reduce((s, x) => s + x.vaha, 0) / w) : 0;
+    };
+    const prac = profil(false);
+    const vik = profil(true);
+    const nic = Array.from({ length: 24 }, () => 0);
+    return [
+        { k: z.k, dni: cele.length, prac: prac ?? vik ?? nic, vik: vik ?? prac ?? nic, podiel: { prac: podiel(false), vik: podiel(true) } },
+    ];
 }
 
 /**
@@ -373,13 +421,16 @@ export function klimaKw(n, days, d) {
 }
 
 /**
- * Spotreba domu po hodinách v deň `d` aj s klimatizáciou pri predpovedi `days` - s tým rátajú Plán dňa, tok iného
- * dňa a auto zo slnka (dom sa učí bez klímy, docs/navrhy/ucenie-klima.html).
+ * Spotreba domu po hodinách v deň `d` aj s klimatizáciou pri predpovedi `days` a s vlastnými zásuvkami - s tým rátajú
+ * Plán dňa, tok iného dňa a auto zo slnka (dom sa učí bez klímy, docs/navrhy/ucenie-klima.html, a bez zásuviek, ktoré sa
+ * ozývajú, docs/navrhy/spotrebice-vlastne.html). Zásuvka ide krát svoj podiel - zvyšok jej odberu je ešte v dome.
  * @param {Naucene | null | undefined} n @param {readonly import('./solar.js').ForecastDay[] | null | undefined} days @param {string} d
  */
 export function domSKlimou(n, days, d) {
     const k = klimaKw(n, days, d);
-    return domProfil(n, d).map((kw, h) => r3(kw + k[h]));
+    const typ = vikend(d) ? 'vik' : 'prac';
+    const z = (/** @type {number} */ h) => (n?.zasuvky ?? []).reduce((s, x) => s + x[typ][h] * x.podiel[typ], 0);
+    return domProfil(n, d).map((kw, h) => r3(kw + k[h] + z(h)));
 }
 
 /**
@@ -607,7 +658,23 @@ export function nauceneZ(raw) {
         dom: { prac: domKw(dom.prac), vik: domKw(dom.vik) },
         bojler: { pasma: bojler.pasma.map(wh), vsetky: wh(bojler.vsetky) },
         klima: klimaZ(klima),
+        zasuvky: zasuvkyZ(/** @type {Record<string, unknown>} */ (raw).zasuvky),
     };
+}
+
+/**
+ * Naučené vlastné zásuvky z nedôveryhodných dát: zlé vypadnú, odber orezaný na PLAN_ZIVE.domMax, podiel na 0 až 1.
+ * @param {unknown} raw @returns {NaucenaZasuvka[]}
+ */
+function zasuvkyZ(raw) {
+    const kw = (/** @type {number[]} */ a) => a.map((x) => orez(x, [0, PLAN_ZIVE.domMax]));
+    const p = (/** @type {unknown} */ x) => (cislo(x) ? orez(x, [0, 1]) : 0);
+    return (Array.isArray(raw) ? raw : [])
+        .filter(
+            (z) =>
+                isObj(z) && typeof z.k === 'string' && Number.isInteger(z.dni) && cisla(z.prac, 24) && cisla(z.vik, 24) && isObj(z.podiel),
+        )
+        .map((z) => ({ k: z.k, dni: z.dni, prac: kw(z.prac), vik: kw(z.vik), podiel: { prac: p(z.podiel.prac), vik: p(z.podiel.vik) } }));
 }
 
 /**
