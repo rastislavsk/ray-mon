@@ -5,7 +5,7 @@
 import { IZBA, LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { domaDefault } from '../shared/doma.js';
-import { NS_OKNA } from '../shared/nastavenie-doma.js';
+import { nsOkno } from '../shared/nastavenie-doma.js';
 import { oznameniaDefault } from '../shared/oznamenia.js';
 import { DEFAULT_LOOK, typicalSettings } from '../shared/settings.js';
 import { emptySettings, SETUP_STEPS } from '../shared/setup.js';
@@ -111,6 +111,9 @@ import { setupInit } from '../shared/setup-flow.js';
  *   zasuvkaOznam: boolean,
  *   zasuvkaOznamStav: 'uklada' | 'zakazane' | 'chyba' | null,
  *   zasuvkaSkript: import('../shared/nastavenie-klima.js').KlimaSkript,
+ *   vlastne: import('../shared/zasuvky.js').ZasuvkaInfo[] | null,
+ *   zasuvkyUi: import('../shared/nastavenie-zasuvky.js').ZasuvkyUi,
+ *   vlastnaSkript: import('../shared/nastavenie-klima.js').KlimaSkript,
  *   svetlo: import('../shared/svetlo.js').SvetloStav | null,
  *   svetloAdresa: string,
  *   svetloChyba: boolean,
@@ -143,6 +146,21 @@ import { setupInit } from '../shared/setup-flow.js';
 export const NS_FOLDS = /** @type {Exclude<(typeof NASTAVENIE_SEKCIE)[number], 'appka'>[]} */ (
     NASTAVENIE_SEKCIE.filter((k) => k !== 'appka')
 );
+
+/**
+ * Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): zoznam so stavom z Workera (web/zasuvky.js, null kým neprišiel),
+ * zmena zoznamu v okne Zásuvky a príprava skriptu do otvorenej zásuvky.
+ */
+const vlastneStav = () => ({
+    vlastne: /** @type {import('../shared/zasuvky.js').ZasuvkaInfo[] | null} */ (null),
+    zasuvkyUi: /** @type {import('../shared/nastavenie-zasuvky.js').ZasuvkyUi} */ ({
+        uklada: false,
+        chyba: null,
+        pridana: null,
+        zmaz: null,
+    }),
+    vlastnaSkript: /** @type {import('../shared/nastavenie-klima.js').KlimaSkript} */ ({ stav: 'nic', text: '', schranka: false }),
+});
 
 /**
  * Voľby telefónu: ranné oznámenie, čo s oznámeniami telefón vie,
@@ -217,6 +235,7 @@ const telefon = ({
     zasuvkaOznam,
     zasuvkaOznamStav: /** @type {'uklada' | 'zakazane' | 'chyba' | null} */ (null),
     zasuvkaSkript: /** @type {import('../shared/nastavenie-klima.js').KlimaSkript} */ ({ stav: 'nic', text: '', schranka: false }),
+    ...vlastneStav(),
     // Svetlo Shelly (docs/navrhy/svetlo-shelly.html): stav žiarovky z Workera (web/svetlo.js), adresa s kľúčom, ktorú si
     // žiarovka nastaví ako Outbound WebSocket (Nastavenie › Čo máš doma), a či sa posledná zmena farby nedostala k svetlu.
     svetlo: /** @type {import('../shared/svetlo.js').SvetloStav | null} */ (null),
@@ -472,9 +491,7 @@ const weekDetailOf = (panel, dash, detail) => ((panel === '7dni' || dash) && (de
  * @param {Panel} panel @param {unknown} sheet @returns {AppSheet | null}
  */
 const appSheetOf = (panel, sheet) =>
-    (panel === 'nastavenie' &&
-        (sheet === 'share' || sheet === 'reset' || sheet === 'odznova' ? sheet : NS_OKNA.find((o) => o === sheet))) ||
-    null;
+    (panel === 'nastavenie' && (sheet === 'share' || sheet === 'reset' || sheet === 'odznova' ? sheet : nsOkno(sheet))) || null;
 
 /**
  * Rozbalená sekcia karty Nastavenie z položky histórie. Patrí len tej karte; položka zo skoršej

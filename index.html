@@ -1529,6 +1529,55 @@
                         ></textarea>
                         <ol id="ns-zasuvka-kroky" class="ns-kroky"></ol>
                     </div>
+                    <!-- Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html, Kolo 4): okno Zásuvky so zoznamom (ťuk otvorí okno
+                     zásuvky `zv:<kľúč>`) a pridaním novej. Len pri meraní Huawei Northbound. -->
+                    <div id="ns-zasuvky" class="ns-okno-cast hidden">
+                        <p id="ns-zasuvky-intro" class="oznam-note"></p>
+                        <div id="ns-zasuvky-zoznam"></div>
+                        <p id="ns-zasuvky-ziadna" class="oznam-note hidden"></p>
+                        <div id="ns-zasuvky-nova" class="ns-okno-cast">
+                            <h3 id="ns-zasuvky-nova-h" class="ns-okno-h"></h3>
+                            <label class="ns-pole">
+                                <span id="ns-zasuvky-meno-l"></span>
+                                <input id="ns-zasuvky-meno" class="fld" autocomplete="off" enterkeyhint="done" />
+                            </label>
+                            <p id="ns-zasuvky-pozn" class="oznam-note"></p>
+                            <div class="btns"><button type="button" id="ns-zasuvky-pridat" class="pbtn"></button></div>
+                        </div>
+                        <p id="ns-zasuvky-plny" class="oznam-note hidden"></p>
+                        <p id="ns-zasuvky-sprava" class="wz-msg hidden" role="status"></p>
+                    </div>
+                    <!-- Jedna vlastná zásuvka: stav, premenovanie, skript s krokmi a odstránenie (najprv sa pýta). -->
+                    <div id="ns-vlastna" class="ns-okno-cast hidden">
+                        <div class="it">
+                            <span><b id="ns-vlastna-stav-l"></b><small id="ns-vlastna-stav"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-vlastna-meno-l"></span>
+                            <input id="ns-vlastna-meno" class="fld" autocomplete="off" enterkeyhint="done" />
+                        </label>
+                        <div class="btns"><button type="button" id="ns-vlastna-premenovat" class="pbtn ghost"></button></div>
+                        <h3 id="ns-vlastna-skript-h" class="ns-okno-h"></h3>
+                        <div class="btns"><button type="button" id="ns-vlastna-skript" class="pbtn"></button></div>
+                        <p id="ns-vlastna-skript-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-vlastna-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-vlastna-skript-sprava"
+                        ></textarea>
+                        <ol id="ns-vlastna-kroky" class="ns-kroky"></ol>
+                        <div class="btns"><button type="button" id="ns-vlastna-zmaz" class="pbtn ghost"></button></div>
+                        <div id="ns-vlastna-naozaj" class="hidden">
+                            <p id="ns-vlastna-naozaj-t" class="oznam-note"></p>
+                            <div class="btns">
+                                <button type="button" id="ns-vlastna-ano" class="pbtn"></button>
+                                <button type="button" id="ns-vlastna-nie" class="pbtn ghost"></button>
+                            </div>
+                        </div>
+                        <p id="ns-vlastna-sprava" class="wz-msg hidden" role="status"></p>
+                    </div>
                 </div>
             </div>
         </dialog>

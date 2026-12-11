@@ -731,6 +731,42 @@ function klimaDom() {
         nsZasuvkaSprava: byId('ns-zasuvka-sprava'),
         nsZasuvkaText: /** @type {HTMLTextAreaElement} */ (byId('ns-zasuvka-text')),
         nsZasuvkaKroky: byId('ns-zasuvka-kroky'),
+        ...zasuvkyDom(),
+    };
+}
+
+/** Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): okno Zásuvky a okno jednej zásuvky v Nastavení. */
+function zasuvkyDom() {
+    return {
+        nsZasuvky: byId('ns-zasuvky'),
+        nsZasuvkyIntro: byId('ns-zasuvky-intro'),
+        nsZasuvkyZoznam: byId('ns-zasuvky-zoznam'),
+        nsZasuvkyZiadna: byId('ns-zasuvky-ziadna'),
+        nsZasuvkyNova: byId('ns-zasuvky-nova'),
+        nsZasuvkyNovaH: byId('ns-zasuvky-nova-h'),
+        nsZasuvkyMenoL: byId('ns-zasuvky-meno-l'),
+        nsZasuvkyMeno: /** @type {HTMLInputElement} */ (byId('ns-zasuvky-meno')),
+        nsZasuvkyPozn: byId('ns-zasuvky-pozn'),
+        nsZasuvkyPridat: /** @type {HTMLButtonElement} */ (byId('ns-zasuvky-pridat')),
+        nsZasuvkyPlny: byId('ns-zasuvky-plny'),
+        nsZasuvkySprava: byId('ns-zasuvky-sprava'),
+        nsVlastna: byId('ns-vlastna'),
+        nsVlastnaStavL: byId('ns-vlastna-stav-l'),
+        nsVlastnaStav: byId('ns-vlastna-stav'),
+        nsVlastnaMenoL: byId('ns-vlastna-meno-l'),
+        nsVlastnaMeno: /** @type {HTMLInputElement} */ (byId('ns-vlastna-meno')),
+        nsVlastnaPremenovat: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-premenovat')),
+        nsVlastnaSkriptH: byId('ns-vlastna-skript-h'),
+        nsVlastnaSkript: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-skript')),
+        nsVlastnaSkriptSprava: byId('ns-vlastna-skript-sprava'),
+        nsVlastnaText: /** @type {HTMLTextAreaElement} */ (byId('ns-vlastna-text')),
+        nsVlastnaKroky: byId('ns-vlastna-kroky'),
+        nsVlastnaZmaz: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-zmaz')),
+        nsVlastnaNaozaj: byId('ns-vlastna-naozaj'),
+        nsVlastnaNaozajT: byId('ns-vlastna-naozaj-t'),
+        nsVlastnaAno: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-ano')),
+        nsVlastnaNie: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-nie')),
+        nsVlastnaSprava: byId('ns-vlastna-sprava'),
     };
 }
 export function collectDom() {

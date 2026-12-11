@@ -183,3 +183,43 @@ export function infoZasuviek(zoznam, stavy, now, tz) {
         };
     });
 }
+
+/** Konečné číslo. @param {unknown} v @returns {v is number} */
+const cislo = (v) => typeof v === 'number' && Number.isFinite(v);
+/** 24 čísel. @param {unknown} v @returns {v is number[]} */
+const hodiny = (v) => Array.isArray(v) && v.length === 24 && v.every(cislo);
+
+/**
+ * Jedna zásuvka z odpovede Workera (nedôveryhodnej), inak null. @param {unknown} z @returns {ZasuvkaInfo | null}
+ */
+function vlastnaZ(z) {
+    if (!isObj(z) || !klucZasuvky(z.k) || !cislo(z.od) || (z.at !== null && !cislo(z.at)) || !cislo(z.w)) return null;
+    const n = menoZasuvky(z.n);
+    if (!n) return null;
+    const dnes = isObj(z.dnes) && hodiny(z.dnes.h) && hodiny(z.dnes.s) ? { h: z.dnes.h, s: z.dnes.s } : null;
+    return { k: z.k, n, od: z.od, at: z.at, w: z.w, body: bodyZ(z.body), dnes, dni: dniZ(z.dni) };
+}
+
+/** Body príkonu dňa z odpovede, zlé vypadnú. @param {unknown} raw @returns {Array<[number, number]>} */
+const bodyZ = (raw) =>
+    (Array.isArray(raw) ? raw : [])
+        .filter((b) => Array.isArray(b) && b.length === 2 && cislo(b[0]) && cislo(b[1]))
+        .map((b) => [b[0], b[1]]);
+
+/** Dni z odpovede, zlé vypadnú. @param {unknown} raw @returns {ZasuvkaInfo['dni']} */
+const dniZ = (raw) =>
+    (Array.isArray(raw) ? raw : [])
+        .filter((d) => isObj(d) && typeof d.d === 'string' && cislo(d.wh) && cislo(d.s))
+        .map((d) => ({ d: String(d.d), wh: Number(d.wh), s: Number(d.s) }));
+
+/**
+ * Vlastné zásuvky z odpovede Workera `/zasuvky` (nedôveryhodnej): zlé položky vypadnú, najviac ZASUVKY.max; nie pole null.
+ * @param {unknown} raw @returns {ZasuvkaInfo[] | null}
+ */
+export function vlastneZ(raw) {
+    if (!Array.isArray(raw)) return null;
+    return raw
+        .map(vlastnaZ)
+        .filter((z) => z !== null)
+        .slice(0, ZASUVKY.max);
+}

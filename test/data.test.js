@@ -5,6 +5,7 @@ import {
     WORKER_PV_URL,
     WORKER_TRASY_URL,
     WORKER_IZBA_STAV_URL,
+    WORKER_ZASUVKY_URL,
     geocodeUrl,
     openMeteoUrl,
     PLANT,
@@ -12,7 +13,7 @@ import {
     TYPICAL_PLANT,
     WEATHER_CACHE_MS,
 } from '../shared/config.js';
-import { izbaZWorkera, loadData, pripojZdroj, searchPlaces, stiahniTrasy } from '../web/data.js';
+import { izbaZWorkera, loadData, pripojZdroj, searchPlaces, stiahniTrasy, vlastneZasuvky } from '../web/data.js';
 import { FIXED_NOW, fakeFetch, fixture, fixtureData } from './helpers.js';
 
 /** Iná elektráreň než Dvorany - na overenie, že sa sťahuje pre ňu. */
@@ -227,4 +228,31 @@ test('izbaZWorkera: meranie teplomera s bodmi a adresa; výpadok a zlá odpoveď
         }
     );
     assert.equal(await izbaZWorkera('v1.p', hadze), null);
+});
+
+test('vlastneZasuvky: stav a zmena zoznamu od Workera, chyba zmeny (409), inak null', async () => {
+    const z = { k: 'aaaa0001', n: 'Xbox', od: 0, at: null, w: 0, body: [], dnes: null, dni: [] };
+    /** @type {any[]} */ const tela = [];
+    /** @param {number} status @param {unknown} body */
+    const f = (status, body) =>
+        /** @type {typeof fetch} */ (
+            /** @type {unknown} */ (
+                async (/** @type {string} */ url, /** @type {RequestInit} */ init) => {
+                    assert.equal(url, WORKER_ZASUVKY_URL);
+                    tela.push(JSON.parse(String(init.body)));
+                    return { ok: status === 200, status, json: async () => body };
+                }
+            )
+        );
+    assert.deepEqual(await vlastneZasuvky('p', null, f(200, { zasuvky: [z] })), { zasuvky: [z], chyba: null });
+    assert.deepEqual(tela[0], { pecat: 'p' }, 'bez akcie len stav');
+    const akcia = /** @type {const} */ ({ a: 'pridaj', n: 'Xbox' });
+    assert.deepEqual(await vlastneZasuvky('p', akcia, f(409, { zasuvky: [z], chyba: 'meno' })), { zasuvky: [z], chyba: 'meno' });
+    assert.deepEqual(tela[1], { pecat: 'p', akcia });
+    assert.equal((await vlastneZasuvky('p', akcia, f(409, { zasuvky: [], chyba: 'iné' })))?.chyba, 'nie');
+    assert.equal(await vlastneZasuvky('p', null, f(500, {})), null);
+    assert.equal(await vlastneZasuvky('p', null, f(200, { zasuvky: 'x' })), null);
+    assert.equal(await vlastneZasuvky('p', null, f(200, null)), null);
+    const pada = /** @type {typeof fetch} */ (/** @type {unknown} */ (async () => Promise.reject(new Error('sieť'))));
+    assert.equal(await vlastneZasuvky('p', null, pada), null);
 });

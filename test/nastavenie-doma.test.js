@@ -51,6 +51,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['klima', 'Klimatizácia', true],
             ['svetlo', 'Svetlo', false],
             ['izba', 'Teplomer v izbe', false],
+            ['zasuvky', 'Zásuvky', false],
         ],
     );
     // P1: podnadpis je počet, aby sa zmestil na jeden riadok.
@@ -70,6 +71,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['klima', 'klima', null],
             ['svetlo', null, null],
             ['izba', null, null],
+            ['zasuvky', null, null],
         ],
     );
     assert.deepEqual(

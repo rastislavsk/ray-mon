@@ -19,6 +19,8 @@ import {
     WORKER_SVETLO_URL,
     SVETLO,
     WORKER_SPOTREBIC_URL,
+    WORKER_ZASUVKA_URL,
+    WORKER_ZASUVKY_URL,
     AUTO_OZNAM_STORAGE_KEY,
     DOMA_STORAGE_KEY,
     WORKER_AUTO_OZNAM_URL,
@@ -57,6 +59,8 @@ import { IZBA_NAST_TEXTS, IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/
 import { ZASUVKA_NAST_TEXTS } from '../../shared/nastavenie-zasuvka.js';
 import { TERAZ_BEZI, terazBehDlhsiText, terazBehVecText, vetaDlazdice } from '../../shared/messages-teraz.js';
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
+import { skriptZasuvky as skriptVlastnej } from '../../shared/zasuvky-skript.js';
+import { ZASUVKY_NAST_TEXTS } from '../../shared/nastavenie-zasuvky.js';
 import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
 import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
@@ -1724,6 +1728,98 @@ test.describe('bojler na prebytky', () => {
         await page.keyboard.press('Escape');
         await page.locator('#ns-doma [data-device="susicka"]').click();
         await expect(page.locator('#ns-doma [data-ns-okno="susicka"]')).toHaveCount(0);
+        expect(errors).toEqual([]);
+    });
+
+    test('vlastné zásuvky: pridať, otvoriť, skript, premenovať a odstrániť v okne Zásuvky', async ({ page }) => {
+        // docs/navrhy/spotrebice-vlastne.html, Kolo 4. Worker podvrhnutý: drží zoznam a mení ho ako Durable Object.
+        const T = ZASUVKY_NAST_TEXTS;
+        const zas = (/** @type {string} */ k, /** @type {string} */ n, /** @type {number | null} */ at) => ({
+            k,
+            n,
+            od: 0,
+            at,
+            w: 0,
+            body: [],
+            dnes: null,
+            dni: [],
+        });
+        let zoznam = [zas('aaaa0001', 'Kávovar', FIXED_NOW.getTime() - 4 * 3600000)];
+        let dalsi = 2;
+        await page.route(WORKER_ZASUVKY_URL, (route) => {
+            const a = JSON.parse(route.request().postData() ?? '{}').akcia;
+            if (a?.a === 'pridaj' && zoznam.some((z) => z.n.toLowerCase() === a.n.toLowerCase()))
+                return route.fulfill({ status: 409, json: { zasuvky: zoznam, chyba: 'meno' } });
+            if (a?.a === 'pridaj') zoznam = [...zoznam, zas(`aaaa000${dalsi++}`, a.n, null)];
+            if (a?.a === 'premenuj') zoznam = zoznam.map((z) => (z.k === a.k ? { ...z, n: a.n } : z));
+            if (a?.a === 'zmaz') zoznam = zoznam.filter((z) => z.k !== a.k);
+            return route.fulfill({ json: { zasuvky: zoznam } });
+        });
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: (/** @type {string} */ t) => /** @type {any} */ ((window.__schranka = t), Promise.resolve()) },
+            });
+        });
+        await page.route(WORKER_BOJLER_PECAT_URL, (route) => route.fulfill({ json: { pecat: PECAT_ZASUVKY } }));
+        await page.addInitScript(([k, v]) => localStorage.setItem(k, v), [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['zasuvky']))]);
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        await page.locator('#nav-nastavenie').click();
+        await page.locator('#ns-fold-doma').click();
+        const riadok = page.locator('#ns-doma [data-ns-okno="zasuvky"]');
+        await expect(riadok).toContainText('1 · Kávovar sa neozýva');
+        await riadok.click();
+        await expect(page.locator('#ns-okno-title')).toHaveText(T.nazov);
+        await expect(page.locator('#ns-zasuvky-intro')).toHaveText(T.intro);
+        await expect(page.locator('#ns-okno-oznam-h')).toBeHidden();
+        await expect(page.locator('#ns-zasuvka')).toBeHidden();
+        // Pridať: prázdne meno neprejde, nové áno, rovnaké meno znova nie.
+        await page.locator('#ns-zasuvky-pridat').click();
+        await expect(page.locator('#ns-zasuvky-sprava')).toHaveText(T.chyba.zle);
+        await page.locator('#ns-zasuvky-meno').fill('  Rúra ');
+        await page.locator('#ns-zasuvky-pridat').click();
+        await expect(page.locator('#ns-zasuvky-sprava')).toHaveText(T.pridana[0]('Rúra'));
+        await expect(page.locator('#ns-zasuvky-meno')).toHaveValue('');
+        await expect(page.locator('#ns-zasuvky-zoznam [data-ns-okno]')).toHaveText([/Kávovar.*neozýva sa od/, /Rúra.*ešte sa neozvala/]);
+        await page.locator('#ns-zasuvky-meno').fill('rúra');
+        await page.locator('#ns-zasuvky-meno').press('Enter');
+        await expect(page.locator('#ns-zasuvky-sprava')).toHaveText(T.chyba.meno);
+        await expect(page.locator('#ns-zasuvky-sprava')).toHaveClass(/err/);
+        await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('zasuvky-okno.png') });
+        expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        // Otvoriť zásuvku: skript s jej kľúčom a menom, premenovanie.
+        await page.locator('#ns-zasuvky-zoznam [data-ns-okno="zv:aaaa0002"]').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Rúra');
+        await expect(page.locator('#ns-zasuvky')).toBeHidden();
+        await expect(page.locator('#ns-vlastna-stav')).toHaveText(T.nikdy);
+        await expect(page.locator('#ns-zasuvky-sprava')).toBeHidden();
+        await page.locator('#ns-vlastna-skript').click();
+        await expect(page.locator('#ns-vlastna-skript-sprava')).toHaveText(ZASUVKA_NAST_TEXTS.hotovo[0]);
+        expect(await page.evaluate(() => /** @type {any} */ (window).__schranka)).toBe(
+            skriptVlastnej({ url: WORKER_ZASUVKA_URL, pecat: PECAT_ZASUVKY, kluc: 'aaaa0002', meno: 'Rúra' }),
+        );
+        await expect(page.locator('#ns-vlastna-kroky li')).toHaveCount(T.kroky.length);
+        await page.locator('#ns-vlastna-meno').fill('Pekáreň');
+        await page.locator('#ns-vlastna-premenovat').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Pekáreň');
+        await page.locator('#ns-okno').screenshot({ path: test.info().outputPath('zasuvka-vlastna.png') });
+        expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        // Zatvorenie vedie na zoznam, nie von.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#ns-okno-title')).toHaveText(T.nazov);
+        await expect(page.locator('#ns-zasuvky-zoznam [data-ns-okno]')).toHaveText([/Kávovar/, /Pekáreň/]);
+        // Odstrániť: najprv sa pýta, „Nechať“ nič nespraví, „Áno“ odstráni a vráti na zoznam.
+        await page.locator('#ns-zasuvky-zoznam [data-ns-okno="zv:aaaa0002"]').click();
+        await page.locator('#ns-vlastna-zmaz').click();
+        await expect(page.locator('#ns-vlastna-naozaj-t')).toHaveText(T.naozaj);
+        await page.locator('#ns-vlastna-nie').click();
+        await expect(page.locator('#ns-vlastna-naozaj')).toBeHidden();
+        await page.locator('#ns-vlastna-zmaz').click();
+        await page.locator('#ns-vlastna-ano').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText(T.nazov);
+        await expect(page.locator('#ns-zasuvky-zoznam [data-ns-okno]')).toHaveText([/Kávovar/]);
+        // Späť z okna Zásuvky zavrie okno.
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#ns-okno')).toBeHidden();
         expect(errors).toEqual([]);
     });
 

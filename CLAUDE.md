@@ -313,8 +313,11 @@ s energiou po hodinách a zo slnka). Skript hlási `/zasuvka` každú minútu; b
 riadkov za deň a po nich zápis zlyhá aj bojleru, preto strop 5 zásuviek (Rasto: radšej každú minútu a menej zásuviek). Appka mení zoznam a berie stav cez
 `/zasuvky` (`akcia` pridaj / premenuj / zmaz). Zásuvka, ktorá sa ozýva, nie je v spotrebe domu (`domKw`), zo slnka má podiel
 domu (`d` v rozdelení slnka, `podielDomu`) - je súčasťou domu, nie spotrebič v poradí. Texty s menom od človeka sú bez rodu.
-Rozhodnuté pre appku (zatiaľ je hotový len Worker a jadro): na karte Teraz jedna dlaždica Zásuvky (kWh dnes a počet
-zapnutých), panel so zoznamom a panel jednej zásuvky; v Nastavení › Čo máš doma jeden riadok a okno Zásuvky.
+V Nastavení › Čo máš doma je jeden riadok Zásuvky (`zasuvky` v `DOMA_DEVICES`, vypnúť sa nedá, kým sa niektorá ozýva)
+a okno Zásuvky so zoznamom a pridaním; ťuk na zásuvku otvorí jej okno `zv:<kľúč>` (krok navigácie, `nsOkno`, zatvorenie vedie na
+zoznam) s premenovaním, skriptom a odstránením s otázkou (`shared/nastavenie-zasuvky.js`, `web/nastavenie-zasuvky.js`).
+Appka berie stav pri každej obnove (`web/zasuvky.js`). Ešte nie je: dlaždica Zásuvky na karte Teraz (kWh dnes a počet
+zapnutých) s panelmi a učenie odberu.
 
 ## Tok iného dňa na karte Teraz
 

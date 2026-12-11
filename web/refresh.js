@@ -32,6 +32,7 @@ import { obnovUcenie } from './ucenie.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
+import { obnovZasuvky } from './zasuvky.js';
 import { obnovSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
 
@@ -63,6 +64,7 @@ import { obnovIzbu } from './izba.js';
  *   svetloChyba?: boolean,
  *   izba?: import('../shared/izba.js').IzbaStav | null,
  *   izbaAdresa?: string,
+ *   vlastne?: import('../shared/zasuvky.js').ZasuvkaInfo[] | null,
  * }} RefreshState
  * @typedef {{ get: () => RefreshState, setState: (patch: Partial<RefreshState>) => void }} RefreshStore
  */
@@ -296,6 +298,7 @@ export function createRefresh(store) {
         void obnovAuto(store);
         // Klimatizácia Daikin zo skriptu na Shelly (web/klima.js, docs/navrhy/klima-daikin.html).
         void obnovKlimu(store);
+        void obnovZasuvky(store);
         // Svetlo Shelly, ktoré sa pripojilo k Workeru (web/svetlo.js, docs/navrhy/svetlo-shelly.html).
         void obnovSvetlo(store);
         // Teplomer v izbe, ktorý sa pripojil k Workeru (web/izba.js, docs/navrhy/teplomer-doma.html).
