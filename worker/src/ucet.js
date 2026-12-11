@@ -910,10 +910,11 @@ export class UcetHuawei {
      * História rozhodnutí (`bdg:`, docs/navrhy/bojler-historia.html) a jeden riadok do Workers Logs pri každom hlásení zásuvky -
      * na vyšetrenie, prečo bojler hrial či nie (logy sa držia 3 dni, história v objekte BOJLER_M2.historiaH hodín). Riadok nesie aj
      * nastavenie z Nastavenia (`nast`: režim, „Istota do“, najnižšia teplota, „Pri slnku najviac“, objem) - 9. 12. 2026 sa bez neho
-     * nedalo z logu povedať, prečo bojler pod 45 °C nehrial (najnižšia bola nastavená na 40 °C).
+     * nedalo z logu povedať, prečo bojler pod 45 °C nehrial (najnižšia bola nastavená na 40 °C) - a čakaný prebytok štvrťhodiny
+     * teraz z predpovede (`cakanyKw`) a po oprave (`opravenyKw`): bez nich sa nedalo povedať, prečo sa oprava naučila či nie (11. 12.).
      * @param {string} plant @param {import('../../shared/bojler-m2.js').ZaznamM2[]} stara história z úložiska
      * @param {{ at: number, s: StavM2, plny: number, r: ReturnType<typeof rozhodniM2>, q0: number, plan: PlanM2,
-     *   x: Parameters<UcetHuawei['riadenieM2']>[1], oprava: { k: number, bez: number[] },
+     *   x: Parameters<UcetHuawei['riadenieM2']>[1], oprava: { k: number, bez: number[], cakanyKw: number | null, opravenyKw: number | null },
      *   nast: ReturnType<typeof nastavenieM2Z> & { terminMin: number, objemL: number } }} o
      */
     historiaM2(plant, stara, { at, s, plny, r, q0, plan, x, oprava, nast }) {
@@ -925,7 +926,7 @@ export class UcetHuawei {
                 vstup: { rele: x.rele, w: x.w, prebytokKw: x.prebytokKw, nahriata: x.v.nahriata, hranica: x.v.hranica },
                 plan: planDoLogu(plan.stvrte, plan.poziadavky, q0),
                 model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
-                oprava: { k: Math.round(oprava.k * 100) / 100, bez: oprava.bez },
+                oprava: { k: Math.round(oprava.k * 100) / 100, bez: oprava.bez, cakanyKw: oprava.cakanyKw, opravenyKw: oprava.opravenyKw },
                 nast: { rezim: nast.rezim, termin: nast.terminMin, najnizsiaC: nast.najnizsiaC, slnkoC: nast.slnkoC, objemL: nast.objemL },
             }),
         );
@@ -997,9 +998,15 @@ export class UcetHuawei {
         const k = nasobokTeraz(oprava, o.at);
         const bez = bezSlnkaZ(await this.storage.get(`bsl:${plant}`), o.d);
         const krok = BOJLER_M2.korekciaKrok;
+        const vstupy = opraveneVstupy(surove, k, o.qDnes, bez);
+        const kw = (/** @type {{ free: number[] } | null} */ v) =>
+            typeof v?.free[o.qDnes] === 'number' ? Math.round(v.free[o.qDnes] * 100) / 100 : null;
         return {
             surove,
-            vstupy: opraveneVstupy(surove, k, o.qDnes, bez),
+            vstupy,
+            // Do logu (historiaM2): čakaný prebytok štvrťhodiny teraz z predpovede a po oprave.
+            cakanyKw: kw(surove),
+            opravenyKw: kw(vstupy),
             vt: bq?.vt ?? null,
             // Kľúč plánu: násobok zaokrúhlený, aby sa plán neprepočítal každú minútu (bezplatný Worker má 10 ms procesora).
             oprava: `${Math.round(k / krok) * krok}|${bez.join(',')}`,
