@@ -1718,6 +1718,9 @@ test.describe('karta Teraz', () => {
     test('„Už beží“: kolieska zvyšku práčky, „Nastaviť“ zavrie panel s bublinou a „Vrátiť“, beh ostane po obnovení, „Nebeží“ ho zruší; umývačka s výberom času', async ({
         page,
     }) => {
+        // Dlhý test (štyri kolá s kontrolou axe a obnovením stránky): sám ~8 s, pri plnej sade s viacerými workermi
+        // pod záťažou prešiel všetkými kontrolami, no za vyše 30 s - zlyhával len na limite (trace, 11. 12. 2026).
+        test.slow();
         await page.setViewportSize({ width: 375, height: 812 });
         const time = at('13:00');
         const errors = await openTeraz(page, { time });
