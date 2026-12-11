@@ -2445,3 +2445,35 @@
 .sv-viac > summary + * {
     margin-top: 0;
 }
+
+/* Panel Zásuvky (docs/navrhy/spotrebice-vlastne.html, Kolo 4): zoznam zásuviek - meno a kWh dnes vľavo, príkon teraz vpravo. */
+.zv-zoznam:empty {
+    display: none;
+}
+.zv-riadok {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    align-items: center;
+    gap: 12px;
+    width: 100%;
+    padding: 12px 0;
+    border: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+}
+.zv-riadok > span {
+    display: grid;
+}
+.zv-riadok small {
+    color: var(--dim);
+}
+.zv-riadok > b {
+    font-variant-numeric: tabular-nums;
+}
+.zv-riadok[data-ticho] > b {
+    color: var(--amber-text);
+}

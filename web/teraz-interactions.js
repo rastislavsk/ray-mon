@@ -15,6 +15,7 @@ import { zmenOznamZasuvky } from './zasuvka-oznam.js';
 import { zmenOznamAuta } from './auto-nabija.js';
 import { objednajKoniec } from './koniec.js';
 import { stepBack } from './nav-back.js';
+import { klucOkna } from '../shared/nastavenie-zasuvky.js';
 import { initSheet } from './sheet.js';
 import { hsNaRgb, rgbNaHs } from '../shared/svetlo.js';
 import { obnovSvetlo, sledujSvetlo, zmenSvetlo } from './svetlo.js';
@@ -66,6 +67,13 @@ export function initTeraz(store, dom, refresh) {
     initSheet(dom.tzAutoSheet, () => stepBack(store, { tzVec: null }));
     // Panel Klíma (docs/navrhy/klima-daikin.html) - ten istý krok tzVec ako detail spotrebiča.
     initSheet(dom.tzKlimaSheet, () => stepBack(store, { tzVec: null }));
+    // Panel Zásuvky (docs/navrhy/spotrebice-vlastne.html): ťuk na zásuvku otvorí jej panel (ďalší krok), zatvorenie
+    // panelu zásuvky vedie späť na zoznam.
+    initSheet(dom.tzZasuvkySheet, () => stepBack(store, { tzVec: klucOkna(store.get().tzVec) ? 'zasuvky' : null }));
+    dom.tzZasuvkyZoznam.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-zv]') : null;
+        if (btn instanceof HTMLElement && btn.dataset.zv) store.setState({ tzVec: btn.dataset.zv });
+    });
     dom.tzAutoOznamZ.addEventListener('click', () => zmenOznamAuta(store, 'z', !store.get().autoOznam.z));
     dom.tzAutoOznamK.addEventListener('click', () => zmenOznamAuta(store, 'k', !store.get().autoOznam.k));
     initSheet(dom.tzTokSheet, () => stepBack(store, { tzChip: null }));

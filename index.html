@@ -1303,6 +1303,32 @@
             </div>
         </dialog>
 
+        <!-- Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html, Kolo 4): ťuk na dlaždicu Zásuvky otvorí panel so zoznamom,
+             ťuk na zásuvku jej panel (tzVec zv:<kľúč>). Kostra panelov ako Klíma: hlava, veľké číslo s vetou, krivka príkonu,
+             energia dnes a zbalených 14 dní. -->
+        <dialog id="tz-zasuvky-sheet" class="sheet vec-sheet bojler-sheet" aria-labelledby="tz-zasuvky-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-zasuvky-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-zasuvky-ttl"></h2>
+                        <p id="tz-zasuvky-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div class="pn-velke">
+                    <p id="tz-zasuvky-velke" class="vec-cas"></p>
+                    <p id="tz-zasuvky-veta" class="vec-veta"></p>
+                </div>
+                <div id="tz-zasuvky-graf" class="bj-graf" aria-hidden="true"></div>
+                <div id="tz-zasuvky-zoznam" class="zv-zoznam"></div>
+                <div id="tz-zasuvky-energia" class="bj-energia"></div>
+                <details id="tz-zasuvky-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-zasuvky-dni-n"></span></summary>
+                    <div id="tz-zasuvky-dni" class="pn-dni"></div>
+                </details>
+            </div>
+        </dialog>
+
         <!-- Elektrina teraz (docs/navrhy/teraz-auto-tok.html, T3): otvorí ho druhé ťuknutie na scénu karty Teraz (s elektromerom).
              Panely, dom a sieť s hodnotami, po vedeniach tečú bodky. -->
         <dialog id="tz-tok-sheet" class="sheet vec-sheet tok-sheet" aria-labelledby="tz-tok-ttl">

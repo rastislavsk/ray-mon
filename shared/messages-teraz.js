@@ -67,7 +67,7 @@ export const TERAZ_TEXTS_SLUSNE = {
 /**
  * Značka pri čísle dlaždice - čo číslo znamená, kreslená (web/render/icons.js), nie slovom: štart, štart teraz, koniec,
  * koľko ešte, podiel zo slnka, dnešné kWh, teplota vonku a nastavená, ako dlho sa zariadenie neozýva.
- * @typedef {'start' | 'teraz' | 'koniec' | 'zostava' | 'slnko' | 'kwh' | 'vonku' | 'doma' | 'ticho'} Znacka
+ * @typedef {'start' | 'teraz' | 'koniec' | 'zostava' | 'slnko' | 'kwh' | 'vonku' | 'doma' | 'ticho' | 'zasuvka'} Znacka
  */
 /** Malé číslo dlaždice so značkou. @typedef {{ zn: Znacka, t: string }} MaleCislo */
 

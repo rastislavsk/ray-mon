@@ -316,8 +316,11 @@ domu (`d` v rozdelení slnka, `podielDomu`) - je súčasťou domu, nie spotrebi�
 V Nastavení › Čo máš doma je jeden riadok Zásuvky (`zasuvky` v `DOMA_DEVICES`, vypnúť sa nedá, kým sa niektorá ozýva)
 a okno Zásuvky so zoznamom a pridaním; ťuk na zásuvku otvorí jej okno `zv:<kľúč>` (krok navigácie, `nsOkno`, zatvorenie vedie na
 zoznam) s premenovaním, skriptom a odstránením s otázkou (`shared/nastavenie-zasuvky.js`, `web/nastavenie-zasuvky.js`).
-Appka berie stav pri každej obnove (`web/zasuvky.js`). Ešte nie je: dlaždica Zásuvky na karte Teraz (kWh dnes a počet
-zapnutých) s panelmi a učenie odberu.
+Appka berie stav pri každej obnove (`web/zasuvky.js`). Na karte Teraz je v pravom stĺpci za klímou jedna dlaždica Zásuvky
+(variant 2, `shared/teraz-zasuvky.js`): príkon všetkých teraz, kWh dnes a počet zapnutých (aspoň `ZASUVKY.zapnutaW`), tichá
+zásuvka dá jantárový rám s „!“. Ťuk otvorí panel Zásuvky (`tzVec` 'zasuvky', zoznam, krivka príkonu, energia, 14 dní), ťuk
+na zásuvku jej panel (`zv:<kľúč>`, zatvorenie vedie na zoznam). Veľké číslo aj kWh na dlaždici sú súčet zo zaokrúhlených
+častí ako Energia dnes. Ešte nie je: učenie odberu.
 
 ## Tok iného dňa na karte Teraz
 

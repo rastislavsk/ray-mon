@@ -992,9 +992,9 @@ export const ZASUVKA = {
  * Object má 100 000 zapísaných riadkov za deň (Cloudflare, Pricing) a po nich zápis zlyhá aj bojleru - 5 zásuviek vezme
  * 7 200. Zásuvka, ktorá sa ozvala pred najviac `ozyvaMin` minútami, sa ozýva (jej príkon nie je dom). Energia sa ráta z počítadla po hodinách miestneho dňa, `dni` dní; medzera
  * v hláseniach dlhšia než `medzeraMin` sa nerozpočíta (nevedno, kedy prúd išiel). Bod príkonu najviac každých `bodMin`
- * minút, len dnes. Meno má najviac `menoMax` znakov. Učenie odberu po hodinách až od `ucenieDni` dní merania.
+ * minút, len dnes. Meno má najviac `menoMax` znakov. Zásuvka s príkonom aspoň `zapnutaW` W je zapnutá (ako ZASUVKA.zapW). Učenie odberu po hodinách až od `ucenieDni` dní merania.
  */
-export const ZASUVKY = { max: 5, ozyvaMin: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
+export const ZASUVKY = { max: 5, ozyvaMin: 10, zapnutaW: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
 /** Oznámenie o konci behu zo zásuvky (docs/navrhy/pracka-zasuvka.html): či ho tento telefón chce. Patrí telefónu. */
 export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
 
@@ -1600,7 +1600,7 @@ export const TERAZ_OKNA_SPANOK = { od: 0, do: 5 * 60 };
  * pevnom poradí, všetko ostatné (práčka, sušička, umývačka) v ľavom podľa času spustenia. Všetky dlaždice sú celé.
  */
 export const TERAZ_STLPCE = {
-    pravy: ['bojler', 'auto', 'klima'],
+    pravy: ['bojler', 'auto', 'klima', 'zasuvky'],
 };
 
 // Nad touto výškou slnka (stupne) menič vyrába, takže mlčiaca krivka znamená výpadok.
