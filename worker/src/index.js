@@ -64,6 +64,8 @@ import {
     WORKER_RADAR_PATH,
     WORKER_SPOTREBIC_OZNAM_PATH,
     WORKER_SPOTREBIC_PATH,
+    WORKER_ZASUVKA_PATH,
+    WORKER_ZASUVKY_PATH,
     WORKER_SVETLO_PATH,
     WORKER_SVETLO_STAV_PATH,
     WORKER_SVETLO_WS_PATH,
@@ -80,6 +82,7 @@ import { najnizsiaZ, slnkoZ } from '../../shared/bojler-m2.js';
 import { hranicaZ } from '../../shared/bojler-voda.js';
 import { kioskApiUrl } from '../../shared/kiosk.js';
 import { isObj } from '../../shared/valid.js';
+import { akciaZ } from '../../shared/zasuvky.js';
 import { ulozCeny, ulozKoniec } from './budik.js';
 import { budenie, ulozOdber, ulozPripomienku } from './oznamenia.js';
 import { otvor, pecatKey, zapecat } from './pecat.js';
@@ -478,6 +481,32 @@ export const handleSpotrebic = cezUcet(
 );
 
 /**
+ * POST /zasuvka: `{ pecat, id, z, w, e }` od skriptu vo vlastnej zásuvke (docs/navrhy/spotrebice-vlastne.html, kľúč zásuvky `z`)
+ * -> `{ ok }`. Zlé hlásenie -> 400, zásuvka, ktorá v zozname nie je (odstránená) -> 404, iná zásuvka s tým istým kľúčom,
+ * kým sa prvá ozýva -> 409.
+ */
+export const handleZasuvka = cezUcet(
+    '/zasuvka',
+    (req) => ({ z: req.z, id: req.id, w: req.w, e: req.e }),
+    (r) => (r.odmietnute ? json(409, { chyba: 'zariadenie' }) : r.nie ? json(404, { chyba: 'zasuvka' }) : okAleboZle(r)),
+);
+
+/**
+ * POST /zasuvky: `{ pecat, akcia? }` od appky (docs/navrhy/spotrebice-vlastne.html) -> `{ zasuvky }`, stav všetkých vlastných
+ * zásuviek. S `akcia` (pridať, premenovať, odstrániť; shared/zasuvky.js akciaZ) najprv zmení zoznam; keď zmena neprejde
+ * (plný zoznam, meno už je, zásuvka nie je), 409 s `chyba` a stavom. Zlá akcia -> 400.
+ */
+export const handleZasuvky = cezUcet(
+    '/zasuvky',
+    (req) => {
+        if (req.akcia === undefined) return {};
+        const akcia = akciaZ(req.akcia);
+        return akcia ? { akcia } : null;
+    },
+    (r) => json(r.nevyslo ? 409 : 200, { zasuvky: r.zasuvky ?? [], ...(r.nevyslo ? { chyba: r.nevyslo } : {}) }),
+);
+
+/**
  * POST /spotrebic-oznamenia: `{ pecat, endpoint, keys, on }` od appky (pečať telefónu) -> `{ ok }`. Zapne (`on`) či
  * vypne tomuto telefónu oznámenie o konci behu spotrebiča na zásuvke (docs/navrhy/pracka-zasuvka.html).
  */
@@ -714,6 +743,9 @@ const CESTY = {
     [WORKER_KLIMA_STAV_PATH]: { limit: false, run: handleKlimaStav },
     [WORKER_SPOTREBIC_PATH]: { limit: false, run: handleSpotrebic },
     [WORKER_SPOTREBIC_OZNAM_PATH]: { limit: true, run: handleSpotrebicOznam },
+    // Vlastná zásuvka hlási každú minútu, appka sa pýta pri každej obnove; bez platnej pečate nič nespraví.
+    [WORKER_ZASUVKA_PATH]: { limit: false, run: handleZasuvka },
+    [WORKER_ZASUVKY_PATH]: { limit: false, run: handleZasuvky },
     // Počas ťahania po kruhu farieb niekoľko príkazov za sekundu; bez platnej pečate nič nespraví (ako meranie).
     [WORKER_SVETLO_PATH]: { limit: false, run: handleSvetlo },
     [WORKER_SVETLO_STAV_PATH]: { limit: false, run: handleSvetloStav },

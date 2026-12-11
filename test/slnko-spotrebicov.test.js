@@ -6,6 +6,7 @@ import {
     doStvrte,
     pasmo,
     prikonySpotrebicov,
+    podielDomu,
     rozdelSlnko,
     slnkoPre,
     slnkoTeraz,
@@ -20,17 +21,17 @@ const nic = { klima: 0, bojler: 0, zasuvky: [], auto: 0 };
 test('rozdelSlnko: po zotmení slnko nedostane nikto, aj keď meranie siete ešte nevidí rozbeh auta', () => {
     // 8. 12. 2026 16:08: auto 9,9 kW, meranie Huawei ešte s odberom domu 8,9 kW (zaostáva), výroba 0.
     const r = rozdelSlnko(0, -8.9, { ...nic, auto: 9.9 });
-    assert.deepEqual(r, { kw: {}, volne: 0 });
+    assert.deepEqual(r, { kw: {}, volne: 0, d: 0 });
     assert.equal(slnkoPre({ at: NOW, sl: r }, 'auto', NOW), 0);
     // Meranie spred rozbehu (dom 0,5 kW zo siete) - to isté.
-    assert.deepEqual(rozdelSlnko(0, -0.5, { ...nic, auto: 9.9 }), { kw: {}, volne: 0 });
+    assert.deepEqual(rozdelSlnko(0, -0.5, { ...nic, auto: 9.9 }), { kw: {}, volne: 0, d: 0 });
 });
 
 test('rozdelSlnko: slnko nad zvyškom domu v poradí klíma, bojler, zásuvky podľa začiatku, auto', () => {
     assert.deepEqual(SLNKO_SPOTREBICOV.poradie, ['klima', 'bojler', 'zasuvky', 'auto']);
     // Výroba 12 kW, zvyšok domu 0,5 kW, bojler 2 kW, auto 9,9 kW: zo siete 0,4 kW.
     const r = rozdelSlnko(12, 12 - 0.5 - 2 - 9.9, { ...nic, bojler: 2, auto: 9.9 });
-    assert.deepEqual(r, { kw: { bojler: 2, auto: 9.5 }, volne: 0 }, 'spolu 11,5 kW - nič sa nestratí ani neráta dvakrát');
+    assert.deepEqual(r, { kw: { bojler: 2, auto: 9.5 }, volne: 0, d: 1 }, 'spolu 11,5 kW - nič sa nestratí ani neráta dvakrát');
     // Málo slnka: dostane ho klíma, potom bojler, sušička (zapnutá skôr) pred práčkou, auto nič.
     const p = {
         klima: 0.8,
@@ -43,10 +44,10 @@ test('rozdelSlnko: slnko nad zvyškom domu v poradí klíma, bojler, zásuvky po
         auto: 7,
     };
     const m = rozdelSlnko(5, 5 - 0.4 - 12.8, p);
-    assert.deepEqual(m, { kw: { klima: 0.8, bojler: 2, 'z:susicka': 1, 'z:pracka': 0.8 }, volne: 0 });
+    assert.deepEqual(m, { kw: { klima: 0.8, bojler: 2, 'z:susicka': 1, 'z:pracka': 0.8 }, volne: 0, d: 1 });
     // Prebytok nad všetkým ostane voľný - dostane ho spotrebič, ktorý sa rozbehol po meraní.
     const v = rozdelSlnko(6, 3.5, { ...nic, bojler: 2 });
-    assert.deepEqual(v, { kw: { bojler: 2 }, volne: 3.5 });
+    assert.deepEqual(v, { kw: { bojler: 2 }, volne: 3.5, d: 1 });
     assert.equal(slnkoPre({ at: NOW, sl: v }, 'bojler', NOW), 5.5);
     assert.equal(slnkoPre({ at: NOW, sl: v }, 'z:pracka', NOW), 3.5);
     assert.equal(rozdelSlnko(null, 1, nic), null, 'bez merania nič');
@@ -106,4 +107,17 @@ test('doStvrte a zdrojeBehu: energia po štvrťhodinách, slnko, sieť a drahá 
     assert.equal(e.slnko + e.siet + e.vt, 300);
     assert.equal(zdrojeBehu(od, q, null, 'Europe/Bratislava').vt, 0, 'bez tarify nič drahé');
     assert.equal(pasmo(null, od, 'Europe/Bratislava'), null);
+});
+
+test('podielDomu: vlastné zásuvky sú dom - zo slnka toľko, koľko slnko kryje zvyšok domu', () => {
+    // Výroba 0,3 kW, odber zo siete 0,5 kW: dom 0,8 kW, zo slnka 37,5 %.
+    const r = rozdelSlnko(0.3, -0.5, nic);
+    assert.equal(r?.d, 0.375);
+    assert.equal(podielDomu({ at: NOW, sl: r }, NOW), 0.375);
+    // Bez spotreby domu: so slnkom celé, v tme nič.
+    assert.equal(rozdelSlnko(1, 1, nic)?.d, 1);
+    // Staré či žiadne rozdelenie a meranie spred 11. 12. 2026 (bez d): všetko zo siete.
+    assert.equal(podielDomu({ at: NOW - (SLNKO_SPOTREBICOV.platnostMin + 1) * 60000, sl: r }, NOW), null);
+    assert.equal(podielDomu({ at: NOW, sl: { kw: {}, volne: 0 } }, NOW), null);
+    assert.equal(podielDomu(null, NOW), null);
 });

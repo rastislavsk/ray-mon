@@ -301,6 +301,21 @@ stav chodí s odpoveďou `/bezi`), detail spotrebiča nemá „Už beží“ ani
 oznámenia o konci (`zo:`, `web/zasuvka-oznam.js`) - U1. Príkon zásuviek sa odpočíta zo spotreby domu v histórii aj
 pri odhade nabíjania auta (`domBezBojlera`). Spotrebič meria jedna zásuvka, iná dostane 409, kým sa prvá ozýva.
 
+## Vlastné zásuvky
+
+Návrh a rozhodnutia: `docs/navrhy/spotrebice-vlastne.html` (Kolo 3 a 4, 11. 12. 2026). Práčka, sušička a umývačka ostávajú
+hotová voľba (sekcia vyššie); všetko ostatné (kávovar, Xbox, chladnička…) je vlastná zásuvka Shelly s menom od človeka, ktorú
+appka **len sleduje** - nič jej neradí ani neplánuje (ako auto). Účel: odkryje časť spotreby domu a appka sa učí jej odber
+po hodinách (od `ZASUVKY.ucenieDni` dní), aby lepšie odhadla voľné slnko pre Plán dňa a bojler. Jadro `shared/zasuvky.js`
+(iné ako `shared/zasuvka.js` spotrebičov), skript `shared/zasuvky-skript.js`. Zoznam drží Worker (`zl:`, najviac
+`ZASUVKY.max` = 5, kľúč 8 znakov vymyslí Worker), stav každej `zv:<elektráreň>:<kľúč>` (posledné hlásenie, body dňa, dni
+s energiou po hodinách a zo slnka). Skript hlási `/zasuvka` každú minútu; bezplatný Durable Object má 100 000 zapísaných
+riadkov za deň a po nich zápis zlyhá aj bojleru, preto strop 5 zásuviek (Rasto: radšej každú minútu a menej zásuviek). Appka mení zoznam a berie stav cez
+`/zasuvky` (`akcia` pridaj / premenuj / zmaz). Zásuvka, ktorá sa ozýva, nie je v spotrebe domu (`domKw`), zo slnka má podiel
+domu (`d` v rozdelení slnka, `podielDomu`) - je súčasťou domu, nie spotrebič v poradí. Texty s menom od človeka sú bez rodu.
+Rozhodnuté pre appku (zatiaľ je hotový len Worker a jadro): na karte Teraz jedna dlaždica Zásuvky (kWh dnes a počet
+zapnutých), panel so zoznamom a panel jednej zásuvky; v Nastavení › Čo máš doma jeden riadok a okno Zásuvky.
+
 ## Tok iného dňa na karte Teraz
 
 Iný deň v páse nemá nad dlaždicami meno, dátum ani hlášku, ale pole toku ako dnešok (`docs/navrhy/teraz-pole-ine-dni.html`, B, 26. 11. 2026): slnko → dom → sieť za celý deň v celých kWh so stojacími šípkami (`tokDnaModel` v `shared/teraz-scena.js`,
