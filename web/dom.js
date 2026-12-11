@@ -735,9 +735,21 @@ function klimaDom() {
     };
 }
 
-/** Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): okno Zásuvky a okno jednej zásuvky v Nastavení. */
+/** Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): panel Zásuvky na karte Teraz, okno Zásuvky a okno jednej zásuvky v Nastavení. */
 function zasuvkyDom() {
     return {
+        tzZasuvkySheet: /** @type {HTMLDialogElement} */ (byId('tz-zasuvky-sheet')),
+        tzZasuvkyIco: byId('tz-zasuvky-ico'),
+        tzZasuvkyTtl: byId('tz-zasuvky-ttl'),
+        tzZasuvkyPod: byId('tz-zasuvky-pod'),
+        tzZasuvkyVelke: byId('tz-zasuvky-velke'),
+        tzZasuvkyVeta: byId('tz-zasuvky-veta'),
+        tzZasuvkyGraf: byId('tz-zasuvky-graf'),
+        tzZasuvkyZoznam: byId('tz-zasuvky-zoznam'),
+        tzZasuvkyEnergia: byId('tz-zasuvky-energia'),
+        tzZasuvkyDniD: /** @type {HTMLDetailsElement} */ (byId('tz-zasuvky-dni-d')),
+        tzZasuvkyDniN: byId('tz-zasuvky-dni-n'),
+        tzZasuvkyDni: byId('tz-zasuvky-dni'),
         nsZasuvky: byId('ns-zasuvky'),
         nsZasuvkyIntro: byId('ns-zasuvky-intro'),
         nsZasuvkyZoznam: byId('ns-zasuvky-zoznam'),

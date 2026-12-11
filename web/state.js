@@ -6,6 +6,7 @@ import { IZBA, LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shar
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { domaDefault } from '../shared/doma.js';
 import { nsOkno } from '../shared/nastavenie-doma.js';
+import { klucOkna } from '../shared/nastavenie-zasuvky.js';
 import { oznameniaDefault } from '../shared/oznamenia.js';
 import { DEFAULT_LOOK, typicalSettings } from '../shared/settings.js';
 import { emptySettings, SETUP_STEPS } from '../shared/setup.js';
@@ -505,7 +506,11 @@ const nsFoldOf = (panel, fold) => (panel === 'nastavenie' && NS_FOLDS.find((f) =
  * stĺpcu - Teraz je vidieť vždy); položka zo skoršej verzie ho nemá, cudzia vec nie je.
  * @param {Panel} panel @param {boolean} dash @param {unknown} vec @returns {string | null}
  */
-const tzVecOf = (panel, dash, vec) => ((panel === 'terazky' || dash) && MOZEM_ITEMS.find((i) => i.id === vec)?.id) || null;
+const tzVecOf = (panel, dash, vec) =>
+    ((panel === 'terazky' || dash) &&
+        (MOZEM_ITEMS.find((i) => i.id === vec)?.id ??
+            (vec === 'zasuvky' || klucOkna(typeof vec === 'string' ? vec : null) ? String(vec) : null))) ||
+    null;
 
 /**
  * Otvorený panel Elektrina teraz či Svetlo z položky histórie. Patrí karte Teraz ako Plán dňa; položka zo skoršej verzie

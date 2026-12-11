@@ -61,6 +61,7 @@ import { TERAZ_BEZI, terazBehDlhsiText, terazBehVecText, vetaDlazdice } from '..
 import { skriptZasuvky } from '../../shared/zasuvka-skript.js';
 import { skriptZasuvky as skriptVlastnej } from '../../shared/zasuvky-skript.js';
 import { ZASUVKY_NAST_TEXTS } from '../../shared/nastavenie-zasuvky.js';
+import { TERAZ_ZASUVKY_TEXTS, zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
 import { klimaDetail, klimaDlazdica } from '../../shared/teraz-klima.js';
 import { DOMA_DEVICES, domaToStored } from '../../shared/doma.js';
 import { BOJLER_TEXTS, bojlerSekcia } from '../../shared/nastavenie-bojler.js';
@@ -1820,6 +1821,80 @@ test.describe('bojler na prebytky', () => {
         // Späť z okna Zásuvky zavrie okno.
         await page.keyboard.press('Escape');
         await expect(page.locator('#ns-okno')).toBeHidden();
+        expect(errors).toEqual([]);
+    });
+
+    test('vlastné zásuvky na karte Teraz: dlaždica, panel so zoznamom a panel jednej zásuvky', async ({ page }) => {
+        // docs/navrhy/spotrebice-vlastne.html, Kolo 4, variant 2. FIXED_NOW je 13:00 miestneho času.
+        const t = FIXED_NOW.getTime();
+        const hod = (/** @type {Record<number, number>} */ m) => Array.from({ length: 24 }, (_, i) => m[i] ?? 0);
+        const body = /** @type {Array<[number, number]>} */ (Array.from({ length: 30 }, (_, i) => [630 + i * 5, i < 4 ? 1800 : 620]));
+        const zasuvky = [
+            {
+                k: 'aaaa0001',
+                n: 'Pekáreň',
+                od: 0,
+                at: t - 60000,
+                w: 620,
+                body,
+                dnes: { h: hod({ 10: 600, 11: 620, 12: 620 }), s: hod({ 10: 500, 11: 620, 12: 400 }) },
+                dni: [{ d: '2026-09-03', wh: 1500, s: 900 }],
+            },
+            { k: 'aaaa0002', n: 'Kávovar', od: 0, at: t - 3 * 3600000, w: 0, body: [], dnes: { h: hod({ 7: 60 }), s: hod({}) }, dni: [] },
+        ];
+        await page.route(WORKER_ZASUVKY_URL, (route) => route.fulfill({ json: { zasuvky } }));
+        // Len pri prvom načítaní - na konci testu sa voľba zmení a stránka obnoví.
+        await page.addInitScript(
+            ([k, v]) => localStorage.getItem(k) || localStorage.setItem(k, v),
+            [DOMA_STORAGE_KEY, JSON.stringify(domaToStored(['zasuvky']))],
+        );
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const dl = page.locator('#tz-co [data-vec="zasuvky"]');
+        await expect(dl).toHaveAttribute('data-stlpec', 'p');
+        const d = /** @type {NonNullable<ReturnType<typeof zasuvkyDlazdica>>} */ (
+            zasuvkyDlazdica(zasuvky, FIXED_NOW, 'Europe/Bratislava', OWNER.tariff)
+        );
+        await expect(dl.locator('.velky')).toHaveText(`${d.velky} ${d.za}`);
+        await expect(dl.locator('.mv > span')).toHaveText(d.mv.map((m) => m.t));
+        // Kávovar mlčí: jantárový rám s výkričníkom.
+        await expect(dl).toHaveAttribute('data-tone', 'chyba');
+        await expect(dl.locator('[data-varovanie]')).toHaveCount(1);
+        await dl.screenshot({ path: test.info().outputPath('zasuvky-dlazdica.png') });
+        await dl.click();
+        const p = /** @type {NonNullable<ReturnType<typeof zasuvkyPanel>>} */ (
+            zasuvkyPanel(zasuvky, FIXED_NOW, 'Europe/Bratislava', OWNER.tariff)
+        );
+        await expect(page.locator('#tz-zasuvky-ttl')).toHaveText(TERAZ_ZASUVKY_TEXTS.meno);
+        await expect(page.locator('#tz-zasuvky-pod')).toHaveText(p.pod);
+        await expect(page.locator('#tz-zasuvky-velke')).toHaveText(p.velke);
+        await expect(page.locator('#tz-zasuvky-graf .au-krivka')).toHaveCount(1);
+        await expect(page.locator('#tz-zasuvky-zoznam [data-zv]')).toHaveText([/Pekáreň.*620 W/, /Kávovar.*mlčí/]);
+        await expect(page.locator('#tz-zasuvky-energia .pn-en-n b')).toHaveText(p.spolu);
+        await page.locator('#tz-zasuvky-sheet').screenshot({ path: test.info().outputPath('zasuvky-panel.png') });
+        expect((await new AxeBuilder({ page }).include('#tz-zasuvky-sheet').analyze()).violations).toEqual([]);
+        // Panel jednej zásuvky; zatvorenie vedie na zoznam, ďalšie zavrie panel.
+        await page.locator('#tz-zasuvky-zoznam [data-zv="zv:aaaa0001"]').click();
+        const j = /** @type {NonNullable<ReturnType<typeof zasuvkaPanel>>} */ (
+            zasuvkaPanel(zasuvky, 'aaaa0001', FIXED_NOW, 'Europe/Bratislava', OWNER.tariff)
+        );
+        await expect(page.locator('#tz-zasuvky-ttl')).toHaveText('Pekáreň');
+        await expect(page.locator('#tz-zasuvky-pod')).toHaveText(j.pod);
+        await expect(page.locator('#tz-zasuvky-veta')).toHaveText(j.veta);
+        await expect(page.locator('#tz-zasuvky-zoznam [data-zv]')).toHaveCount(0);
+        await page.locator('#tz-zasuvky-dni-d summary').click();
+        await expect(page.locator('#tz-zasuvky-dni .pn-dni-st span')).toHaveCount(14);
+        await page.locator('#tz-zasuvky-sheet').screenshot({ path: test.info().outputPath('zasuvka-panel.png') });
+        expect((await new AxeBuilder({ page }).include('#tz-zasuvky-sheet').analyze()).violations).toEqual([]);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#tz-zasuvky-ttl')).toHaveText(TERAZ_ZASUVKY_TEXTS.meno);
+        await page.keyboard.press('Escape');
+        await expect(page.locator('#tz-zasuvky-sheet')).toBeHidden();
+        // Bez Zásuviek v Čo máš doma (a bez zásuvky, ktorá sa ozýva) dlaždica nie je.
+        zasuvky[0].at = t - 3 * 3600000;
+        await page.evaluate((k) => localStorage.setItem(k, JSON.stringify({ devices: [], v: 2 })), DOMA_STORAGE_KEY);
+        await page.reload();
+        await expect(page.locator('#tz-co')).toBeVisible();
+        await expect(dl).toHaveCount(0);
         expect(errors).toEqual([]);
     });
 

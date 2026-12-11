@@ -14,6 +14,8 @@ import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
+import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
+import { klucOkna, zasuvkyMeraju } from '../../shared/nastavenie-zasuvky.js';
 import { localDateKey, localMinutes } from '../../shared/solar.js';
 import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
@@ -208,12 +210,13 @@ function prvyVPlane(co) {
  * `klima` je dlaždica klimatizácie (docs/navrhy/klima-daikin.html, pri dnešku, inak null).
  * Vráti nakreslené dlaždice - ich slová ukáže detail ako vetu (renderVecSheet).
  * @param {Model['co']} co @param {Dom} dom @param {Dlazdica | null} bojler @param {import('../state.js').AppState['tzOziv']} ciel
- * @param {Dlazdica | null} [klima] @returns {Dlazdica[]}
+ * `vpravo`: dlaždice klimatizácie a vlastných zásuviek (docs/navrhy/spotrebice-vlastne.html), ktoré má len dnešok.
+ * @param {Dlazdica[]} [vpravo] @returns {Dlazdica[]}
  */
-function renderCo(co, dom, bojler, ciel, klima = null) {
+function renderCo(co, dom, bojler, ciel, vpravo = []) {
     show(dom.tzCo, !!co);
     if (!co) return [];
-    const veci = dlazdiceCo(co, bojler, klima);
+    const veci = dlazdiceCo(co, bojler, vpravo);
     const html = dlazdiceHtml(veci, ozivenie(ciel, co, veci));
     setHtml(dom.tzDlazdice, html);
     show(dom.tzDlazdice, html !== '');
@@ -223,9 +226,9 @@ function renderCo(co, dom, bojler, ciel, klima = null) {
 /**
  * Dlaždice Čo zapnúť v poradí karty: čo beží, čo ide teraz (alebo najbližšia vec), bojler riadený zásuvkou,
  * ďalšie spotrebiče zvoleného dňa, čo dobehlo. Iný deň má len svoje spotrebiče.
- * @param {NonNullable<Model['co']>} co @param {Dlazdica | null} bojler @param {Dlazdica | null} klima @returns {Dlazdica[]}
+ * @param {NonNullable<Model['co']>} co @param {Dlazdica | null} bojler @param {Dlazdica[]} vpravo @returns {Dlazdica[]}
  */
-function dlazdiceCo(co, bojler, klima) {
+function dlazdiceCo(co, bojler, vpravo) {
     const h = co.hore;
     const dnes = !co.den;
     const p = h.dalsi;
@@ -264,7 +267,7 @@ function dlazdiceCo(co, bojler, klima) {
         mv: r.mv,
         potom: 'potom' in r ? r.potom : null,
     }));
-    return [...bezia(co, dnes), ...hore, ...(dnes && bojler ? [bojler] : []), ...dalsie, ...autoCo(co), ...(dnes && klima ? [klima] : [])];
+    return [...bezia(co, dnes), ...hore, ...(dnes && bojler ? [bojler] : []), ...dalsie, ...autoCo(co), ...(dnes ? vpravo : [])];
 }
 
 /**
@@ -1004,12 +1007,14 @@ export function renderTeraz(state, dom) {
     setText(dom.tzAskBtn, T.askBtn);
     renderHreben(m.co ? m.hreben : null, dom);
     // Starý web/state.js z cache po nasadení `tzOziv` nemá - undefined je ako null (CLAUDE.md, Nasadenie a cache).
-    const dlazdice = renderCo(m.co, dom, bojlerTeraz(state, m.co, m.bojler), state.tzOziv, klimaTeraz(state));
+    const vpravo = [klimaTeraz(state), zasuvkyTeraz(state)].filter((d) => d !== null);
+    const dlazdice = renderCo(m.co, dom, bojlerTeraz(state, m.co, m.bojler), state.tzOziv, vpravo);
     renderTokPole(s, m.co, dom);
     renderVecSheet(state, m, dom, dlazdice);
     renderBojlerSheet(state, dom, m.bojler);
     renderAutoSheet(state, dom);
     renderKlimaSheet(state, dom);
+    renderZasuvkySheet(state, dom);
     renderTokSheet(state, dom);
     renderSvetloSheet(state, dom);
 }
@@ -1224,6 +1229,65 @@ function klimaTeraz(state) {
     const k = state.klima ?? null;
     if (!k || !klimaUkaz(k, state.now.getTime())) return null;
     return { id: 'klima', ...klimaDlazdica(k, state.now, state.site.timezone, state.tariff) };
+}
+
+/**
+ * Dlaždica Zásuvky (docs/navrhy/spotrebice-vlastne.html, variant 2): keď sú Zásuvky v Čo máš doma (či sa niektorá ozýva)
+ * a aspoň jedna sa kedy ozvala. `?? null`: starý web/state.js z cache po nasadení pole vlastne nemá.
+ * @param {import('../state.js').AppState} state @returns {Dlazdica | null}
+ */
+function zasuvkyTeraz(state) {
+    const s = { ...state, vlastne: state.vlastne ?? null };
+    if (!state.doma.includes('zasuvky') && !zasuvkyMeraju(s)) return null;
+    const d = zasuvkyDlazdica(s.vlastne, state.now, state.site.timezone, state.tariff);
+    return d ? { id: 'zasuvky', ...d } : null;
+}
+
+/**
+ * Panel Zásuvky a panel jednej zásuvky (tzVec 'zasuvky' či 'zv:<kľúč>'): hlava, veľké číslo s vetou, krivka príkonu
+ * dňa s čiarkou teraz, zoznam (len pri všetkých), energia dnes a zbalených 14 dní.
+ * @param {import('../state.js').AppState} state @param {Dom} dom
+ */
+function renderZasuvkySheet(state, dom) {
+    const k = klucOkna(state.tzVec);
+    const tz = state.site.timezone;
+    const args = /** @type {const} */ ([state.now, tz, state.tariff]);
+    const p =
+        state.tzVec === 'zasuvky'
+            ? zasuvkyPanel(state.vlastne ?? null, ...args)
+            : k
+              ? zasuvkaPanel(state.vlastne ?? null, k, ...args)
+              : null;
+    if (p) {
+        setHtml(dom.tzZasuvkyIco, vecIcon('zasuvky'));
+        setText(dom.tzZasuvkyTtl, p.nadpis);
+        setText(dom.tzZasuvkyPod, p.pod);
+        setText(dom.tzZasuvkyVelke, p.velke);
+        setText(dom.tzZasuvkyVeta, p.veta);
+        const teraz = Math.round((localMinutes(state.now, tz) / 1440) * 1000) / 10;
+        setHtml(
+            dom.tzZasuvkyGraf,
+            (p.krivka
+                ? `<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="${p.krivka}"/></svg>`
+                : '') +
+                `<div class="bj-pas"></div><i class="bj-teraz" style="left:${teraz}%"></i>` +
+                `<div class="bj-osi">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>`,
+        );
+        setHtml(
+            dom.tzZasuvkyZoznam,
+            p.zoznam
+                .map(
+                    (z) =>
+                        `<button type="button" class="zv-riadok" data-zv="${z.vec}"${z.ticho ? ' data-ticho' : ''}>` +
+                        `<span><b>${escapeHtml(z.n)}<span class="ns-sip" aria-hidden="true"> ›</span></b><small>${escapeHtml(z.kwh)}</small></span>` +
+                        `<b>${escapeHtml(z.w)}</b></button>`,
+                )
+                .join(''),
+        );
+        setHtml(dom.tzZasuvkyEnergia, energiaHtml(p.energia, p.spolu));
+        renderDni(dom.tzZasuvkyDniD, dom.tzZasuvkyDniN, dom.tzZasuvkyDni, p.dni);
+    }
+    dialog(dom.tzZasuvkySheet, !!p, () => (shows(state, 'terazky') ? dom.tzCo.querySelector('[data-vec="zasuvky"]') : null));
 }
 
 /**
