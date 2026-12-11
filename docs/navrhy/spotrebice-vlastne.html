@@ -1,0 +1,849 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Vlastné spotrebiče na zásuvkách bez ďalšieho kódu</title>
+        <style>
+            /* Návrh (11. 12. 2026): ľubovoľný počet spotrebičov na zásuvkách, pridaných v Nastavení, bez úpravy kódu pri každom. */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.72);
+                --line: rgba(255, 255, 255, 0.16);
+                --yes: #b9f28c;
+                --no: #ff9b8a;
+                --amber: #ffc46b;
+                --font: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: var(--font);
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1100px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 44px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(28px, 6vw, 40px);
+                font-weight: 900;
+                line-height: 1.15;
+            }
+            h2 {
+                margin: 0;
+                font-size: 22px;
+                font-weight: 800;
+            }
+            h3 {
+                margin: 0;
+                font-size: 17px;
+                font-weight: 800;
+            }
+            p,
+            ul {
+                margin: 0;
+            }
+            ul {
+                padding-left: 20px;
+            }
+            .dim {
+                color: var(--dim);
+            }
+            .grid {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(300px, 1fr));
+                gap: 14px;
+            }
+            .opt {
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                padding: 16px;
+                display: grid;
+                gap: 10px;
+                align-content: start;
+            }
+            .opt.odp {
+                border-color: var(--yes);
+            }
+            .tag {
+                display: inline-block;
+                font-size: 12px;
+                font-weight: 800;
+                padding: 2px 8px;
+                border-radius: 99px;
+                background: rgba(185, 242, 140, 0.16);
+                color: var(--yes);
+                justify-self: start;
+            }
+            .plus li::marker {
+                content: '+  ';
+                color: var(--yes);
+            }
+            .minus li::marker {
+                content: '−  ';
+                color: var(--no);
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                font-size: 14px;
+            }
+            td,
+            th {
+                border-bottom: 1px solid var(--line);
+                padding: 8px 6px;
+                text-align: left;
+                vertical-align: top;
+            }
+            th {
+                color: var(--dim);
+                font-weight: 600;
+            }
+            /* Hrubý náčrt, nie presný náhľad - presný príde po výbere. */
+            .phone {
+                width: 360px;
+                max-width: 100%;
+                border: 1px solid var(--line);
+                border-radius: 24px;
+                padding: 16px;
+                background: linear-gradient(#1b2a52, #0f1a38);
+                display: grid;
+                gap: 10px;
+                font-size: 15px;
+            }
+            .row {
+                display: flex;
+                justify-content: space-between;
+                align-items: center;
+                padding: 10px 0;
+                border-bottom: 1px solid var(--line);
+            }
+            .sw {
+                width: 40px;
+                height: 22px;
+                border-radius: 99px;
+                background: var(--yes);
+                position: relative;
+            }
+            .sw::after {
+                content: '';
+                position: absolute;
+                right: 3px;
+                top: 3px;
+                width: 16px;
+                height: 16px;
+                border-radius: 50%;
+                background: #0b1226;
+            }
+            .add {
+                border: 1px dashed var(--line);
+                border-radius: 12px;
+                padding: 10px;
+                text-align: center;
+                color: var(--dim);
+            }
+            .field {
+                border: 1px solid var(--line);
+                border-radius: 10px;
+                padding: 8px 10px;
+            }
+            .chips {
+                display: flex;
+                gap: 6px;
+                flex-wrap: wrap;
+            }
+            .chip {
+                border: 1px solid var(--line);
+                border-radius: 99px;
+                padding: 4px 10px;
+                font-size: 13px;
+            }
+            .chip.on {
+                background: #fff;
+                color: #0b1226;
+            }
+            .tiles {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 8px;
+            }
+            .tile {
+                border-radius: 14px;
+                background: rgba(10, 20, 45, 0.55);
+                padding: 10px;
+                display: grid;
+                gap: 2px;
+            }
+            .tile b {
+                font-size: 22px;
+            }
+            .note {
+                border-left: 3px solid var(--amber);
+                padding-left: 12px;
+            }
+            .obr {
+                display: grid;
+                grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+                gap: 16px;
+                align-items: start;
+            }
+            figure {
+                margin: 0;
+                display: grid;
+                gap: 6px;
+            }
+            figure img {
+                width: 100%;
+                max-width: 320px;
+                border-radius: 14px;
+                border: 1px solid var(--line);
+            }
+            figcaption {
+                font-size: 14px;
+                color: var(--dim);
+            }
+            figcaption b {
+                display: block;
+                font-size: 16px;
+                color: #fff;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Vlastné spotrebiče na zásuvkách</h1>
+                <p class="dim">
+                    Návrh 11. 12. 2026. Cieľ: spotrebič na zásuvke sa pridá v Nastavení (meno, skript do zásuvky) a appka ho hneď ukáže na
+                    karte Teraz, v Čo máš doma, odpočíta ho zo spotreby domu, naučí sa jeho program a ráta s ním v Pláne dňa - bez úpravy
+                    kódu pri každom novom.
+                </p>
+            </section>
+
+            <section>
+                <h1>Kolo 1 - pôvodný návrh</h1>
+            </section>
+
+            <section>
+                <h2>Ako je to dnes (overené v kóde)</h2>
+                <p>
+                    Cesta zo zásuvky do Workera je už takmer všeobecná: skript posiela meno spotrebiča ako text, Worker drží stav, behy aj
+                    priebehy pod týmto menom a príkon zásuviek odpočíta zo spotreby domu. Zadrôtované je ale <b>všetko okolo</b>:
+                </p>
+                <table>
+                    <tr>
+                        <th>Čo</th>
+                        <th>Kde</th>
+                        <th>Prečo to blokuje nový spotrebič</th>
+                    </tr>
+                    <tr>
+                        <td>Zoznam spotrebičov a ich program (dĺžka, kWh, kedy ohrieva)</td>
+                        <td><code>MOZEM_ITEMS</code>, <code>PLAN_DNA</code>, <code>BEZI.veci</code>, <code>ZASUVKA.veci</code></td>
+                        <td>Worker odmietne hlásenie s iným menom; Plán dňa nepozná dĺžku ani energiu.</td>
+                    </tr>
+                    <tr>
+                        <td>Texty s rodom a slovesom („Pusti ju“, „prala“, „Pranie je hotové“)</td>
+                        <td><code>messages-mozem.js</code>, <code>messages-teraz.js</code>, <code>messages-oznamenia.js</code></td>
+                        <td>Pre „Rúra“ alebo „Kompresor“ appka nevie vyskloňovať vety.</td>
+                    </tr>
+                    <tr>
+                        <td>Ikony</td>
+                        <td><code>web/render/icons.js</code></td>
+                        <td>Ikona len pre tri spotrebiče.</td>
+                    </tr>
+                    <tr>
+                        <td>Prah vypnutia, poradie (sušička po práčke)</td>
+                        <td><code>ZASUVKA.koniecW</code>, <code>PLAN_DNA.after</code></td>
+                        <td>Ručne zistené pre konkrétne stroje.</td>
+                    </tr>
+                    <tr>
+                        <td>Voľba Čo máš doma</td>
+                        <td><code>DOMA_DEVICES</code> v <code>shared/doma.js</code></td>
+                        <td>Pevný zoznam, voľba je len v telefóne.</td>
+                    </tr>
+                </table>
+                <p>
+                    Učenie dnes vie z behov zásuvky len <b>typickú dĺžku</b> (medián 10 behov). Energiu a priebeh programu Plán dňa berie
+                    natvrdo z <code>MOZEM_ITEMS</code>.
+                </p>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie 1: ako prestavať</h2>
+                <div class="grid">
+                    <div class="opt">
+                        <h3>A1 · Spotrebič ako záznam (aj tie tri)</h3>
+                        <p>
+                            Všetky spotrebiče na zásuvkách - aj práčka, sušička, umývačka - sú záznamy v zozname domácnosti. Tie tri sú len
+                            predvyplnené šablóny. Kód má jednu cestu pre všetky.
+                        </p>
+                        <ul class="plus">
+                            <li>Jedno miesto pravdy, žiadne „ak je to práčka“.</li>
+                            <li>Každý nový spotrebič funguje rovnako dobre ako práčka.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Najväčšia práca: zásah do Plánu dňa, učenia, textov, Nastavenia, Workera (odhad 4 - 6 pull requestov).</li>
+                            <li>Treba previesť existujúce dáta (behy, história, oznámenia) - riziko regresie práčky.</li>
+                        </ul>
+                    </div>
+                    <div class="opt odp">
+                        <span class="tag">odporúčam</span>
+                        <h3>A2 · Nové spotrebiče ako záznamy, tri staré ostanú, postupne sa zlúčia</h3>
+                        <p>
+                            Pridám všeobecný „spotrebič na zásuvke“ (záznam s menom, ikonou, druhom). Práčka, sušička, umývačka ostanú
+                            zatiaľ ako sú a v ďalšom kroku sa prevedú na ten istý záznam, keď je nová cesta overená na tvojej novej zásuvke.
+                        </p>
+                        <ul class="plus">
+                            <li>Nová zásuvka funguje skôr, staré spotrebiče sa nerozbijú.</li>
+                            <li>Na konci ten istý stav ako A1, len bezpečnejšie po krokoch.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Kým sa nezlúčia, sú dve cesty v kóde (dočasne).</li>
+                            <li>Celkovo o niečo viac práce ako A1.</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>A3 · Len meranie, bez plánovania</h3>
+                        <p>Nová zásuvka dostane dlaždicu s príkonom a energiou, odpočíta sa z domu, no Plán dňa s ňou nerobí nič.</p>
+                        <ul class="plus">
+                            <li>Najmenej práce (1 - 2 pull requesty).</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Nesplní tvoj cieľ „plánovať ako ostatné“.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie 2: kde žije zoznam spotrebičov</h2>
+                <div class="grid">
+                    <div class="opt odp">
+                        <span class="tag">odporúčam</span>
+                        <h3>Z1 · Vo Workeri (spoločný pre domácnosť)</h3>
+                        <p>
+                            Pridáš ho na jednom telefóne, uvidia ho všetky telefóny. Worker prijme hlásenie len od spotrebiča, ktorý v
+                            zozname je.
+                        </p>
+                        <ul class="plus">
+                            <li>Zásuvka hlási do Workera tak či tak, behy sú už spoločné.</li>
+                            <li>Worker vie meno do oznámenia „… dobehla“.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Funguje len pri Huawei Northbound (ako dnes zásuvky).</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>Z2 · V telefóne (a v odkaze s nastavením)</h3>
+                        <ul class="plus">
+                            <li>Netreba Worker.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Každý telefón zvlášť, Worker by bral hlásenia od čohokoľvek, oznámenie by nemalo meno.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie 3: druh spotrebiča</h2>
+                <p>Nie každý spotrebič má „program“, ktorý sa dá posunúť na slnko. Navrhujem dva druhy, človek ho vyberie pri pridaní:</p>
+                <div class="grid">
+                    <div class="opt">
+                        <h3>D1 · Program (dá sa posunúť)</h3>
+                        <p>
+                            Práčka, umývačka, sušička, pekáreň, druhá práčka. Má behy, appka sa učí ich dĺžku, energiu a priebeh, Plán dňa
+                            mu hľadá čas na slnku, oznámi koniec.
+                        </p>
+                    </div>
+                    <div class="opt">
+                        <h3>D2 · Stále zapojené (len meranie)</h3>
+                        <p>
+                            Chladnička, mraznička, TV, router, akvárium. Nemá behy, nedá sa posunúť: dlaždica s príkonom a energiou dňa,
+                            odpočíta sa z domu, učenie jeho spotrebu po hodinách (aby ju Plán dňa vedel prirátať), v pláne riadok nemá.
+                        </p>
+                    </div>
+                </div>
+                <p>Odporúčam <b>oba</b> - pri D2 je práca malá a bez neho by chladnička na zásuvke hlásila „behy“ každých 20 minút.</p>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie 4: s čím Plán dňa ráta, kým sa nový spotrebič nenaučí</h2>
+                <div class="grid">
+                    <div class="opt odp">
+                        <span class="tag">odporúčam</span>
+                        <h3>U1 · Šablóna pri pridaní, potom učenie</h3>
+                        <p>
+                            Pri pridaní vyberieš „podobné ako“: práčka, umývačka, sušička, rúra / pekáreň, iné. Šablóna dá prvý odhad dĺžky
+                            a kWh. Po 3 zmeraných behoch (ako dnes dĺžka) prevezme učenie: medián dĺžky, energie a priebeh príkonu po
+                            minútach (kedy ohrieva).
+                        </p>
+                    </div>
+                    <div class="opt">
+                        <h3>U2 · Bez šablóny, plán až po 3 behoch</h3>
+                        <p>Kým nemá 3 behy, v Pláne dňa nie je, len sa meria.</p>
+                        <ul class="minus">
+                            <li>Prvé dni nič nenaplánuje.</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>U3 · Človek zadá dĺžku a kWh ručne</h3>
+                        <ul class="minus">
+                            <li>Väčšina ľudí to nevie, a učenie to aj tak prepíše.</li>
+                        </ul>
+                    </div>
+                </div>
+                <p class="note">
+                    Učenie priebehu (kedy program ohrieva) je nové aj pre práčku - dnes je to ručne zadané <code>heat</code>. Po zlúčení
+                    (A2) by sa ho naučila aj ona. Dáta na to už sú: štvrťhodiny behu <code>q</code> a minútové priebehy.
+                </p>
+            </section>
+
+            <section>
+                <h2>Rozhodnutie 5: texty bez rodu</h2>
+                <p>Pre meno, ktoré napíše človek, appka nevie rod ani sloveso. Navrhujem vety s menom na začiatku a bez skloňovania:</p>
+                <table>
+                    <tr>
+                        <th>Dnes (práčka)</th>
+                        <th>Vlastný spotrebič „Pekáreň“</th>
+                    </tr>
+                    <tr>
+                        <td>Pusti ju o 11:30</td>
+                        <td>Pekáreň: zapni o 11:30</td>
+                    </tr>
+                    <tr>
+                        <td>Pranie je hotové.</td>
+                        <td>Pekáreň dobehla. → lepšie bez rodu: „Pekáreň: hotovo.“</td>
+                    </tr>
+                    <tr>
+                        <td>dnes prala 1×</td>
+                        <td>dnes 1×</td>
+                    </tr>
+                </table>
+                <p class="dim">
+                    Alternatíva: pri pridaní vybrať rod (ten / tá / to). Je to jedno ťuknutie navyše, ale vety by zneli ako dnes.
+                </p>
+            </section>
+
+            <section>
+                <h2>Ako by to vyzeralo (hrubý náčrt, presný príde po výbere)</h2>
+                <div class="grid">
+                    <div class="phone">
+                        <b>Nastavenie › Čo máš doma</b>
+                        <div class="row"><span>Práčka ›</span><span class="sw"></span></div>
+                        <div class="row"><span>Umývačka ›</span><span class="sw"></span></div>
+                        <div class="row">
+                            <span>Pekáreň › <span class="dim">beží</span></span
+                            ><span class="sw"></span>
+                        </div>
+                        <div class="row"><span>Chladnička ›</span><span class="sw"></span></div>
+                        <div class="add">+ Pridať spotrebič na zásuvke</div>
+                    </div>
+                    <div class="phone">
+                        <b>Nový spotrebič</b>
+                        <span class="dim">Meno</span>
+                        <div class="field">Pekáreň</div>
+                        <span class="dim">Druh</span>
+                        <div class="chips"><span class="chip on">Má program</span><span class="chip">Stále zapojené</span></div>
+                        <span class="dim">Podobné ako</span>
+                        <div class="chips">
+                            <span class="chip">Práčka</span><span class="chip">Umývačka</span><span class="chip">Sušička</span
+                            ><span class="chip on">Rúra / pekáreň</span><span class="chip">Iné</span>
+                        </div>
+                        <span class="dim">Ikona</span>
+                        <div class="chips">
+                            <span class="chip">🫧</span><span class="chip on">🍞</span><span class="chip">❄️</span
+                            ><span class="chip">📺</span><span class="chip">🔌</span>
+                        </div>
+                        <div class="add">Uložiť → ukáže skript do zásuvky</div>
+                    </div>
+                    <div class="phone">
+                        <b>Karta Teraz</b>
+                        <div class="tiles">
+                            <div class="tile"><span class="dim">Práčka</span><b>11:30</b></div>
+                            <div class="tile"><span class="dim">Pekáreň</span><b>13:00</b></div>
+                            <div class="tile"><span class="dim">Chladnička</span><b>85 W</b><span class="dim">0,9 kWh dnes</span></div>
+                        </div>
+                    </div>
+                </div>
+                <p class="dim">Ikony v appke budú čiarové ako ostatné, nie emoji - tu sú len pre náčrt.</p>
+            </section>
+
+            <section>
+                <h2>Iné značky než Shelly</h2>
+                <p>
+                    Worker prijíma obyčajný HTTP POST (meno, príkon, počítadlo energie). Čokoľvek, čo vie každú minútu poslať taký dopyt, sa
+                    dá pripojiť bez zmeny Workera - napr. Tasmota (pravidlá alebo Berry skript). Hotový skript by appka dávala zatiaľ len
+                    pre Shelly Gen2+/Gen3. Zásuvky bez skriptov (Tapo, Meross) by potrebovali stále zapnutý most doma - to je ten istý
+                    problém ako pri Tapo snímačoch.
+                </p>
+            </section>
+
+            <section>
+                <h2>Hranica „neobmedzene“</h2>
+                <p>
+                    Bezplatný Worker má na jedno hlásenie 10 ms procesora a každá zásuvka hlási raz za minútu (1 440 dopytov za deň na
+                    zásuvku; limit je 100 000 za deň pre celú appku). Prakticky to unesie desiatky zásuviek. Navrhujem strop <b>20</b> v
+                    appke - kvôli prehľadnosti karty Teraz a istote, že sa nepreťaží učenie. Dá sa zvýšiť.
+                </p>
+            </section>
+            <section>
+                <h1>Kolo 2</h1>
+            </section>
+
+            <section>
+                <h2>Rozhodnuté 11. 12. 2026</h2>
+                <ul>
+                    <li><b>Z1</b> - zoznam vlastných spotrebičov drží Worker, spoločný pre domácnosť.</li>
+                    <li><b>D1 aj D2</b> - spotrebič sa dá posunúť, alebo beží, keď ho človek používa.</li>
+                    <li><b>Texty bez rodu</b> - meno na začiatku vety, bez skloňovania.</li>
+                    <li><b>Najviac 20</b> vlastných zásuviek.</li>
+                </ul>
+                <p>Otvorené: A (tvoj návrh A4 nižšie) a U (rozpracované nižšie).</p>
+            </section>
+
+            <section>
+                <h2>A4 · Tri predpripravené ostanú, všetko ostatné je vlastné (návrh Rasta)</h2>
+                <p>
+                    Práčka, sušička a umývačka ostanú ako hotová voľba - väčšina domácností ich má, kto nie, vypne ich. Kávovar, Xbox v
+                    detskej, TV, PC a všetko ďalšie sa pridá ako vlastný spotrebič na zásuvke.
+                </p>
+                <div class="grid">
+                    <div class="opt">
+                        <h3>Prečo to dáva zmysel</h3>
+                        <ul class="plus">
+                            <li>
+                                Tie tri majú veci, ktoré vlastný spotrebič mať nemôže: „Už beží“ bez zásuvky, sušička po práčke, vety s
+                                rodom, ručne doladené prahy. Prerábať ich by bolo riziko bez úžitku pre teba.
+                            </li>
+                            <li>Vlastný spotrebič je vždy na zásuvke, teda vždy meraný - jeho cesta je jednoduchšia.</li>
+                            <li>Menej práce ako A1 aj A2 (odpadne prevod starých dát).</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>Na čo si dať pozor</h3>
+                        <ul class="minus">
+                            <li>
+                                Hrozia dve cesty v Pláne dňa a v učení. Riešenie: <b>dva zdroje, jeden motor</b> - Plán dňa dostane
+                                spotrebič vždy v tom istom tvare (dĺžka, kWh, priebeh). Pri troch hotových ho skladá z dnešnej tabuľky, pri
+                                vlastných z učenia. Výpočet je jeden.
+                            </li>
+                            <li>
+                                Kto má práčku na zásuvke, mohol by z učenia mať presnejší program než z tabuľky. Dá sa doplniť neskôr bez
+                                prestavby (pozri U-P nižšie).
+                            </li>
+                        </ul>
+                    </div>
+                </div>
+                <p>
+                    <b>Moje odporúčanie: A4</b> s pravidlom „dva zdroje, jeden motor“. Je to lepšie ako môj pôvodný A2 - zlučovanie by stálo
+                    veľa práce a nič by ti nedalo.
+                </p>
+            </section>
+
+            <section>
+                <h2>D1 a D2 na tvojich príkladoch</h2>
+                <table>
+                    <tr>
+                        <th>Spotrebič</th>
+                        <th>Druh</th>
+                        <th>Čo s ním appka robí</th>
+                    </tr>
+                    <tr>
+                        <td>Pekáreň, druhá práčka, nabíjačka náradia</td>
+                        <td>D1 · dá sa posunúť</td>
+                        <td>Učí sa program, Plán dňa mu hľadá čas na slnku, oznámi koniec.</td>
+                    </tr>
+                    <tr>
+                        <td>Kávovar, Xbox, TV, PC</td>
+                        <td>D2 · beží, keď ho používam</td>
+                        <td>
+                            Meria, učí sa, kedy býva zapnutý (po hodinách, pracovný deň / víkend), a Plán dňa jeho odber prirátava ako dom.
+                            Nič mu neradí.
+                        </td>
+                    </tr>
+                    <tr>
+                        <td>Chladnička, mraznička, router</td>
+                        <td>D2</td>
+                        <td>To isté - beží stále, profil vyjde skoro rovný.</td>
+                    </tr>
+                </table>
+                <p class="dim">
+                    Kávovar má síce krátke „behy“, ale kávu chceš, keď ju chceš - preto D2, nie D1. Navrhujem D2 pomenovať v appke „Beží,
+                    keď ho používam“ a D1 „Môžem ho pustiť neskôr“.
+                </p>
+            </section>
+
+            <section>
+                <h2>U rozpracované: učenie vlastného spotrebiča</h2>
+                <h3>Pre D1 (dá sa posunúť) - s čím Plán dňa ráta, kým sa nenaučí</h3>
+                <div class="grid">
+                    <div class="opt odp">
+                        <span class="tag">odporúčam</span>
+                        <h3>U1 · Šablóna, potom učenie</h3>
+                        <p>
+                            Pri pridaní „Podobné ako“: práčka, umývačka, sušička, rúra / pekáreň, nabíjačka, iné. Šablóna dá prvú dĺžku, kWh
+                            a priebeh. Každý zmeraný beh ju posúva, od 3. behu platí len učenie.
+                        </p>
+                        <ul class="plus">
+                            <li>Plánuje od prvého dňa, rozumne.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Jedna otázka navyše pri pridaní.</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>U4 · Prvý beh je model</h3>
+                        <p>
+                            Žiadna otázka. Kým nebežal, plán ho nemá; po prvom zmeranom behu ho appka plánuje podľa neho, ďalšie behy ho
+                            spresnia.
+                        </p>
+                        <ul class="plus">
+                            <li>Najjednoduchšie pre človeka.</li>
+                        </ul>
+                        <ul class="minus">
+                            <li>Prvý deň bez plánu, jeden nezvyčajný beh skreslí začiatok.</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <h3>U2 · Až po 3 behoch</h3>
+                        <ul class="minus">
+                            <li>Pri pekárni raz za týždeň to trvá 3 týždne.</li>
+                        </ul>
+                    </div>
+                </div>
+                <p>
+                    Čo sa učí z behov (z dát, ktoré Worker už zbiera): <b>dĺžka</b> (medián), <b>energia</b> (medián kWh) a <b>priebeh</b> -
+                    príkon po štvrťhodinách behu, aby plán vedel, že pekáreň berie veľa na začiatku. Posledných 10 behov, novšie majú väčšiu
+                    váhu.
+                </p>
+
+                <h3>Pre D2 (beží, keď ho používam)</h3>
+                <p>
+                    Odber po hodinách dňa, zvlášť pracovný deň a víkend, rovnako ako sa dnes učí dom (Worker hodiny skladá, model počíta raz
+                    za deň). Kým nemá 3 dni, Plán dňa ráta s priemerom toho, čo už nameral. Dom sa tým nezmení: príkon zásuviek už dnes
+                    Worker zo spotreby domu odpočíta, takže nič sa nezaráta dvakrát.
+                </p>
+
+                <h3>U-P · Učenie aj pre práčku, sušičku, umývačku na zásuvke (voliteľné, neskôr)</h3>
+                <p>
+                    Keď je hotový spotrebič na zásuvke, môže namiesto tabuľky dostať naučený program tým istým motorom. Je to malý krok
+                    navyše, ale mení výsledky Plánu dňa, ktoré dnes poznáš - preto ako samostatný pull request až potom.
+                </p>
+            </section>
+
+            <section>
+                <h1>Kolo 3 - zjednodušené (platí)</h1>
+                <p class="dim">11. 12. 2026, podľa Rasta. Kolá 1 a 2 sú vyššie v pôvodnej podobe.</p>
+            </section>
+
+            <section>
+                <h2>Čo je vlastná zásuvka</h2>
+                <ul>
+                    <li>
+                        <b>Len sledovanie, nie riadenie.</b> Appka zásuvke nič neradí, neplánuje ju na slnko a nerieši, či sa dá posunúť.
+                        Ako auto: appka sleduje, rozhoduje človek.
+                    </li>
+                    <li>
+                        <b>Účel:</b> odkryje časť spotreby domu, ktorú dnes appka vidí len ako jedno číslo. Appka sa učí, kedy a koľko
+                        zásuvka berie, aby lepšie odhadla voľné slnko pre práčku, umývačku, sušičku a bojler.
+                    </li>
+                    <li><b>Bonus:</b> prehľad - príkon teraz, energia dnes, posledných 14 dní.</li>
+                    <li><b>Práčka, sušička, umývačka</b> ostanú ako hotová voľba, tak ako sú dnes (kto ich nemá, vypne ich).</li>
+                    <li><b>Zoznam</b> drží Worker, spoločný pre domácnosť. Najviac 20 zásuviek. Meno napíše človek, texty bez rodu.</li>
+                    <li><b>Učenie</b> platí až od 3 dní merania (KISS); dovtedy je zásuvka v odhade ako doteraz - súčasť domu.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Jedna dlaždica pre všetky zásuvky (návrh Rasta, odporúčam)</h2>
+                <ul>
+                    <li>
+                        <b>Karta Teraz:</b> jedna dlaždica „Zásuvky“ - veľké číslo príkon všetkých teraz, malé kWh dnes a koľko je
+                        zapnutých. Jantárový rám, keď niektorá mlčí.
+                    </li>
+                    <li>
+                        <b>Detail dlaždice:</b> zoznam zásuviek, každá s príkonom teraz a kWh dnes; ťuk na jednu otvorí jej graf dňa a
+                        posledných 14 dní (kostra panelov ako pri ostatných).
+                    </li>
+                    <li>
+                        <b>Nastavenie › Čo máš doma:</b> jeden riadok „Zásuvky“, okno so zoznamom, „Pridať zásuvku“ a skriptom pre každú.
+                    </li>
+                </ul>
+                <div class="grid">
+                    <div class="opt">
+                        <ul class="plus">
+                            <li>Karta Teraz ostane rovnako vysoká pri 1 aj 20 zásuvkách.</li>
+                            <li>Sedí s účelom: zásuvky sa sledujú, neradí sa im - netreba každú vidieť zvlášť.</li>
+                            <li>Jednoduchšie rozloženie (dnes sú dlaždice v dvoch stĺpcoch podľa času).</li>
+                        </ul>
+                    </div>
+                    <div class="opt">
+                        <ul class="minus">
+                            <li>Jeden spotrebič, ktorý ťa zaujíma najviac (pekáreň), je o ťuk ďalej.</li>
+                            <li>Neskoršie rozšírenie, ak by to chýbalo: „pripnúť na Teraz“ pri jednej zásuvke. Teraz nie (KISS).</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Čo to reálne zlepší (overené v kóde 11. 12.)</h2>
+                <table>
+                    <tr>
+                        <th>Situácia</th>
+                        <th>Dnes</th>
+                        <th>So zásuvkou</th>
+                    </tr>
+                    <tr>
+                        <td>Pečieš chlieb na slnku, bojler sa má prispôsobiť</td>
+                        <td>
+                            Bojler zo slnka už dnes hreje len pri skutočnom prebytku z merania, chlieb teda zohľadní hneď. Plán dňa však
+                            berie zvýšenú spotrebu domu ako trvalú: plnú <code>PLAN_ZIVE.plnaMin</code> minút a potom ju pomaly vracia k
+                            naučenému domu.
+                        </td>
+                        <td>Appka vie, že časť spotreby je pekáreň s vlastným priebehom - zvyšok dňa odhadne presnejšie.</td>
+                    </tr>
+                    <tr>
+                        <td>Xbox cez víkend popoludní, TV večer</td>
+                        <td>Rozpustené v naučenom dome.</td>
+                        <td>Vlastný profil po hodinách (pracovný deň / víkend) - dom sa učí čistejší.</td>
+                    </tr>
+                </table>
+                <p class="note">
+                    Úprimne: pre plánovanie to bude spresnenie, nie skok. Naučený dom už dnes obsahuje aj tieto spotrebiče, len zmiešané.
+                    Najväčší prínos je pri veľkých nepravidelných spotrebičoch (rúra, pekáreň, ohrievač) a v prehľade.
+                </p>
+            </section>
+
+            <section>
+                <h1>Kolo 4 - presný náhľad</h1>
+                <p class="dim">
+                    11. 12. 2026. Snímky skutočnej appky (testovacie dáta, 360 px, písmo appky) s ručne vloženou dlaždicou, panelmi a oknom.
+                    Zásuvky, čísla a krivky sú vymyslené. Ikona zásuvky je nová.
+                </p>
+            </section>
+
+            <section>
+                <h2>Dlaždica Zásuvky na karte Teraz</h2>
+                <p>
+                    V pravom stĺpci za bojlerom, autom a klímou. Veľké číslo je príkon všetkých zásuviek teraz, pásik podiel slnka v dnešnej
+                    energii (ako pri ostatných), malé číslo energia dnes.
+                </p>
+                <div class="obr">
+                    <figure>
+                        <img src="img/zasuvky/dl-a.png" alt="Variant 1: len kWh dnes" />
+                        <figcaption><b>Variant 1: len kWh dnes</b>Najčistejšie, ako ostatné dlaždice.</figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/dl-b.png" alt="Variant 2: kWh a počet zapnutých" />
+                        <figcaption>
+                            <b>Variant 2: kWh a počet zapnutých</b>Ikona zásuvky s číslom 3 = tri zásuvky práve berú prúd.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/dl-ticho.png" alt="Zásuvka mlčí" />
+                        <figcaption>
+                            <b>Zásuvka mlčí</b>Jantárový rám a výkričník, ako pri teplomeri bojlera. Ktorá, povie panel.
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <h2>Panel po ťuknutí na dlaždicu</h2>
+                <div class="obr">
+                    <figure>
+                        <img src="img/zasuvky/panel-zoznam.png" alt="Zásuvky spolu" />
+                        <figcaption>
+                            <b>Zásuvky spolu</b>Hlava, súčet energie dnes, krivka príkonu všetkých za deň, zoznam s príkonom teraz (kto
+                            mlčí, jantárovo) a Energia dnes. Posledných 14 dní zbalené.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/panel-jedna.png" alt="Jedna zásuvka (ťuk na Pekáreň)" />
+                        <figcaption>
+                            <b>Jedna zásuvka (ťuk na Pekáreň)</b>Tá istá kostra ako Bojler či Klíma: od kedy je zapnutá, kWh dnes, krivka
+                            príkonu so slnkom na osi, Energia dnes, 14 dní a Učenie (2 z 3 dní).
+                        </figcaption>
+                    </figure>
+                </div>
+                <p class="dim">Šípka späť z jednej zásuvky na zoznam ide tlačidlom Späť (ako ostatné panely), krížik zavrie všetko.</p>
+            </section>
+
+            <section>
+                <h2>Nastavenie › Čo máš doma</h2>
+                <div class="obr">
+                    <figure>
+                        <img src="img/zasuvky/nastavenie-riadok.png" alt="Riadok Zásuvky" />
+                        <figcaption>
+                            <b>Riadok Zásuvky</b>Meno so šípkou otvorí okno, pod ním počet a kto mlčí. Kým sa niektorá ozýva, prepínač sa
+                            vypnúť nedá (ako bojler a klíma).
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/okno-zoznam.png" alt="Okno Zásuvky" />
+                        <figcaption>
+                            <b>Okno Zásuvky</b>Krátko na čo sú, zoznam s tým, kedy sa ozvali, a Pridať zásuvku. Pri 20 tlačidlo zmizne.
+                        </figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/okno-pridat.png" alt="Pridať zásuvku" />
+                        <figcaption><b>Pridať zásuvku</b>Len meno. Uložiť ukáže skript.</figcaption>
+                    </figure>
+                    <figure>
+                        <img src="img/zasuvky/okno-jedna.png" alt="Jedna zásuvka" />
+                        <figcaption>
+                            <b>Jedna zásuvka</b>Stav, učenie, premenovanie, skript s krokmi a Odstrániť (s otázkou, či naozaj - zmaže aj jej
+                            históriu).
+                        </figcaption>
+                    </figure>
+                </div>
+            </section>
+
+            <section>
+                <h2>Na rozhodnutie</h2>
+                <ul>
+                    <li>
+                        Dlaždica: <b>variant 1</b> (len kWh) alebo <b>variant 2</b> (kWh a počet zapnutých). Odporúčam variant 1 - počet je
+                        v paneli a dlaždica ostane rovnaká ako ostatné.
+                    </li>
+                    <li>Ostatné (panel, okná) je jeden návrh - stačí ok alebo pripomienky.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h1>Rozhodnuté 11. 12. 2026</h1>
+                <ul>
+                    <li>Vlastné zásuvky appka len sleduje (Kolo 3), práčka, sušička a umývačka ostanú ako sú.</li>
+                    <li>Zoznam drží Worker, najviac 20 zásuviek, meno napíše človek, texty bez rodu.</li>
+                    <li>Učenie odberu po hodinách až od 3 dní merania.</li>
+                    <li>
+                        Jedna dlaždica Zásuvky - <b>variant 2</b> (kWh dnes a počet zapnutých), panel so zoznamom a panel jednej zásuvky, v
+                        Nastavení jeden riadok a okno Zásuvky (Kolo 4).
+                    </li>
+                </ul>
+            </section>
+        </main>
+    </body>
+</html>

@@ -81,8 +81,16 @@ import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../share
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd, staraKlima, zaznamUcenia } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
-import { prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
+import { podielDomu, prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
 import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
+import {
+    infoZasuviek as infoVlastnych,
+    klucZasuvky,
+    prijmiZasuvku as prijmiVlastnu,
+    prikonVlastnychKw,
+    zapisHlasenie,
+    zmenZoznam,
+} from '../../shared/zasuvky.js';
 import { posliPush, vapidKlic } from './webpush.js';
 import { ZdrojChyba, ZDROJE } from './zdroje.js';
 
@@ -92,7 +100,7 @@ import { ZdrojChyba, ZDROJE } from './zdroje.js';
 /** @typedef {import('../../shared/historia.js').DenHistorie} DenHistorie */
 /** Odber telefónu s oznámeniami bojlera. @typedef {{ e: string, keys: { p256dh: string, auth: string } }} OdberBojlera */
 /** Odber oznámení o nabíjaní auta: začiatok `z`, koniec `k`. @typedef {OdberBojlera & { z: boolean, k: boolean }} OdberAuta */
-/** @typedef {{ get: (k: string) => Promise<unknown>, put: (k: string | Record<string, unknown>, v?: unknown) => Promise<void> }} Uloziste */
+/** @typedef {{ get: (k: string) => Promise<unknown>, put: (k: string | Record<string, unknown>, v?: unknown) => Promise<void>, delete: (k: string) => Promise<boolean> }} Uloziste */
 
 // Polia relácie: spoločné pre všetky elektrárne účtu. Heslo sa neukladá nikde.
 const RELACIA = ['token', 'cookie', 'tokenAt'];
@@ -346,6 +354,17 @@ function logZasuvky(vec, h, r) {
     console.log(JSON.stringify({ zasuvka }));
 }
 
+/**
+ * Náhodný kľúč novej vlastnej zásuvky (8 znakov a-z0-9), ktorý v zozname ešte nie je.
+ * @param {Array<{ k: string }>} zoznam
+ */
+function novyKluc(zoznam) {
+    for (;;) {
+        const k = Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => (b % 36).toString(36)).join('');
+        if (!zoznam.some((z) => z.k === k)) return k;
+    }
+}
+
 export class UcetHuawei {
     /** @param {{ storage: Uloziste }} state @param {{ VAPID_JWK?: string, ODBERY?: { put: (k: string, v: string, o?: object) => Promise<void> } }} env @param {typeof fetch} [fetchImpl] */
     constructor(state, env, fetchImpl) {
@@ -385,6 +404,8 @@ export class UcetHuawei {
                 '/klima-stav': () => this.klimaStav(req, now),
                 '/spotrebic': () => this.spotrebic(req, now),
                 '/spotrebic-oznam': () => this.spotrebicOznam(req),
+                '/zasuvka': () => this.zasuvka(req, now),
+                '/zasuvky': () => this.zasuvky(req, now),
             };
             const body = await (Object.hasOwn(cesty, path) ? cesty[path]() : this.pv(req.pristup, now));
             return Response.json(body);
@@ -492,8 +513,8 @@ export class UcetHuawei {
     }
 
     /**
-     * Spotreba domu z merania bez bojlera, bez spotrebičov na zásuvkách, bez auta a bez klimatizácie, ktoré sa ozývajú
-     * (posledné hlásenia). Klimatizácia sa učí zvlášť (docs/navrhy/ucenie-klima.html, 10. 12. 2026).
+     * Spotreba domu z merania bez bojlera, bez spotrebičov na zásuvkách, bez vlastných zásuviek, bez auta a bez
+     * klimatizácie, ktoré sa ozývajú (posledné hlásenia). Vlastné zásuvky sa učia zvlášť (docs/navrhy/spotrebice-vlastne.html). Klimatizácia sa učí zvlášť (docs/navrhy/ucenie-klima.html, 10. 12. 2026).
      * @param {string} plant @param {PvData} pv @param {Date} now
      */
     async domKw(plant, pv, now) {
@@ -503,8 +524,10 @@ export class UcetHuawei {
         );
         const auto = stavAutaZ(await this.storage.get(`an:${plant}`));
         const klima = /** @type {import('../../shared/klima.js').KlimaInfo | undefined} */ (await this.storage.get(`kl:${plant}`));
+        const { stavy } = await this.vlastneZasuvky(plant);
         const ine =
             prikonZasuviekKw(zasuvky, now.getTime()) +
+            prikonVlastnychKw(Object.values(stavy), now.getTime()) +
             prikonAutaKw(auto, now.getTime()) +
             prikonySpotrebicov({ klima: klima ?? null }, now.getTime()).klima;
         return domBezBojlera(pv.realTimePowerKw, pv.sietKw, bojler, now.getTime(), ine);
@@ -1345,6 +1368,71 @@ export class UcetHuawei {
         const odbery = req.on && req.keys ? [...stare, { e: req.endpoint, keys: req.keys }].slice(-PUSH_TEXT.maxOdberov) : stare;
         await this.storage.put(kluc, odbery);
         return { ok: true };
+    }
+
+    /**
+     * Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): zoznam (`zl:`) a stav každej (`zv:<elektráreň>:<kľúč>`).
+     * @param {string} plant
+     * @returns {Promise<{ zoznam: import('../../shared/zasuvky.js').Zasuvka[],
+     *   stavy: Record<string, import('../../shared/zasuvky.js').StavZasuvky | undefined> }>}
+     */
+    async vlastneZasuvky(plant) {
+        const zoznam = /** @type {import('../../shared/zasuvky.js').Zasuvka[] | undefined} */ (await this.storage.get(`zl:${plant}`)) ?? [];
+        const stavy = await Promise.all(zoznam.map((z) => this.storage.get(`zv:${plant}:${z.k}`)));
+        return {
+            zoznam,
+            stavy: Object.fromEntries(
+                zoznam.map((z, i) => [z.k, /** @type {import('../../shared/zasuvky.js').StavZasuvky | undefined} */ (stavy[i])]),
+            ),
+        };
+    }
+
+    /**
+     * Hlásenie vlastnej zásuvky od skriptu (shared/zasuvky-skript.js): energia do hodín, zo slnka podiel domu z posledného
+     * rozdelenia slnka (podielDomu). Jeden zápis na hlásenie. Zlé hlásenie `ok` false, zásuvka, ktorá v zozname nie je
+     * (odstránená), `nie`, iné zariadenie, kým sa prvé ozýva, `odmietnute`.
+     * @param {{ pristup: Record<string, unknown>, z: unknown, id: unknown, w: unknown, e: unknown }} req @param {Date} now
+     */
+    async zasuvka(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        const h = hlasenieZ(req, now.getTime());
+        if (!h || !klucZasuvky(req.z)) return { ok: false };
+        const k = req.z;
+        const { zoznam } = await this.vlastneZasuvky(plant);
+        if (!zoznam.some((z) => z.k === k)) return { nie: true };
+        const kluc = `zv:${plant}:${k}`;
+        const stary = /** @type {import('../../shared/zasuvky.js').StavZasuvky | undefined} */ (await this.storage.get(kluc));
+        if (!prijmiVlastnu(stary, h)) return { odmietnute: true };
+        const m = /** @type {{ at: number, sl?: import('../../shared/slnko-spotrebicov.js').RozdelenieSlnka | null } | undefined} */ (
+            await this.storage.get(`m:${plant}`)
+        );
+        await this.storage.put(kluc, zapisHlasenie(stary, h, podielDomu(m, now.getTime()), NB.pasmo));
+        return { ok: true };
+    }
+
+    /**
+     * Vlastné zásuvky pre appku: bez `akcia` len stav všetkých, s ňou najprv zmena zoznamu (pridať, premenovať,
+     * odstrániť - odstránená zásuvka stratí aj stav a dni). Nová zásuvka dostane náhodný kľúč. `nevyslo`, keď zmena neprešla
+     * (nie `chyba` - tú index.js číta ako chybu zdroja).
+     * @param {{ pristup: Record<string, unknown>, akcia?: import('../../shared/zasuvky.js').Akcia }} req @param {Date} now
+     */
+    async zasuvky(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        let { zoznam, stavy } = await this.vlastneZasuvky(plant);
+        /** @type {string | null} */ let nevyslo = null;
+        if (req.akcia) {
+            const r = zmenZoznam(zoznam, req.akcia, { kluc: novyKluc(zoznam), now: now.getTime() });
+            nevyslo = r.chyba;
+            if (!r.chyba) {
+                await this.storage.put(`zl:${plant}`, r.zoznam);
+                if (req.akcia.a === 'zmaz') {
+                    await this.storage.delete(`zv:${plant}:${req.akcia.k}`);
+                    stavy = { ...stavy, [req.akcia.k]: undefined };
+                }
+                zoznam = r.zoznam;
+            }
+        }
+        return { nevyslo, zasuvky: infoVlastnych(zoznam, stavy, now.getTime(), NB.pasmo) };
     }
 
     /**

@@ -9,6 +9,8 @@ import {
     handleAutoOznam,
     handleKlima,
     handleKlimaStav,
+    handleZasuvka,
+    handleZasuvky,
     handleSpotrebic,
     handleSpotrebicOznam,
     handleBezi,
@@ -1057,6 +1059,7 @@ function uloziste() {
         put: async (/** @type {any} */ k, /** @type {unknown} */ v) => {
             for (const [a, b] of Object.entries(typeof k === 'string' ? { [k]: v } : k)) m.set(a, structuredClone(b));
         },
+        delete: async (/** @type {string} */ k) => m.delete(k),
     };
 }
 
@@ -1695,6 +1698,62 @@ test('klimatizácia: skript na Shelly hlási odpovede adaptéra, telefón dostan
     const zajtra = await (await handleKlimaStav(post('/klima-stav', JSON.stringify({ pecat: telefon })), env, po(24 * 60))).json();
     assert.equal(zajtra.klima.hod, null);
     assert.deepEqual(zajtra.klima.zdroje, []);
+});
+
+test('vlastné zásuvky: appka pridá, premenuje a odstráni, skript hlási energiu, dom je bez nich', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom();
+    const zasuvky = async (/** @type {object} */ navyse, /** @type {number} */ min) => {
+        const r = await handleZasuvky(post('/zasuvky', JSON.stringify({ pecat: telefon, ...navyse })), env, po(min));
+        return { status: r.status, ...(await r.json()) };
+    };
+    const hlas = (/** @type {object} */ h, /** @type {number} */ min) =>
+        handleZasuvka(post('/zasuvka', JSON.stringify({ pecat: zasuvka, id: 'shellyplugsg3-1', w: 1500, e: 1000, ...h })), env, po(min));
+    assert.deepEqual(await zasuvky({}, 0), { status: 200, zasuvky: [] });
+    const p = await zasuvky({ akcia: { a: 'pridaj', n: 'Pekáreň' } }, 0);
+    assert.equal(p.status, 200);
+    const k = p.zasuvky[0].k;
+    assert.match(k, /^[a-z0-9]{8}$/);
+    assert.equal(p.zasuvky[0].at, null, 'kým sa neozvala');
+    const dvakrat = await zasuvky({ akcia: { a: 'pridaj', n: 'pekáreň' } }, 0);
+    assert.equal(dvakrat.status, 409);
+    assert.equal(dvakrat.chyba, 'meno');
+    assert.equal(dvakrat.zasuvky.length, 1);
+    assert.equal((await zasuvky({ akcia: { a: 'pridaj' } }, 0)).status, 400);
+    // Hlásenia: zlé, neznáma zásuvka, prvé a o 5 minút; iné zariadenie, kým sa prvé ozýva, 409.
+    assert.equal((await hlas({ z: k, w: 'x' }, 1)).status, 400);
+    assert.equal((await hlas({ z: 'zzzz9999' }, 1)).status, 404);
+    assert.equal((await hlas({ z: k }, 1)).status, 200);
+    assert.equal((await hlas({ z: k, e: 1100 }, 6)).status, 200);
+    assert.equal((await hlas({ z: k, id: 'ine' }, 7)).status, 409);
+    const st = (await zasuvky({}, 7)).zasuvky[0];
+    assert.equal(st.at, po(6).getTime());
+    assert.equal(st.w, 1500);
+    assert.equal(st.body.length, 2);
+    assert.equal(
+        st.dnes.h.reduce((/** @type {number} */ a, /** @type {number} */ b) => a + b, 0),
+        100,
+    );
+    // Dom bez vlastných zásuviek, ktoré sa ozývajú.
+    const { o, u } = /** @type {{ o: UcetHuawei, u: any }} */ ([...env.UCTY.objekty.values()][0]);
+    const plant = [...u.m.keys()].find((/** @type {string} */ x) => x.startsWith('zl:')).slice(3);
+    const pv = /** @type {any} */ ({ realTimePowerKw: 3, sietKw: 0 });
+    assert.equal(await o.domKw(plant, pv, po(7)), 1.5);
+    assert.equal(await o.domKw(plant, pv, po(60)), 3, 'zásuvka mlčí');
+    // Premenovať a odstrániť - odstránená stratí stav a jej hlásenia neprejdú.
+    const tv = await zasuvky({ akcia: { a: 'premenuj', k, n: 'Rúra' } }, 8);
+    assert.equal(tv.zasuvky[0].n, 'Rúra');
+    assert.equal(tv.zasuvky[0].w, 1500);
+    assert.deepEqual((await zasuvky({ akcia: { a: 'zmaz', k } }, 9)).zasuvky, []);
+    assert.equal(u.m.has(`zv:${plant}:${k}`), false);
+    assert.equal((await hlas({ z: k }, 10)).status, 404);
+    assert.equal((await zasuvky({ akcia: { a: 'zmaz', k } }, 10)).chyba, 'nie');
+    // Cesty v handleRequest a bez objektov.
+    assert.equal((await handleRequest(post('/zasuvky', JSON.stringify({ pecat: telefon })), env, po(11))).status, 200);
+    assert.equal(
+        (await handleRequest(post('/zasuvka', JSON.stringify({ pecat: zasuvka, z: k, id: 'a', w: 1, e: 1 })), env, po(11))).status,
+        404,
+    );
+    assert.equal((await handleZasuvky(post('/zasuvky', JSON.stringify({ pecat: telefon })), ENV, po(11))).status, 503);
 });
 
 test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri konci push tomu, kto chce', async () => {

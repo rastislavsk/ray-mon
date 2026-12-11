@@ -16,8 +16,9 @@ const r1 = (/** @type {number} */ x) => Math.round(x * 10) / 10;
 
 /**
  * Rozdelenie slnka pri jednom meraní: diel každého spotrebiča v kW (`kw`, kľúče `klima`, `bojler`, `z:<spotrebič>`, `auto`)
- * a slnko, ktoré neostalo nikomu (`volne`).
- * @typedef {{ kw: Record<string, number>, volne: number }} RozdelenieSlnka
+ * a slnko, ktoré neostalo nikomu (`volne`). `d`: podiel zvyšku domu zo slnka (0 až 1) - z neho majú slnko vlastné zásuvky,
+ * ktoré sú súčasťou domu (docs/navrhy/spotrebice-vlastne.html); meranie spred 11. 12. 2026 ho nemá.
+ * @typedef {{ kw: Record<string, number>, volne: number, d?: number }} RozdelenieSlnka
  */
 /**
  * Príkon meraných spotrebičov v chvíli merania (kW, čo sa neozýva, je 0); zásuvky so začiatkom behu `od` (ms, bez behu null).
@@ -75,7 +76,8 @@ export function rozdelSlnko(vyrobaKw, sietKw, p) {
         if (diel > 0) kw[k] = r3(diel);
         volne -= diel;
     }
-    return { kw, volne: r3(Math.max(0, volne)) };
+    const d = zvysok > 0 ? Math.min(1, vyroba / zvysok) : vyroba > 0 ? 1 : 0;
+    return { kw, volne: r3(Math.max(0, volne)), d: r3(d) };
 }
 
 /**
@@ -87,6 +89,16 @@ export function slnkoPre(meranie, kluc, now) {
     const sl = meranie?.sl;
     if (!meranie || !sl || now - meranie.at > SLNKO_SPOTREBICOV.platnostMin * MIN) return null;
     return r3((sl.kw[kluc] ?? 0) + sl.volne);
+}
+
+/**
+ * Podiel zo slnka pre vlastnú zásuvku (súčasť domu): `d` z rozdelenia, ktoré nie je staršie než SLNKO_SPOTREBICOV.platnostMin
+ * minút. Bez neho null (všetko zo siete). @param {{ at: number, sl?: RozdelenieSlnka | null } | null | undefined} meranie
+ * @param {number} now
+ */
+export function podielDomu(meranie, now) {
+    const d = meranie?.sl?.d;
+    return meranie && typeof d === 'number' && now - meranie.at <= SLNKO_SPOTREBICOV.platnostMin * MIN ? d : null;
 }
 
 /**
