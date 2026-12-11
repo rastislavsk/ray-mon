@@ -693,13 +693,26 @@ export class UcetHuawei {
         const klima = /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
         if (!model) {
             const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-            model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od, klima });
+            model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od, klima, zasuvky: await this.dniZasuviek(plant) });
             v.zapis[um] = { d: today, model };
         }
         if (Object.keys(v.zapis).length) await this.storage.put(v.zapis);
         // Na vyšetrenie, prečo appka klímu v Nastavení neukazuje (docs/navrhy/ucenie-klima.html): z čoho sa učí a čo vyšlo.
         console.log(JSON.stringify({ ucenie: zaznamUcenia(model, klima, v.snimky, pocital) }));
         return { ucenie: model };
+    }
+
+    /**
+     * Dni vlastných zásuviek pre učenie (docs/navrhy/spotrebice-vlastne.html): kľúč, deň, keď pribudla, a Wh po hodinách.
+     * @param {string} plant @returns {Promise<import('../../shared/ucenie.js').DniZasuvky[]>}
+     */
+    async dniZasuviek(plant) {
+        const { zoznam, stavy } = await this.vlastneZasuvky(plant);
+        return zoznam.map((z) => ({
+            k: z.k,
+            zac: localDateKey(new Date(z.od), NB.pasmo),
+            dni: (stavy[z.k]?.dni ?? []).map((d) => ({ d: d.d, h: d.h })),
+        }));
     }
 
     /**
@@ -1427,6 +1440,8 @@ export class UcetHuawei {
                 await this.storage.put(`zl:${plant}`, r.zoznam);
                 if (req.akcia.a === 'zmaz') {
                     await this.storage.delete(`zv:${plant}:${req.akcia.k}`);
+                    // Model učenia s odstránenou zásuvkou by ju pripočítaval do domu - prepočíta sa.
+                    await this.storage.delete(`um:${plant}`);
                     stavy = { ...stavy, [req.akcia.k]: undefined };
                 }
                 zoznam = r.zoznam;

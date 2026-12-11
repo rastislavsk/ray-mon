@@ -229,6 +229,8 @@ function renderVlastna(v, dom) {
     if (!v) return;
     setText(dom.nsVlastnaStavL, v.stavLabel);
     setHtml(dom.nsVlastnaStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsVlastnaUcenieL, v.ucenieLabel);
+    setText(dom.nsVlastnaUcenie, v.ucenie);
     setText(dom.nsVlastnaMenoL, v.menoLabel);
     if (dom.nsVlastnaMeno.dataset.zv !== v.k) {
         dom.nsVlastnaMeno.dataset.zv = v.k;

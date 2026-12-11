@@ -320,7 +320,11 @@ Appka berie stav pri každej obnove (`web/zasuvky.js`). Na karte Teraz je v prav
 (variant 2, `shared/teraz-zasuvky.js`): príkon všetkých teraz, kWh dnes a počet zapnutých (aspoň `ZASUVKY.zapnutaW`), tichá
 zásuvka dá jantárový rám s „!“. Ťuk otvorí panel Zásuvky (`tzVec` 'zasuvky', zoznam, krivka príkonu, energia, 14 dní), ťuk
 na zásuvku jej panel (`zv:<kľúč>`, zatvorenie vedie na zoznam). Veľké číslo aj kWh na dlaždici sú súčet zo zaokrúhlených
-častí ako Energia dnes. Ešte nie je: učenie odberu.
+častí ako Energia dnes. Učenie (`nauceneZasuvky` v `shared/ucenie.js`, Worker mu dá `dniZasuviek`): od `ZASUVKY.ucenieDni`
+celých dní (deň, keď zásuvka pribudla, nie je celý; deň hlásenia je v dňoch aj bez energie) odber po hodinách, pracovný
+deň a víkend. `domSKlimou` ho pripočíta krát `podiel` - váhu dní domu, keď sa zásuvka už merala: staršie dni ju v dome
+majú, takže sa nič nezaráta dvakrát a učenie domu sa nezahodí. Odstránenie zásuvky zmaže model `um:`. Okno zásuvky má
+riadok Učenie (`3 z 3 dní merania`, potom „naučené z N dní“).
 
 ## Tok iného dňa na karte Teraz
 

@@ -765,6 +765,8 @@ function zasuvkyDom() {
         nsVlastna: byId('ns-vlastna'),
         nsVlastnaStavL: byId('ns-vlastna-stav-l'),
         nsVlastnaStav: byId('ns-vlastna-stav'),
+        nsVlastnaUcenieL: byId('ns-vlastna-ucenie-l'),
+        nsVlastnaUcenie: byId('ns-vlastna-ucenie'),
         nsVlastnaMenoL: byId('ns-vlastna-meno-l'),
         nsVlastnaMeno: /** @type {HTMLInputElement} */ (byId('ns-vlastna-meno')),
         nsVlastnaPremenovat: /** @type {HTMLButtonElement} */ (byId('ns-vlastna-premenovat')),

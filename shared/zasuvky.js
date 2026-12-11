@@ -122,14 +122,16 @@ function rozpocitaj(dni, { od, po, wh, podiel }, tz) {
  * Jedno hlásenie zásuvky (príkon `w` W, počítadlo `e` Wh): energia od predošlého hlásenia tej istej zásuvky ide do hodín,
  * zo slnka podiel `podiel` (podielDomu; bez neho nič). Medzera dlhšia než ZASUVKY.medzeraMin, iné zariadenie či
  * počítadlo, ktoré kleslo (reštart zásuvky), sa nerozpočíta. Bod príkonu najviac každých ZASUVKY.bodMin minút, len dnes.
+ * Deň hlásenia je v dňoch aj bez energie (TV celý deň vypnutý) - učenie z neho vie, že sa v ten deň merala.
  * @param {StavZasuvky | null | undefined} stary @param {{ id: string, at: number, w: number, e: number }} h
  * @param {number | null} podiel @param {string} tz @returns {StavZasuvky}
  */
 export function zapisHlasenie(stary, h, podiel, tz) {
     const dni0 = stary?.dni ?? [];
     const wh = stary && pokracuje(stary, h) ? h.e - stary.e : 0;
-    const dni = stary && wh > 0 ? rozpocitaj(dni0, { od: stary.at, po: h.at, wh, podiel: podiel ?? 0 }, tz) : dni0;
     const bd = localDateKey(new Date(h.at), tz);
+    const s0 = dni0.some((d) => d.d === bd) ? dni0 : [...dni0, { d: bd, h: nuly(), s: nuly() }].slice(-ZASUVKY.dni);
+    const dni = stary && wh > 0 ? rozpocitaj(s0, { od: stary.at, po: h.at, wh, podiel: podiel ?? 0 }, tz) : s0;
     const b = pridajBod(stary?.bd === bd ? stary.b : [], localMinutes(new Date(h.at), tz), Math.round(h.w));
     return { id: h.id, at: h.at, w: Math.round(h.w), e: h.e, bd, b, dni };
 }

@@ -67,7 +67,7 @@ test('zmenZoznam: najviac ZASUVKY.max, meno raz, zmena len existujúcej zásuvky
 test('zapisHlasenie: energia z počítadla po hodinách miestneho času, zo slnka podiel domu', () => {
     const h = (/** @type {number} */ min, /** @type {number} */ e, w = 600, id = ID) => ({ id, at: T0 + min * MIN, w, e });
     const s0 = zapisHlasenie(null, h(0, 1000), 0.5, TZ);
-    assert.deepEqual(s0.dni, [], 'prvé hlásenie nemá od čoho rátať');
+    assert.deepEqual(s0.dni, [{ d: '2026-09-05', h: nuly(), s: nuly() }], 'prvé hlásenie nemá od čoho rátať, deň už je');
     assert.deepEqual(s0.b, [[10 * 60 + 57, 600]]);
     // 10:57 → 11:02, 100 Wh: 3 minúty v 10. hodine, 2 v 11.; slnko polovica.
     const s1 = zapisHlasenie(s0, h(5, 1100), 0.5, TZ);
