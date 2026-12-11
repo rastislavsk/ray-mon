@@ -4,7 +4,7 @@
 // z odkazu. Sprievodcu kreslí render/sprievodca.js. Okná sekcie Appka: Zdieľať appku (QR kód
 // z knižnice na CDN, odkaz, WhatsApp) a potvrdenie Vymazať údaje.
 
-import { APP_URL } from '../../shared/config.js';
+import { APP_URL, ZASUVKY } from '../../shared/config.js';
 import { shareUrl } from '../../shared/settings.js';
 import { savedSettings } from '../../shared/setup-flow.js';
 import { escapeHtml } from '../../shared/format.js';
@@ -169,6 +169,90 @@ function renderOkno(o, dom) {
     renderSvetlo(o.svetlo, dom);
     renderIzba(o.izba, dom);
     renderZasuvka(o.zasuvka, dom);
+    renderZasuvky(o.zasuvky, dom);
+    renderVlastna(o.vlastna, dom);
+}
+
+/**
+ * Správa pod časťou okna: text, chyba červeno, bez textu skrytá. @param {HTMLElement} el
+ * @param {{ text: string, chyba: boolean } | null} sprava
+ */
+function renderSprava(el, sprava) {
+    show(el, !!sprava);
+    setText(el, sprava?.text ?? '');
+    el.classList.toggle('err', !!sprava?.chyba);
+}
+
+/**
+ * Okno Zásuvky (docs/navrhy/spotrebice-vlastne.html, Kolo 4): zoznam so stavom (ťuk otvorí zásuvku), pridanie novej a správa.
+ * Pole mena render neprepisuje - je človeka; vyčistí ho web/nastavenie-interactions.js po pridaní.
+ * @param {NonNullable<Model['doma']['okno']>['zasuvky']} z @param {Dom} dom
+ */
+function renderZasuvky(z, dom) {
+    show(dom.nsZasuvky, !!z);
+    if (!z) return;
+    setText(dom.nsZasuvkyIntro, z.intro);
+    setHtml(
+        dom.nsZasuvkyZoznam,
+        z.polozky
+            .map(
+                (p) =>
+                    `<button type="button" class="it ns-vec-l ns-zv" data-ns-okno="${p.okno}" aria-haspopup="dialog">` +
+                    `<b>${escapeHtml(p.n)}<span class="ns-sip" aria-hidden="true">›</span></b>` +
+                    `<small><span data-tone="${p.stav.tone}">${escapeHtml(p.stav.text)}</span></small></button>`,
+            )
+            .join(''),
+    );
+    show(dom.nsZasuvkyZiadna, !!z.ziadna);
+    setText(dom.nsZasuvkyZiadna, z.ziadna);
+    show(dom.nsZasuvkyNova, !!z.pridat);
+    if (z.pridat) {
+        setText(dom.nsZasuvkyNovaH, z.pridat.nadpis);
+        setText(dom.nsZasuvkyMenoL, z.pridat.menoLabel);
+        setText(dom.nsZasuvkyPozn, z.pridat.pozn);
+        setText(dom.nsZasuvkyPridat, z.pridat.tlacidlo);
+    }
+    dom.nsZasuvkyMeno.maxLength = ZASUVKY.menoMax;
+    dom.nsZasuvkyPridat.disabled = z.busy;
+    show(dom.nsZasuvkyPlny, !!z.plny);
+    setText(dom.nsZasuvkyPlny, z.plny);
+    renderSprava(dom.nsZasuvkySprava, z.sprava);
+}
+
+/**
+ * Okno jednej vlastnej zásuvky: stav, meno (pole sa naplní, keď sa okno otvorí pre inú zásuvku - kým človek píše, nie),
+ * skript s krokmi a odstránenie s otázkou. Tlačidlá obsluhuje web/nastavenie-interactions.js.
+ * @param {NonNullable<Model['doma']['okno']>['vlastna']} v @param {Dom} dom
+ */
+function renderVlastna(v, dom) {
+    show(dom.nsVlastna, !!v);
+    if (!v) return;
+    setText(dom.nsVlastnaStavL, v.stavLabel);
+    setHtml(dom.nsVlastnaStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsVlastnaMenoL, v.menoLabel);
+    if (dom.nsVlastnaMeno.dataset.zv !== v.k) {
+        dom.nsVlastnaMeno.dataset.zv = v.k;
+        dom.nsVlastnaMeno.value = v.meno;
+    }
+    dom.nsVlastnaMeno.maxLength = ZASUVKY.menoMax;
+    setText(dom.nsVlastnaPremenovat, v.premenovat);
+    setText(dom.nsVlastnaSkriptH, v.skriptNadpis);
+    setText(dom.nsVlastnaSkript, v.tlacidlo);
+    dom.nsVlastnaSkript.disabled = v.robim;
+    renderSprava(dom.nsVlastnaSkriptSprava, v.skriptSprava);
+    show(dom.nsVlastnaText, !!v.skript);
+    if (dom.nsVlastnaText.value !== v.skript) dom.nsVlastnaText.value = v.skript;
+    setHtml(dom.nsVlastnaKroky, v.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
+    setText(dom.nsVlastnaZmaz, v.odstranit);
+    show(dom.nsVlastnaZmaz, !v.naozaj);
+    show(dom.nsVlastnaNaozaj, !!v.naozaj);
+    if (v.naozaj) {
+        setText(dom.nsVlastnaNaozajT, v.naozaj.text);
+        setText(dom.nsVlastnaAno, v.naozaj.potvrdit);
+        setText(dom.nsVlastnaNie, v.naozaj.zrusit);
+    }
+    for (const b of [dom.nsVlastnaPremenovat, dom.nsVlastnaAno]) b.disabled = v.busy;
+    renderSprava(dom.nsVlastnaSprava, v.sprava);
 }
 
 /**

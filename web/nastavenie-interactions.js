@@ -16,7 +16,9 @@ import { skriptAuta } from '../shared/auto-skript.js';
 import { backAction } from '../shared/setup-flow.js';
 import { applySettings, initSetupWiring, runSetupAction } from './setup-wiring.js';
 import { prepniSpotrebic } from '../shared/doma.js';
-import { NS_OKNA } from '../shared/nastavenie-doma.js';
+import { nsOkno } from '../shared/nastavenie-doma.js';
+import { klucOkna } from '../shared/nastavenie-zasuvky.js';
+import { initZasuvky } from './nastavenie-zasuvky.js';
 import { vypniOznamAuta, zmenOznamAuta } from './auto-nabija.js';
 import { zmenOznamBojlera } from './bojler-oznam.js';
 import { zmenOznamZasuvky } from './zasuvka-oznam.js';
@@ -66,6 +68,7 @@ export function initNastavenie(store, dom, refresh) {
     initSvetlo(store, dom);
     initIzba(store, dom);
     initZasuvka(store, dom);
+    initZasuvky(store, dom);
     initOkno(store, dom);
     initLook(store, dom);
     initOznam(store, dom);
@@ -102,9 +105,12 @@ function initDoma(store, dom) {
     dom.nsDoma.addEventListener('click', (e) => {
         const el = e.target instanceof Element ? e.target : null;
         const okno = el?.closest('[data-ns-okno]');
-        const sheet = okno instanceof HTMLElement && NS_OKNA.find((o) => o === okno.dataset.nsOkno);
+        const sheet = okno instanceof HTMLElement && nsOkno(okno.dataset.nsOkno);
         const nic = /** @type {const} */ ({ stav: 'nic', text: '', schranka: false });
-        if (sheet) return store.setState({ appSheet: sheet, ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}) });
+        if (sheet) {
+            const ui = { ...store.get().zasuvkyUi, chyba: null, pridana: null, zmaz: null };
+            return store.setState({ appSheet: sheet, zasuvkyUi: ui, ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}) });
+        }
         const btn = el?.closest('[data-device]');
         if (!(btn instanceof HTMLButtonElement) || btn.disabled || !btn.dataset.device) return;
         const id = btn.dataset.device;
@@ -134,7 +140,8 @@ function vypniOznamyVeci(store, id, doma) {
  * @param {Store} store @param {Dom} dom
  */
 function initOkno(store, dom) {
-    initSheet(dom.nsOkno, () => stepBack(store, { appSheet: null }));
+    // Z okna vlastnej zásuvky vedie zatvorenie späť na zoznam zásuviek (docs/navrhy/spotrebice-vlastne.html).
+    initSheet(dom.nsOkno, () => stepBack(store, { appSheet: klucOkna(store.get().appSheet) ? 'zasuvky' : null }));
     dom.nsOknoOznam.addEventListener('click', (e) => {
         const btn = e.target instanceof Element ? e.target.closest('[data-oznam]') : null;
         if (!(btn instanceof HTMLButtonElement) || btn.disabled) return;

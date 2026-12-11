@@ -26,6 +26,7 @@ import {
     WORKER_TRASY_URL,
     WORKER_UCENIE_URL,
     WORKER_ZDIELAJ_URL,
+    WORKER_ZASUVKY_URL,
 } from '../shared/config.js';
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
@@ -33,6 +34,7 @@ import { svetloZ } from '../shared/svetlo.js';
 import { izbaStavZ } from '../shared/izba.js';
 import { pocetBehovZ } from '../shared/bezi.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
+import { vlastneZ } from '../shared/zasuvky.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
 import { nauceneZ, parseHistoria } from '../shared/ucenie.js';
 import { validateForecast, validatePv } from '../shared/schema.js';
@@ -260,6 +262,26 @@ export async function stavKlimy(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_KLIMA_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'klima' in body ? { klima: klimaStavZ(body.klima) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Vlastné zásuvky (Worker `/zasuvky`, docs/navrhy/spotrebice-vlastne.html): stav všetkých, s `akcia` najprv zmena zoznamu.
+ * `chyba`, keď zmena neprešla (plný zoznam, meno už je, zásuvka nie je). Null, keď Worker neodpovie či odpoveď nesedí.
+ * @param {string} pecat zapečatený prístup tejto appky @param {import('../shared/zasuvky.js').Akcia | null} akcia
+ * @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ zasuvky: import('../shared/zasuvky.js').ZasuvkaInfo[], chyba: 'meno' | 'plny' | 'nie' | null } | null>}
+ */
+export async function vlastneZasuvky(pecat, akcia, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_ZASUVKY_URL, JSON.stringify({ pecat, ...(akcia ? { akcia } : {}) }), fetchImpl);
+        const body = res.ok || res.status === 409 ? await res.json() : null;
+        const zasuvky = isObj(body) ? vlastneZ(body.zasuvky) : null;
+        if (!zasuvky || !isObj(body)) return null;
+        const chyba = res.status === 409 ? (['meno', 'plny', 'nie'].find((c) => c === body.chyba) ?? 'nie') : null;
+        return { zasuvky, chyba: /** @type {'meno' | 'plny' | 'nie' | null} */ (chyba) };
     } catch {
         return null;
     }

@@ -1292,6 +1292,7 @@ export const WORKER_SPOTREBIC_OZNAM_URL = new URL(WORKER_SPOTREBIC_OZNAM_PATH, W
 export const WORKER_ZASUVKA_PATH = '/zasuvka';
 export const WORKER_ZASUVKA_URL = new URL(WORKER_ZASUVKA_PATH, WORKER_URL).href;
 export const WORKER_ZASUVKY_PATH = '/zasuvky';
+export const WORKER_ZASUVKY_URL = new URL(WORKER_ZASUVKY_PATH, WORKER_URL).href;
 // Svetlo Shelly (docs/navrhy/svetlo-shelly.html): žiarovka sa pripojí WebSocketom na `/svetlo-ws` (adresu s jej kľúčom dá
 // `/svetlo-stav`), appka si stav berie cez `/svetlo-stav` a farbu mení cez `/svetlo`.
 export const WORKER_SVETLO_PATH = '/svetlo';

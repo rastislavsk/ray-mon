@@ -11,6 +11,7 @@ import {
     menoZasuvky,
     prijmiZasuvku,
     prikonVlastnychKw,
+    vlastneZ,
     zapisHlasenie,
     zmenZoznam,
 } from '../shared/zasuvky.js';
@@ -179,4 +180,35 @@ test('skriptZasuvky: každú minútu pošle kľúč, príkon a energiu, relé ne
     assert.equal(skriptZasuvky({ ...v, url: 'http://x' }), null);
     assert.equal(skriptZasuvky({ ...v, kluc: 'x' }), null);
     assert.equal(skriptZasuvky({ ...v, meno: '' }), null);
+});
+
+test('vlastneZ: odpoveď Workera pre appku - zlé zásuvky a polia vypadnú, najviac ZASUVKY.max', () => {
+    const h = nuly();
+    const dobra = {
+        k: 'aaaa0001',
+        n: ' Xbox ',
+        od: 1,
+        at: 2,
+        w: 85,
+        body: [[600, 85], ['x', 1], [1]],
+        dnes: { h, s: h },
+        dni: [{ d: '2026-12-10', wh: 500, s: 100 }, { d: 5 }],
+    };
+    assert.deepEqual(vlastneZ([dobra]), [
+        {
+            k: 'aaaa0001',
+            n: 'Xbox',
+            od: 1,
+            at: 2,
+            w: 85,
+            body: [[600, 85]],
+            dnes: { h, s: h },
+            dni: [{ d: '2026-12-10', wh: 500, s: 100 }],
+        },
+    ]);
+    const bez = vlastneZ([{ ...dobra, at: null, body: 'x', dni: null, dnes: { h: [1] } }]);
+    assert.deepEqual(bez?.[0], { k: 'aaaa0001', n: 'Xbox', od: 1, at: null, w: 85, body: [], dnes: null, dni: [] });
+    assert.deepEqual(vlastneZ([{ ...dobra, k: 'X' }, { ...dobra, n: '' }, { ...dobra, w: 'x' }, { ...dobra, at: 'x' }, null]), []);
+    assert.equal(vlastneZ(Array.from({ length: ZASUVKY.max + 2 }, () => dobra))?.length, ZASUVKY.max);
+    assert.equal(vlastneZ({}), null);
 });

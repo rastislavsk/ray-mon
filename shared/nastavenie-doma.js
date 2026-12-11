@@ -18,14 +18,27 @@ import { IZBA_NAST_TEXTS, izbaSekcia, pripojenieIzby } from './izba.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
+import { klucOkna, suhrnZasuviek, ZASUVKY_NAST_TEXTS, zasuvkaOkno, zasuvkyMeraju, zasuvkySekcia } from './nastavenie-zasuvky.js';
 
-/** Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, teplomer v izbe, auto a každý spotrebič so zásuvkou. */
-export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'izba', 'auto', ...ZASUVKA.veci]);
-/** @typedef {(typeof NS_OKNA)[number]} NsOkno */
+/**
+ * Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, teplomer v izbe, auto, každý spotrebič so zásuvkou
+ * a vlastné zásuvky; k tomu okno jednej vlastnej zásuvky `zv:<kľúč>` (docs/navrhy/spotrebice-vlastne.html).
+ */
+export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'izba', 'auto', 'zasuvky', ...ZASUVKA.veci]);
+/** @typedef {(typeof NS_OKNA)[number] | `zv:${string}`} NsOkno */
+
+/**
+ * Okno z hodnoty (krok navigácie, `data-ns-okno`): známe okno veci či okno vlastnej zásuvky, inak null.
+ * @param {unknown} v @returns {NsOkno | null}
+ */
+export function nsOkno(v) {
+    if (typeof v !== 'string') return null;
+    return NS_OKNA.find((o) => o === v) ?? (klucOkna(v) ? /** @type {NsOkno} */ (v) : null);
+}
 
 export const DOMA_TEXTS = {
     /** V Čo máš doma sa auto volá celým menom, inde v appke ostáva „Auto“. @type {Record<string, string>} */
-    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo', izba: 'Teplomer v izbe' },
+    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo', izba: 'Teplomer v izbe', zasuvky: ZASUVKY_NAST_TEXTS.nazov },
     nic: 'zatiaľ nič',
     /** Podnadpis (P1): počet zapnutých vecí, pri jednej jej meno - musí sa zmestiť na jeden riadok. */
     pocet: (/** @type {number} */ n) => `${n} ${n < 5 ? 'veci' : 'vecí'}`,
@@ -39,6 +52,7 @@ export const DOMA_TEXTS = {
         svetlo: 'žiarovka je pripojená',
         izba: 'teplomer je pripojený',
         auto: 'meria ho Shelly',
+        zasuvky: 'ozývajú sa',
     },
     pripojenie: {
         zasuvka: 'Zásuvka Shelly',
@@ -80,7 +94,8 @@ export const DOMA_TEXTS = {
  *   autoNabija?: { at: number } | null, autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia,
  *   izba?: import('./izba.js').IzbaStav | null, izbaAdresa?: string, izbaKopia?: import('./svetlo.js').SvetloKopia,
- *   izbaPohodlie?: import('./izba.js').Pohodlie }} DomaState
+ *   izbaPohodlie?: import('./izba.js').Pohodlie, vlastne?: import('./zasuvky.js').ZasuvkaInfo[] | null,
+ *   zasuvkyUi?: import('./nastavenie-zasuvky.js').ZasuvkyUi, vlastnaSkript?: import('./nastavenie-klima.js').KlimaSkript }} DomaState
  */
 
 /**
@@ -95,6 +110,7 @@ export function zamknuteVeci(s) {
         ...(s.svetlo ? { svetlo: T.svetlo } : {}),
         ...(s.izba ? { izba: T.izba } : {}),
         ...(autoMeria(s.autoNabija, s.now.getTime()) ? { auto: T.auto } : {}),
+        ...(zasuvkyMeraju(s) ? { zasuvky: T.zasuvky } : {}),
     };
 }
 
@@ -231,9 +247,11 @@ function sekciaZariadenia(s, id) {
  * @param {DomaState} s @param {Array<{ id: string, name: string, okno: NsOkno | null, pripojenia: Pripojenie[] }>} veci
  */
 function oknoModel(s, veci) {
-    const id = NS_OKNA.find((o) => o === s.appSheet);
-    const vec = id && veci.find((v) => v.okno === id);
+    const id = nsOkno(s.appSheet);
+    const vlastne = !!id && (id === 'zasuvky' || !!klucOkna(id));
+    const vec = id && veci.find((v) => v.okno === (vlastne ? 'zasuvky' : id));
     if (!id || !vec) return null;
+    if (vlastne) return oknoZasuviek(s, id);
     const ucinne = { ...s, doma: domaUcinne(s) };
     const oznam = oznamOkna(s, id);
     /** @type {Partial<Record<Cast, string>>} */
@@ -248,6 +266,33 @@ function oknoModel(s, veci) {
         klima: id === 'klima' ? klimaSekcia(s) : null,
         ...sekciaZariadenia(s, id),
         zasuvka: casti.zasuvka ? zasuvkaSekcia({ ...s, zasuvkaVec: id }) : casti.wallbox ? wallboxSekcia(s) : null,
+        zasuvky: null,
+        vlastna: null,
+    };
+}
+
+/**
+ * Okno Zásuvky alebo okno jednej vlastnej zásuvky - bez oznámení a pripojení iných vecí. Zásuvka, ktorá v zozname nie je, null.
+ * @param {DomaState} s @param {NsOkno} id
+ */
+function oknoZasuviek(s, id) {
+    const vlastna = id === 'zasuvky' ? null : zasuvkaOkno(s);
+    if (id !== 'zasuvky' && !vlastna) return null;
+    return {
+        id,
+        title: vlastna ? vlastna.title : ZASUVKY_NAST_TEXTS.nazov,
+        oznamNadpis: '',
+        casti: /** @type {Partial<Record<Cast, string>>} */ ({}),
+        prepinace: /** @type {OznamPrepinac[]} */ ([]),
+        busy: false,
+        chyba: '',
+        bojler: null,
+        klima: null,
+        svetlo: null,
+        izba: null,
+        zasuvka: null,
+        zasuvky: vlastna ? null : zasuvkySekcia(s),
+        vlastna,
     };
 }
 
@@ -280,6 +325,16 @@ function podnadpis(zapnute, tiche) {
 }
 
 /**
+ * Riadok Zásuvky (docs/navrhy/spotrebice-vlastne.html): okno aj bez jedinej zásuvky - v ňom sa pridávajú; pod menom počet
+ * a ktorá mlčí, inak prečo sa vypnúť nedá. @param {DomaState} s @param {boolean} smie zapnuté pri meraní Huawei Northbound
+ * @param {string} zamknute @returns {{ okno: NsOkno | null, suhrn: Stav | null }}
+ */
+function riadokZasuviek(s, smie, zamknute) {
+    const okno = smie ? /** @type {NsOkno} */ ('zasuvky') : null;
+    return { okno, suhrn: (okno && suhrnZasuviek(s)) || (zamknute ? { tone: '', text: zamknute } : null) };
+}
+
+/**
  * Sekcia Čo máš doma: podnadpis, riadky vecí (prepínač, okno veci, riadok pod menom) a otvorené okno.
  * @param {DomaState} s @param {string} title
  */
@@ -294,10 +349,11 @@ export function domaSekcia(s, title) {
         const on = ucinne.includes(id);
         const pp = on && huawei ? pripojenia(s, id) : [];
         const zamknute = zamk[id] ?? '';
-        const okno = (pp.length && NS_OKNA.find((o) => o === id)) || null;
+        if (id === 'zasuvky') return { id, name: meno(id), on, zamknute, ...riadokZasuviek(s, on && huawei, zamknute), pripojenia: pp };
+        const okno = (pp.length && nsOkno(id)) || null;
         return { id, name: meno(id), on, zamknute, okno, suhrn: suhrnVeci(zamknute, pp, !!s.zasuvky?.[id]?.bezi), pripojenia: pp };
     });
-    const tiche = veci.filter((v) => v.pripojenia.some((p) => p.stav.tone === 'stale'));
+    const tiche = veci.filter((v) => v.pripojenia.some((p) => p.stav.tone === 'stale') || v.suhrn?.tone === 'stale');
     return {
         title,
         hint: podnadpis(
