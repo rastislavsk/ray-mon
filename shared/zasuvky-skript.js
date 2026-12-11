@@ -1,9 +1,8 @@
 // Skript do vlastnej zásuvky Shelly (docs/navrhy/spotrebice-vlastne.html): appka ho poskladá s adresou Workera, pečaťou
 // (tá istá ako pre zásuvku bojlera, `/bojler-pecat`) a kľúčom zásuvky a človek ho vloží do zásuvky (Skripty → Nový).
-// Skript každých ZASUVKY.krokMin minút pošle príkon a počítadlo energie. Relé nikdy neprepína. Jazyk skriptov Shelly je
+// Skript každú minútu pošle príkon a počítadlo energie. Relé nikdy neprepína. Jazyk skriptov Shelly je
 // starší JavaScript: bez šípok, čiarok na konci a HTTP.POST s neprázdnym telom (ako shared/zasuvka-skript.js).
 
-import { ZASUVKY } from './config.js';
 import { klucZasuvky, menoZasuvky } from './zasuvky.js';
 
 /** Pečať smie obsahovať len znaky base64url a bodky - nič, čo by vyskočilo z reťazca v skripte. */
@@ -18,7 +17,7 @@ export function skriptZasuvky(v) {
     const meno = menoZasuvky(v.meno);
     if (!PECAT.test(v.pecat) || !/^https:\/\/[^'"\\\s]+$/.test(v.url) || !klucZasuvky(v.kluc) || !meno) return null;
     return [
-        `// ${meno} (appka Ray-mon). Každých ${ZASUVKY.krokMin} minút pošle appke, koľko zásuvka berie.`,
+        `// ${meno} (appka Ray-mon). Každú minútu pošle appke, koľko zásuvka berie.`,
         '// Zásuvku nikdy nevypína ani nezapína.',
         `var ADRESA = '${v.url}';`,
         `var PECAT = '${v.pecat}';`,
@@ -37,7 +36,7 @@ export function skriptZasuvky(v) {
         "    Shelly.call('HTTP.POST', { url: ADRESA, body: telo, timeout: 25 }, function () {});",
         '}',
         '',
-        `Timer.set(${ZASUVKY.krokMin} * 60 * 1000, true, krok);`,
+        'Timer.set(60 * 1000, true, krok);',
         'krok();',
         '',
     ].join('\n');

@@ -743,7 +743,7 @@ const CESTY = {
     [WORKER_KLIMA_STAV_PATH]: { limit: false, run: handleKlimaStav },
     [WORKER_SPOTREBIC_PATH]: { limit: false, run: handleSpotrebic },
     [WORKER_SPOTREBIC_OZNAM_PATH]: { limit: true, run: handleSpotrebicOznam },
-    // Vlastná zásuvka hlási každých ZASUVKY.krokMin minút, appka sa pýta pri každej obnove; bez platnej pečate nič nespraví.
+    // Vlastná zásuvka hlási každú minútu, appka sa pýta pri každej obnove; bez platnej pečate nič nespraví.
     [WORKER_ZASUVKA_PATH]: { limit: false, run: handleZasuvka },
     [WORKER_ZASUVKY_PATH]: { limit: false, run: handleZasuvky },
     // Počas ťahania po kruhu farieb niekoľko príkazov za sekundu; bez platnej pečate nič nespraví (ako meranie).

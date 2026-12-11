@@ -987,14 +987,14 @@ export const ZASUVKA = {
 };
 /**
  * Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html, Kolo 3 a 4, 11. 12. 2026): zásuvky Shelly s menom od človeka, ktoré
- * appka len sleduje - nič im neradí ani neplánuje. Zoznam drží Worker (spoločný pre domácnosť), najviac `max`. Skript
- * hlási každých `krokMin` minút: bezplatný Durable Object má 100 000 zapísaných riadkov za deň (Cloudflare, Pricing) a po
- * nich zápis zlyhá aj bojleru - 20 zásuviek každú minútu by vzalo 28 800. Zásuvka, ktorá sa ozvala pred najviac `ozyvaMin`
- * minútami, sa ozýva (jej príkon nie je dom). Energia sa ráta z počítadla po hodinách miestneho dňa, `dni` dní; medzera
+ * appka len sleduje - nič im neradí ani neplánuje. Zoznam drží Worker (spoločný pre domácnosť). Skript hlási každú minútu,
+ * preto najviac `max` zásuviek (rozhodol Rasto 11. 12. 2026: radšej každú minútu a menej zásuviek): bezplatný Durable
+ * Object má 100 000 zapísaných riadkov za deň (Cloudflare, Pricing) a po nich zápis zlyhá aj bojleru - 5 zásuviek vezme
+ * 7 200. Zásuvka, ktorá sa ozvala pred najviac `ozyvaMin` minútami, sa ozýva (jej príkon nie je dom). Energia sa ráta z počítadla po hodinách miestneho dňa, `dni` dní; medzera
  * v hláseniach dlhšia než `medzeraMin` sa nerozpočíta (nevedno, kedy prúd išiel). Bod príkonu najviac každých `bodMin`
  * minút, len dnes. Meno má najviac `menoMax` znakov. Učenie odberu po hodinách až od `ucenieDni` dní merania.
  */
-export const ZASUVKY = { max: 20, krokMin: 5, ozyvaMin: 12, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
+export const ZASUVKY = { max: 5, ozyvaMin: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
 /** Oznámenie o konci behu zo zásuvky (docs/navrhy/pracka-zasuvka.html): či ho tento telefón chce. Patrí telefónu. */
 export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
 
@@ -1287,7 +1287,7 @@ export const WORKER_SPOTREBIC_PATH = '/spotrebic';
 export const WORKER_SPOTREBIC_URL = new URL(WORKER_SPOTREBIC_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_OZNAM_PATH = '/spotrebic-oznamenia';
 export const WORKER_SPOTREBIC_OZNAM_URL = new URL(WORKER_SPOTREBIC_OZNAM_PATH, WORKER_URL).href;
-// Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): skript v zásuvke hlási `/zasuvka` (s pečaťou z `/bojler-pecat`),
+// Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): skript v zásuvke hlási `/zasuvka` každú minútu (s pečaťou z `/bojler-pecat`),
 // appka cez `/zasuvky` mení zoznam (pridá, premenuje, odstráni) a berie si stav všetkých.
 export const WORKER_ZASUVKA_PATH = '/zasuvka';
 export const WORKER_ZASUVKA_URL = new URL(WORKER_ZASUVKA_PATH, WORKER_URL).href;

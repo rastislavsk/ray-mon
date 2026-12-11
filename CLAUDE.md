@@ -308,9 +308,9 @@ hotová voľba (sekcia vyššie); všetko ostatné (kávovar, Xbox, chladnička�
 appka **len sleduje** - nič jej neradí ani neplánuje (ako auto). Účel: odkryje časť spotreby domu a appka sa učí jej odber
 po hodinách (od `ZASUVKY.ucenieDni` dní), aby lepšie odhadla voľné slnko pre Plán dňa a bojler. Jadro `shared/zasuvky.js`
 (iné ako `shared/zasuvka.js` spotrebičov), skript `shared/zasuvky-skript.js`. Zoznam drží Worker (`zl:`, najviac
-`ZASUVKY.max`, kľúč 8 znakov vymyslí Worker), stav každej `zv:<elektráreň>:<kľúč>` (posledné hlásenie, body dňa, dni
-s energiou po hodinách a zo slnka). Skript hlási `/zasuvka` každých `ZASUVKY.krokMin` minút, nie každú minútu: bezplatný
-Durable Object má 100 000 zapísaných riadkov za deň a po nich zápis zlyhá aj bojleru. Appka mení zoznam a berie stav cez
+`ZASUVKY.max` = 5, kľúč 8 znakov vymyslí Worker), stav každej `zv:<elektráreň>:<kľúč>` (posledné hlásenie, body dňa, dni
+s energiou po hodinách a zo slnka). Skript hlási `/zasuvka` každú minútu; bezplatný Durable Object má 100 000 zapísaných
+riadkov za deň a po nich zápis zlyhá aj bojleru, preto strop 5 zásuviek (Rasto: radšej každú minútu a menej zásuviek). Appka mení zoznam a berie stav cez
 `/zasuvky` (`akcia` pridaj / premenuj / zmaz). Zásuvka, ktorá sa ozýva, nie je v spotrebe domu (`domKw`), zo slnka má podiel
 domu (`d` v rozdelení slnka, `podielDomu`) - je súčasťou domu, nie spotrebič v poradí. Texty s menom od človeka sú bez rodu.
 Rozhodnuté pre appku (zatiaľ je hotový len Worker a jadro): na karte Teraz jedna dlaždica Zásuvky (kWh dnes a počet

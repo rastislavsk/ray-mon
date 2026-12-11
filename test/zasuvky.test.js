@@ -149,7 +149,7 @@ test('infoZasuviek: posledné hlásenie, dnešné body a hodiny, PANEL_DNI dní 
     assert.equal(z.dni.at(-1)?.d, '2026-09-05');
 });
 
-test('skriptZasuvky: každých ZASUVKY.krokMin minút pošle kľúč, príkon a energiu, relé neprepína; zlý vstup null', () => {
+test('skriptZasuvky: každú minútu pošle kľúč, príkon a energiu, relé neprepína; zlý vstup null', () => {
     const PECAT = 'v1.abc_DEF-123.xyz';
     const v = { url: WORKER_ZASUVKA_URL, pecat: PECAT, kluc: 'abcd1234', meno: 'Xbox v detskej' };
     const kod = /** @type {string} */ (skriptZasuvky(v));
@@ -171,7 +171,7 @@ test('skriptZasuvky: každých ZASUVKY.krokMin minút pošle kľúč, príkon a 
         JSON,
     });
     assert.deepEqual(dopyty, [{ url: WORKER_ZASUVKA_URL, telo: { pecat: PECAT, id: ID, z: 'abcd1234', w: 85.4, e: 120.5 } }]);
-    assert.equal(casovace[0][0], ZASUVKY.krokMin * MIN);
+    assert.equal(casovace[0][0], MIN);
     z.aenergy = /** @type {any} */ (undefined);
     casovace[0][1]();
     assert.equal(dopyty[1].telo.e, 0);

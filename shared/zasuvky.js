@@ -42,7 +42,6 @@ export const klucZasuvky = (v) => typeof v === 'string' && KLUC.test(v);
 export function menoZasuvky(raw) {
     if (typeof raw !== 'string') return null;
     const n = raw
-        // eslint-disable-next-line no-control-regex
         .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
