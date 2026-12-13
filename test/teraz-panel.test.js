@@ -3,7 +3,20 @@ import assert from 'node:assert/strict';
 import { pocetBehov, pocetBehovZ } from '../shared/bezi.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
 import { PANEL_DNI } from '../shared/config.js';
-import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, spoluKwh } from '../shared/teraz-panel.js';
+import {
+    casti,
+    ciarySkaly,
+    dniPanela,
+    krivkaVyroby,
+    krokSkaly,
+    kwhDna,
+    PANEL_TEXTS,
+    rozlozCiary,
+    skala,
+    skalaKw,
+    spoluKwh,
+    uhniPopisky,
+} from '../shared/teraz-panel.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 
 // Kostra panelov dlaždíc karty Teraz (docs/navrhy/teraz-panely-zladenie.html, C + súčet).
@@ -24,7 +37,7 @@ test('casti a súčet: drahá sieť všade, súčet zo zaokrúhlených častí',
     assert.equal(krivkaVyroby([0, 0]), null);
 });
 
-test('dniPanela: 14 dní končiacich dneškom, časti v % najväčšieho dňa, najviac bez dneška', () => {
+test('dniPanela: 14 dní končiacich dneškom, časti v % vrchu skaly, najviac bez dneška', () => {
     const m = dniPanela(
         [
             {
@@ -44,11 +57,20 @@ test('dniPanela: 14 dní končiacich dneškom, časti v % najväčšieho dňa, n
     assert.ok(m);
     assert.equal(m.stlpce.length, PANEL_DNI);
     assert.equal(m.stlpce[13].dnes, true);
-    assert.deepEqual(m.stlpce[13].casti, [{ tone: 'slnko', h: 100 }]);
-    // 25. 11. je jedenásty stĺpec (od 15. 11.): 3 + 1 kWh z 5 kWh.
+    // Najviac 5 kWh - skala do 6 kWh (2, 4, 6).
+    assert.deepEqual(m.stlpce[13].casti, [{ tone: 'slnko', h: 83.3 }]);
+    assert.deepEqual(
+        m.skala.map((c) => [c.y, c.v, c.jed]),
+        [
+            [66.67, '2', ''],
+            [33.33, '4', ''],
+            [0, '6', 'kWh'],
+        ],
+    );
+    // 25. 11. je jedenásty stĺpec (od 15. 11.): 3 + 1 kWh zo 6 kWh.
     assert.deepEqual(m.stlpce[10].casti, [
-        { tone: 'slnko', h: 60 },
-        { tone: 'siet', h: 20 },
+        { tone: 'slnko', h: 50 },
+        { tone: 'siet', h: 16.7 },
     ]);
     assert.deepEqual(m.stlpce[0].casti, [], 'deň mimo 14 dní a bez dát má nulu');
     assert.equal(m.popisky[0], '');
@@ -94,4 +116,113 @@ test('od Workera: dni bojlera a zmeraná energia zásuviek, starší Worker ich 
         pracka: { at: 5, w: 2000, bezi: true, wh: 420, dnes: [{ m: 600, wh: 900 }] },
     });
     assert.deepEqual(zasuvkyZ({ pracka: { at: 5, w: 3 } }), { pracka: { at: 5, w: 3, bezi: false } });
+});
+
+// Skala grafov v paneloch (docs/navrhy/teraz-grafy-skala.html, S2 + Kolo 3).
+
+test('skala: okrúhly krok 1 - 2 - 5, najviac tri čiary, vrch zaokrúhlený nahor, jednotka pri hornej', () => {
+    assert.deepEqual([0.3, 2.3, 5, 7.2, 40, 850].map(krokSkaly), [0.1, 1, 2, 5, 20, 500]);
+    assert.deepEqual(skala(2.3, 'kW'), {
+        hore: 3,
+        ciary: [
+            { y: 66.67, v: '1', jed: '' },
+            { y: 33.33, v: '2', jed: '' },
+            { y: 0, v: '3', jed: 'kW' },
+        ],
+    });
+    assert.deepEqual(skala(2.3, 'kWh', { lenHore: true }).ciary, [{ y: 0, v: '3', jed: 'kWh' }]);
+    assert.deepEqual(
+        skala(1.5, 'kW').ciary.map((c) => c.v),
+        ['0,5', '1', '1,5'],
+    );
+});
+
+test('skalaKw: krivky majú nad vrchom desatinu výšky, pod 1 kW vo W', () => {
+    assert.deepEqual(skalaKw(1.8), {
+        hore: 2,
+        ciary: [
+            { y: 55, v: '1', jed: '' },
+            { y: 10, v: '2', jed: 'kW' },
+        ],
+    });
+    const w = skalaKw(0.085);
+    assert.equal(w.hore, 0.1);
+    assert.deepEqual(
+        w.ciary.map((c) => [c.v, c.jed]),
+        [
+            ['50', ''],
+            ['100', 'W'],
+        ],
+    );
+    // Krivka v tej istej mierke: 1,8 kW pri vrchu 2 kW je 7,6 z 40.
+    assert.equal(krivkaVyroby([1.8, 0], 2), 'M0 40 L0.5 7.6 L1.5 40 L96 40 Z');
+});
+
+test('ciarySkaly: teplota s dnom mimo nuly má čiaru aj pri dne, keď je okrúhle', () => {
+    assert.deepEqual(
+        ciarySkaly({ dole: -5, hore: 10, krok: krokSkaly(15), jed: '°C' }).map((c) => [c.y, c.v, c.jed]),
+        [
+            [100, '-5', ''],
+            [66.67, '0', ''],
+            [33.33, '5', ''],
+            [0, '10', '°C'],
+        ],
+    );
+    assert.deepEqual(
+        ciarySkaly({ dole: 30, hore: 70, krok: krokSkaly(40), jed: '°C' }).map((c) => c.v),
+        ['40', '60'],
+    );
+});
+
+test('rozlozCiary: čiara skaly pri čiare s popiskom vypadne, popisok ide pod čiaru, keď nad ňou niečo leží', () => {
+    const sk = ciarySkaly({ dole: 30, hore: 70, krok: 20, jed: '°C' }); // 40, 60 → 75, 25 %
+    // Výška 104 px. Hranica 60 °C (25 %, 26 px) skryje čiaru 60. Najnižšie 55 °C (37,5 %, 39 px): nad ňou je čiara
+    // hranice - popisok ide pod svoju čiaru.
+    const r = rozlozCiary({
+        hPx: 104,
+        skala: sk,
+        ciary: [
+            { id: 'ciel', y: 25 },
+            { id: 'dno', y: 37.5 },
+        ],
+    });
+    assert.deepEqual(
+        r.skala.map((c) => [c.v, c.jed]),
+        [['40', '°C']],
+        'jednotka prejde na čiaru, ktorá ostala',
+    );
+    assert.deepEqual(
+        r.ciary.map((c) => [c.id, c.pod]),
+        [
+            ['ciel', false],
+            ['dno', true],
+        ],
+    );
+    // Najnižšie 45 °C (65 px): nad ňou voľno - popisok hore, čiara 40 (78 px) ostane.
+    assert.deepEqual(rozlozCiary({ hPx: 104, skala: sk, ciary: [{ y: 62.5 }] }).ciary[0].pod, false);
+    // Prekáža všade (krivka nad aj pod čiarou): popisok ostane hore a čiara skaly v jeho pásme vypadne.
+    const sk10 = ciarySkaly({ dole: 30, hore: 70, krok: 10, jed: '°C' }); // 30 … 70 po 10
+    const k = rozlozCiary({ hPx: 104, skala: sk10, ciary: [{ y: 62.5 }], krivka: () => [57, 70] });
+    assert.equal(k.ciary[0].pod, false);
+    assert.deepEqual(
+        k.skala.map((c) => c.v),
+        ['30', '40', '60', '70'],
+    );
+});
+
+test('uhniPopisky: popisok mimo čiary a mimo druhého popisku, posun o najmenej', () => {
+    // Výška 96 px, text 15 px: 22,1 °C pri 22,9 % leží na čiare nastavenej teploty (23,96 %) - posunie sa.
+    const [a, b] = uhniPopisky(
+        [
+            { id: 'doma', y: 22.9 },
+            { id: 'vonku', y: 70 },
+        ],
+        [23.96, 60],
+        96,
+    );
+    assert.ok(Math.abs(((a.y - 23.96) * 96) / 100) >= 7.5, 'doma ďalej než polovica textu od čiary');
+    assert.equal(b.y, 70, 'vonku nikde nezavadzia');
+    const [c, d] = uhniPopisky([{ y: 50 }, { y: 52 }], [], 96);
+    assert.equal(c.y, 50);
+    assert.ok(Math.abs(d.y - c.y) * 0.96 >= 15, 'druhý popisok o výšku textu ďalej');
 });

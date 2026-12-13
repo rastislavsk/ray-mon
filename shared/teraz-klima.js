@@ -8,7 +8,7 @@ import { klimaSpojena } from './klima.js';
 import { male } from './messages-teraz.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
-import { casti, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { casti, ciarySkaly, krokSkaly, PANEL_TEXTS, rozlozCiary, skala, spoluKwh, uhniPopisky } from './teraz-panel.js';
 
 /** @typedef {import('./klima.js').KlimaStav} KlimaStav */
 /** @typedef {import('./config.js').Tariff} Tariff */
@@ -187,28 +187,32 @@ function rozsah(hodnoty) {
 }
 
 /**
- * Popisky kriviek pri teraz (y v % výšky). Nesmú sa prekryť: dolný sa odsunie aspoň o 16 % výšky.
- * @param {Array<{ id: string, t: number | null }>} krivky @param {(t: number) => number} y
+ * Popisky kriviek pri teraz (y v % výšky). Nesmú sa prekryť navzájom ani ležať na vodorovnej čiare (`ciary`, y v %):
+ * posunú sa o najmenej, koľko treba (docs/navrhy/teraz-grafy-skala.html, Kolo 3).
+ * @param {Array<{ id: string, t: number | null }>} krivky @param {(t: number) => number} y @param {number[]} ciary
  */
-function popiskyKriviek(krivky, y) {
+function popiskyKriviek(krivky, y, ciary) {
     const T = TERAZ_KLIMA_TEXTS;
     const p = krivky.flatMap((x) =>
         x.t === null ? [] : [{ id: x.id, y: pct(y(x.t), H), text: `${x.id === 'doma' ? T.doma : T.vonku} ${st(x.t)}` }],
     );
-    if (p.length === 2 && Math.abs(p[0].y - p[1].y) < 16) {
-        const [a, b] = p[0].y <= p[1].y ? [p[0], p[1]] : [p[1], p[0]];
-        b.y = Math.min(100, a.y + 16);
-    }
-    return p;
+    return uhniPopisky(p, ciary, H);
 }
 
-/** Stĺpce energie po hodinách v % (najmenej 2 kWh na celú výšku). @param {{ k: number[], c: number[] } | null} hod */
+/**
+ * Stĺpce energie po hodinách v % vrchu skaly (najmenej 2 kWh) a jej horná čiara - graf má len 40 px.
+ * @param {{ k: number[], c: number[] } | null} hod
+ */
 function stlpceHodin(hod) {
     const k = hod?.k ?? Array.from({ length: 24 }, () => 0);
     const c = hod?.c ?? k.map(() => 0);
-    const max = Math.max(2000, ...k);
-    return k.map((wh, h) => ({ k: pct(wh - c[h], max), c: pct(c[h], max) }));
+    const sk = skala(Math.max(2, ...k.map((wh) => wh / 1000)), 'kWh', { lenHore: true });
+    const max = sk.hore * 1000;
+    return { stlpce: k.map((wh, h) => ({ k: pct(wh - c[h], max), c: pct(c[h], max) })), skala: sk.ciary };
 }
+
+/** Približná šírka popisku (px pri písme 0,7 rem) - krivka pod ním odsunie popisok pod čiaru. @param {string} text */
+const sirkaPopisku = (text) => text.length * 6.5;
 
 /**
  * Graf dňa (panel Klíma): krivky teploty doma a vonku z bodov Workera, čiara nastavenej teploty, stĺpce energie za
@@ -228,22 +232,38 @@ function grafDna(k, dnes, terazMin) {
     const y = (/** @type {number} */ t) => Math.round(((hore - t) / (hore - dole)) * H * 10) / 10;
     const kd = krivka(doma, x, y);
     const kv = krivka(vonku, x, y);
+    const nula = dole < 0 && hore > 0 ? pct(y(0), H) : null;
+    // Skala teplôt (docs/navrhy/teraz-grafy-skala.html, S2) a popisok nastavenej teploty vľavo bez prekryvu s ňou a krivkami.
+    const r = rozlozCiary({
+        hPx: H,
+        skala: ciarySkaly({ dole, hore, krok: krokSkaly(hore - dole), jed: '°C' }),
+        ciary: nast.map((t) => ({ y: pct(y(t), H), text: `${T.nastavene} ${st(t)}` })),
+        krivka: (c) => {
+            const doMin = (sirkaPopisku(c.text) / W) * MINUTES_PER_DAY;
+            return [...doma, ...vonku].filter(([m]) => m <= doMin).map(([, t]) => pct(y(t), H));
+        },
+    });
+    const nastavena = r.ciary[0] ?? null;
     const popisky = popiskyKriviek(
         [
             { id: 'doma', t: kd.posledna },
             { id: 'vonku', t: kv.posledna },
         ],
         y,
+        [...r.skala.map((c) => c.y), ...(nastavena ? [nastavena.y] : []), ...(nula === null ? [] : [nula])],
     );
+    const hodiny = stlpceHodin(hod);
     return {
         w: W,
         h: H,
         doma: kd.d,
         vonku: kv.d,
-        nastavena: nast.map((t) => ({ y: pct(y(t), H), text: `${T.nastavene} ${st(t)}` }))[0] ?? null,
-        nula: dole < 0 && hore > 0 ? pct(y(0), H) : null,
+        nastavena,
+        nula,
+        skala: r.skala,
         popisky,
-        stlpce: stlpceHodin(hod),
+        stlpce: hodiny.stlpce,
+        skalaHodin: hodiny.skala,
         teraz: pct(terazMin, MINUTES_PER_DAY),
         popis: popisky.map((p) => p.text).join(', '),
     };
@@ -255,12 +275,14 @@ function grafDna(k, dnes, terazMin) {
 function dni14(k, dnes) {
     if (!k.dni || k.dni.d !== dnes) return null;
     const dni = k.dni.k.map((wh, i) => ({ d: addDays(dnes, -i), wh })).reverse();
-    const max = Math.max(1, ...dni.map((x) => x.wh));
+    const sk = skala(Math.max(1, ...dni.map((x) => x.wh)) / 1000, 'kWh');
+    const max = sk.hore * 1000;
     const top = dni.slice(0, -1).reduce((a, b) => (b.wh > a.wh ? b : a), dni[0]);
     const { day, month, dow } = dateParts(top.d);
     return {
         stlpce: dni.map((x, i) => ({ h: pct(x.wh, max), dnes: i === dni.length - 1 })),
         popisky: dni.map((x, i) => (i % 2 === 1 ? dayNameShort(x.d) : '')),
+        skala: sk.ciary,
         najviac: top.wh > 0 ? PANEL_TEXTS.najviac(`${PANEL_TEXTS.vDen[dow]} ${day}. ${month}.`, `${kwh(top.wh)} kWh`) : '',
     };
 }
@@ -275,7 +297,8 @@ function rokModel(k, dnes) {
     if (!r || r.r !== Number(dnes.slice(0, 4))) return null;
     const T = TERAZ_KLIMA_TEXTS;
     const mesiac = Number(dnes.slice(5, 7)) - 1;
-    const max = Math.max(1, ...r.k, ...r.kMin);
+    const sk = skala(Math.max(1, ...r.k, ...r.kMin) / 1000, 'kWh');
+    const max = sk.hore * 1000;
     const stlpec = (/** @type {number} */ wh, /** @type {number} */ c) => ({ k: pct(wh - c, max), c: pct(c, max) });
     const tento = r.k.slice(0, mesiac + 1);
     const chladenie = r.c.slice(0, mesiac + 1).reduce((a, b) => a + b, 0);
@@ -286,6 +309,7 @@ function rokModel(k, dnes) {
             minuly: stlpec(r.kMin[i], r.cMin[i]),
             tento: i <= mesiac ? stlpec(wh, r.c[i]) : null,
         })),
+        skala: sk.ciary,
         sucty: [
             { tone: 'kurenie', v: `${Math.round(kurenie / 1000).toLocaleString('sk-SK')} kWh`, l: T.kurenieRok(r.r) },
             { tone: 'chladenie', v: `${Math.round(chladenie / 1000).toLocaleString('sk-SK')} kWh`, l: T.chladenieRok(r.r) },

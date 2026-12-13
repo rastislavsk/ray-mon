@@ -60,13 +60,23 @@ test('zapnute: slovenský tvar počtu', () => {
 });
 
 test('krivkaPrikonu: súčet zásuviek po krokoch, bod drží najviac ZASUVKY.ozyvaMin minút; bez príkonu null', () => {
-    const k = /** @type {string} */ (krivkaPrikonu([PEKAREN, XBOX]));
+    const kp = krivkaPrikonu([PEKAREN, XBOX]);
+    assert.ok(kp);
+    const k = kp.d;
+    // Najviac 1 800 W - skala do 2 kW (1, 2).
+    assert.deepEqual(
+        kp.skala.map((c) => [c.y, c.v, c.jed]),
+        [
+            [55, '1', ''],
+            [10, '2', 'kW'],
+        ],
+    );
     assert.match(k, /^M0 40 L/);
     assert.match(k, / L96 40 Z$/);
     const body = [...k.matchAll(/ L([\d.]+ [\d.]+)/g)].map((m) => m[1]).slice(0, -1);
     assert.equal(body.length, 1440 / ZASUVKY.bodMin);
-    // 11:30 (bod 138) je najväčší - 1 800 W = vrch plochy.
-    assert.equal(body[138].split(' ')[1], '4');
+    // 11:30 (bod 138) je najväčší - 1 800 W z 2 kW skaly.
+    assert.equal(body[138].split(' ')[1], '7.6');
     // Xbox o 10:00 drží do 10:09, v 10:10 už nie.
     assert.notEqual(body[121].split(' ')[1], '40');
     assert.equal(body[122].split(' ')[1], '40');
