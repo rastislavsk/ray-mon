@@ -1,0 +1,1010 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Skala grafov v paneloch karty Teraz</title>
+        <style>
+            /* Návrh (12. 12. 2026): grafy v paneloch dlaždíc karty Teraz nemajú zvislú os. Náhľady sú kreslené v šírke obsahu
+               panela na S22 (360 px - 2 × 18 px okraj = 324 px), písmom a štýlmi appky (css/teraz.css). Dáta sú vymyslené,
+               aby bolo vidno, ako sa skala správa - nie sú to merania. */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --bg: #0b1226;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --cheap: #7cc4ff;
+                --costly: #ff7a66;
+                --yes: #b9f28c;
+                --no: #ff9b8a;
+                --kl-kurenie: #ff9a5c;
+                --kl-chladenie: #8fd3ff;
+                --font: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: #fff;
+                font-family: var(--font);
+                line-height: 1.5;
+            }
+            main {
+                max-width: 1440px;
+                margin: 0 auto;
+                padding: 40px 16px 80px;
+                display: grid;
+                gap: 36px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+                min-width: 0;
+            }
+            h1 {
+                margin: 0;
+                font-size: clamp(28px, 6vw, 40px);
+                font-weight: 900;
+                line-height: 1.15;
+            }
+            h2 {
+                margin: 0;
+                font-size: 22px;
+                font-weight: 800;
+            }
+            h3 {
+                margin: 0;
+                font-size: 17px;
+                font-weight: 800;
+            }
+            p,
+            ul {
+                margin: 0;
+                max-width: 80ch;
+                color: var(--dim);
+            }
+            li + li {
+                margin-top: 4px;
+            }
+            b {
+                color: #fff;
+            }
+            code {
+                font-size: 13px;
+            }
+            .plus {
+                color: var(--yes);
+            }
+            .minus {
+                color: var(--no);
+            }
+            .karty {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+                gap: 14px;
+            }
+            .karta {
+                padding: 16px;
+                border: 1px solid var(--line);
+                border-radius: 16px;
+                display: grid;
+                gap: 6px;
+                align-content: start;
+            }
+            .karta[data-odporucam] {
+                border-color: var(--yes);
+            }
+            .odznak {
+                justify-self: start;
+                padding: 1px 8px;
+                border-radius: 99px;
+                background: var(--yes);
+                color: #0b1226;
+                font-size: 12px;
+                font-weight: 800;
+            }
+
+            /* Mriežka náhľadov: riadok = graf, stĺpec = variant. */
+            .mriezka {
+                overflow-x: auto;
+                padding-bottom: 8px;
+            }
+            .tab {
+                display: grid;
+                grid-template-columns: repeat(4, 360px);
+                gap: 14px;
+                width: max-content;
+            }
+            .hlav {
+                font-weight: 800;
+                font-size: 16px;
+            }
+            .hlav small {
+                display: block;
+                font-weight: 600;
+                font-size: 13px;
+                color: var(--dim);
+            }
+            .riadok {
+                grid-column: 1 / -1;
+                margin-top: 14px;
+                font-weight: 800;
+                font-size: 17px;
+                border-top: 1px solid var(--line);
+                padding-top: 12px;
+            }
+            .riadok small {
+                font-weight: 600;
+                font-size: 13px;
+                color: var(--dim);
+                margin-left: 6px;
+            }
+
+            /* Okno panela v šírke S22. */
+            .sheet {
+                width: 360px;
+                padding: 18px;
+                border-radius: 26px;
+                background: rgba(10, 16, 38, 0.92);
+                box-shadow: 0 0 0 1px var(--line);
+                font-size: 16px;
+            }
+            .nadpis {
+                margin: 0 0 6px;
+                font-size: 0.75rem;
+                font-weight: 700;
+                letter-spacing: 0.1em;
+                text-transform: uppercase;
+                color: var(--dim);
+            }
+
+            /* Štýly appky (css/teraz.css), zjednodušené. */
+            .g {
+                position: relative;
+                margin-top: 18px;
+            }
+            .g[data-zlab] {
+                --zl: 36px;
+                padding-right: 36px;
+            }
+            .plocha {
+                position: relative;
+            }
+            .plocha svg {
+                position: absolute;
+                inset: 0;
+                width: 100%;
+                height: 100%;
+                overflow: visible;
+            }
+            .vyroba {
+                fill: rgba(255, 209, 102, 0.22);
+                stroke: #ffd166;
+                stroke-width: 1.5;
+            }
+            .prikon {
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2;
+                stroke-linejoin: round;
+            }
+            .zasuvky {
+                fill: rgba(255, 255, 255, 0.14);
+                stroke: #fff;
+                stroke-width: 1.5;
+            }
+            .voda-p {
+                fill: rgba(255, 255, 255, 0.12);
+            }
+            .voda-c {
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2;
+                stroke-linejoin: round;
+            }
+            .kl-c {
+                fill: none;
+                stroke: #fff;
+                stroke-width: 2.5;
+                stroke-linejoin: round;
+            }
+            .kl-c[data-k='vonku'] {
+                stroke: var(--kl-chladenie);
+                stroke-width: 2;
+            }
+            .pas {
+                position: relative;
+                height: 12px;
+                border-radius: 3px;
+                background: rgba(255, 255, 255, 0.08);
+                overflow: hidden;
+                margin-top: 4px;
+            }
+            .pas i {
+                position: absolute;
+                top: 0;
+                bottom: 0;
+                background: #ffd166;
+            }
+            .pas i[data-plan] {
+                background: none;
+                border-radius: 3px;
+                box-shadow: inset 0 0 0 2px #ffd166;
+            }
+            .pas i[data-tone='siet'] {
+                background: var(--cheap);
+            }
+            .teraz {
+                position: absolute;
+                top: 0;
+                bottom: 20px;
+                width: 1.5px;
+                margin-left: -0.75px;
+                background: rgba(255, 255, 255, 0.6);
+            }
+            .osi {
+                position: relative;
+                height: 16px;
+                margin-top: 4px;
+            }
+            .osi span {
+                position: absolute;
+                transform: translateX(-50%);
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+            }
+            .osi span:first-child {
+                transform: none;
+            }
+            .osi span:last-child {
+                transform: translateX(-100%);
+            }
+            .ciel {
+                position: absolute;
+                left: 0;
+                right: 0;
+                border-top: 1.5px dashed rgba(255, 255, 255, 0.55);
+            }
+            .ciel[data-dno] {
+                border-top-color: rgba(255, 255, 255, 0.33);
+            }
+            .ciel-t {
+                position: absolute;
+                right: 0;
+                transform: translateY(-120%);
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+            }
+            .bod {
+                position: absolute;
+                width: 9px;
+                height: 9px;
+                margin: -4.5px 0 0 -4.5px;
+                border-radius: 50%;
+                background: #fff;
+            }
+            .bod-t {
+                position: absolute;
+                transform: translate(-110%, -130%);
+                font-size: 0.85rem;
+                font-weight: 900;
+                white-space: nowrap;
+            }
+            .kl-t {
+                position: absolute;
+                margin-left: 6px;
+                transform: translateY(-50%);
+                font-size: 0.8rem;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+            .kl-t[data-k='vonku'] {
+                color: var(--kl-chladenie);
+            }
+            .kl-nast {
+                position: absolute;
+                left: 0;
+                right: 0;
+                border-top: 1px dashed rgba(255, 255, 255, 0.55);
+            }
+            .kl-nast-t {
+                position: absolute;
+                left: 0;
+                transform: translateY(-120%);
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+            }
+            .obal {
+                position: relative;
+            }
+            .stlpce {
+                position: relative;
+                height: 100%;
+                display: flex;
+                align-items: flex-end;
+                gap: 4px;
+            }
+            .stlpce > span {
+                position: relative;
+                z-index: 1;
+                display: flex;
+                flex: 1;
+                flex-direction: column-reverse;
+                gap: 1px;
+                height: 100%;
+            }
+            .stlpce > span[data-dnes] {
+                border-radius: 3px;
+                box-shadow: 0 0 0 1.5px rgba(255, 255, 255, 0.7);
+            }
+            .stlpce i {
+                display: block;
+                border-radius: 2px;
+                background: #ffd166;
+            }
+            .stlpce i[data-tone='siet'] {
+                background: var(--cheap);
+            }
+            .stlpce i[data-tone='k'] {
+                background: var(--kl-kurenie);
+                border-radius: 2px 2px 0 0;
+            }
+            .stlpce[data-hod] {
+                gap: 2px;
+            }
+            .dni-os {
+                display: flex;
+                gap: 4px;
+                margin-top: 4px;
+            }
+            .dni-os span {
+                flex: 1;
+                font-size: 0.7rem;
+                font-weight: 700;
+                text-align: center;
+                color: var(--dim);
+            }
+            .veta {
+                margin: 6px 0 0;
+                font-size: 0.875rem;
+                color: var(--dim);
+            }
+
+            /* --- Skala (nové) --- */
+            /* Čiara skaly: jemná plná, aby sa nebila s čiarkovanými čiarami cieľa a nastavenej teploty. */
+            .sk {
+                position: absolute;
+                left: 0;
+                right: 0;
+                border-top: 1px solid rgba(255, 255, 255, 0.16);
+            }
+            /* Číslo skaly: malé, tlmené, bez tieňa - v S2 v pruhu vpravo, kam graf nesiaha. */
+            .sk-t {
+                position: absolute;
+                right: -36px;
+                width: 34px;
+                transform: translateY(-50%);
+                font-size: 0.62rem;
+                font-weight: 700;
+                line-height: 1;
+                text-align: right;
+                color: var(--dim);
+                font-variant-numeric: tabular-nums;
+                white-space: nowrap;
+            }
+            .sk-t small {
+                font-size: 0.56rem;
+                font-weight: 600;
+            }
+            /* S1: jedno číslo nad hornou čiarou. */
+            .sk-strop {
+                position: absolute;
+                transform: translateY(-115%);
+                font-size: 0.7rem;
+                font-weight: 700;
+                color: var(--dim);
+                white-space: nowrap;
+            }
+            .sk-strop[data-r] {
+                right: 0;
+            }
+            .sk-strop[data-l] {
+                left: 0;
+            }
+            /* S3: hodnota pri vrchole. */
+            .vrch {
+                position: absolute;
+                width: 6px;
+                height: 6px;
+                margin: -3px 0 0 -3px;
+                border-radius: 50%;
+                background: #fff;
+            }
+            .vrch-t {
+                position: absolute;
+                transform: translate(-50%, -150%);
+                font-size: 0.72rem;
+                font-weight: 800;
+                white-space: nowrap;
+            }
+            .obal .vrch-t {
+                transform: translate(-50%, -115%);
+            }
+            /* Žiadne číslo ani popisok cez čiaru: každý text má pod sebou farbu okna a čiary (skala, cieľ, teraz, rámik dneška)
+               idú za ním, takže sa pri texte prerušia. V appke tá istá farba ako okno (.sheet, rgba(10, 16, 38, 0.92) nad
+               rozmazanou oblohou - rozdiel je pod 8 %, okom nepostrehnuteľný). */
+            .k2 .sheet {
+                --okno: #0a1026;
+            }
+            .k2 :is(.ciel-t, .kl-nast-t, .bod-t, .kl-t, .sk-t, .sk-strop, .vrch-t) {
+                z-index: 2;
+                padding: 1px 3px;
+                border-radius: 3px;
+                background: var(--okno);
+            }
+            .k2 :is(.ciel-t, .sk-strop[data-r]) {
+                margin-right: -3px;
+            }
+            .k2 :is(.kl-nast-t, .sk-strop[data-l]) {
+                margin-left: -3px;
+            }
+            /* Kolo 1: čiara skaly v S2 išla aj pod číslo v pruhu vpravo. */
+            .k1 .g[data-zlab] .sk {
+                right: -36px;
+            }
+            /* Kolo 3: popisok posunutý mimo čiar (skript nižšie) - ukazovateľ, kam patrí, keď odišiel ďaleko od bodu. */
+            /* V appke je nad grafom veta s okrajom 16 px, v náhľade nadpis - o kúsok viac miesta, aby text nad hornou čiarou
+               nezavadzal nadpisu. */
+            .k3 .g {
+                margin-top: 26px;
+            }
+            /* Kolo 3: teplota vody teraz nad čiarkou teraz (Rasto, 12. 12.). */
+            .k3 .bod-t[data-nad] {
+                transform: translate(-50%, calc(-100% - 2px));
+            }
+            .kolo-t {
+                margin: 0;
+                font-size: 15px;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Skala grafov v paneloch karty Teraz</h1>
+                <p>
+                    Panely dlaždíc (spotrebič, Bojler dnes, Auto, Klíma, Zásuvky) majú grafy bez zvislej osi: krivka výroby, príkon auta a
+                    zásuviek, teplota vody, teploty klímy, stĺpce kWh za hodinu a stĺpce 14 dní. Vidno tvar, ale nie, či vrchol je 1 kW
+                    alebo 5 kW. Každý graf má navyše vlastnú mierku (najvyšší bod = vrch grafu), takže dva rovnako vysoké vrcholy v dvoch
+                    paneloch môžu byť úplne iné čísla.
+                </p>
+                <p>
+                    Náhľady sú v šírke panela na S22 (324 px obsah), písmom a farbami appky. <b>Dáta sú vymyslené</b> (december, slabé
+                    slnko), len aby bolo vidno správanie skaly. Kolá idú od najnovšieho; staršie ostávajú, ako boli.
+                </p>
+            </section>
+
+            <section>
+                <h2>Kolo 3 - 12. 12.: popisky mimo čiar (platí)</h2>
+                <p>
+                    <b>Rozhodnutie 12. 12. 2026:</b> S2 (mriežka s číslami vpravo) s pravidlami tohto kola. Teplota vody teraz v Bojleri
+                    dnes stojí nad čiarkou teraz, bez spojnice k bodu.
+                </p>
+                <p>
+                    Kolo 2 dalo pod text podklad, takže čiara sa pri texte prerušila - text na nej ale ďalej stál („najnižšie 45 °C“ na
+                    čiare 50, „22,1 °C“ na čiare nastavenej teploty v Klíme). Teraz <b>žiadny text neleží na čiare ani na krivke</b>:
+                </p>
+                <ul>
+                    <li>
+                        Popisok čiary (cieľ, najnižšie, nastavená) je nad svojou čiarou. Keď tam zavadzia iná čiara, ide pod svoju čiaru.
+                        Keď zavadzia aj tam, vynechá sa čiara skaly, ktorá prekáža (čiara cieľa je dôležitejšia než skala).
+                    </li>
+                    <li>Teplota vody teraz v Bojleri dnes je nad čiarkou teraz, nad grafom.</li>
+                    <li>
+                        Hodnota pri bode (teplota teraz v Klíme, vrchol v S3) sa posunie nahor alebo nadol o najmenej, koľko treba, aby
+                        nezakrývala čiaru, krivku, stĺpec ani iný text.
+                    </li>
+                    <li>Číslo skaly v S2 je v pruhu vpravo a čiara skaly končí pred ním.</li>
+                </ul>
+                <p>
+                    V appke by to robil jeden výpočet v <code>shared/</code> (rovnaké pravidlo pre všetky grafy), v náhľade ho robí skript
+                    nad tým, čo je naozaj nakreslené, a stránka nižšie vypíše, či niekde ostal text na čiare.
+                </p>
+                <p class="kolo-t" id="kontrola"></p>
+                <div class="mriezka"><div class="tab k3" id="tab3"></div></div>
+            </section>
+
+            <section>
+                <h2>Kolo 2 - 12. 12.: podklad pod textom (nestačilo)</h2>
+                <p>
+                    Každý text v grafe mal pod sebou farbu okna, takže čiara sa pri ňom prerušila. V S2 čiara skaly končila pred pruhom s
+                    číslami. Text ale ďalej stál na čiare - pozri Bojler dnes (najnižšie 45 °C) a Klímu (22,1 °C).
+                </p>
+                <div class="mriezka"><div class="tab k2" id="tab2"></div></div>
+            </section>
+
+            <section>
+                <h2>Kolo 1 - 12. 12.: tri spôsoby skaly</h2>
+                <p>Tri spôsoby, ako pridať jednoduchú skalu bez toho, aby graf zabral viac miesta.</p>
+            </section>
+
+            <section>
+                <h3>Varianty</h3>
+                <div class="karty">
+                    <div class="karta">
+                        <h3>S1 Strop</h3>
+                        <p>
+                            Jedna jemná čiara navrchu grafu a nad ňou jedno okrúhle číslo („3 kW“). Spodok je vždy 0 (pri teplote aj spodné
+                            číslo).
+                        </p>
+                        <p class="plus">+ najmenej rušivé, nič nezaberá</p>
+                        <p class="minus">− stred grafu treba odhadnúť; číslo nad grafom sa bije s popiskom cieľa či termínu</p>
+                    </div>
+                    <div class="karta" data-odporucam>
+                        <span class="odznak">odporúčam</span>
+                        <h3>S2 Mriežka s číslami vpravo</h3>
+                        <p>
+                            2 – 3 jemné vodorovné čiary na okrúhlych hodnotách (1 – 2 – 5: 1, 2, 3 kW; 5, 10 kWh; 10, 20 °C) a čísla v úzkom
+                            pruhu vpravo (36 px), kam graf nesiaha. Jednotka len pri hornom čísle. Pás behov a os hodín sa skrátia o ten
+                            istý pruh, aby čas sedel.
+                        </p>
+                        <p class="plus">+ čitateľné v každom mieste grafu, čísla sa nikdy neprekryjú s krivkou ani stĺpcom</p>
+                        <p class="plus">+ všetky grafy rovnako, ako bežný graf (len zvislá os na druhej strane)</p>
+                        <p class="minus">− graf je o 36 px užší (11 %)</p>
+                    </div>
+                    <div class="karta">
+                        <h3>S3 Vrchol</h3>
+                        <p>Bez čiar: pri najvyššom bode krivky či nad najvyšším stĺpcom jeho hodnota („2,3 kW“, „8,6“).</p>
+                        <p class="plus">+ najpriamejšie, číslo, ktoré človeka zaujíma</p>
+                        <p class="minus">
+                            − pri dvoch krivkách (auto, klíma) zmätie, ku ktorej patrí; skace s dátami; 14 dní už vrchol píše vetou
+                            („najviac v pondelok 8,6 kWh“)
+                        </p>
+                    </div>
+                </div>
+                <p>
+                    Spoločné pre S1 a S2: mierka sa zaokrúhli nahor na okrúhle číslo (vrchol 2,3 kW → vrch grafu 3 kW), takže krivka nemusí
+                    siahať až po vrch. Grafy nižšie ako asi 50 px (stĺpce kWh za hodinu v Klíme) majú len hornú čiaru - dve by sa do 40 px
+                    nezmestili čitateľne.
+                </p>
+            </section>
+
+            <section>
+                <h3>Náhľady</h3>
+                <div class="mriezka"><div class="tab k1" id="tab1"></div></div>
+            </section>
+
+            <section>
+                <h3>Ďalšie rozhodnutia, ak S2</h3>
+                <ul>
+                    <li><b>Panel Auto</b>: výroba aj príkon auta majú jednu mierku (už dnes), takže stačí jedna skala v kW pre obe.</li>
+                    <li>
+                        <b>Bojler dnes</b>: čiary cieľa a najnižšej teploty ostanú čiarkované s textom vpravo nad čiarou; skala ide do pruhu
+                        vpravo pod nimi. Keď je čiara skaly bližšie ako 8 px k čiare cieľa, vynechá sa (cieľ je sám sebe skalou).
+                    </li>
+                    <li>
+                        <b>Klíma</b>: teploty majú mierku po 5 °C už dnes; skala ukáže 10 a 20 °C (20 sa vynechá, keď je pri nej čiara
+                        nastavenej teploty - tá je skalou sama), kWh za hodinu len „2 kWh“ navrchu.
+                    </li>
+                    <li>
+                        <b>Posledných 14 dní a Rok</b>: skala v kWh (pri spotrebiči bez merania počet behov: 1×, 2×). Veta „najviac …“
+                        ostáva.
+                    </li>
+                    <li>Mapa pohodlia v okne Doma osi už má, nemení sa.</li>
+                    <li>Čítačka: skala je len na oko (<code>aria-hidden</code>), graf má popis ako doteraz.</li>
+                </ul>
+            </section>
+        </main>
+        <script>
+            // Náhľady skaly: každý graf v štyroch variantoch. Dáta sú vymyslené.
+            const W = 96;
+            const TERAZ = 14 + 10 / 60; // 14:10
+            const terazPct = (TERAZ / 24) * 100;
+            const fmt = (v) => String(Math.round(v * 10) / 10).replace('.', ',');
+
+            /** Okrúhla mierka 1 - 2 - 5 tak, aby boli najviac 3 čiary. */
+            function mierka(max, kroky = [1, 2, 2.5, 5]) {
+                const rad = Math.pow(10, Math.floor(Math.log10(max)));
+                for (const r of [rad / 10, rad, rad * 10])
+                    for (const k of kroky) {
+                        const krok = k * r;
+                        const n = Math.ceil(max / krok - 1e-9);
+                        if (n <= 3) return { krok, hore: n * krok, n };
+                    }
+            }
+
+            // --- dáta ---
+            const vyroba = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                const x = (h - 11.9) / 2.3;
+                const v =
+                    h < 7.6 || h > 16.2
+                        ? 0
+                        : 2.3 * Math.exp((-x * x) / 2) * (1 - 0.18 * Math.max(0, Math.sin(i * 1.7)) * (h > 13 ? 1 : 0.3));
+                return Math.max(0, v);
+            });
+            const auto = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                return h >= 10.5 && h < 13.25 ? 3.6 : h >= 13.25 && h < 13.5 ? 1.8 : 0;
+            });
+            const zasuvky = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                if (h > TERAZ) return null;
+                let v = i % 6 < 2 ? 0.09 : 0.02;
+                if (h >= 6.75 && h < 7.0) v += 1.25;
+                if (h >= 12.25 && h < 12.5) v += 1.1;
+                return v;
+            });
+            const voda = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                if (h > TERAZ) return null;
+                if (h < 6.9) return 58 - h * 0.5;
+                if (h < 7.4) return 54.5 - (h - 6.9) * 34;
+                if (h < 10.5) return 37.5 - (h - 7.4) * 0.4;
+                if (h < 12.6) return 36.3 + (h - 10.5) * 12.3;
+                return 62 - (h - 12.6) * 1.2;
+            });
+            const vonku = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                return h > TERAZ ? null : 2 + 4.5 * Math.max(0, Math.sin(((h - 7) / 14) * Math.PI));
+            });
+            const doma = Array.from({ length: W }, (_, i) => {
+                const h = (i + 0.5) / 4;
+                return h > TERAZ ? null : 21.2 + 0.9 * Math.max(0, Math.sin(((h - 8) / 12) * Math.PI)) + (h < 6 ? -0.3 : 0);
+            });
+            const klimaHod = Array.from({ length: 24 }, (_, h) =>
+                h > 14 ? 0 : h < 6 ? 0.55 - h * 0.03 : h < 9 ? 0.75 : 0.35 + 0.1 * Math.cos(h),
+            );
+            const dni = [6.1, 7.4, 5.2, 8.6, 6.8, 4.9, 7.1, 6.3, 5.8, 7.9, 6.6, 5.5, 7.2, 3.1].map((v, i) => ({
+                slnko: Math.max(0, v * (0.15 + 0.25 * Math.abs(Math.sin(i * 1.3)))),
+                spolu: v,
+            }));
+            const dniPopisky = ['', 'ut', '', 'št', '', 'so', '', 'po', '', 'st', '', 'pi', '', 'ne'];
+
+            // --- kreslenie ---
+            const cesta = (arr, dole, hore, H, plocha) => {
+                const y = (v) => Math.round((H - ((v - dole) / (hore - dole)) * H) * 10) / 10;
+                let d = '';
+                let posl = null;
+                arr.forEach((v, i) => {
+                    if (v === null) return;
+                    d += `${d ? ' L' : 'M'}${i + 0.5} ${y(v)}`;
+                    posl = i;
+                });
+                if (plocha) {
+                    const prvy = arr.findIndex((v) => v !== null);
+                    d = `M${prvy} ${H} L` + d.slice(1) + ` L${posl + 1} ${H} Z`;
+                }
+                return d;
+            };
+            const svg = (H, cesty) =>
+                `<svg viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true">${cesty
+                    .map(([c, d]) => `<path class="${c}" d="${d}" vector-effect="non-scaling-stroke"/>`)
+                    .join('')}</svg>`;
+            const osiHodin = () =>
+                `<div class="osi">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>`;
+
+            /**
+             * Skala nad plochou výšky `px` pre variant: čiary od `dole` po `hore` po `krok`.
+             * `strana` S1: kde je číslo stropu ('r' / 'l').
+             */
+            function skala(v, { dole, hore, krok, jed, px, strana = 'r', lenHore = false, preskoc = [] }) {
+                const pct = (x) => 100 - ((x - dole) / (hore - dole)) * 100;
+                if (v === 's1')
+                    return (
+                        `<i class="sk" style="top:0"></i><span class="sk-strop" data-${strana} style="top:0">${fmt(hore)} ${jed}</span>` +
+                        (dole !== 0
+                            ? `<span class="sk-strop" data-${strana} style="top:100%;transform:translateY(-115%)">${fmt(dole)} ${jed}</span>`
+                            : '')
+                    );
+                if (v !== 's2') return '';
+                let h = '';
+                const hodnoty = [];
+                for (let x = dole + (dole === 0 ? krok : 0); x <= hore + 1e-9; x += krok) hodnoty.push(x);
+                const vidno = (lenHore ? [hore] : hodnoty).filter((x) => !preskoc.some((p) => Math.abs(pct(p) - pct(x)) * (px / 100) < 8));
+                for (const x of vidno) {
+                    const horne = x === vidno[vidno.length - 1];
+                    h += `<i class="sk" style="top:${pct(x)}%"></i><span class="sk-t" style="top:${pct(x)}%">${fmt(x)}${horne ? `<small> ${jed}</small>` : ''}</span>`;
+                }
+                return h;
+            }
+
+            const vrchol = (arr, dole, hore, text) => {
+                let im = 0;
+                arr.forEach((v, i) => {
+                    if (v !== null && v > arr[im]) im = i;
+                });
+                const x = ((im + 0.5) / W) * 100;
+                const y = 100 - ((arr[im] - dole) / (hore - dole)) * 100;
+                return `<i class="vrch" style="left:${x}%;top:${y}%"></i><b class="vrch-t" style="left:${Math.min(88, Math.max(10, x))}%;top:${y}%">${text(arr[im])}</b>`;
+            };
+
+            /** Mierka kriviek: dnes a S3 = najvyšší bod, S1 a S2 = okrúhla. */
+            const rozsah = (v, max) => (v === 's1' || v === 's2' ? mierka(max) : { hore: max, krok: max });
+
+            // 1. Detail spotrebiča: krivka výroby, pás behov, os.
+            function spotrebic(v) {
+                const max = Math.max(...vyroba);
+                const m = rozsah(v, max);
+                const H = 56;
+                return (
+                    `<p class="nadpis">Práčka · os dňa</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="plocha" style="height:${H}px">${svg(40, [['vyroba', cesta(vyroba, 0, m.hore, 40, true)]])}` +
+                    skala(v, { dole: 0, hore: m.hore, krok: m.krok, jed: 'kW', px: H }) +
+                    (v === 's3' ? vrchol(vyroba, 0, m.hore, (x) => `${fmt(x)} kW`) : '') +
+                    `</div><div class="pas"><i style="left:43.75%;width:8.3%"></i><i data-plan style="left:62.5%;width:6.25%"></i></div>` +
+                    `<i class="teraz" style="left:calc(${terazPct / 100} * (100% - var(--zl, 0px)))"></i>${osiHodin()}</div>`
+                );
+            }
+
+            // 2. Auto: výroba + príkon auta, jedna mierka.
+            function autoPanel(v) {
+                const max = Math.max(...vyroba, ...auto);
+                const m = rozsah(v, max);
+                const H = 56;
+                return (
+                    `<p class="nadpis">Auto · os dňa</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="plocha" style="height:${H}px">${svg(40, [
+                        ['vyroba', cesta(vyroba, 0, m.hore, 40, true)],
+                        ['prikon', cesta(auto, 0, m.hore, 40, false)],
+                    ])}` +
+                    skala(v, { dole: 0, hore: m.hore, krok: m.krok, jed: 'kW', px: H }) +
+                    (v === 's3' ? vrchol(auto, 0, m.hore, (x) => `${fmt(x)} kW`) : '') +
+                    `</div><div class="pas"><i style="left:43.75%;width:12.5%"></i></div>` +
+                    `<i class="teraz" style="left:calc(${terazPct / 100} * (100% - var(--zl, 0px)))"></i>${osiHodin()}</div>`
+                );
+            }
+
+            // 3. Zásuvky: krivka príkonu.
+            function zasuvkyPanel(v) {
+                const max = Math.max(...zasuvky.filter((x) => x !== null));
+                const m = rozsah(v, max);
+                const H = 56;
+                return (
+                    `<p class="nadpis">Zásuvky · príkon dnes</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="plocha" style="height:${H}px">${svg(40, [['zasuvky', cesta(zasuvky, 0, m.hore, 40, true)]])}` +
+                    skala(v, { dole: 0, hore: m.hore, krok: m.krok, jed: 'kW', px: H }) +
+                    (v === 's3' ? vrchol(zasuvky, 0, m.hore, (x) => `${fmt(x)} kW`) : '') +
+                    `</div><div class="pas"></div><i class="teraz" style="left:calc(${terazPct / 100} * (100% - var(--zl, 0px)))"></i>${osiHodin()}</div>`
+                );
+            }
+
+            // 4. Bojler: teplota vody, cieľ 60 °C, najnižšie 45 °C.
+            function bojlerPanel(v) {
+                const dole = 30;
+                const hore = 70;
+                const H = 104;
+                const pct = (t) => 100 - ((t - dole) / (hore - dole)) * 100;
+                const p = voda.map((x) => x);
+                const posl = voda.reduce((a, x, i) => (x !== null ? i : a), 0);
+                const bx = ((posl + 0.5) / W) * 100;
+                return (
+                    `<p class="nadpis">Bojler dnes · teplota vody</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="plocha" style="height:${H}px">${svg(H, [
+                        ['voda-p', cesta(p, dole, hore, H, true)],
+                        ['voda-c', cesta(p, dole, hore, H, false)],
+                    ])}` +
+                    `<i class="ciel" style="top:${pct(60)}%"></i><span class="ciel-t" style="top:${pct(60)}%">cieľ 60 °C</span>` +
+                    `<i class="ciel" data-dno style="top:${pct(45)}%"></i><span class="ciel-t" style="top:${pct(45)}%">najnižšie 45 °C</span>` +
+                    skala(v, { dole, hore, krok: 20, jed: '°C', px: H, strana: 'l', preskoc: [60, 45] }) +
+                    (v === 's3' ? vrchol(voda, dole, hore, (x) => `${Math.round(x)} °C`) : '') +
+                    `<i class="bod" style="left:${bx}%;top:${pct(voda[posl])}%"></i><b class="bod-t" style="left:${bx}%;top:${pct(voda[posl])}%">${Math.round(voda[posl])} °C</b>` +
+                    `</div><div class="pas"><i style="left:43.75%;width:8.75%"></i></div>` +
+                    `<i class="teraz" style="left:calc(${terazPct / 100} * (100% - var(--zl, 0px)))"></i>${osiHodin()}</div>`
+                );
+            }
+
+            // 5. Klíma: teploty + kWh za hodinu.
+            function klimaPanel(v) {
+                const dole = 0;
+                const hore = 25;
+                const H = 96;
+                const pct = (t) => 100 - ((t - dole) / (hore - dole)) * 100;
+                const maxH = Math.max(2, ...klimaHod); // appka: najmenej 2 kWh
+                const mh = v === 's1' || v === 's2' ? { hore: Math.max(2, mierka(maxH).hore), krok: 2 } : { hore: maxH, krok: maxH };
+                const posl = vonku.reduce((a, x, i) => (x !== null ? i : a), 0);
+                let iMax = 0;
+                klimaHod.forEach((x, i) => {
+                    if (x > klimaHod[iMax]) iMax = i;
+                });
+                return (
+                    `<p class="nadpis">Klíma · dnes</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="plocha" style="height:${H}px">${svg(H, [
+                        ['kl-c" data-k="vonku', cesta(vonku, dole, hore, H, false)],
+                        ['kl-c', cesta(doma, dole, hore, H, false)],
+                    ])}` +
+                    `<i class="kl-nast" style="top:${pct(22)}%"></i><span class="kl-nast-t" style="top:${pct(22)}%">nastavená 22 °C</span>` +
+                    skala(v, { dole, hore, krok: 10, jed: '°C', px: H, strana: 'r', preskoc: [22] }) +
+                    `<b class="kl-t" style="left:${terazPct}%;top:${pct(doma[posl])}%">${fmt(doma[posl])} °C</b>` +
+                    `<b class="kl-t" data-k="vonku" style="left:${terazPct}%;top:${pct(vonku[posl])}%">${fmt(vonku[posl])} °C</b>` +
+                    `</div>` +
+                    `<div class="obal" style="height:40px;margin-top:10px"><div class="stlpce" data-hod>${klimaHod
+                        .map((x) => `<span><i data-tone="k" style="height:${(x / mh.hore) * 100}%"></i></span>`)
+                        .join('')}</div>` +
+                    (v === 's1' || v === 's2'
+                        ? skala(v, { dole: 0, hore: mh.hore, krok: mh.krok, jed: 'kWh', px: 40, lenHore: true })
+                        : '') +
+                    (v === 's3'
+                        ? `<b class="vrch-t" style="left:${((iMax + 0.5) / 24) * 100}%;top:${100 - (klimaHod[iMax] / mh.hore) * 100}%">${fmt(klimaHod[iMax])} kWh</b>`
+                        : '') +
+                    `</div><i class="teraz" style="left:calc(${terazPct / 100} * (100% - var(--zl, 0px)))"></i>${osiHodin()}</div>`
+                );
+            }
+
+            // 6. Posledných 14 dní: stĺpce slnko + sieť.
+            function dniPanel(v) {
+                const max = Math.max(...dni.map((d) => d.spolu));
+                const m = rozsah(v, max);
+                const H = 64;
+                let iMax = 0;
+                dni.forEach((d, i) => {
+                    if (i < 13 && d.spolu > dni[iMax].spolu) iMax = i;
+                });
+                return (
+                    `<p class="nadpis">Posledných 14 dní · bojler</p><div class="g"${v === 's2' ? ' data-zlab' : ''}>` +
+                    `<div class="obal" style="height:${H}px"><div class="stlpce">${dni
+                        .map(
+                            (d, i) =>
+                                `<span${i === 13 ? ' data-dnes' : ''}><i style="height:${(d.slnko / m.hore) * 100}%"></i><i data-tone="siet" style="height:${((d.spolu - d.slnko) / m.hore) * 100}%"></i></span>`,
+                        )
+                        .join('')}</div>` +
+                    skala(v, { dole: 0, hore: m.hore, krok: m.krok, jed: 'kWh', px: H }) +
+                    (v === 's3'
+                        ? `<b class="vrch-t" style="left:${((iMax + 0.5) / 14) * 100}%;top:${100 - (dni[iMax].spolu / m.hore) * 100}%">${fmt(dni[iMax].spolu)}</b>`
+                        : '') +
+                    `</div><div class="dni-os">${dniPopisky.map((p) => `<span>${p}</span>`).join('')}</div></div>` +
+                    `<p class="veta">Najviac v štvrtok 3. 12.: 8,6 kWh</p>`
+                );
+            }
+
+            const varianty = [
+                ['dnes', 'Dnes', 'bez skaly'],
+                ['s1', 'S1 Strop', 'jedno číslo navrchu'],
+                ['s2', 'S2 Mriežka', 'čiary a čísla vpravo · odporúčam'],
+                ['s3', 'S3 Vrchol', 'hodnota najvyššieho bodu'],
+            ];
+            const grafy = [
+                ['Detail spotrebiča', 'krivka výroby, pás behov', spotrebic],
+                ['Auto', 'výroba a príkon auta', autoPanel],
+                ['Zásuvky', 'príkon všetkých zásuviek', zasuvkyPanel],
+                ['Bojler dnes', 'teplota vody s cieľom a najnižšou', bojlerPanel],
+                ['Klíma', 'teploty a kWh za hodinu', klimaPanel],
+                ['Posledných 14 dní', 'vo všetkých paneloch rovnako', dniPanel],
+            ];
+            let html = varianty.map(([, n, s]) => `<div class="hlav">${n}<small>${s}</small></div>`).join('');
+            for (const [n, s, f] of grafy) {
+                html += `<div class="riadok">${n}<small>${s}</small></div>`;
+                html += varianty.map(([v]) => `<div class="sheet">${f(v)}</div>`).join('');
+            }
+            for (const id of ['tab1', 'tab2', 'tab3']) document.getElementById(id).innerHTML = html;
+
+            // --- Kolo 3: popisky mimo čiar ---
+            const POPISKY = '.sk-t, .ciel-t, .kl-nast-t, .sk-strop, .bod-t, .kl-t, .vrch-t';
+            const VOLNO = 2; // px medzi textom a čiarou
+            const rozsir = (r, d) => ({ l: r.left - d, r: r.right + d, t: r.top - d, b: r.bottom + d });
+            const kriz = (a, b) => a.l < b.r && a.r > b.l && a.t < b.b && a.b > b.t;
+
+            /** Prekážky v okne: čiary (aj čiarkované), čiarka teraz, rámik dneška, stĺpce, body a body kriviek. */
+            function prekazky(okno) {
+                const o = [];
+                for (const el of okno.querySelectorAll(
+                    '.sk, .ciel, .kl-nast, .teraz, .bod, .vrch, .stlpce > span, .osi span, .dni-os span, .nadpis, .veta, .pas i',
+                ))
+                    if (el.offsetParent !== null || el.getClientRects().length) {
+                        const r = el.getBoundingClientRect();
+                        o.push({ el, ...rozsir({ left: r.left, right: r.right, top: r.top, bottom: Math.max(r.bottom, r.top + 1) }, 0) });
+                    }
+                for (const path of okno.querySelectorAll('svg path')) {
+                    if (getComputedStyle(path).stroke === 'none') continue; // plocha bez obrysu nie je čiara
+                    const m = path.getScreenCTM();
+                    const dl = path.getTotalLength();
+                    for (let i = 0; i <= 300; i++) {
+                        const p = path.getPointAtLength((dl * i) / 300);
+                        const x = m.a * p.x + m.c * p.y + m.e;
+                        const y = m.b * p.x + m.d * p.y + m.f;
+                        o.push({ el: path, l: x - 1, r: x + 1, t: y - 1, b: y + 1 });
+                    }
+                }
+                return o;
+            }
+
+            function rozlozPopisky(okno) {
+                const o = prekazky(okno);
+                const hranica = okno.getBoundingClientRect();
+                const polozene = [];
+                for (const t of okno.querySelectorAll(POPISKY)) {
+                    const pevne = t.classList.contains('sk-t') || t.hasAttribute('data-nad'); // číslo skaly a teplota nad čiarkou teraz stoja pevne
+                    const r0 = t.getBoundingClientRect();
+                    if (pevne) {
+                        polozene.push(rozsir(r0, VOLNO));
+                        continue;
+                    }
+                    const vlastne = (x) => x.el === t;
+                    const volne = (dy, bezSkaly) => {
+                        const a = rozsir({ left: r0.left, right: r0.right, top: r0.top + dy, bottom: r0.bottom + dy }, VOLNO);
+                        if (a.t < hranica.top + 8 || a.b > hranica.bottom - 8) return null;
+                        const zle = o.filter((x) => !vlastne(x) && kriz(a, x) && !(bezSkaly && x.el.classList?.contains('sk')));
+                        if (zle.length || polozene.some((p) => kriz(a, p))) return null;
+                        return a;
+                    };
+                    let najdene = null;
+                    const kroky = pevne ? [0] : [0, ...Array.from({ length: 60 }, (_, i) => ((i >> 1) + 1) * 2 * (i % 2 ? 1 : -1))];
+                    // Popisok čiary: nad čiarou, inak pod ňou (skok o výšku textu a čiaru).
+                    const ciary = t.matches('.ciel-t, .kl-nast-t, .sk-strop') ? [0, Math.round(r0.height * 1.4 + 2 * VOLNO + 3)] : null;
+                    const skus = ciary ?? kroky;
+                    for (const bezSkaly of [false, true]) {
+                        for (const dy of skus) {
+                            const a = volne(dy, bezSkaly);
+                            if (a) {
+                                najdene = { dy, a, bezSkaly };
+                                break;
+                            }
+                        }
+                        if (najdene) break;
+                    }
+                    if (!najdene) {
+                        t.dataset.zle = '';
+                        polozene.push(rozsir(r0, VOLNO));
+                        continue;
+                    }
+                    if (najdene.dy) t.style.translate = `0 ${najdene.dy}px`;
+                    if (najdene.bezSkaly)
+                        // vynechá čiary skaly, ktoré prekážali, aj s ich číslom
+                        for (const x of o)
+                            if (x.el.classList?.contains('sk') && kriz(najdene.a, x)) {
+                                x.el.style.display = 'none';
+                                const top = x.el.style.top;
+                                for (const n of okno.querySelectorAll('.sk-t')) if (n.style.top === top) n.style.display = 'none';
+                                x.l = x.r = x.t = x.b = -1e6;
+                            }
+                    polozene.push(najdene.a);
+                }
+            }
+
+            /** Kontrola: text, ktorý po rozložení ešte leží na čiare, krivke či inom texte. */
+            function naCiare(tab) {
+                const zle = [];
+                for (const okno of tab.querySelectorAll('.sheet')) {
+                    const o = prekazky(okno);
+                    const texty = [...okno.querySelectorAll(POPISKY)].filter(
+                        (t) => t.getClientRects().length && getComputedStyle(t).display !== 'none',
+                    );
+                    texty.forEach((t, i) => {
+                        const a = rozsir(t.getBoundingClientRect(), 0);
+                        const hit = o.some((x) => x.el !== t && getComputedStyle(x.el).display !== 'none' && kriz(a, x));
+                        const druhy = texty.some((u, j) => j !== i && kriz(a, rozsir(u.getBoundingClientRect(), 0)));
+                        if (hit || druhy) zle.push(t.textContent);
+                    });
+                }
+                return zle;
+            }
+
+            document.fonts.ready.then(() => {
+                const tab3 = document.getElementById('tab3');
+                // Teplota vody teraz nad čiarkou teraz - stojí pevne, ostatné popisky sa jej vyhnú.
+                for (const t of tab3.querySelectorAll('.bod-t')) {
+                    t.style.top = '0';
+                    t.dataset.nad = '';
+                }
+                for (const okno of tab3.querySelectorAll('.sheet')) rozlozPopisky(okno);
+                const zle3 = naCiare(tab3);
+                const zle2 = naCiare(document.getElementById('tab2'));
+                document.getElementById('kontrola').innerHTML =
+                    `Kontrola v tejto stránke: v Kole 3 je textov na čiare, krivke či inom texte <b>${zle3.length}</b>` +
+                    (zle3.length ? ` (${zle3.join(', ')})` : '') +
+                    `; v Kole 2 ich bolo ${zle2.length}.`;
+            });
+        </script>
+    </body>
+</html>

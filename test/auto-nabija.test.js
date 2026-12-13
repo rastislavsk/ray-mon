@@ -389,7 +389,15 @@ test('panel Auto počas nabíjania: riadok stavu, beh, energia podľa zdroja s V
     assert.equal(d.os.teraz, 54.17);
     assert.ok(d.os.useky.some((u) => u.tone === 'vt'));
     assert.ok(d.os.useky.every((u) => u.left >= 0 && u.left + u.width <= 100.01));
-    assert.equal(d.os.auto, 'M51.7 4 L52 4', 'príkon auta v mierke s výrobou');
+    // 7,2 kW: skala do 10 kW (5, 10), čiara 7,2 / 10 výšky nad osou.
+    assert.equal(d.os.auto, 'M51.7 14.1 L52 14.1', 'príkon auta v mierke s výrobou');
+    assert.deepEqual(
+        d.os.skala.map((c) => [c.v, c.jed]),
+        [
+            ['5', ''],
+            ['10', 'kW'],
+        ],
+    );
     assert.deepEqual(d.podrobnosti, [
         { l: AUTO_NABIJA_TEXTS.prikon, v: '7,2 kW' },
         { l: AUTO_NABIJA_TEXTS.fazy, v: '2,4 · 2,4 · 2,4 kW' },

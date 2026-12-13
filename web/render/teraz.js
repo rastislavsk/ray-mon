@@ -11,7 +11,7 @@ import { hlavickaModel, stavRiadok } from '../../shared/hlavicka.js';
 import { klimaUkaz } from '../../shared/klima.js';
 import { PLAN_DNA_NOTE, polite, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, vetaDlazdice, voiceTexts } from '../../shared/messages-core.js';
 import { terazModel } from '../../shared/teraz.js';
-import { krivkaVyroby, PANEL_TEXTS } from '../../shared/teraz-panel.js';
+import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
@@ -307,6 +307,28 @@ const predHtml = (pred) => (pred ? `<span class="sr">${escapeHtml(pred)} </span>
 /** Malá jednotka za veľkým číslom („~70 km“), s nezlomiteľnou medzerou - číslo sa nezalomí. @param {string | undefined} za */
 const zaHtml = (za) => (za ? `<span class="pred"> ${escapeHtml(za)}</span>` : '');
 
+/**
+ * Skala grafu (docs/navrhy/teraz-grafy-skala.html, S2): jemné čiary cez graf a čísla v pruhu vpravo, jednotka pri hornom.
+ * Kreslí sa pred grafom, aby ho čiary podliezli. `?? []`: starý shared/ z cache po nasadení skalu nemá.
+ * @param {Array<{ y: number, v: string, jed: string }> | null | undefined} ciary
+ */
+const skalaHtml = (ciary) =>
+    (ciary ?? [])
+        .map(
+            (c) =>
+                `<i class="pn-sk" style="top:${c.y}%"></i><span class="pn-sk-t" style="top:${c.y}%">${escapeHtml(c.v)}` +
+                (c.jed ? `<small>${c.jed === '×' ? '' : ' '}${escapeHtml(c.jed)}</small>` : '') +
+                '</span>',
+        )
+        .join('');
+
+/**
+ * Plocha krivky nad osou panelov (výroba, príkon) so skalou pod ňou.
+ * @param {string[]} cesty `<path>` krivky @param {Array<{ y: number, v: string, jed: string }> | null | undefined} ciary
+ */
+const plochaKrivky = (cesty, ciary) =>
+    `<div class="pn-plocha">${skalaHtml(ciary)}<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true">${cesty.join('')}</svg></div>`;
+
 /** Farba plánu spotrebiča na páse podľa druhu úseku: zo slnka zlatá, zo siete (lacnej či po praní) modrá. */
 const PLAN_ZDROJ = /** @type {Record<string, string>} */ ({ go: 'slnko', cheap: 'siet', part: 'siet' });
 
@@ -316,7 +338,7 @@ const PLAN_ZDROJ = /** @type {Record<string, string>} */ ({ go: 'slnko', cheap: 
  * pod tým hodiny 0 - 24. Všetko v % osi, takže sa naťahuje so šírkou panelu.
  * @param {NonNullable<Model['os']>} os
  * @param {{ den: string, slot: Model['veci'][number]['slot'], useky: Array<{ left: number, width: number, tone: string }> }} v
- * @param {string | null} krivka
+ * @param {{ d: string | null, skala: Array<{ y: number, v: string, jed: string }> } | null} krivka
  */
 function vecGrafHtml(os, v, krivka) {
     const dnes = v.den === '';
@@ -327,9 +349,7 @@ function vecGrafHtml(os, v, krivka) {
             : []),
     ];
     return (
-        (dnes && krivka
-            ? `<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="${krivka}"/></svg>`
-            : '') +
+        (dnes && krivka?.d ? plochaKrivky([`<path d="${krivka.d}"/>`], krivka.skala) : '') +
         `<div class="bj-pas">${useky
             .map((u) => `<i data-tone="${u.tone}"${u.plan ? ' data-plan' : ''} style="left:${u.left}%;width:${u.width}%"></i>`)
             .join('')}</div>` +
@@ -362,15 +382,15 @@ function renderDni(d, n, el, m) {
     setHtml(
         el,
         m
-            ? `<div class="pn-dni-st" aria-hidden="true">${m.stlpce
+            ? `<div class="pn-skala" aria-hidden="true"><div class="pn-sk-obal">${skalaHtml(m.skala)}<div class="pn-dni-st">${m.stlpce
                   .map(
                       (s) =>
                           `<span${s.dnes ? ' data-dnes' : ''}>${s.casti
                               .map((c) => `<i data-tone="${c.tone}" style="height:${c.h}%"></i>`)
                               .join('')}</span>`,
                   )
-                  .join('')}</div>` +
-                  `<div class="pn-dni-os" aria-hidden="true">${m.popisky.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div>` +
+                  .join('')}</div></div>` +
+                  `<div class="pn-dni-os">${m.popisky.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div></div>` +
                   (m.najviac ? `<p class="bj-hrial">${escapeHtml(m.najviac)}</p>` : '')
             : '',
     );
@@ -439,6 +459,17 @@ function renderVecObsah(state, { v, os, dl, lenVeta }, dom) {
 }
 
 /**
+ * Krivka výroby so skalou v kW (docs/navrhy/teraz-grafy-skala.html, S2); bez výroby null.
+ * @param {number[]} kw po štvrťhodinách
+ */
+function krivkaSoSkalou(kw) {
+    const max = Math.max(0, ...kw);
+    if (!(max > 0)) return null;
+    const sk = skalaKw(max);
+    return { d: krivkaVyroby(kw, sk.hore), skala: sk.ciary };
+}
+
+/**
  * Os dňa detailu spotrebiča (krivka výroby dneška - nameraná, potom predpoveď - nad pásom behov a plánu) a energia dnes.
  * Detail iného dňa (shared/tyzden.js) a auta behy ani energiu nemá.
  * @param {import('../state.js').AppState} state @param {Model['veci'][number]} v @param {NonNullable<Model['os']>} os @param {Dom} dom
@@ -446,7 +477,7 @@ function renderVecObsah(state, { v, os, dl, lenVeta }, dom) {
 function renderVecDen(state, v, os, dom) {
     const useky = 'useky' in v ? (v.useky ?? []) : [];
     const naOsi = !!v.slot || useky.length > 0;
-    const krivka = naOsi && state.forecast ? krivkaVyroby(dayPlan(state).map((x) => x.kw)) : null;
+    const krivka = naOsi && state.forecast ? krivkaSoSkalou(dayPlan(state).map((x) => x.kw)) : null;
     show(dom.tzVecPas, naOsi);
     setHtml(dom.tzVecPas, naOsi ? vecGrafHtml(os, { den: v.den, slot: v.slot, useky }, krivka) : '');
     const e = 'energia' in v ? (v.energia ?? null) : null;
@@ -771,7 +802,7 @@ function renderBojlerSheet(state, dom, plan) {
         // `?? null`: starý shared/ z cache po nasadení upozornenie nemá.
         renderVarovanie(d.varovanie ?? null, dom);
         renderVelke(dom.tzBojlerVelkeB, dom.tzBojlerVelke, dom.tzBojlerVeta, d.velke, d.veta);
-        renderVoda(d.voda, dom.tzBojlerVoda);
+        renderVoda(d.voda, dom.tzBojlerVoda, d.termin);
         renderBojlerPas(d.pas, dom.tzBojlerPas, d.termin, d.odbery ?? null);
         renderBojlerEnergia(d, dom);
         renderDni(dom.tzBojlerDniD, dom.tzBojlerDniN, dom.tzBojlerDni, d.dni);
@@ -907,28 +938,33 @@ function renderBojlerRezim(state, rezim, dom) {
 
 /**
  * Krivka teploty vody dnes (docs/navrhy/bojler-teplota.html, P1): čiara a plocha v SVG natiahnutom na šírku panela,
- * čiara cieľa (hranica) a najnižšej teploty (docs/navrhy/bojler-najnizsia.html), bod teraz a popisky v HTML, aby sa písmo
- * nenaťahovalo so SVG. Os hodín je pod pásom behov.
- * @param {ReturnType<typeof bojlerDetail>['voda']} v @param {HTMLElement} el
+ * skala, čiara cieľa (hranica) a najnižšej teploty (docs/navrhy/bojler-najnizsia.html) s popiskom nad či pod ňou, bod
+ * teraz a teplota nad čiarkou teraz (docs/navrhy/teraz-grafy-skala.html, S2 + Kolo 3) - popisky v HTML, aby sa písmo
+ * nenaťahovalo so SVG. Os hodín je pod pásom behov. Pri čase termínu nahriatia (jeho čas je v tom istom riadku nad
+ * grafom) sa teplota zarovná od neho preč.
+ * @param {ReturnType<typeof bojlerDetail>['voda']} v @param {HTMLElement} el @param {ReturnType<typeof bojlerDetail>['termin']} termin
  */
-function renderVoda(v, el) {
+function renderVoda(v, el, termin) {
     show(el, !!v);
     if (!v) return;
     el.setAttribute('aria-label', v.popis);
     const pct = (/** @type {number} */ y) => Math.round((y / v.h) * 10000) / 100;
-    const bod = `left:${Math.round((v.bod.x / v.w) * 10000) / 100}%;top:${pct(v.bod.y)}%`;
-    const ciara = (/** @type {{ y: number, text: string } | null} */ c, /** @type {string} */ trieda) =>
+    const x = Math.round((v.bod.x / v.w) * 10000) / 100;
+    // `??`: starý shared/ z cache po nasadení kraj nemá.
+    const blizkoTerminu = termin && Math.abs(termin.at - x) < 14 ? (termin.at > x ? 'r' : 'l') : null;
+    const kraj = v.bod.kraj ?? blizkoTerminu;
+    const ciara = (/** @type {{ y: number, text: string, pod?: boolean } | null} */ c, /** @type {string} */ trieda) =>
         c
-            ? `<i class="bj-voda-ciel${trieda}" style="top:${pct(c.y)}%"></i><span class="bj-voda-ct" style="top:${pct(c.y)}%">${escapeHtml(c.text)}</span>`
+            ? `<i class="bj-voda-ciel${trieda}" style="top:${c.y}%"></i>` +
+              `<span class="bj-voda-ct"${c.pod ? ' data-pod' : ''} style="top:${c.y}%">${escapeHtml(c.text)}</span>`
             : '';
-    const ciel = ciara(v.ciel, '') + ciara(v.dno, ' bj-voda-dno');
     setHtml(
         el,
-        `<div class="bj-voda-plocha"><svg viewBox="0 0 ${v.w} ${v.h}" preserveAspectRatio="none" aria-hidden="true">` +
+        `<div class="bj-voda-plocha">${skalaHtml(v.skala)}<svg viewBox="0 0 ${v.w} ${v.h}" preserveAspectRatio="none" aria-hidden="true">` +
             v.plochy.map((d) => `<path class="bj-voda-p" d="${d}"/>`).join('') +
             v.ciary.map((d) => `<path class="bj-voda-c" d="${d}" vector-effect="non-scaling-stroke"/>`).join('') +
-            `</svg>${ciel}<i class="bj-voda-bod" style="${bod}"></i>` +
-            `<b class="bj-voda-t" style="${bod}">${escapeHtml(v.bod.text)}</b></div>`,
+            `</svg>${ciara(v.ciel, '')}${ciara(v.dno, ' bj-voda-dno')}<i class="bj-voda-bod" style="left:${x}%;top:${pct(v.bod.y)}%"></i>` +
+            `<b class="bj-voda-t"${kraj ? ` data-kraj="${kraj}"` : ''} style="left:${x}%">${escapeHtml(v.bod.text)}</b></div>`,
     );
 }
 
@@ -1267,9 +1303,8 @@ function renderZasuvkySheet(state, dom) {
         const teraz = Math.round((localMinutes(state.now, tz) / 1440) * 1000) / 10;
         setHtml(
             dom.tzZasuvkyGraf,
-            (p.krivka
-                ? `<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true"><path d="${p.krivka}"/></svg>`
-                : '') +
+            // Reťazec: starý shared/ z cache po nasadení dáva len krivku.
+            (p.krivka ? plochaKrivky([`<path d="${typeof p.krivka === 'string' ? p.krivka : p.krivka.d}"/>`], p.krivka.skala) : '') +
                 `<div class="bj-pas"></div><i class="bj-teraz" style="left:${teraz}%"></i>` +
                 `<div class="bj-osi">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>`,
         );
@@ -1331,19 +1366,19 @@ function renderKlimaGraf(g, el) {
     const vlavo = g.teraz > 66 ? ' data-vlavo' : '';
     setHtml(
         el,
-        `<div class="kl-tep"><svg viewBox="0 0 ${g.w} ${g.h}" preserveAspectRatio="none" aria-hidden="true">` +
+        `<div class="kl-tep">${skalaHtml(g.skala)}<svg viewBox="0 0 ${g.w} ${g.h}" preserveAspectRatio="none" aria-hidden="true">` +
             `<path class="kl-c" data-k="vonku" d="${g.vonku}" vector-effect="non-scaling-stroke"/>` +
             `<path class="kl-c" data-k="doma" d="${g.doma}" vector-effect="non-scaling-stroke"/></svg>` +
             (g.nula === null ? '' : `<i class="kl-nula" style="top:${g.nula}%"></i>`) +
             (g.nastavena
-                ? `<i class="kl-nast" style="top:${g.nastavena.y}%"></i><span class="kl-nast-t" style="top:${g.nastavena.y}%">${escapeHtml(g.nastavena.text)}</span>`
+                ? `<i class="kl-nast" style="top:${g.nastavena.y}%"></i><span class="kl-nast-t"${g.nastavena.pod ? ' data-pod' : ''} style="top:${g.nastavena.y}%">${escapeHtml(g.nastavena.text)}</span>`
                 : '') +
             g.popisky
                 .map((p) => `<b class="kl-t" data-k="${p.id}"${vlavo} style="left:${g.teraz}%;top:${p.y}%">${escapeHtml(p.text)}</b>`)
                 .join('') +
-            `</div><div class="kl-hod" aria-hidden="true">${g.stlpce
+            `</div><div class="pn-sk-obal kl-hod-sk" aria-hidden="true">${skalaHtml(g.skalaHodin)}<div class="kl-hod">${g.stlpce
                 .map((s) => `<span><i data-k="c" style="height:${s.c}%"></i><i data-k="k" style="height:${s.k}%"></i></span>`)
-                .join('')}</div>` +
+                .join('')}</div></div>` +
             `<i class="bj-teraz" style="left:${g.teraz}%"></i>` +
             `<div class="bj-osi">${[0, 6, 12, 18, 24].map((h) => `<span style="left:${(h / 24) * 100}%">${h}</span>`).join('')}</div>` +
             `<p class="kl-leg"><i></i>${escapeHtml(TERAZ_KLIMA_TEXTS.kwhHodina)}</p>`,
@@ -1356,8 +1391,10 @@ function renderKlimaDni(d, el) {
     if (!d) return;
     setHtml(
         el,
-        `<div class="kl-dni" aria-hidden="true">${d.stlpce.map((s) => `<i style="height:${s.h}%"${s.dnes ? ' data-dnes' : ''}></i>`).join('')}</div>` +
-            `<div class="kl-os" aria-hidden="true">${d.popisky.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div>` +
+        `<div class="pn-skala" aria-hidden="true"><div class="pn-sk-obal">${skalaHtml(d.skala)}<div class="kl-dni">${d.stlpce
+            .map((s) => `<i style="height:${s.h}%"${s.dnes ? ' data-dnes' : ''}></i>`)
+            .join('')}</div></div>` +
+            `<div class="kl-os">${d.popisky.map((p) => `<span>${escapeHtml(p)}</span>`).join('')}</div></div>` +
             (d.najviac ? `<p class="bj-hrial">${escapeHtml(d.najviac)}</p>` : ''),
     );
 }
@@ -1371,10 +1408,10 @@ function renderKlimaRok(r, el) {
         `<span${minuly ? ' data-minuly' : ''}><i data-k="c" style="height:${s.c}%"></i><i data-k="k" style="height:${s.k}%"></i></span>`;
     setHtml(
         el,
-        `<div class="kl-rok" aria-hidden="true">${r.mesiace
+        `<div class="pn-skala" aria-hidden="true"><div class="pn-sk-obal">${skalaHtml(r.skala)}<div class="kl-rok">${r.mesiace
             .map((m) => `<span>${stlpec(m.minuly, true)}${m.tento ? stlpec(m.tento, false) : '<span></span>'}</span>`)
-            .join('')}</div>` +
-            `<div class="kl-os" aria-hidden="true">${r.mesiace.map((m) => `<span>${escapeHtml(m.m)}</span>`).join('')}</div>` +
+            .join('')}</div></div>` +
+            `<div class="kl-os">${r.mesiace.map((m) => `<span>${escapeHtml(m.m)}</span>`).join('')}</div></div>` +
             `<div class="bj-zdroje">${r.sucty
                 .map((s) => `<div><b>${escapeHtml(s.v)}</b><small><i data-k="${s.tone}"></i>${escapeHtml(s.l)}</small></div>`)
                 .join('')}</div>` +
@@ -1393,10 +1430,10 @@ function renderAutoOs(os, el) {
     setHtml(
         el,
         (os.krivka || auto
-            ? '<svg class="au-krivka" viewBox="0 0 96 40" preserveAspectRatio="none" aria-hidden="true">' +
-              (os.krivka ? `<path d="${os.krivka}"/>` : '') +
-              (auto ? `<path class="au-prikon" d="${auto}"/>` : '') +
-              '</svg>'
+            ? plochaKrivky(
+                  [...(os.krivka ? [`<path d="${os.krivka}"/>`] : []), ...(auto ? [`<path class="au-prikon" d="${auto}"/>`] : [])],
+                  os.skala,
+              )
             : '') +
             `<div class="bj-pas">${os.useky.map((u) => `<i data-tone="${u.tone}" style="left:${u.left}%;width:${u.width}%"></i>`).join('')}</div>` +
             `<i class="bj-teraz" style="left:${os.teraz}%"></i>` +

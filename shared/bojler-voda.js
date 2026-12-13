@@ -5,6 +5,7 @@
 import { BOJLER, MINUTES_PER_DAY } from './config.js';
 import { fmt1 } from './format.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { ciarySkaly, krokSkaly, rozlozCiary } from './teraz-panel.js';
 
 const MIN = 60 * 1000;
 
@@ -103,11 +104,17 @@ export function strazVodu(nad, t, hranica) {
 const W = 288;
 const H = 96;
 const MEDZERA_MIN = 20;
+/** Výška krivky v paneli (px, `.bj-voda-plocha` v css/teraz.css) - pre rozloženie popiskov. */
+const VYSKA_PX = 104;
+/** Teplota teraz stojí nad čiarkou teraz; bližšie k okraju dňa (% šírky) sa zarovná ku kraju, aby nevyšla von. */
+const KRAJ_PCT = 12;
 
 /**
  * Krivka teploty dnes v paneli Bojler dnes (P1): úseky čiary a plochy pod ňou vo viewBoxe W × H, čiara hranice
- * (`hranica`, bez nej nie je) a najnižšej teploty (`dno`, docs/navrhy/bojler-najnizsia.html), bod teraz s teplotou a veta pre
- * čítačku. Os hodín pod ňou kreslí pás behov (rovnaká šírka dňa). Menej ako dva body null.
+ * (`hranica`, bez nej nie je) a najnižšej teploty (`dno`, docs/navrhy/bojler-najnizsia.html), skala teplôt a bod teraz
+ * s teplotou (docs/navrhy/teraz-grafy-skala.html, S2 + Kolo 3: popisky čiar mimo iných čiar a krivky, teplota nad čiarkou
+ * teraz; `y` čiar v % výšky) a veta pre čítačku. Os hodín pod ňou kreslí pás behov (rovnaká šírka dňa). Menej ako dva
+ * body null.
  * @param {Array<[number, number]>} teploty [minúta dňa, °C] @param {number | null} hranica @param {number | null} [najnizsia]
  */
 export function krivkaVody(teploty, hranica, najnizsia = null) {
@@ -124,15 +131,38 @@ export function krivkaVody(teploty, hranica, najnizsia = null) {
     });
     const ciara = (/** @type {Array<[number, number]>} */ u) => u.map(([m, t], i) => `${i ? 'L' : 'M'}${x(m)} ${y(t)}`).join('');
     const [mPosl, tPosl] = teploty[teploty.length - 1];
+    const pct = (/** @type {number} */ t) => Math.round((y(t) / H) * 10000) / 100;
+    const vnutri = (/** @type {number | null} */ t) => t !== null && t > dole && t < hore;
+    const ciaryC = [
+        ...(vnutri(hranica)
+            ? [{ id: 'ciel', y: pct(/** @type {number} */ (hranica)), text: `hranica ${stupne(/** @type {number} */ (hranica))}` }]
+            : []),
+        ...(vnutri(najnizsia)
+            ? [{ id: 'dno', y: pct(/** @type {number} */ (najnizsia)), text: `najnižšie ${stupne(/** @type {number} */ (najnizsia))}` }]
+            : []),
+    ];
+    const r = rozlozCiary({
+        hPx: VYSKA_PX,
+        skala: ciarySkaly({ dole, hore, krok: krokSkaly(hore - dole), jed: '°C' }),
+        ciary: ciaryC,
+        // Popisok je vpravo: prekáža krivka pod ním (asi 6,5 px na znak).
+        krivka: (c) => teploty.filter(([m]) => x(m) >= W - c.text.length * 6.5).map(([, t]) => pct(t)),
+    });
+    const bodX = Math.round((x(mPosl) / W) * 10000) / 100;
     return {
         w: W,
         h: H,
         ciary: useky.map(ciara),
         plochy: useky.map((u) => `${ciara(u)}L${x(u[u.length - 1][0])} ${H}L${x(u[0][0])} ${H}Z`),
-        ciel: hranica !== null && hranica > dole && hranica < hore ? { y: y(hranica), text: `hranica ${stupne(hranica)}` } : null,
-        dno:
-            najnizsia !== null && najnizsia > dole && najnizsia < hore ? { y: y(najnizsia), text: `najnižšie ${stupne(najnizsia)}` } : null,
-        bod: { x: x(mPosl), y: y(tPosl), text: stupne(tPosl) },
+        ciel: r.ciary.find((c) => c.id === 'ciel') ?? null,
+        dno: r.ciary.find((c) => c.id === 'dno') ?? null,
+        skala: r.skala,
+        bod: {
+            x: x(mPosl),
+            y: y(tPosl),
+            text: stupne(tPosl),
+            kraj: bodX < KRAJ_PCT ? /** @type {const} */ ('l') : bodX > 100 - KRAJ_PCT ? /** @type {const} */ ('r') : null,
+        },
         popis: `Teplota vody dnes od ${fmt1(Math.min(...hodnoty))} do ${fmt1(Math.max(...hodnoty))} °C, naposledy ${fmt1(tPosl)} °C.`,
     };
 }

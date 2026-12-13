@@ -1357,9 +1357,68 @@
     font-size: 0.875rem;
     color: var(--dim);
 }
+/* Grafy panelov majú vpravo pruh na čísla skaly (docs/navrhy/teraz-grafy-skala.html, S2) - graf, pás aj os hodín sú
+   o neho užšie, takže čas sedí; čísla stoja v pruhu (`.pn-sk-t`), kam graf nesiaha. */
 .bj-graf {
     position: relative;
-    margin: 16px 0 4px;
+    margin: 16px var(--pn-skala) 4px 0;
+}
+/* Najširší popisok skaly „10 kWh“ má pri písme 0,7 rem 3,5 rem (zmerané 12. 12. 2026: 38,9 px pri 16 px) - pruh rastie
+   s písmom systému, inak by pri 200 % jednotka vytŕčala z okna. */
+.vec-sheet {
+    --pn-skala: calc(0.7rem * 3.5 + 4px);
+}
+.pn-skala {
+    margin-right: var(--pn-skala);
+}
+/* Plocha, nad ktorou je skala: krivka nad osou, stĺpce 14 dní a roka, kWh za hodinu. */
+.pn-plocha,
+.pn-sk-obal {
+    position: relative;
+}
+/* Čiara skaly je jemná plná (čiarkované sú cieľ a nastavená teplota) a graf ju prekryje - je v HTML pred ním
+   a stĺpce aj krivky sú umiestnené. */
+.pn-sk {
+    position: absolute;
+    left: 0;
+    right: 0;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+}
+.pn-sk-t {
+    position: absolute;
+    left: 100%;
+    width: var(--pn-skala);
+    transform: translateY(-50%);
+    font-size: 0.7rem;
+    font-weight: 700;
+    line-height: 1;
+    text-align: right;
+    white-space: nowrap;
+    color: var(--dim);
+    font-variant-numeric: tabular-nums;
+}
+.pn-sk-t small {
+    font-size: inherit;
+    font-weight: 600;
+}
+.pn-plocha {
+    margin-bottom: 4px;
+}
+.pn-plocha .au-krivka {
+    margin-bottom: 0;
+}
+.kl-hod-sk {
+    margin-top: 10px;
+}
+.kl-hod-sk .kl-hod {
+    margin-top: 0;
+}
+.pn-plocha svg,
+.pn-dni-st span,
+.kl-hod span,
+.kl-dni i,
+.kl-rok > span {
+    position: relative;
 }
 .bj-pas {
     position: relative;
@@ -1849,6 +1908,12 @@
 .bj-voda-dno {
     border-top-color: rgba(255, 255, 255, 0.33);
 }
+.bj-voda-t[data-kraj='l'] {
+    transform: translate(-1px, calc(-100% - 2px));
+}
+.bj-voda-t[data-kraj='r'] {
+    transform: translate(calc(-100% + 1px), calc(-100% - 2px));
+}
 .bj-voda-ct {
     position: absolute;
     right: 0;
@@ -1856,6 +1921,13 @@
     font-size: 0.7rem;
     font-weight: 700;
     color: var(--dim);
+    line-height: 1;
+}
+/* Popisok čiary pod ňou, keď by nad ňou ležal na inej čiare či krivke. Popisky v grafoch majú výšku riadku len na písmo -
+   s takou ráta rozloženie bez prekryvu (TEXT_PX v shared/teraz-panel.js). */
+.bj-voda-ct[data-pod],
+.kl-nast-t[data-pod] {
+    transform: translateY(25%);
 }
 .bj-voda-bod {
     position: absolute;
@@ -1865,13 +1937,17 @@
     border-radius: 50%;
     background: #fff;
 }
+/* Teplota teraz stojí nad čiarkou teraz (docs/navrhy/teraz-grafy-skala.html, Kolo 3), pri okraji dňa či pri čase termínu
+   zarovnaná od neho preč. */
 .bj-voda-t {
     position: absolute;
-    transform: translate(-110%, -130%);
+    top: 0;
+    transform: translate(-50%, calc(-100% - 2px));
     font-size: 0.85rem;
     font-weight: 900;
     font-variant-numeric: tabular-nums;
     white-space: nowrap;
+    line-height: 1;
 }
 
 /* Panel Klíma (docs/navrhy/klima-daikin.html): graf dňa s teplotami doma a vonku, čiarou nastavenej teploty a stĺpcami
@@ -1918,6 +1994,7 @@
     font-size: 0.7rem;
     font-weight: 700;
     color: var(--dim);
+    line-height: 1;
 }
 .kl-t {
     position: absolute;
@@ -1926,6 +2003,7 @@
     font-size: 0.8rem;
     font-weight: 800;
     white-space: nowrap;
+    line-height: 1;
 }
 .kl-t[data-vlavo] {
     margin-left: -6px;

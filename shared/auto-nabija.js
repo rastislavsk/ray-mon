@@ -14,7 +14,7 @@ import { kmOf } from './mozem-jadro.js';
 import { doStvrte, pasmo, slnkoTeraz, zdrojeBehu, zoSiete } from './slnko-spotrebicov.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { maDrahu } from './teraz-bojler.js';
-import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
+import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, skalaKw, spoluKwh } from './teraz-panel.js';
 import { isObj } from './valid.js';
 
 const MIN = 60 * 1000;
@@ -433,6 +433,24 @@ function podrobnosti(info, now, tz) {
 }
 
 /**
+ * Os dňa panela Auto: behy podľa zdroja, výroba a príkon auta v jednej mierke (čiara ukáže, ako auto sledovalo slnko)
+ * so skalou v kW (docs/navrhy/teraz-grafy-skala.html, S2), čiarka teraz.
+ * @param {BehAuta[]} behy @param {AutoInfo} info @param {{ now: Date, tz: string, tariff: Tariff | null, vyroba: number[] | null }} k
+ */
+function osAuta(behy, info, { now, tz, tariff, vyroba }) {
+    const maxKw = Math.max(0, ...(vyroba ?? []), ...info.body.map(([, w]) => w / 1000));
+    const sk = maxKw > 0 ? skalaKw(maxKw) : null;
+    return {
+        useky: useky(behy, { now, tz, tariff }),
+        krivka: krivkaVyroby(vyroba, sk?.hore ?? 0),
+        auto: krivkaAuta(info.body, sk?.hore ?? 0),
+        skala: sk?.ciary ?? [],
+        teraz: naOsi(localMinutes(now, tz)),
+        popis: AUTO_NABIJA_TEXTS.osPopis,
+    };
+}
+
+/**
  * Panel Auto (docs/navrhy/auto-shelly-3em.html, P2; kostra docs/navrhy/teraz-panely-zladenie.html, C): čo sa deje teraz,
  * posledný beh veľkým číslom (km, pod nimi kWh a podiel slnka), os dňa s výrobou, čiarou príkonu auta a behmi, energia
  * dneška podľa zdroja so súčtom, behy, 14 dní, čo by dalo slnko dnes a koľko auto chytilo zo slnka za 7 dní (s úsporou
@@ -458,19 +476,11 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
         );
     const pod = podText(teraz, posl, { info, now, tz });
     const eDnes = energiaDnes(behy, { now, tz, tariff });
-    // Výroba aj príkon auta v jednej mierke - čiara ukáže, ako auto sledovalo slnko.
-    const maxKw = Math.max(0, ...(vyroba ?? []), ...info.body.map(([, w]) => w / 1000));
     return {
         nadpis: T.nadpis,
         pod: pod.charAt(0).toUpperCase() + pod.slice(1),
         nabija: !!teraz,
-        os: {
-            useky: useky(behy, { now, tz, tariff }),
-            krivka: krivkaVyroby(vyroba, maxKw),
-            auto: krivkaAuta(info.body, maxKw),
-            teraz: naOsi(localMinutes(now, tz)),
-            popis: T.osPopis,
-        },
+        os: osAuta(behy, info, { now, tz, tariff, vyroba }),
         beh: posl && e ? behModel(posl, e, { teraz: posl === teraz, tz }) : null,
         energia: casti(eDnes, sVt),
         spolu: spoluKwh(casti(eDnes, sVt)),

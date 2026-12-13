@@ -298,7 +298,7 @@ function dniVeci(pocty, dnesN, dnes) {
         d: addDays(dnes, i - pocty.length + 1),
         casti: [{ tone: 'beh', v: i === pocty.length - 1 ? dnesN : n }],
     }));
-    return dniPanela(dni, dnes, (n) => `${n}×`);
+    return dniPanela(dni, dnes, (n) => `${n}×`, { jed: '×', delitel: 1 });
 }
 
 /**

@@ -145,6 +145,27 @@ async function openObloha(
     return errors;
 }
 
+/**
+ * Popisky grafu, ktoré ležia na vodorovnej čiare - skala, cieľ, nastavená teplota, nula (docs/navrhy/teraz-grafy-skala.html,
+ * Kolo 3: žiadny text na čiare). Vráti „text × čiara“ pre každý prekryv.
+ * @param {import('@playwright/test').Page} page @param {string} graf selektor grafu
+ */
+async function popiskyNaCiarach(page, graf) {
+    return page.locator(graf).evaluate((g) => {
+        const texty = [...g.querySelectorAll('.bj-voda-ct, .bj-voda-t, .kl-nast-t, .kl-t')];
+        const ciary = [...g.querySelectorAll('.pn-sk, .bj-voda-ciel, .kl-nast, .kl-nula')];
+        return texty.flatMap((t) => {
+            const a = t.getBoundingClientRect();
+            return ciary
+                .filter((c) => {
+                    const b = c.getBoundingClientRect();
+                    return a.left < b.right && a.right > b.left && a.top < b.bottom && a.bottom > b.top;
+                })
+                .map((c) => `${t.textContent} × ${c.className}`);
+        });
+    });
+}
+
 /** @param {import('@playwright/test').Page} page */
 async function nastavenie(page) {
     await page.locator('#nav-nastavenie').click();
@@ -1184,6 +1205,9 @@ test.describe('bojler na prebytky', () => {
         await expect(voda.locator('.bj-voda-c')).toHaveCount(1);
         await expect(voda.locator('.bj-voda-t')).toHaveText('52 °C');
         await expect(voda.locator('.bj-voda-ct')).toHaveText('hranica 60 °C');
+        // Skala (docs/navrhy/teraz-grafy-skala.html, S2): čísla v pruhu vpravo, žiadny popisok na čiare.
+        await expect(voda.locator('.pn-sk-t').first()).toBeVisible();
+        expect(await popiskyNaCiarach(page, '#tz-bojler-voda')).toEqual([]);
         expect((await new AxeBuilder({ page }).include('#tz-bojler-sheet').analyze()).violations).toEqual([]);
         await page.locator('#tz-bojler-sheet').screenshot({ path: test.info().outputPath('bojler-dnes.png') });
         await page.keyboard.press('Escape');
@@ -2344,6 +2368,8 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         await expect(page.locator('#tz-klima-rok .bj-zdroje b')).toHaveText((d.rok?.sucty ?? []).map((s) => s.v));
         await sheet.evaluate((el) => [el, ...el.querySelectorAll('.sheet-in')].forEach((x) => x.scrollTo(0, 0)));
         await page.locator('#tz-klima-sheet').screenshot({ path: test.info().outputPath('klima-panel.png') });
+        await expect(page.locator('#tz-klima-graf .kl-tep .pn-sk-t').last()).toContainText('°C');
+        expect(await popiskyNaCiarach(page, '#tz-klima-graf')).toEqual([]);
         await page.locator('#tz-klima-podr-d summary').click();
         await expect(page.locator('#tz-klima-podr p b')).toHaveText(d.podrobnosti.map((r) => r[1]));
         expect((await new AxeBuilder({ page }).include('#tz-klima-sheet').analyze()).violations).toEqual([]);

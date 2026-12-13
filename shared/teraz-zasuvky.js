@@ -8,7 +8,7 @@ import { fmt1, minutesToTimeStr } from './format.js';
 import { male } from './messages-teraz.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
-import { casti, dniPanela, kwhDna, spoluKwh } from './teraz-panel.js';
+import { casti, dniPanela, kwhDna, skalaKw, spoluKwh, VRCH_KRIVKY } from './teraz-panel.js';
 
 const MIN = 60 * 1000;
 
@@ -92,8 +92,8 @@ export function zasuvkyDlazdica(vlastne, now, tz, tariff) {
 }
 
 /**
- * Krivka príkonu dňa (plocha v SVG 0 - 96 × 0 - 40 ako krivka výroby): súčet zásuviek po ZASUVKY.bodMin minútach, každá
- * drží svoj posledný bod najviac ZASUVKY.ozyvaMin minút. Bez príkonu null.
+ * Krivka príkonu dňa (plocha v SVG 0 - 96 × 0 - 40 ako krivka výroby) so skalou (docs/navrhy/teraz-grafy-skala.html, S2):
+ * súčet zásuviek po ZASUVKY.bodMin minútach, každá drží svoj posledný bod najviac ZASUVKY.ozyvaMin minút. Bez príkonu null.
  * @param {ZasuvkaInfo[]} zs
  */
 export function krivkaPrikonu(zs) {
@@ -108,9 +108,10 @@ export function krivkaPrikonu(zs) {
     });
     const max = Math.max(...sucet);
     if (!(max > 0)) return null;
+    const sk = skalaKw(max / 1000);
     const x = (/** @type {number} */ i) => Math.round(((i + 0.5) / n) * 960) / 10;
-    const y = (/** @type {number} */ w) => Math.round((40 - (w / max) * 36) * 10) / 10;
-    return `M0 40${sucet.map((w, i) => ` L${x(i)} ${y(w)}`).join('')} L96 40 Z`;
+    const y = (/** @type {number} */ w) => Math.round((40 - (w / 1000 / sk.hore) * 40 * (1 - VRCH_KRIVKY)) * 10) / 10;
+    return { d: `M0 40${sucet.map((w, i) => ` L${x(i)} ${y(w)}`).join('')} L96 40 Z`, skala: sk.ciary };
 }
 
 /** Posledných 14 dní: dni zásuviek sčítané, slnko a sieť; dnešok z hodín. @param {ZasuvkaInfo[]} zs @param {string} dnes */
