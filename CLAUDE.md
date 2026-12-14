@@ -412,7 +412,8 @@ domu `ua` a základ (`nauceneKlimy`, `najlepsiZaklad` v `shared/ucenie.js`, `UCE
 z tabuľky stroja (`KLIMA_STROJ`, pokles pri 0 °C = námraza; prepočet na triedu 50 je odhad), najviac strop - strop tabuľky
 zdvihnutý druhou najväčšou nameranou hodinou `maxW` (S3; tabuľka sama 3. 12. 2026 studené dni podstrelila). Teplota hodiny
 sa posunie o `zotrvacnost` × (priemer predošlého dňa − dňa), chladenie b nad 22 °C za deň, teplota z vonkajšej jednotky
-a naučený rozdiel oproti predpovedi (T3, deň bez čidla na predpovedi). Na 13 dňoch chyba 2,17 kWh (priamka 2,62). Hodiny
+(len z bodov zapnutej klímy - vypnutá drží poslednú hodnotu čidla, overené 14. 12. 2026) a naučený rozdiel oproti
+predpovedi (T3, deň bez čidla na predpovedi). Na 13 dňoch chyba 2,17 kWh (priamka 2,62). Hodiny
 so zhodnou teplotou sa pri hľadaní zlúčia a strata tepla sa hľadá z `dniHodin` (30) najnovších dní - bezplatný Worker má 10 ms. Starý tvar modelu (`staraKlima`) Worker aj telefón
 prepočítajú hneď. Dom sa učí bez klímy (S1): pred `kd` sa očistí hodinou klímy, deň bez nej
 vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto berú `domSKlimou(n, days, d)` (dom + `klimaKw`

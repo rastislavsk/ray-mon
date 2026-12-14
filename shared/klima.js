@@ -274,7 +274,9 @@ const priemer = (a) => (a.length ? Math.round((sum(a) / a.length) * 10) / 10 : n
 
 /**
  * Body rozdelené po miestnych dňoch: teploty vonku (°C, za deň aj po hodinách) a nastavené (°C, bez null) a príkon po
- * hodinách (W, zoznamy).
+ * hodinách (W, zoznamy). Teplota vonku len z bodov zapnutej klímy (nastavená nie je null): vypnutá klíma drží poslednú
+ * hodnotu čidla vonkajšej jednotky (14. 12. 2026 stála 16 min na 5 °C a po zapnutí hneď skočila na 3 °C). Deň, keď klíma
+ * veľa stála, preto nemá dosť bodov a model vezme predpoveď s opravou. Bod bez piatej hodnoty (pred 10. 12.) platí.
  * @param {BodyKlimy} body @param {string} tz
  */
 function bodyPoDnoch(body, tz) {
@@ -285,7 +287,7 @@ function bodyPoDnoch(body, tz) {
         let x = out.get(d);
         if (!x) out.set(d, (x = { t: [], th: prazdneHodiny(), s: [], w: prazdneHodiny() }));
         const hod = Math.floor(localMinutes(at, tz) / 60);
-        if (vonku !== null) {
+        if (vonku !== null && stemp !== null) {
             x.t.push(vonku / 10);
             x.th[hod].push(vonku / 10);
         }
