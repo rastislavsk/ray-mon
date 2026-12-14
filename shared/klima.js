@@ -310,16 +310,18 @@ function hodinyZBodov(w, e) {
 }
 
 /**
- * Dnešné body pre appku: [minúta dňa, °C doma, °C vonku, W].
+ * Dnešné body pre appku: [minúta dňa, °C doma, °C vonku, W]. Bod vypnutej klímy (nastavená null) je bez teplôt - čidlá
+ * vtedy držia poslednú hodnotu (14. 12. 2026), graf dňa sa preto preruší.
  * @param {BodyKlimy} body @param {Date} now @param {string} tz @returns {BodyDna}
  */
 export function bodyDna(body, now, tz) {
     const dnes = localDateKey(now, tz);
     /** @type {BodyDna} */ const out = [];
-    for (const [m, doma, vonku, w] of body) {
+    for (const [m, doma, vonku, w, stemp] of body) {
         const d = new Date(m * MIN);
-        if (localDateKey(d, tz) === dnes)
-            out.push([localMinutes(d, tz), doma === null ? null : doma / 10, vonku === null ? null : vonku / 10, w]);
+        if (localDateKey(d, tz) !== dnes) continue;
+        const t = (/** @type {number | null} */ x) => (x === null || stemp === null ? null : x / 10);
+        out.push([localMinutes(d, tz), t(doma), t(vonku), w]);
     }
     return out;
 }

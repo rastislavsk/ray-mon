@@ -108,6 +108,12 @@ function energiaDnes(k, dnes, tariff) {
 const ventilatorStupen = (f) => (f === 'A' || f === 'B' ? f : f && /^[3-7]$/.test(f) ? String(Number(f) - 2) : null);
 
 /**
+ * Teplota z čidla klímy, len keď je zapnutá: vypnutá drží poslednú hodnotu (14. 12. 2026), appka ju neukáže.
+ * @param {KlimaStav} k @param {number | null} t
+ */
+const cidlo = (k, t) => (k.pow ? t : null);
+
+/**
  * Dlaždica Klíma (B): príkon veľkým číslom, odrážky „vonku / nastavená“ len hodnotami a „dnes … kWh“, pásik slnko /
  * sieť / drahé pásmo (`podiel`, `draha` v %, kým dnes nič nespotrebovala null). Kompresor beží = zapnutá (`riadi` bezi,
  * biely kruh, Z1). Skript mlčí dlhšie ako KLIMA.tichoMin - tón `chyba` (jantárový rám) a ako dlho.
@@ -142,15 +148,16 @@ export function klimaDlazdica(k, now, tz, tariff) {
     }
     const bezi = k.pow && (k.hz ?? 0) > 0;
     const vent = k.pow ? ventilatorStupen(k.ventilator) : null;
+    const vonku = cidlo(k, k.vonkuC);
     return {
         tone: 'tiche',
         riadi: bezi ? 'bezi' : 'vyp',
         velky: fmt1((k.w ?? 0) / 1000),
         za: T.kw,
         meno: k.pow ? T.menoRezim[k.rezim] : T.menoVypnuta,
-        odr: [`${st(k.vonkuC)} / ${st(k.stempC)}`, dnesKwh, ...(vent && k.ventilator ? [T.ventilatorSr(T.ventilator(k.ventilator))] : [])],
+        odr: [`${st(vonku)} / ${st(k.stempC)}`, dnesKwh, ...(vent && k.ventilator ? [T.ventilatorSr(T.ventilator(k.ventilator))] : [])],
         vent,
-        mv: [male('vonku', st(k.vonkuC)), male('doma', st(k.stempC))],
+        mv: [male('vonku', st(vonku)), male('doma', st(k.stempC))],
         ...pasik,
     };
 }
@@ -246,8 +253,8 @@ function grafDna(k, dnes, terazMin) {
     const nastavena = r.ciary[0] ?? null;
     const popisky = popiskyKriviek(
         [
-            { id: 'doma', t: kd.posledna },
-            { id: 'vonku', t: kv.posledna },
+            { id: 'doma', t: cidlo(k, kd.posledna) },
+            { id: 'vonku', t: cidlo(k, kv.posledna) },
         ],
         y,
         [...r.skala.map((c) => c.y), ...(nastavena ? [nastavena.y] : []), ...(nula === null ? [] : [nula])],
@@ -359,8 +366,8 @@ export function klimaDetail(k, now, tz, tariff) {
     return {
         nadpis: T.meno,
         pod: podText(k, now),
-        velke: k.domaC === null ? '' : tep(k.domaC),
-        veta: k.vonkuC === null ? '' : T.vonkuVeta(tep(k.vonkuC)),
+        velke: cidlo(k, k.domaC) === null ? '' : tep(/** @type {number} */ (k.domaC)),
+        veta: cidlo(k, k.vonkuC) === null ? '' : T.vonkuVeta(tep(/** @type {number} */ (k.vonkuC))),
         graf: grafDna(k, dnes, localMinutes(now, tz)),
         energia: casti(e, maDrahu(tariff, dnes)),
         spolu: spoluKwh(casti(e, maDrahu(tariff, dnes))),

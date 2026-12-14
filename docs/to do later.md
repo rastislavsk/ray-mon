@@ -98,7 +98,7 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   vypnutá klíma drží poslednú hodnotu `otemp` (16 min na 5 °C, po zapnutí hneď 3 °C; adaptér hlási po celých stupňoch).
   Opravené možnosťou 1: teplota dňa len z bodov zapnutej klímy (`bodyPoDnoch` v `shared/klima.js`). Keď bude veľa dní
   bez čidla (jar, klíma stojí), záloha T4 = spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu,
-  pozor na limit 429. Dlaždica Klíma pri vypnutej klíme ukazuje „vonku“ starú hodnotu - zatiaľ nechané.
+  pozor na limit 429. Dlaždica a panel Klíma pri vypnutej klíme teploty z čidiel neukazujú (pomlčka, graf sa preruší).
 - **Zmazať `historia-v1`** (24. 11. 2026): model učenia počíta Worker (`docs/navrhy/ucenie-vo-workeri.html`),
   `historia-v1` už len číta telefón bez modelu od Workera. Po pár týždňoch zmazať `HISTORIA_STORAGE_KEY` a jeho čítanie.
   `/historia` ostáva - appka si ňou večer berie dnešné hodiny domu pre auto zo slnka (`docs/navrhy/auto-mimo-planu.html`).
