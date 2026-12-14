@@ -1166,7 +1166,7 @@ test('detail spotrebiča na zásuvke: energia zmeraná zásuvkou bez „≈“, 
     const dni = 'dni' in v ? v.dni : null;
     assert.deepEqual(
         dni?.stlpce.slice(-2).map((s) => s.casti),
-        [[{ tone: 'beh', h: 50 }], [{ tone: 'beh', h: 100 }]],
+        [[{ tone: 'beh', h: 45.5 }], [{ tone: 'beh', h: 90.9 }]],
         'dnes 2 behy z telefónu, nie 0 od Workera',
     );
     // Beh, ktorý zásuvka nezmerala (starší Worker bez `dnes`), je odhad.

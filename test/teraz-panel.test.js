@@ -57,21 +57,37 @@ test('dniPanela: 14 dní končiacich dneškom, časti v % vrchu skaly, najviac b
     assert.ok(m);
     assert.equal(m.stlpce.length, PANEL_DNI);
     assert.equal(m.stlpce[13].dnes, true);
-    // Najviac 5 kWh - skala do 6 kWh (2, 4, 6).
-    assert.deepEqual(m.stlpce[13].casti, [{ tone: 'slnko', h: 83.3 }]);
+    // Najviac 5 kWh - vrch o 10 % vyššie (5,5 kWh), čiary 2 a 4 pod ním.
+    assert.deepEqual(m.stlpce[13].casti, [{ tone: 'slnko', h: 90.9 }]);
     assert.deepEqual(
         m.skala.map((c) => [c.y, c.v, c.jed]),
         [
-            [66.67, '2', ''],
-            [33.33, '4', ''],
-            [0, '6', 'kWh'],
+            [63.64, '2', ''],
+            [27.27, '4', 'kWh'],
         ],
     );
-    // 25. 11. je jedenásty stĺpec (od 15. 11.): 3 + 1 kWh zo 6 kWh.
+    // 25. 11. je jedenásty stĺpec (od 15. 11.): 3 + 1 kWh z 5,5 kWh.
     assert.deepEqual(m.stlpce[10].casti, [
-        { tone: 'slnko', h: 50 },
-        { tone: 'siet', h: 16.7 },
+        { tone: 'slnko', h: 54.5 },
+        { tone: 'siet', h: 18.2 },
     ]);
+    // 60 kWh nabíjania: vrch 66 kWh, nie 100 (čiary 20, 40, 60).
+    const auto = dniPanela([{ d: '2026-11-27', casti: [{ tone: 'siet', v: 60000 }] }], '2026-11-28', kwhDna);
+    assert.deepEqual(auto?.stlpce[12].casti, [{ tone: 'siet', h: 90.9 }]);
+    assert.deepEqual(
+        auto?.skala.map((c) => c.v),
+        ['20', '40', '60'],
+    );
+    // Počty behov po celých: jeden beh má čiaru len pri 1, nie pri 0,5.
+    const behy = dniPanela([{ d: '2026-11-27', casti: [{ tone: 'beh', v: 1 }] }], '2026-11-28', (n) => `${n}×`, {
+        jed: '×',
+        delitel: 1,
+        minKrok: 1,
+    });
+    assert.deepEqual(
+        behy?.skala.map((c) => [c.v, c.jed]),
+        [['1', '×']],
+    );
     assert.deepEqual(m.stlpce[0].casti, [], 'deň mimo 14 dní a bez dát má nulu');
     assert.equal(m.popisky[0], '');
     assert.equal(m.popisky[1], 'Po');

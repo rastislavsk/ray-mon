@@ -193,6 +193,22 @@ export function uhniPopisky(popisky, prekazky, hPx) {
     });
 }
 
+/** Vrch stĺpcov 14 dní je o toľko nad najväčším dňom - okrúhly krok skaly by 60 kWh natiahol až na 100. */
+const DNI_REZERVA = 0.1;
+
+/**
+ * Najmenší okrúhly krok (1, 2 či 5 krát mocnina desiatky, aspoň `min`), pri ktorom sa pod `hore` zmestí najviac SKALA_CIAR
+ * čiar - vrch stĺpcov 14 dní nie je na kroku, čiary končia pod ním.
+ * @param {number} hore > 0 @param {number} [min]
+ */
+function krokPod(hore, min = 0) {
+    let krok = Math.pow(10, Math.floor(Math.log10(hore)) - 1);
+    for (;;) {
+        for (const k of [1, 2, 5]) if (k * krok >= min && Math.floor(hore / (k * krok) + 1e-9) <= SKALA_CIAR) return k * krok;
+        krok *= 10;
+    }
+}
+
 /**
  * Deň v stĺpcoch 14 dní: dátum a časti podľa zdroja (`tone` slnko / siet / vt, bez zdroja `hotovo`, behy `beh`) s hodnotou.
  * @typedef {{ d: string, casti: Array<{ tone: string, v: number }> }} DenStlpca
@@ -200,11 +216,12 @@ export function uhniPopisky(popisky, prekazky, hPx) {
 
 /**
  * Posledných 14 dní v kostre panelov (docs/navrhy/teraz-panely-zladenie.html, C): stĺpce končiace dneškom (dnešok nie je
- * celý, preto je zvýraznený), časti podľa zdroja v % vrchu skaly (docs/navrhy/teraz-grafy-skala.html, S2), skratky dní
+ * celý, preto je zvýraznený), časti podľa zdroja v % vrchu (najväčší deň + DNI_REZERVA, 14. 12. 2026; čiary skaly z docs/navrhy/teraz-grafy-skala.html, S2), skratky dní
  * pod každým druhým a deň s najväčšou hodnotou (bez dneška) slovom. Deň, ktorý v `dni` nie je, má nulu. Bez jediného
  * nenulového dňa null.
  * @param {DenStlpca[]} dni @param {string} dnes @param {(v: number) => string} hodnota text hodnoty („4,2 kWh“, „2×“)
- * @param {{ jed: string, delitel: number }} [os] jednotka skaly a delenie hodnôt (Wh → kWh)
+ * @param {{ jed: string, delitel: number, minKrok?: number }} [os] jednotka skaly, delenie hodnôt (Wh → kWh)
+ *   a najmenší krok čiar (počty behov po celých)
  */
 export function dniPanela(dni, dnes, hodnota, os = { jed: 'kWh', delitel: 1000 }) {
     const datumy = Array.from({ length: PANEL_DNI }, (_, i) => addDays(dnes, i - PANEL_DNI + 1));
@@ -212,8 +229,9 @@ export function dniPanela(dni, dnes, hodnota, os = { jed: 'kWh', delitel: 1000 }
     const spolu = datumy.map((d) => den(d).reduce((s, c) => s + c.v, 0));
     const max = Math.max(...spolu);
     if (!(max > 0)) return null;
-    const sk = skala(max / os.delitel, os.jed);
-    const hore = sk.hore * os.delitel;
+    const vrch = (max / os.delitel) * (1 + DNI_REZERVA);
+    const hore = vrch * os.delitel;
+    const sk = { ciary: ciarySkaly({ dole: 0, hore: vrch, krok: krokPod(vrch, os.minKrok), jed: os.jed }) };
     const pct = (/** @type {number} */ v) => Math.round((v / hore) * 1000) / 10;
     let top = 0;
     for (let i = 1; i < PANEL_DNI - 1; i++) if (spolu[i] > spolu[top]) top = i;

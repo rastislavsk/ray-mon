@@ -1236,7 +1236,7 @@ function renderAutoSheet(state, dom) {
             d.behy
                 .map(
                     (r) =>
-                        `<p><span>${escapeHtml(r.cas)}</span>${stoh(r.casti)}<b>${escapeHtml(r.km)}</b>` +
+                        `<p><span>${escapeHtml(r.cas)}</span>${stoh(r.casti)}<b>${escapeHtml(r.kwh)}</b>` +
                         `<span class="sr">, ${escapeHtml(r.sr)}</span></p>`,
                 )
                 .join(''),
