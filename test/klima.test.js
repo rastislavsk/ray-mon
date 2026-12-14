@@ -112,6 +112,9 @@ test('pridajBod a bodyDna: bod najviac každých KLIMA.bodKrokMin minút, staré
     assert.deepEqual(dnes[0], [11 * 60 + 17, 22, 2, 1200]);
     assert.equal(dnes[1][1], null);
     assert.equal(bodyDna(b2, new Date(NOW + 24 * 3600 * 1000), TZ).length, 0);
+    // Vypnutá klíma drží poslednú hodnotu čidiel: bod bez teplôt, príkon ostáva.
+    const vyp = pridajBod(b1, { ...k, pow: false }, NOW + KLIMA.bodKrokMin * 60000);
+    assert.deepEqual(bodyDna(vyp, new Date(NOW), TZ)[1].slice(1), [null, null, 1200]);
 });
 
 test('slnkoKlimy: zo slnka to, čo ostalo z výroby po zvyšku domu, najviac celá hodina; bez súhrnu null', () => {
@@ -232,6 +235,8 @@ test('klimaDlazdica: príkon, vonku / nastavená, dnešné kWh, pásik so slnkom
     assert.equal(vyp.meno, 'Off');
     assert.equal(vyp.vent, null);
     assert.equal(vyp.odr.length, 2);
+    assert.equal(vyp.odr[0], '– / 23,5°', 'vypnutá: stará teplota vonku sa neukáže');
+    assert.equal(vyp.mv[0].t, '–');
     const bez = klimaDlazdica(odWorkera({ hod: null, vonkuC: null, stempC: null, w: null, ventilator: null }), new Date(NOW), TZ, null);
     assert.equal(bez.podiel, null);
     assert.equal(bez.velky, '0,0');
@@ -320,6 +325,7 @@ test('klimaDetail: vypnutá, mlčí, bez dát a ventilátor', () => {
         null,
     );
     assert.equal(vyp.pod, TERAZ_KLIMA_TEXTS.vypnuta);
+    assert.deepEqual([vyp.velke, vyp.veta], ['', ''], 'vypnutá: čidlá držia starú hodnotu');
     assert.equal(vyp.graf, null);
     assert.equal(vyp.dni, null);
     assert.equal(vyp.rok, null);

@@ -210,7 +210,8 @@ bojlerom). Dlaždica (`shared/teraz-klima.js`) je v pravom stĺpci pod autom: pr
 a dnešné kWh; panel Klíma má graf dňa, energiu, 14 dní, rok a podrobnosti. Meno dlaždice je režim nastavený na Daikine
 (`menoRezim`: Kúrenie, Chladenie, Auto, Sušenie, Vetranie), vypnutá Off, bez spojenia Off-line s časom aj menom v jantárovej
 farbe rámu; zapnutá má vpravo hore ventilátor (`vent`, `.dl-vent`: päť stĺpcov, A automaticky, mesiac tichý),
-`docs/navrhy/teraz-klima-rezim.html`, 27. 11. 2026. Klimatizáciu appka len sleduje, riadenie
+`docs/navrhy/teraz-klima-rezim.html`, 27. 11. 2026. Vypnutá klíma drží poslednú hodnotu oboch čidiel (14. 12. 2026), preto vtedy dlaždica
+ukazuje vonku „–“, panel nemá teplotu doma ani vonku a body vypnutej klímy sú bez teplôt (`bodyDna`, graf sa preruší). Klimatizáciu appka len sleduje, riadenie
 a odčítanie z odhadu nabíjania auta sú v `docs/to do later.md`. Aktualizácia firmvéru adaptéra (appka Onecta) môže lokálne
 API zrušiť - potom ostáva cloud Onecta (200 volaní za deň) alebo ESP32 Faikin.
 
