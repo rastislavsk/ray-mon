@@ -74,11 +74,12 @@ function tabulka() {
  * Model učenia z histórie. Počítajú sa dokončené dni pred dneškom, nie staršie než HISTORIA.dni a nie pred \`od\`.
  * `klima`: dni klimatizácie od Workera (shared/klima.js dniKlimy). Keď sú, dom sa učí bez nej (S1): hodina, v ktorej je
  * dom ešte s klímou, sa očistí jej hodinou, a keď ju deň nemá, do domu sa ráta, len kým nie je UCENIE.minDni čistých dní.
+ * `bojler`: spotreba bojlera po dňoch z modelu M2 vo Workeri (spotrebaDniM2 v shared/bojler-m2.js), teplota dňa je zo snímky.
  * @param {{ dni: DenHistorie[], snimky: SnimkaPredpovede[], behy: import('./bezi.js').Zapis[], today: string, od: string | null,
- *   klima?: DenKlimy[], zasuvky?: DniZasuvky[] }} h
+ *   klima?: DenKlimy[], zasuvky?: DniZasuvky[], bojler?: Array<{ d: string, wh: number }> }} h
  * @returns {Naucene}
  */
-export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = [] }) {
+export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = [], bojler: bojlerM2 = [] }) {
     const zaciatok = addDays(today, -HISTORIA.dni);
     const platny = (/** @type {string} */ d) => d < today && d >= zaciatok && (!od || d >= od);
     const oprava = [0, 1, 2].map(() => Array.from({ length: 24 }, tabulka));
@@ -98,10 +99,10 @@ export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = []
         const domN = domDna(vikend(w.d) ? dom.vik : dom.prac, w, behy, vaha, domW);
         domDni.push({ d: w.d, vaha: vaha * Math.sign(domN) });
         if (opravaDna(oprava, w, s, vaha) + domN > 0) pouzite.add(w.d);
-        if (w.b?.hotovo) {
-            bojler.push({ wh: w.b.wh, t: s?.t ?? null });
-            pouzite.add(w.d);
-        }
+    }
+    for (const b of bojlerM2.filter((x) => platny(x.d))) {
+        bojler.push({ wh: b.wh, t: snimky.find((x) => x.d === b.d)?.t ?? null });
+        pouzite.add(b.d);
     }
     const priemer = (/** @type {{ w: number, x: number, n: number }} */ p, /** @type {number} */ inak, /** @type {number[]} */ rozsah) =>
         p.n >= UCENIE.minDni ? r3(orez(p.x / p.w, rozsah)) : inak;
@@ -488,8 +489,9 @@ function domDna(t, w, behy, vaha, domW) {
 }
 
 /**
- * Potreba bojlera z dní, keď ho vypol termostat (vtedy dostal celú dennú potrebu): medián po pásmach teploty a za
- * všetky dni, každý od UCENIE.minDniBojler dní.
+ * Potreba bojlera zo spotreby dní podľa M2 (odbery, drobné a straty): medián po pásmach teploty a za všetky dni, každý
+ * od UCENIE.minDniBojler dní. Predtým sa brali len dni, keď bojler vypol termostat - pri hranici a M2 ho vypína zásuvka
+ * skôr, takže sa takmer žiadny deň nezarátal (14. 12. 2026).
  * @param {Array<{ wh: number, t: number | null }>} dni
  */
 function potrebaZDni(dni) {
