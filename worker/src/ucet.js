@@ -40,7 +40,7 @@ import {
     prikonAutaKw,
     stavAutaZ,
 } from '../../shared/auto-nabija.js';
-import { bojlerStav, prahyZ, prebytokBezBojlera, zaznamenaj, zariadenieBojlera, zmenaOhrevu } from '../../shared/bojler.js';
+import { bojlerStav, prahyZ, prebytokPriMerani, zaznamenaj, zariadenieBojlera, zmenaOhrevu, zmenaPrikonu } from '../../shared/bojler.js';
 import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
 import {
     cielTeploty,
@@ -210,10 +210,12 @@ const drziNajnizsiu = (stary, rele) => stary?.m2?.podNajnizsou ?? (rele && hrial
 
 /**
  * Prebytok bez bojlera (kW) z merania, ktoré nie je staršie než BOJLER.tichoMin; inak null - zo slnka sa vtedy nehreje.
- * @param {number | null} sietKw @param {number} meranieAt @param {Date} now @param {boolean} rele @param {number} w
+ * Meranie spred poslednej zmeny ohrevu (`zmena`) ráta s príkonom bojlera spred nej (prebytokPriMerani).
+ * @param {number | null} sietKw @param {number} meranieAt @param {Date} now
+ * @param {{ rele: boolean, w: number, zmena: import('../../shared/bojler.js').ZmenaPrikonu | undefined }} b
  */
-const prebytokZ = (sietKw, meranieAt, now, rele, w) =>
-    sietKw === null || now.getTime() - meranieAt > BOJLER.tichoMin * MIN ? null : prebytokBezBojlera(sietKw, rele, w);
+const prebytokZ = (sietKw, meranieAt, now, { rele, w, zmena }) =>
+    sietKw === null || now.getTime() - meranieAt > BOJLER.tichoMin * MIN ? null : prebytokPriMerani(sietKw, meranieAt, rele, w, zmena);
 
 /**
  * Uložený plán M2 (`bmp:`): kľúč vstupov, z ktorých je (pri zmene sa prepočíta), deň, štvrťhodiny (od polnoci dňa `d`),
@@ -795,7 +797,7 @@ export class UcetHuawei {
     async bojler(req, now) {
         const plant = String(req.pristup.plant ?? '');
         if (!(await this.prijmiZariadenie(plant, req, now))) return { odmietnute: true };
-        const { sietKw, meranieAt } = await this.meranieBojlera(req.pristup, plant, now);
+        const { sietKw, vyrobaKw, meranieAt } = await this.meranieBojlera(req.pristup, plant, now);
         const rele = req.rele === true;
         const w = cislo(req.w);
         const prahy = prahyZ(req.prahy);
@@ -806,12 +808,14 @@ export class UcetHuawei {
         const energiaWh = cislo(req.e);
         const slnkoKw = await this.slnkoSpotrebica(plant, 'bojler', now);
         const den = zaznamenaj(stary?.den ?? null, { now, tz: NB.pasmo, rele, w, energiaWh, slnkoKw });
+        const zmena = zmenaPrikonu(stary, rele, w);
         const m = await this.riadenieM2(plant, {
             now,
             rele,
             w,
             eWh: typeof req.e === 'number' && Number.isFinite(req.e) ? req.e : null,
-            prebytokKw: prebytokZ(sietKw, meranieAt, now, rele, w),
+            prebytokKw: prebytokZ(sietKw, meranieAt, now, { rele, w, zmena }),
+            meranie: { sietKw, vyrobaKw, at: meranieAt },
             meranieAt,
             t: teplotaZ(req.t),
             v,
@@ -834,6 +838,7 @@ export class UcetHuawei {
             nahriata: v.nahriata,
             termin: m.termin,
             m2: m.info,
+            zmenaPrikonu: zmena,
         };
         await this.storage.put({
             [`b:${plant}`]: info,
@@ -841,8 +846,8 @@ export class UcetHuawei {
             ...m.zapis,
             ...(await this.koniecDna(plant, stary, den)),
         });
-        const zmena = zmenaOhrevu(stary ?? null, info);
-        if (zmena) await this.oznamZmenu(plant, bojlerZmenaText({ ...zmena, ...planOznamenia(info.m2, now) }), now);
+        const ohrev = zmenaOhrevu(stary ?? null, info);
+        if (ohrev) await this.oznamZmenu(plant, bojlerZmenaText({ ...ohrev, ...planOznamenia(info.m2, now) }), now);
         if (m.oznam) await this.oznamTermin(plant, m.oznam, now);
         await this.budikTerminu(plant, m.termin, now);
         return { zapni: m.zapni, rucne, prebytokKw: m.prebytokKw, tichoMin: BOJLER.tichoMin, maxC: m.maxC, minC: m.minC };
@@ -857,7 +862,9 @@ export class UcetHuawei {
      * @param {string} plant
      * @param {{ now: Date, rele: boolean, w: number, eWh: number | null, t: number | null, sTeplomerom: boolean, rucne: boolean,
      *   prebytokKw: number | null, meranieAt: number, v: { voda: { t: number, at: number } | null, hranica: number | null,
-     *   nahriata: boolean }, hrialo: import('../../shared/bojler-m2.js').DovodM2 | null, drzi: boolean }} x
+     *   nahriata: boolean }, hrialo: import('../../shared/bojler-m2.js').DovodM2 | null, drzi: boolean,
+     *   meranie?: { sietKw: number | null, vyrobaKw: number | null, at: number } }} x
+     * `meranie` len do logu (historiaM2): z neho sa dá overiť, o koľko meranie Huawei zaostáva za zapnutím bojlera.
      */
     async riadenieM2(plant, x) {
         const at = x.now.getTime();
@@ -991,7 +998,14 @@ export class UcetHuawei {
         console.log(
             JSON.stringify({
                 bojler: { E: Math.round(s.E), plny: Math.round(plny), pct, t, zapni: r.zapni, dovod: r.dovod, slnkom: r.slnkom, q: q0 },
-                vstup: { rele: x.rele, w: x.w, prebytokKw: x.prebytokKw, nahriata: x.v.nahriata, hranica: x.v.hranica },
+                vstup: {
+                    rele: x.rele,
+                    w: x.w,
+                    prebytokKw: x.prebytokKw,
+                    nahriata: x.v.nahriata,
+                    hranica: x.v.hranica,
+                    ...(x.meranie ? { sietKw: x.meranie.sietKw, vyrobaKw: x.meranie.vyrobaKw, meranieAt: x.meranie.at } : {}),
+                },
                 plan: planDoLogu(plan.stvrte, plan.poziadavky, q0),
                 model: { ts: s.ts, tt: s.tt, k: s.k, drobne: Math.round(s.drobne), kotva: s.kotva?.at ?? null, odbery: s.odbery.length },
                 oprava: { k: Math.round(oprava.k * 100) / 100, bez: oprava.bez, cakanyKw: oprava.cakanyKw, opravenyKw: oprava.opravenyKw },
@@ -1213,7 +1227,7 @@ export class UcetHuawei {
     }
 
     /**
-     * Dodávka do siete a čas merania pre rozhodnutie bojlera: z nového merania, keď nevyjde, z posledného (bez neho null a 0).
+     * Dodávka do siete, výroba a čas merania pre rozhodnutie bojlera: z nového merania, keď nevyjde, z posledného (bez neho null a 0).
      * @param {Record<string, unknown>} pristup @param {string} plant @param {Date} now
      */
     async meranieBojlera(pristup, plant, now) {
@@ -1223,6 +1237,7 @@ export class UcetHuawei {
         );
         return {
             sietKw: typeof pv?.sietKw === 'number' ? pv.sietKw : null,
+            vyrobaKw: typeof pv?.realTimePowerKw === 'number' ? pv.realTimePowerKw : null,
             meranieAt: pv?.measuredAt ? Date.parse(pv.measuredAt) : 0,
         };
     }

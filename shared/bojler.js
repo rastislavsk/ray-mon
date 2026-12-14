@@ -65,6 +65,31 @@ export function prahyZ(p) {
 export const prebytokBezBojlera = (sietKw, rele, w) => Math.round((sietKw + (rele ? Math.max(0, w) / 1000 : 0)) * 1000) / 1000;
 
 /**
+ * Kedy sa naposledy zmenilo, či bojler hreje (`at` - predošlé hlásenie, po jeho odpovedi zásuvka prepla), a jeho príkon
+ * pred tým (`w`, W). Bez zmeny ostáva predošlá; bez predošlého hlásenia nič.
+ * @typedef {{ at: number, w: number }} ZmenaPrikonu
+ */
+
+/**
+ * Zmena ohrevu pri hlásení s relé `rele` a príkonom `w` oproti predošlému hláseniu `stary` (ZmenaPrikonu).
+ * @param {BojlerInfo | null | undefined} stary @param {boolean} rele @param {number} w @returns {ZmenaPrikonu | undefined}
+ */
+export function zmenaPrikonu(stary, rele, w) {
+    if (!stary) return undefined;
+    if (hrejeTo(stary) === hrejeTo({ rele, w })) return stary.zmenaPrikonu;
+    return { at: stary.kontaktAt, w: stary.rele ? Math.max(0, stary.w) : 0 };
+}
+
+/**
+ * Prebytok bez bojlera z merania siete v čase `meranieAt`: meranie Huawei je najviac raz za 5 minút, takže po zapnutí bojlera
+ * ešte chvíľu platí meranie, v ktorom bojler nehrial - k nemu sa jeho príkon nepripočíta (14. 12. 2026 to o 10:31 dalo
+ * prebytok 1,7 kW bez slnka). Meranie spred zmeny (`zmena`, ZmenaPrikonu) berie príkon bojlera spred nej.
+ * @param {number} sietKw @param {number} meranieAt @param {boolean} rele @param {number} w @param {ZmenaPrikonu | undefined} zmena
+ */
+export const prebytokPriMerani = (sietKw, meranieAt, rele, w, zmena) =>
+    zmena && meranieAt <= zmena.at ? prebytokBezBojlera(sietKw, true, zmena.w) : prebytokBezBojlera(sietKw, rele, w);
+
+/**
  * Má byť bojler zapnutý? Nové meranie Huawei (iný `meranieAt` než posledné) sa započíta do `nad`
  * alebo `pod`; zapne sa po BOJLER.potvrdenia meraniach nad `zapKw`, vypne po toľkých pod `vypKw`,
  * najskôr po BOJLER.minChodMin od zapnutia a BOJLER.minPauzaMin od vypnutia. Meranie staršie než
@@ -250,12 +275,13 @@ function pripocitajQ(beh, min, wh, siet) {
  * @typedef {{ kontaktAt: number, rele: boolean, w: number, prebytokKw: number | null, prahy: Prahy, den: Den | null, rucne: boolean,
  *   voda?: { t: number, at: number } | null, vodaTicho?: string, teploty?: Array<[number, number]>, hranica?: number | null,
  *   nahriata?: boolean, dni?: Array<{ d: string, wh: number, ws?: number }>, termin?: TerminInfo, m2?: BojlerM2,
- *   historia?: import('./bojler-m2.js').ZaznamM2[] }} BojlerInfo
+ *   historia?: import('./bojler-m2.js').ZaznamM2[], zmenaPrikonu?: ZmenaPrikonu }} BojlerInfo
  * `hranica` je hranica teploty (null - nie je) a `nahriata`, že ju voda dosiahla a zásuvka bojler nepúšťa
  * (docs/navrhy/bojler-hranica.html). `dni`: posledné dni z histórie pre panel (pridá ich Worker do odpovede, starší nie).
  * `termin`: termín nahriatia pri poslednom hlásení zásuvky (od staršieho Workera chýba). `vodaTicho`: prečo posledné hlásenie
  * teplotu nemalo (dovodTicha v shared/bojler-voda.js), s teplotou chýba. `m2`: model ohrevu M2 (od staršieho Workera chýba).
- * `historia`: rozhodnutia za 48 h (pridá ich Worker do odpovede, docs/navrhy/bojler-historia.html).
+ * `historia`: rozhodnutia za 48 h (pridá ich Worker do odpovede, docs/navrhy/bojler-historia.html). `zmenaPrikonu`: posledná
+ * zmena ohrevu pre prebytok (prebytokPriMerani, len pre Worker).
  */
 
 /**
@@ -354,18 +380,22 @@ function dovodM2(stary, novy, dovod, termin) {
  * @param {BojlerInfo} stary @param {BojlerInfo} novy
  */
 function dovodVypnutia(stary, novy) {
-    if (novy.m2?.dovod === 'vt') return /** @type {const} */ ('draha');
+    if (stary.m2?.dovod === 'vt' || novy.m2?.dovod === 'vt') return /** @type {const} */ ('draha');
     return stary.m2?.dovod === 'plny' ? /** @type {const} */ ('nahriata') : null;
 }
 
 /**
  * Zapol, lebo voda klesla pod najnižšiu teplotu (`najnizsia`), či vypol po takom ohreve (`najnizsiaKoniec`); inak null.
+ * Relé prepne až po odpovedi na hlásenie, takže zapnutie spôsobilo rozhodnutie predošlého hlásenia (`stary.m2.dovod`,
+ * od staršieho Workera nové) a vypnutie ukončilo ohrev, ktorý naposledy zapol (`stary.m2.hrialo`) - rozhodnutie
+ * v hlásení pred vypnutím už bolo „čakať“. 14. 12. 2026 to hlásilo „Prebytok 1,7 kW“ a „Prebytok klesol na -2,0 kW“.
  * @param {BojlerInfo} stary @param {BojlerInfo} novy
  */
 function dovodNajnizsej(stary, novy) {
-    if (hrejeTo(novy)) return novy.m2?.dovod === 'najnizsia' ? /** @type {const} */ ('najnizsia') : null;
+    if (hrejeTo(novy)) return (stary.m2?.dovod ?? novy.m2?.dovod) === 'najnizsia' ? /** @type {const} */ ('najnizsia') : null;
     // Ohrev pod najnižšou, ktorý zastavila drahá sieť, nie je koniec - povie to `draha`.
-    return stary.m2?.dovod === 'najnizsia' && novy.m2?.dovod !== 'vt' ? /** @type {const} */ ('najnizsiaKoniec') : null;
+    const hrialo = stary.m2?.hrialo ?? stary.m2?.dovod;
+    return hrialo === 'najnizsia' && !dovodVypnutia(stary, novy) ? /** @type {const} */ ('najnizsiaKoniec') : null;
 }
 
 /**
