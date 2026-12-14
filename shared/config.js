@@ -810,9 +810,10 @@ export const MOZEM_GROUPS = [
  * Kľúče, ktoré appka už nepoužíva a pri štarte ich zmaže. Mená sa nesmú použiť znova na niečo
  * iné - v starších telefónoch pod nimi môžu ležať staré dáta. `spustenia-v1` boli zápisy
  * „Pustil/a som“ z karty Môžem?, `prva-karta-v1` voľba úvodnej karty - appka sa dnes otvára vždy
- * na karte Teraz, `teraz-den-v1` voľba pásu alebo krivky v karte Deň - dnes je tam len krivka.
+ * na karte Teraz, `teraz-den-v1` voľba pásu alebo krivky v karte Deň - dnes je tam len krivka,
+ * `historia-v1` história elektrárne z Workera - model učenia od 24. 11. 2026 počíta Worker (docs/navrhy/ucenie-vo-workeri.html).
  */
-export const OLD_STORAGE_KEYS = ['spustenia-v1', 'prva-karta-v1', 'teraz-den-v1'];
+export const OLD_STORAGE_KEYS = ['spustenia-v1', 'prva-karta-v1', 'teraz-den-v1', 'historia-v1'];
 
 /**
  * Denník výroby po dňoch pre súhrn na zdieľanie. Kiosk posiela len súčty (dnes, mesiac, rok),
@@ -1078,8 +1079,6 @@ export const UCENIE_KLIMA = {
     riadky: [0, 10],
     znovaMin: 60,
 };
-/** História elektrárne z Workera (`/historia`): { d, dni }. Nová appka ju už len číta, keď nemá model od Workera. */
-export const HISTORIA_STORAGE_KEY = 'historia-v1';
 /** Od ktorého dňa sa appka učí - „Začať odznova“ v Nastavení. Formát: dátum YYYY-MM-DD. */
 export const UCENIE_OD_STORAGE_KEY = 'ucenie-od-v1';
 /** Model učenia od Workera (docs/navrhy/ucenie-vo-workeri.html): { d, z, s, n, o, model }, web/ucenie.js. */
@@ -1121,7 +1120,6 @@ export const STORAGE_KEYS = [
     BOJLER_TERMIN_OZNAM_STORAGE_KEY,
     PREDPOVED_HIST_STORAGE_KEY,
     BEHY_HIST_STORAGE_KEY,
-    HISTORIA_STORAGE_KEY,
     UCENIE_OD_STORAGE_KEY,
     UCENIE_WORKER_STORAGE_KEY,
     RANNA_TRIEDA_STORAGE_KEY,

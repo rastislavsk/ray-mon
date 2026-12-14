@@ -85,9 +85,6 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
 - **Teplota vonku pre klímu, keď klíma stojí** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3; čidlo vypnutej klímy
   sa od 14. 12. nepoužíva): keď bude veľa dní bez čidla (jar), záloha T4 = spätná teplota z Open-Meteo (`past_days`)
   pribalená k existujúcemu dopytu, pozor na limit 429.
-- **Zmazať `historia-v1`** (24. 11. 2026): model učenia počíta Worker (`docs/navrhy/ucenie-vo-workeri.html`),
-  `historia-v1` už len číta telefón bez modelu od Workera. Po pár týždňoch zmazať `HISTORIA_STORAGE_KEY` a jeho čítanie.
-  `/historia` ostáva - appka si ňou večer berie dnešné hodiny domu pre auto zo slnka (`docs/navrhy/auto-mimo-planu.html`).
 - **Auto zo slnka v rannom oznámení** (24. 11. 2026): oznámenie auto nespomína (`docs/navrhy/auto-mimo-planu.html`).
   Ak bude treba, veta „Auto zo slnka ~70 km.“ - service worker by ju musel rátať sám (`swInput`).
 

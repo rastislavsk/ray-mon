@@ -25,7 +25,7 @@ function mojModel(zdroj) {
 /** Model z toho, čo má telefón (iný zdroj merania, alebo kým nemá model od Workera). @param {string} today */
 function vTelefone(today) {
     const vstup = loadUcenie();
-    return naucene({ dni: vstup.historia?.dni ?? [], snimky: vstup.snimky, behy: vstup.behy, today, od: vstup.od });
+    return naucene({ dni: [], snimky: vstup.snimky, behy: vstup.behy, today, od: vstup.od });
 }
 
 /**
