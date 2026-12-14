@@ -15,13 +15,11 @@ Odložené 22. 10. 2026. Zdieľanie nastavenia elektrárne musí v appke z obcho
 - **Google Play TWA** potrebuje `assetlinks.json` na koreni domény (to isté obmedzenie).
 - **Apple:** tenký web obal riskuje zamietnutie (4.2), dve appky ako spam (4.3) → jedna appka.
 - **Zásady ochrany údajov** – v obchodoch povinné (audit 12. 11. 2026, bod 1).
-- **Licencie dát** – overiť podmienky počasia (Open-Meteo, DWD ICON-EU), radaru (OPERA) a uvedenie
+- **Licencie dát** – overiť podmienky počasia (Open-Meteo, DWD ICON-EU), radaru (OPERA), satelitu (EUMETSAT, maska oblakov na Radare) a uvedenie
   zdroja pri komerčnej/obchodnej distribúcii. (Hviezdy: BSC5 cez NASA HEASARC, vyriešené.)
 - **Pozadie pod stavovým riadkom na Androide** (29. 10. 2026): webová appka pod stavový riadok kresliť
   nesmie, PR #388 ho len zafarbí. V TWA overiť edge-to-edge. Kód je pripravený (`viewport-fit=cover`,
   odsadenie o `safe-area-inset-top`). Na iPhone už funguje.
-- **Limit účtu Huawei:** appka a prehliadač vo WhatsAppe sa oň delia (iné úložisko); riešenie len cache
-  vo Workeri, čo porušuje „Worker nič neukladá“.
 - **Widget na plochu** (25. 10. 2026): zatiaľ nie, kvôli dvom verziám (web + natívny obal). PWA skutočný
   widget nemá. Možnosti: manifest `shortcuts` + odznak; Scriptable/KWGT nad `/widget` vo Workeri;
   TWA + Glance (Android); Capacitor/Swift + WidgetKit (iOS). Každá potrebuje `/widget` s výpočtom
@@ -57,16 +55,6 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   zaokrúhlenia násobku, prepočet plánu len pri zmene o viac ako jeden krok, alebo prechod na riadenie len podľa
   Nastavenia (možnosť 1 v `docs/navrhy/bojler-overenie-slnka.html`). Najnižšia teplota je u nás nastavená na 40 °C
   (zámer). Logy: Workers Observability, riadok `historiaM2` (od #623 aj `nast`), vydrží 3 dni.
-- **Presnejšia predpoveď výroby pre bojler s termínom** (28. 11. 2026): bojler musí byť nahriaty do času z Nastavenia
-  a hreje podľa predpovede, tarify a skutočného prebytku (`docs/navrhy/bojler-termin.html`, L3). Čím presnejšia
-  predpoveď, tým menej zbytočného ohrevu zo siete. Vlastná session, po zavedení termínu.
-- **Cieľ termínu bojlera podľa termostatu** (30. 11. 2026, možnosť 3): cieľ termínu = nižšia z hodnôt hranica „Hriať do“
-  a naučená teplota, pri ktorej vypína termostat (z úsekov ohrevu, kde relé ostalo zapnuté a príkon klesol). Termostat
-  vypínajúci pod hranicou potom nespôsobí cyklovanie relé, a termín by mohol znova dohriať vodu, ktorá cez deň vychladla.
-  Teraz platí možnosť 1 (`nahriata` v `DenTerminu`): po dnešnom nahriatí už do polnoci nič zo siete. Riziko hlavne v zime:
-  po poobednom sprchovaní nemusí byť večer dosť teplej vody, slnko ju nedohreje (v lete prebytkov stačí). Nevýhody: učí
-  sa až z viacerých dní, zložitejšie; treba vyriešiť, kedy po nahriatí znova dohrievať (napr. pod hranicou o viac než
-  `BOJLER.vodaHystC` pred termínom či večer).
 - **Učenie aj bez Huawei Northbound** (19. 11. 2026): návrh `docs/navrhy/plan-dna-ucenie.html` počítal s tým, že pri
   kiosku FusionSolar sa appka naučí aspoň opravu predpovede z krivky dňa v telefóne. Zatiaľ sa učí len z histórie
   z Workera, ktorú má iba Northbound. Doplniť: telefón si k snímke predpovede pripíše výrobu po hodinách z krivky dňa.
@@ -94,18 +82,12 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   13 dní (vlhkosť stále okolo 85 %, vlhký teplomer je len posun o 1,3 °C, ten zoberie základ), preto sa nepoužíva. Od 10. 12.
   sa vlhkosť zbiera (B): predpoveď ťahá `relative_humidity_2m` a snímka predpovede dňa má `v` (% po hodinách, `hs:`
   vo Workeri). Vyhodnotiť, keď budú mrazivé dni s rôznou vlhkosťou (suchý mráz oproti hmle).
-- **Teplota vonkajšej jednotky pri vypnutej klíme** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3): overené 14. 12. 2026 -
-  vypnutá klíma drží poslednú hodnotu `otemp` (16 min na 5 °C, po zapnutí hneď 3 °C; adaptér hlási po celých stupňoch).
-  Opravené možnosťou 1: teplota dňa len z bodov zapnutej klímy (`bodyPoDnoch` v `shared/klima.js`). Keď bude veľa dní
-  bez čidla (jar, klíma stojí), záloha T4 = spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu,
-  pozor na limit 429. Dlaždica a panel Klíma pri vypnutej klíme teploty z čidiel neukazujú (pomlčka, graf sa preruší).
+- **Teplota vonku pre klímu, keď klíma stojí** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3; čidlo vypnutej klímy
+  sa od 14. 12. nepoužíva): keď bude veľa dní bez čidla (jar), záloha T4 = spätná teplota z Open-Meteo (`past_days`)
+  pribalená k existujúcemu dopytu, pozor na limit 429.
 - **Zmazať `historia-v1`** (24. 11. 2026): model učenia počíta Worker (`docs/navrhy/ucenie-vo-workeri.html`),
   `historia-v1` už len číta telefón bez modelu od Workera. Po pár týždňoch zmazať `HISTORIA_STORAGE_KEY` a jeho čítanie.
   `/historia` ostáva - appka si ňou večer berie dnešné hodiny domu pre auto zo slnka (`docs/navrhy/auto-mimo-planu.html`).
-- **Učenie domu bez nabíjania auta** (24. 11. 2026): naučená spotreba domu po hodinách (`domDna` v `shared/ucenie.js`)
-  berie aj hodiny, keď sa nabíjalo auto - priemer je potom orezaný na `PLAN_ZIVE.domMax`, ale aj tak vyšší. Večerný prepis
-  auta zo slnka (`domDnes`) také hodiny vynechá; učenie zatiaľ nie. Keď appka bude vedieť o nabíjaní (alebo hodina nad
-  `domMax`), vynechať ich aj z učenia.
 - **Auto zo slnka v rannom oznámení** (24. 11. 2026): oznámenie auto nespomína (`docs/navrhy/auto-mimo-planu.html`).
   Ak bude treba, veta „Auto zo slnka ~70 km.“ - service worker by ju musel rátať sám (`swInput`).
 
@@ -114,10 +96,7 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   či „snežný“; naraz na karte 7 dní aj v páse dní na karte Teraz.
 - **Mapa Radaru širšia** (7. 11. 2026): výrez blokov okolo polohy je dočasný, prerobiť na možnosť B
   alebo C z `docs/navrhy/radar.html`.
-- **Satelit na Radare** (8. 11. 2026, nechané bez zmeny): EUMETView WMS `view.eumetsat.int/geoserver/wms`,
-  bez poplatkov, CORS `*`, limit 20 dopytov v okne. MTG `mtg_fd:vis06_hrfi` (deň) a `mtg_fd:ir105_hrfi`
-  (aj noc), raz za 10 min, oneskorenie ~20 min, výrez ~200 kB. Licenčné podmienky EUMETSAT neprečítané.
-  Rozlíšenie dažďa sa dá zvýšiť z 2 km na 1 km (`zmensenie` v `RADAR`).
+- **Jemnejší dážď na Radare** (8. 11. 2026): rozlíšenie sa dá zvýšiť z 2 km na 1 km (`zmensenie` v `RADAR`).
 - **Graf dňa na Teraz pre ľudí, čo nečítajú grafy** (1. 11. 2026, bez výberu): `docs/navrhy/teraz-obraz-dna.html`
   (A stuha dňa, B plán na dráhe s kapsulami). Mockupy na vetve `claude/teraz-obraz-dna`.
 - **Karta Dnes a ranné oznámenie nepoznajú núdzové časy** z karty Teraz – zladiť.
@@ -141,11 +120,9 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   prepíše („dnes naozaj“); porovnať s tým, čo by naozaj dala strecha. Minimum nabíjačky 4,1 kW (3 fázy) - overiť.
 - Scéna toku energie (17.–18. 11.): dom na kopci, počasie za scénou, impulzy, svietiace okná.
 - Bublina Dnes zo strechy (PR #495).
-- Bojler na prebytky: zapnutie na slnku.
 - Bojler – jedno zariadenie (24. 11. 2026): po vložení nového skriptu do zásuvky panel Bojler dnes ukazuje rozumné
   hodnoty a Shelly 1 Gen3 dostáva 409.
 - Km autom v Štatistike (PR #469, #470).
-- Karta Graf dňa – variant D (PR #458).
 - Teraz ako týždeň; prah `TYZDEN.minPodiel` (25 %) na skutočných dňoch.
 - Hlášky celého dňa: rezerva 2/3 (PR #374).
 - Dážď v štyroch silách pri skutočnom daždi (PR #420).
