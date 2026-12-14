@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { ALL_DAYS, ALL_MONTHS, KLIMA, TARIFF, WORKER_KLIMA_URL } from '../shared/config.js';
+import { ALL_DAYS, ALL_MONTHS, KLIMA, TARIFF, UCENIE_KLIMA, WORKER_KLIMA_URL } from '../shared/config.js';
 import { bodyDna, daikin, dniKlimy, klimaSpojena, klimaStavZ, klimaUkaz, pridajBod, slnkoKlimy, zHlasenia } from '../shared/klima.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS, klimaNastZ, klimaSekcia } from '../shared/nastavenie-klima.js';
@@ -481,6 +481,24 @@ test('dniKlimy: prvý raz dni z počítadla, z bodov aj zo súčtov adaptéra (d
     assert.deepEqual([dni[0].d, dni[0].h, dni[0].t, dni[0].n, dni[0].th], ['2026-11-13', null, null, 0, undefined]);
     // Ten istý deň znova: nič nové.
     assert.equal(dniKlimy({ stare: dni, k, stary: k, body }, NOW + 60000, TZ), dni);
+});
+
+test('dniKlimy: teplota vonku len pri zapnutej klíme - vypnutá drží poslednú hodnotu čidla', () => {
+    const k = stav();
+    const od = Date.parse('2026-11-24T23:00:00Z');
+    const pol = od + 10 * 3600 * 1000;
+    let body = bodyKlimy(od, pol);
+    const vypnuta = { ...k, pow: false, vonkuC: 5, w: 10, stempC: 22 };
+    for (let t = pol + KLIMA.bodKrokMin * 60000; t < od + 24 * 3600 * 1000; t += KLIMA.bodKrokMin * 60000)
+        body = pridajBod(body, vypnuta, t);
+    // Bod spred 10. 12. 2026 nemá piatu hodnotu a platí.
+    body = [.../** @type {import('../shared/klima.js').BodyKlimy} */ ([[Math.floor(od / 60000) + 1, 220, 30, 600]]), ...body];
+    const vcera = /** @type {import('../shared/klima.js').DenKlimy} */ (
+        dniKlimy({ stare: [], k, stary: null, body }, NOW, TZ).find((x) => x.d === '2026-11-25')
+    );
+    assert.equal(vcera.t, 3, 'zamrznutých 5 °C z vypnutej klímy sa neráta');
+    assert.ok(vcera.n < UCENIE_KLIMA.minBodov, '14 h vypnutá: málo bodov, model vezme predpoveď');
+    assert.equal(vcera.th?.[20], null, 'hodina vypnutej klímy bez teploty');
 });
 
 test('dniKlimy: po polnoci včerajšok z posledných hodín, s počítadlom presnejší, potom nič', () => {

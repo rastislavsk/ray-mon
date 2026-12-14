@@ -94,9 +94,11 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   13 dní (vlhkosť stále okolo 85 %, vlhký teplomer je len posun o 1,3 °C, ten zoberie základ), preto sa nepoužíva. Od 10. 12.
   sa vlhkosť zbiera (B): predpoveď ťahá `relative_humidity_2m` a snímka predpovede dňa má `v` (% po hodinách, `hs:`
   vo Workeri). Vyhodnotiť, keď budú mrazivé dni s rôznou vlhkosťou (suchý mráz oproti hmle).
-- **Teplota vonkajšej jednotky pri vypnutej klíme** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3): neoverené, či
-  adaptér hlási `otemp` aj pri vypnutej klíme. Pozrieť v `kh:` (`n` bodov za deň). Keď dní s čidlom bude málo, záloha T4 =
-  spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu, pozor na limit 429.
+- **Teplota vonkajšej jednotky pri vypnutej klíme** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3): overené 14. 12. 2026 -
+  vypnutá klíma drží poslednú hodnotu `otemp` (16 min na 5 °C, po zapnutí hneď 3 °C; adaptér hlási po celých stupňoch).
+  Opravené možnosťou 1: teplota dňa len z bodov zapnutej klímy (`bodyPoDnoch` v `shared/klima.js`). Keď bude veľa dní
+  bez čidla (jar, klíma stojí), záloha T4 = spätná teplota z Open-Meteo (`past_days`) pribalená k existujúcemu dopytu,
+  pozor na limit 429. Dlaždica Klíma pri vypnutej klíme ukazuje „vonku“ starú hodnotu - zatiaľ nechané.
 - **Zmazať `historia-v1`** (24. 11. 2026): model učenia počíta Worker (`docs/navrhy/ucenie-vo-workeri.html`),
   `historia-v1` už len číta telefón bez modelu od Workera. Po pár týždňoch zmazať `HISTORIA_STORAGE_KEY` a jeho čítanie.
   `/historia` ostáva - appka si ňou večer berie dnešné hodiny domu pre auto zo slnka (`docs/navrhy/auto-mimo-planu.html`).

@@ -627,8 +627,9 @@
                     podcení kúrenie (štatistici tomu hovoria zriedenie regresie). Kalibrácia zase vyruší skreslenie čidla jednotky
                     (odmrazovanie, slnko).
                     <p class="pozn">
-                        Neoverené: či adaptér hlási <code>otemp</code> aj pri vypnutej klíme. Ak nie a dní s meraním bude málo, záloha je
-                        <b>T4</b>, spätná teplota z Open-Meteo (<code>past_days</code>) pribalená k existujúcemu dopytu. Pozor na limit 429.
+                        Overené 14. 12. 2026: vypnutá klíma drží poslednú hodnotu <code>otemp</code>, preto sa teplota dňa berie len z bodov
+                        zapnutej klímy. Keď dní s meraním bude málo, záloha je <b>T4</b>, spätná teplota z Open-Meteo
+                        (<code>past_days</code>) pribalená k existujúcemu dopytu. Pozor na limit 429.
                     </p>
                 </div>
             </section>
