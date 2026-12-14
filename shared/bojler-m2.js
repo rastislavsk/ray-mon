@@ -550,11 +550,12 @@ function slnkoHreje(v) {
 }
 
 /**
- * Je voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html)? Pod ňou áno; ohrev, ktorý pre ňu začal (`hreje`), drží,
- * kým voda nemá o BOJLER.vodaHystC viac. Bez teploty nie.
- * @param {number | null} t @param {number} najnizsiaC @param {boolean} hreje
+ * Je voda pod najnižšou teplotou (docs/navrhy/bojler-najnizsia.html)? Pod ňou áno; a kým voda od poklesu pod ňu (`drzi`:
+ * predošlé hlásenie bolo pod najnižšou) nemá o BOJLER.vodaHystC viac - aj keď medzitým hrialo slnko či plán alebo ohrev
+ * prerušila drahá sieť (11. 12. 2026 slnko prevzalo ohrev a po ňom bojler vypol pri 40,0 a 43,6 °C). Bez teploty nie.
+ * @param {number | null} t @param {number} najnizsiaC @param {boolean} drzi
  */
-export const podNajnizsou = (t, najnizsiaC, hreje) => t !== null && (t < najnizsiaC || (hreje && t < najnizsiaC + BOJLER.vodaHystC));
+export const podNajnizsou = (t, najnizsiaC, drzi) => t !== null && (t < najnizsiaC || (drzi && t < najnizsiaC + BOJLER.vodaHystC));
 
 /**
  * Prečo bojler hreje či nie (história rozhodnutí, docs/navrhy/bojler-historia.html): `plan` štvrťhodina plánu, `slnko` prebytok

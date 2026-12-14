@@ -167,7 +167,8 @@ termostat) a len toľko nad plný, koľko sa do 24 h minie; zásuvka vtedy dosta
 zo slnka nehreje, plán ide ďalej.
 Najnižšia teplota a drahá sieť (`docs/navrhy/bojler-najnizsia.html`, A, 7. 12. 2026; nahradilo zadanie „o 12:00 na 3 sprchy“):
 keď čidlo ukáže menej ako „Najnižšia teplota“ (Nastavenie pod Teplotou vody, predvolene 45 °C, `najnizsiaC` v `bn:`), bojler
-mimo drahej siete hreje, kým nemá o `BOJLER.vodaHystC` viac (`podNajnizsou`, dôvod `najnizsia`; slnko a plán majú prednosť).
+mimo drahej siete hreje, kým nemá o `BOJLER.vodaHystC` viac (`podNajnizsou`, dôvod `najnizsia`; slnko a plán majú prednosť,
+no keď prestanú, ohrev do +5 °C drží ďalej - príznak `podNajnizsou` v `b.m2`, 14. 12. 2026).
 V drahej sieti (VT) sa zo siete nehreje nikdy - ani plán (štvrťhodiny VT nevyberie), ani jeho dohrev; zo slnka áno. VT pozná
 Worker z masky `vt` vo vstupoch dňa od telefónu (`bq:`, úroveň pásma `draha`), aj zo staršieho dňa; bez nej VT nepozná. Čidlo
 meria spodok, takže po väčšej sprche hreje hneď - vedomé rozhodnutie. Bez bubliny, v paneli je čiara „najnižšie“ na krivke
