@@ -7,11 +7,13 @@ import {
     PAMAT_ZACIATOK,
     prahyZ,
     prebytokBezBojlera,
+    prebytokPriMerani,
     rozhodni,
     suctyDna,
     zariadenieBojlera,
     zaznamenaj,
     zmenaOhrevu,
+    zmenaPrikonu,
 } from '../shared/bojler.js';
 import { BOJLER } from '../shared/config.js';
 import { bojlerZmenaText } from '../shared/messages-oznamenia.js';
@@ -46,6 +48,40 @@ test('prebytok bez bojlera: dodávka do siete a k nej príkon zapnutého bojlera
     assert.equal(prebytokBezBojlera(0.1, true, 2200), 2.3);
     assert.equal(prebytokBezBojlera(-1.4, false, 2200), -1.4, 'vypnuté relé nič neberie');
     assert.equal(prebytokBezBojlera(1, true, -5), 1);
+});
+
+test('prebytok pri meraní: meranie spred zapnutia či vypnutia ráta s príkonom bojlera spred zmeny (14. 12. 2026)', () => {
+    const M = 60000;
+    /** @param {number} min @param {boolean} rele @param {number} w @returns {import('../shared/bojler.js').BojlerInfo} */
+    const b = (min, rele, w) => ({
+        kontaktAt: min * M,
+        rele,
+        w,
+        prebytokKw: null,
+        prahy: { zapKw: 2.3, vypKw: 2 },
+        den: null,
+        rucne: false,
+    });
+    // 10:30:41 rozhodol zapnúť, 10:31:42 zásuvka hreje 2251 W; meranie siete je z 10:28:43, keď bojler nehrial.
+    const zapol = zmenaPrikonu(b(630, false, 0), true, 2251);
+    assert.deepEqual(zapol, { at: 630 * M, w: 0 });
+    assert.equal(prebytokPriMerani(-0.537, 628 * M, true, 2251, zapol), -0.537, 'nie 1,7 kW');
+    // Meranie v tom istom hlásení, po ktorom zásuvka prepla, je ešte bez bojlera.
+    assert.equal(prebytokPriMerani(-0.537, 630 * M, true, 2251, zapol), -0.537);
+    // Nové meranie po zapnutí už bojler má.
+    assert.equal(prebytokPriMerani(-2.59, 639 * M, true, 2257, zapol), -0.333);
+    // Ďalšie hlásenie bez zmeny zmenu drží.
+    assert.equal(zmenaPrikonu({ ...b(631, true, 2251), zmenaPrikonu: zapol }, true, 2239), zapol);
+    // Vypnutie: meranie spred neho bojler ešte mal - jeho príkon sa pripočíta, nie nula.
+    const vypol = zmenaPrikonu(b(649, true, 2262.8), false, 0);
+    assert.deepEqual(vypol, { at: 649 * M, w: 2262.8 });
+    assert.equal(prebytokPriMerani(-2.011, 649 * M, false, 0, vypol), 0.252);
+    assert.equal(prebytokPriMerani(0.669, 651 * M, false, 0, vypol), 0.669);
+    // Termostat vypol pri zapnutom relé: zmena aj bez prepnutia relé.
+    assert.deepEqual(zmenaPrikonu(b(700, true, 2200), true, 3), { at: 700 * M, w: 2200 });
+    // Bez predošlého hlásenia či bez zmeny ako predtým.
+    assert.equal(zmenaPrikonu(null, true, 2200), undefined);
+    assert.equal(prebytokPriMerani(0.1, 5, true, 2200, undefined), 2.3);
 });
 
 test('prahy zo skriptu: v rozsahu a s medzerou, inak predvolené', () => {
@@ -437,6 +473,24 @@ test('zmena ohrevu pri M2: koniec úseku plánu nie je „prebytok klesol“ - p
     assert.equal(bojlerZmenaText(/** @type {any} */ (pod)).body, 'Voda klesla pod 45 °C, dohrieva ju.');
     const nad = zmenaOhrevu(b(1, true, 2200, { m2: { ...n, dovod: 'najnizsia' } }), b(2, false, 0, { m2: { ...n, dovod: 'caka' } }));
     assert.equal(bojlerZmenaText(/** @type {any} */ (nad)).body, 'Voda má znova viac ako 45 °C.');
+    // 14. 12. 2026: relé prepne až po odpovedi - o 10:30 rozhodla najnižšia, o 10:31 pri zapnutí už (falošne) slnko;
+    // o 10:49 rozhodol „čakať“, o 10:50 relé vyplo. Dôvod je z rozhodnutia, ktoré prepnutie spôsobilo.
+    const n40 = { ...m2, najnizsiaC: 40 };
+    const zapol = /** @type {any} */ (
+        zmenaOhrevu(b(630, false, 0, { m2: { ...n40, dovod: 'najnizsia' } }), b(631, true, 2251, { m2: { ...n40, dovod: 'slnko' } }))
+    );
+    assert.equal(bojlerZmenaText(zapol).body, 'Voda klesla pod 40 °C, dohrieva ju.');
+    const vypol = zmenaOhrevu(
+        b(649, true, 2262, { m2: { ...n40, dovod: 'caka', hrialo: 'najnizsia' } }),
+        b(650, false, 0, { m2: { ...n40, dovod: 'caka', hrialo: 'najnizsia' } }),
+    );
+    assert.equal(bojlerZmenaText(/** @type {any} */ (vypol)).body, 'Voda má znova viac ako 40 °C.');
+    // Drahú sieť povie aj rozhodnutie pred vypnutím.
+    const vt = zmenaOhrevu(
+        b(649, true, 2262, { m2: { ...n40, dovod: 'vt', hrialo: 'najnizsia' } }),
+        b(650, false, 0, { m2: { ...n40, dovod: 'caka', hrialo: 'najnizsia' } }),
+    );
+    assert.equal(vt?.dovod, 'draha');
     assert.equal(/** @type {any} */ (bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, najnizsiaC: 47 } })).m2.najnizsiaC, 45);
     assert.equal(/** @type {any} */ (bojlerInfoZ({ ...b(2, false, 0), m2: { ...m2, najnizsiaC: 50 } })).m2.najnizsiaC, 50);
 });
