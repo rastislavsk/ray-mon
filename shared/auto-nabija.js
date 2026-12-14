@@ -492,7 +492,7 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
             const c = casti(x, sVt);
             return {
                 cas: kedy(b.m, now, tz),
-                km: `${kmBehu(b)} km`,
+                kwh: kwhDna(b.wh),
                 casti: c.map(({ tone, wh }) => ({ tone, wh })),
                 sr: c
                     .filter((k) => k.wh > 0)

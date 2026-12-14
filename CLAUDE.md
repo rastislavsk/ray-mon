@@ -348,6 +348,8 @@ energiu bežiaceho behu a dnešných skončených (`wh`, `dnes` v `infoZasuviek`
 Posledných 14 dní (`dniPanela`, `PANEL_DNI`): bojler z histórie `hd:` cez malý kľúč `bdn:` (zapíše `koniecDna`,
 dni od 28. 11. 2026 majú aj `ws` zo siete) so stavom bojlera, auto z behov (`AUTO_NABIJA.dni` 14, súčet zo slnka za 7 dní),
 spotrebič počty behov z `bz:` (`pocetBehov`, s `/bezi`), klíma ako predtým. Od staršieho Workera tie riadky chýbajú.
+Vrch stĺpcov je najväčší deň + 10 % (`DNI_REZERVA`, 14. 12. 2026 - okrúhly krok natiahol 60 kWh auta na 100), čiary skaly sú pod ním.
+Zoznam Nabíjania v paneli Auto ukazuje kWh behu, nie km (spotreba auta sa mení, kWh zo Shelly je presné).
 Nový údaj panela patrí na miesto kostry.
 
 ## Dlaždice bez farby stavu

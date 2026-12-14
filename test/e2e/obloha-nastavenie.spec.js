@@ -1549,7 +1549,7 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#tz-auto-podr-d summary span')).toHaveText(AUTO_NABIJA_TEXTS.podrobnosti);
         await expect(page.locator('#tz-auto-podr p b')).toHaveText(d.podrobnosti.map((r) => r.v));
         await expect(behy.locator('> span:first-child')).toHaveText(d.behy.map((r) => r.cas));
-        await expect(behy.locator('b')).toHaveText(d.behy.map((r) => r.km));
+        await expect(behy.locator('b')).toHaveText(d.behy.map((r) => r.kwh));
         await expect(page.locator('#tz-auto-sucty p b').last()).toHaveText(d.tyzden.v);
         await expect(page.locator('#tz-auto-oznam-z')).toHaveAttribute('aria-checked', 'false');
         await expect(page.locator('#tz-auto-oznam-k')).toHaveAttribute('aria-checked', 'false');

@@ -381,7 +381,7 @@ test('panel Auto počas nabíjania: riadok stavu, beh, energia podľa zdroja s V
     assert.equal(d.behy.length, 2);
     assert.equal(d.behy[0].cas, 'dnes 12:00');
     assert.equal(d.behy[1].cas, 'včera 13:00');
-    assert.equal(d.behy[1].km, '30 km');
+    assert.equal(d.behy[1].kwh, '6,0 kWh', 'kWh behu, nie km');
     assert.match(d.behy[1].sr, /6,0 kWh zo siete/);
     assert.deepEqual(d.slnkoDnes, { l: 'Slnko by dnes dalo', v: '~80 km · 13,4 kWh' });
     assert.equal(d.tyzden.v, '~20 km · ušetrené ≈ 0,72 €', '4,5 kWh zo slnka, 2,7 kWh v VT po 0,2 a 1,8 kWh v NT po 0,1');
