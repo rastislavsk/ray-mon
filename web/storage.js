@@ -16,7 +16,6 @@ import {
     ZASUVKA_OZNAM_STORAGE_KEY,
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
-    HISTORIA_STORAGE_KEY,
     TEPLOMER_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     IZBA_STORAGE_KEY,
@@ -47,7 +46,7 @@ import { autoDenZ } from '../shared/auto-slnko.js';
 import { parseBezi, parseCaka } from '../shared/bezi.js';
 import { parseDayLog } from '../shared/daylog.js';
 import { parsePredpovedHist, pridajBehy, snimkaPredpovede } from '../shared/historia.js';
-import { parseHistoria, nauceneZ, staraKlima } from '../shared/ucenie.js';
+import { nauceneZ, staraKlima } from '../shared/ucenie.js';
 import { DATE_RE, isObj } from '../shared/valid.js';
 import { domaToStored, domaZOznameni, parseDoma } from '../shared/doma.js';
 import { teplomerZ } from '../shared/nastavenie-bojler.js';
@@ -367,20 +366,14 @@ export function saveBeziCaka(caka) {
 }
 
 /**
- * Vstupy učenia Plánu dňa (shared/ucenie.js): história z Workera stiahnutá v deň `d`, snímky predpovede, behy a od
- * ktorého dňa sa appka učí („Začať odznova“). Bez úložiska prázdne.
- * @returns {{ historia: { d: string, dni: import('../shared/historia.js').DenHistorie[] } | null,
- *   snimky: import('../shared/historia.js').SnimkaPredpovede[], behy: import('../shared/bezi.js').Zapis[], od: string | null }}
+ * Vstupy učenia Plánu dňa (shared/ucenie.js): snímky predpovede, behy a od ktorého dňa sa appka učí („Začať odznova“).
+ * Bez úložiska prázdne.
+ * @returns {{ snimky: import('../shared/historia.js').SnimkaPredpovede[], behy: import('../shared/bezi.js').Zapis[],
+ *   od: string | null }}
  */
 export function loadUcenie() {
-    const historia = readJson(
-        HISTORIA_STORAGE_KEY,
-        (/** @type {any} */ x) => (x && typeof x.d === 'string' && DATE_RE.test(x.d) ? { d: x.d, dni: parseHistoria(x.dni) } : null),
-        null,
-    );
     const od = read(UCENIE_OD_STORAGE_KEY);
     return {
-        historia,
         snimky: readJson(PREDPOVED_HIST_STORAGE_KEY, parsePredpovedHist, []),
         behy: readJson(BEHY_HIST_STORAGE_KEY, parseBezi, []),
         od: od && DATE_RE.test(od) ? od : null,

@@ -402,7 +402,7 @@ predpovede posiela prvý telefón, ktorý ich má (`hs:`, platí prvá, `zlucSni
 `HISTORIA.dni` dní (`/bezi` telefónu vracia len dnešok), „Začať odznova“ je spoločné (`uo:`). Telefón sa pýta
 raz za deň, s novou dnešnou snímkou a pri „Začať odznova“ (`web/ucenie.js`, `ucenie-worker-v1` s menom elektrárne);
 prvýkrát pošle aj všetky svoje snímky, behy a `ucenie-od-v1`. Kým model od Workera nemá, a pri inom zdroji merania,
-počíta ho telefón sám. `/historia` ostáva len pre staršiu appku v cache, `historia-v1` sa už len číta.
+počíta ho telefón sám - zo snímok a behov, histórie Workera v telefóne niet (`historia-v1` appka pri štarte zmaže, 14. 12. 2026). `/historia` ostáva pre večerný prepis auta zo slnka (`web/auto-den.js`).
 
 Klimatizácia sa učí zvlášť (`docs/navrhy/ucenie-klima.html`, C: M2 + T3 + S1 + N2, 10. 12. 2026): Worker ju odpočíta
 z domu ako bojler a auto (`domKw`), hodina celá bez nej zapíše dňu `kd` a `slnkoKlimy` od nej klímu od domu neodpočíta.
@@ -431,8 +431,8 @@ dňa) ho nevidia. Bojler, ktorý riadi zásuvka, ide v pláne pred všetkými: `
 to isté `rozhodni` ako Worker nad rozpočtom plánu, práčka a sušička potom idú natvrdo a bojler sa odsimuluje znova
 (`bojlerPrvy` v `shared/plan-dna.js`).
 
-Učenie (`shared/ucenie.js`, `UCENIE`) nemá vlastný stav: `web/ucenie.js` po každej obnove dát prepočíta model z histórie
-Workera (stiahnutej raz za deň, `historia-v1`), snímok predpovede a behov. Naučená oprava predpovede sa pridáva na jednom
+Učenie (`shared/ucenie.js`, `UCENIE`) nemá vlastný stav: `web/ucenie.js` po každej obnove dát prepočíta model zo snímok
+predpovede a behov, keď nemá model od Workera. Naučená oprava predpovede sa pridáva na jednom
 mieste - `sNaucenim` vo `web/render/index.js` pred kreslením; v stave ostáva predpoveď tak, ako prišla, lebo z nej sa
 učí. Spotreba domu po hodinách (`ctx.dom`) a potreba bojlera (`potrebaBojlera`) idú do Plánu dňa cez `input.ucenie`.
 Hodina, v ktorej je medián domu nad `PLAN_ZIVE.domMax` (nabíjanie auta, niečo veľké), sa do profilu domu nezaráta
