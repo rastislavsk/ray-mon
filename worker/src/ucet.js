@@ -68,6 +68,7 @@ import {
     rozhodniM2,
     podNajnizsou,
     spotreba24,
+    spotrebaDniM2,
     stavM2Z,
     teploWh,
     vikend,
@@ -684,22 +685,43 @@ export class UcetHuawei {
         const today = localDateKey(now, NB.pasmo);
         const v = await this.vstupyUcenia(plant, req, today);
         const um = `um:${plant}`;
-        const ulozeny = /** @type {{ d: string, model: import('../../shared/ucenie.js').Naucene } | null | undefined} */ (
+        const ulozeny = /** @type {{ d: string, model: import('../../shared/ucenie.js').Naucene, m2?: boolean } | null | undefined} */ (
             await this.storage.get(um)
         );
-        // Model s klímou v starom tvare (priamka spred C + B) sa prepočíta hneď, nie až zajtra.
-        let model = ulozeny?.d === today && !v.zmena && !staraKlima(ulozeny.model) ? ulozeny.model : null;
+        // Model s klímou v starom tvare (priamka spred C + B) či bojlerom spred spotreby z M2 (`m2`) sa prepočíta hneď, nie až zajtra.
+        let model = ulozeny?.d === today && ulozeny.m2 && !v.zmena && !staraKlima(ulozeny.model) ? ulozeny.model : null;
         const pocital = !model;
         const klima = /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`)) ?? [];
         if (!model) {
             const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`)) ?? [];
-            model = naucene({ dni, snimky: v.snimky, behy: v.behy, today, od: v.od, klima, zasuvky: await this.dniZasuviek(plant) });
-            v.zapis[um] = { d: today, model };
+            const zasuvky = await this.dniZasuviek(plant);
+            model = naucene({
+                dni,
+                snimky: v.snimky,
+                behy: v.behy,
+                today,
+                od: v.od,
+                klima,
+                zasuvky,
+                bojler: await this.spotrebaBojlera(plant),
+            });
+            v.zapis[um] = { d: today, model, m2: true };
         }
         if (Object.keys(v.zapis).length) await this.storage.put(v.zapis);
         // Na vyšetrenie, prečo appka klímu v Nastavení neukazuje (docs/navrhy/ucenie-klima.html): z čoho sa učí a čo vyšlo.
         console.log(JSON.stringify({ ucenie: zaznamUcenia(model, klima, v.snimky, pocital) }));
         return { ucenie: model };
+    }
+
+    /**
+     * Spotreba bojlera po dňoch z modelu M2 (`bm:`, `bmd:`) pre učenie potreby bojlera; bez modelu nič.
+     * @param {string} plant
+     */
+    async spotrebaBojlera(plant) {
+        const s = stavM2Z(await this.storage.get(`bm:${plant}`));
+        if (!s) return [];
+        const hranica = hranicaZ(await this.storage.get(`bh:${plant}`));
+        return spotrebaDniM2(dniM2Z(await this.storage.get(`bmd:${plant}`)), s, cielTeploty(hranica, s));
     }
 
     /**

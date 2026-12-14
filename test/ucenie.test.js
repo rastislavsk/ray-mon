@@ -143,27 +143,35 @@ test('spotreba domu: po hodinách zvlášť pracovný deň a víkend, bez hodín
     assert.deepEqual([vikend('2026-11-22'), vikend('2026-11-23')], [true, false]);
 });
 
-test('potreba bojlera: medián dní, keď ho vypol termostat, po pásmach teploty', () => {
+test('potreba bojlera: medián spotreby dní z M2, po pásmach teploty, len dni v okne učenia', () => {
     const wh = [3400, 3600, 3500, 2600, 2400, 2500, 9000];
     const t = [0, 1, 2, 10, 11, 12, 20];
-    const historia = wh.map((x, i) => den(addDays(DNES, -1 - i), { b: { wh: x, hotovo: true } }));
+    const bojler = wh.map((x, i) => ({ d: addDays(DNES, -1 - i), wh: x }));
     const snimky = t.map((x, i) => snimka(addDays(DNES, -1 - i), { t: x }));
-    const nedohrial = den(addDays(DNES, -8), { b: { wh: 100, hotovo: false } });
-    const n = naucene({ dni: [...historia, nedohrial], snimky, behy: [], today: DNES, od: null });
+    // Dnešok a deň pred „Začať odznova“ sa nerátajú.
+    const mimo = [
+        { d: DNES, wh: 100 },
+        { d: addDays(DNES, -30), wh: 100 },
+    ];
+    const n = naucene({ dni: [], snimky, behy: [], today: DNES, od: addDays(DNES, -20), bojler: [...bojler, ...mimo] });
     assert.deepEqual(n.bojler, { pasma: [3500, 2500, null], vsetky: 3400 });
+    assert.equal(n.dni, wh.length, 'dni bojlera sa rátajú do dní učenia');
     assert.equal(potrebaBojlera(n, 2), 3500);
     assert.equal(potrebaBojlera(n, 25), 3400, 'v teple ešte nenaučené - za všetky dni');
     assert.equal(potrebaBojlera(n, null), 3400);
-    const bezTeploty = naucene({ dni: historia, snimky: [], behy: [], today: DNES, od: null });
+    const bezTeploty = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, bojler });
     assert.deepEqual(bezTeploty.bojler.pasma, [null, null, null]);
     assert.equal(bezTeploty.bojler.vsetky, 3400);
-    const obrovsky = naucene({
-        dni: wh.map((_, i) => den(addDays(DNES, -1 - i), { b: { wh: 20000, hotovo: true } })),
+    // Dni, keď bojler vypol termostat, sa už nerátajú - potreba je len z M2.
+    const termostat = naucene({
+        dni: dni(7, (d) => den(d, { b: { wh: 3000, hotovo: true } })),
         snimky: [],
         behy: [],
         today: DNES,
         od: null,
     });
+    assert.equal(termostat.bojler.vsetky, null);
+    const obrovsky = naucene({ dni: [], snimky: [], behy: [], today: DNES, od: null, bojler: bojler.map((x) => ({ ...x, wh: 20000 })) });
     assert.equal(obrovsky.bojler.vsetky, UCENIE.bojlerWh[1]);
 });
 
