@@ -1466,6 +1466,28 @@ test('najnižšia teplota (docs/navrhy/bojler-najnizsia.html): pod ňou dohreje 
     assert.equal((await hlas(66, 47, false)).zapni, true, 'pod novou najnižšou');
 });
 
+test('najnižšia teplota: keď medzitým hrialo slnko, ohrev drží do najnižšej + BOJLER.vodaHystC (11. 12. 2026)', async () => {
+    let sietW = 100;
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => sietW });
+    await handleBojlerTermin(post('/bojler-termin', JSON.stringify({ pecat: telefon, termin: 1320, objem: null })), env, po(0));
+    const hlas = async (/** @type {number} */ min, /** @type {number} */ t, /** @type {boolean} */ rele) =>
+        (await handleBojler(bojlerReq({ pecat: zasuvka, rele, w: rele ? 2200 : 0, e: 1, t }), env, po(min))).json();
+    const dovod = async (/** @type {number} */ min) =>
+        (await (await handleBojlerStav(post('/bojler-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json()).bojler.m2.dovod;
+    assert.equal((await hlas(1, 38, false)).zapni, true);
+    assert.equal(await dovod(1), 'najnizsia');
+    // Meranie Huawei v 6. minúte: prebytok, ohrev prevezme slnko.
+    sietW = 2500;
+    assert.equal((await hlas(6, 46, true)).zapni, true);
+    assert.equal(await dovod(6), 'slnko');
+    // V 11. minúte slnko zmizlo pri 48 °C - najnižšia (45) + 5 °C ešte nie je.
+    sietW = -2000;
+    assert.equal((await hlas(11, 48, true)).zapni, true, 'drží do najnižšej + BOJLER.vodaHystC');
+    assert.equal(await dovod(11), 'najnizsia');
+    assert.equal((await hlas(12, 50.5, true)).zapni, false);
+    assert.equal((await hlas(13, 47, false)).zapni, false, 'po dohriatí nad najnižšou nezapne');
+});
+
 test('termín: zásuvka v termíne mlčí - budík objektu pošle oznámenie raz; ozývajúca sa zásuvka nie', async () => {
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100, pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
     // Termín 16:00 výslovne (predvolený je od 2. 12. 2026 18:00), scenáre rátajú s 13:00 - 16:00.

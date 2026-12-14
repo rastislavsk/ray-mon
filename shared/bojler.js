@@ -266,8 +266,10 @@ function pripocitajQ(beh, min, wh, siet) {
  *   odbery: import('./bojler-m2.js').Udalost[], dalsi: { min: number, wh: number, zajtra: boolean, pct?: number } | null,
  *   prac: import('./bojler-m2.js').Udalost[], vik: import('./bojler-m2.js').Udalost[], dni: number, dniVik: number,
  *   dovod?: import('./bojler-m2.js').DovodM2, hrialo?: import('./bojler-m2.js').DovodM2 | null, slnecne?: number[],
- *   zajtraStvrte?: number[], navyse?: boolean, dohrev?: boolean }} BojlerM2
+ *   zajtraStvrte?: number[], navyse?: boolean, dohrev?: boolean, podNajnizsou?: boolean }} BojlerM2
  * `dovod`: prečo pri hlásení rozhodol, ako rozhodol, `hrialo`: prečo naposledy zapol (od staršieho Workera chýbajú).
+ * `podNajnizsou`: voda je pod najnižšou teplotou a ešte nemá o BOJLER.vodaHystC viac (`podNajnizsou` v bojler-m2.js) - len pre
+ * Worker, appka ho nečíta.
  * Pre hlášky panela (docs/navrhy/bojler-hlasky.html, druhá časť; od staršieho Workera chýbajú): `slnecne` dnešné štvrťhodiny
  * plánu, ktoré sú slnečné, `zajtraStvrte` štvrťhodiny plánu zajtra, `dalsi.pct` odhad percent plného v čase odberu podľa plánu,
  * `navyse` hreje zo slnka nad plný, `dohrev` dohrieva po úseku plánu.

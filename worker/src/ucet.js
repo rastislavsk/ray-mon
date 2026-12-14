@@ -135,12 +135,13 @@ const stavPrePlan = (s, plny, krokWh, nenahriata) => (nenahriata ? { ...s, E: Ma
 /**
  * Vstupy rozhodnutia M2 z hlásenia: ručný režim, relé, prebytok, čidlo a nahriatie, či ohrev, ktorý začal plán (posledné
  * rozhodnutie v histórii), beží ďalej (`dohrev`) - nie keď termostat vypol (relé zapnuté, príkon klesol) -, či je teraz drahá
- * sieť (`vt` z masky štvrťhodín dňa) a či je voda pod najnižšou teplotou (`pod`, docs/navrhy/bojler-najnizsia.html).
- * Dohrev len za posledným úsekom pred požiadavkou (`posledny`, docs/navrhy/bojler-overenie-slnka.html).
+ * sieť (`vt` z masky štvrťhodín dňa) a či je voda pod najnižšou teplotou (`pod`, docs/navrhy/bojler-najnizsia.html; `drzi`
+ * z predošlého hlásenia, `drziNajnizsiu`).
+ * Dohrev len za posledným úsekom pred požiadavkou (`dohrevPovoleny`, docs/navrhy/bojler-overenie-slnka.html).
  * @param {{ rucne: boolean, rele: boolean, w: number, t: number | null, prebytokKw: number | null, v: { nahriata: boolean },
- *   hrialo: import('../../shared/bojler-m2.js').DovodM2 | null }} x
+ *   hrialo: import('../../shared/bojler-m2.js').DovodM2 | null, drzi: boolean }} x
  * @param {import('../../shared/bojler-m2.js').ZaznamM2[]} historia @param {boolean} cidlo
- * @param {{ vt: number[] | null, nowMin: number, najnizsiaC: number, posledny: boolean }} o
+ * @param {{ vt: number[] | null, nowMin: number, najnizsiaC: number, plan: { stvrte: number[], poziadavky: Parameters<typeof dohrevPovoleny>[1] }, q0: number }} o
  */
 function vstupRozhodnutia(x, historia, cidlo, o) {
     return {
@@ -149,9 +150,9 @@ function vstupRozhodnutia(x, historia, cidlo, o) {
         prebytokKw: x.prebytokKw,
         cidlo,
         nahriata: x.v.nahriata,
-        dohrev: behPlanu(x, historia) && o.posledny,
+        dohrev: behPlanu(x, historia) && dohrevPovoleny(o.plan.stvrte, o.plan.poziadavky, o.q0),
         vt: o.vt?.[Math.floor(o.nowMin / BOJLER_TERMIN.stvrtMin)] === 1,
-        pod: podNajnizsou(x.t, o.najnizsiaC, x.rele && x.hrialo === 'najnizsia'),
+        pod: podNajnizsou(x.t, o.najnizsiaC, x.drzi),
     };
 }
 
@@ -199,6 +200,13 @@ const hranicaZasuvky = (h) => ({ maxC: h, minC: h === null ? null : h - BOJLER.v
 
 /** Prečo bojler naposledy zapol (predošlé hlásenie), od staršieho Workera null. @param {BojlerInfo | undefined} stary */
 const hrialoZ = (stary) => stary?.m2?.hrialo ?? null;
+
+/**
+ * Bola voda pri predošlom hlásení pod najnižšou teplotou (`podNajnizsou`)? Uložené rozhodnutie staršieho Workera ho nemá -
+ * vtedy ako predtým: relé zapnuté a naposledy zaplo kvôli najnižšej.
+ * @param {BojlerInfo | undefined} stary @param {boolean} rele
+ */
+const drziNajnizsiu = (stary, rele) => stary?.m2?.podNajnizsou ?? (rele && hrialoZ(stary) === 'najnizsia');
 
 /**
  * Prebytok bez bojlera (kW) z merania, ktoré nie je staršie než BOJLER.tichoMin; inak null - zo slnka sa vtedy nehreje.
@@ -269,13 +277,14 @@ function terminM2({ terminMin, objemL, plan, q0, zapni, hotova }) {
 
 /**
  * Dôvod rozhodnutia a príznaky pre appku: prečo naposledy zapol, či hreje zo slnka nad plný (`navyse`) a či dohrieva po úseku
- * plánu (`dohrev`, docs/navrhy/bojler-hlasky.html, N1).
+ * plánu (`dohrev`, docs/navrhy/bojler-hlasky.html, N1); pre ďalšie hlásenie, či je voda pod najnižšou (`podNajnizsou`).
  * @param {{ zapni: boolean, slnkom: boolean, dovod: import('../../shared/bojler-m2.js').DovodM2 }} r @param {boolean} vPlane
- * @param {import('../../shared/bojler-m2.js').DovodM2 | null} hrialo
+ * @param {{ hrialo: import('../../shared/bojler-m2.js').DovodM2 | null }} x @param {boolean} pod
  */
-const priznakyM2 = (r, vPlane, hrialo) => ({
+const priznakyM2 = (r, vPlane, x, pod) => ({
     dovod: r.dovod,
-    hrialo: r.zapni ? r.dovod : hrialo,
+    hrialo: r.zapni ? r.dovod : x.hrialo,
+    podNajnizsou: pod,
     navyse: r.zapni && r.slnkom,
     dohrev: r.zapni && r.dovod === 'plan' && !vPlane,
 });
@@ -809,6 +818,7 @@ export class UcetHuawei {
             sTeplomerom: stary?.voda != null,
             rucne,
             hrialo: hrialoZ(stary),
+            drzi: drziNajnizsiu(stary, rele),
         });
         /** @type {BojlerInfo} */ const info = {
             kontaktAt: now.getTime(),
@@ -847,7 +857,7 @@ export class UcetHuawei {
      * @param {string} plant
      * @param {{ now: Date, rele: boolean, w: number, eWh: number | null, t: number | null, sTeplomerom: boolean, rucne: boolean,
      *   prebytokKw: number | null, meranieAt: number, v: { voda: { t: number, at: number } | null, hranica: number | null,
-     *   nahriata: boolean }, hrialo: import('../../shared/bojler-m2.js').DovodM2 | null }} x
+     *   nahriata: boolean }, hrialo: import('../../shared/bojler-m2.js').DovodM2 | null, drzi: boolean }} x
      */
     async riadenieM2(plant, x) {
         const at = x.now.getTime();
@@ -875,9 +885,9 @@ export class UcetHuawei {
         const vPlane = plan.stvrte.includes(q0);
         const historia = historiaM2Z(await this.storage.get(`bdg:${plant}`));
         const st = await this.stabilitaM2(plant, { at, plan, q0, x, historia, vstupy: vs.vstupy, qDnes, prikonW, d });
-        const posledny = dohrevPovoleny(plan.stvrte, plan.poziadavky, q0);
+        const v = vstupRozhodnutia(x, historia, cidlo, { vt: p.vt, nowMin, najnizsiaC: nast.najnizsiaC, plan, q0 });
         const rozh = rozhodniM2({
-            ...vstupRozhodnutia(x, historia, cidlo, { vt: p.vt, nowMin, najnizsiaC: nast.najnizsiaC, posledny }),
+            ...v,
             planTeraz: vPlane && !x.v.nahriata && st.zacat,
             bezSlnka: st.bezSlnka,
             E: s.E,
@@ -894,7 +904,7 @@ export class UcetHuawei {
             zapni: r.zapni,
             prebytokKw: x.prebytokKw,
             termin,
-            info: { ...infoM2({ s, plny, plan, q0, nast, dni, vstupy: vs.vstupy, prikonW, krokWh }), ...priznakyM2(r, vPlane, x.hrialo) },
+            info: { ...infoM2({ s, plny, plan, q0, nast, dni, vstupy: vs.vstupy, prikonW, krokWh }), ...priznakyM2(r, vPlane, x, v.pod) },
             oznam: oznam.oznam,
             ...hranicaZasuvky(r.slnkom ? nast.slnkoC : x.v.hranica),
             zapis: {
