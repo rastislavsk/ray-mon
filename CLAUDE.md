@@ -211,7 +211,7 @@ a dnešné kWh; panel Klíma má graf dňa, energiu, 14 dní, rok a podrobnosti.
 (`menoRezim`: Kúrenie, Chladenie, Auto, Sušenie, Vetranie), vypnutá Off, bez spojenia Off-line s časom aj menom v jantárovej
 farbe rámu; zapnutá má vpravo hore ventilátor (`vent`, `.dl-vent`: päť stĺpcov, A automaticky, mesiac tichý),
 `docs/navrhy/teraz-klima-rezim.html`, 27. 11. 2026. Vypnutá klíma drží poslednú hodnotu oboch čidiel (14. 12. 2026), preto vtedy dlaždica
-ukazuje vonku „–“, panel nemá teplotu doma ani vonku a body vypnutej klímy sú bez teplôt (`bodyDna`, graf sa preruší). Klimatizáciu appka len sleduje, riadenie
+bez teplomera vonku ukazuje vonku „–“, panel nemá teplotu doma ani vonku (s teplomerom ju má vždy) a body vypnutej klímy sú bez teplôt (`bodyDna`, graf sa preruší). Klimatizáciu appka len sleduje, riadenie
 a odčítanie z odhadu nabíjania auta sú v `docs/to do later.md`. Aktualizácia firmvéru adaptéra (appka Onecta) môže lokálne
 API zrušiť - potom ostáva cloud Onecta (200 volaní za deň) alebo ESP32 Faikin.
 
@@ -260,9 +260,13 @@ a `#tz-elektraren` Elektrinu teraz; bez neho celá scéna Elektrinu teraz. Kým 
 Shelly má v appke vždy meno pre človeka, nikdy systémové ID (`docs/navrhy/shelly-mena.html`, A, 15. 12. 2026; `menaShelly`
 v `shared/shelly-mena.js`): meno zo Shelly (do zariadenia ho pošle až prepínač „Sync device name“ v appke Shelly, skript ho číta pri
 každom odoslaní), bez neho vec, ktorú to Shelly meria či riadi (`veciShelly` z `bd:`, `an:`, `zs:`, `zl:`), inak typ; rovnaké
-rozlíši číslo. Meno skladá Worker pri `/vonku-stav`. Teplotu z klimatizácie zatiaľ **nenahrádza** -
-miesta sú v tabuľke návrhu, výmena je ďalší krok (`docs/to do later.md`). Formát správ je z dokumentácie Shelly, na kuse
-zatiaľ neoverený.
+rozlíši číslo. Meno skladá Worker pri `/vonku-stav`. Formát správ overený na kuse 15. 12. 2026.
+Dlaždica a panel Klíma berú teplotu vonku z teplomera (`docs/navrhy/teplomer-namiesto-klimy.html`, V1 + Z1 + U1, 15. 12. 2026;
+`teplotaVonku`, `krivkaVonku` v `shared/teraz-klima.js`): vlhkosť je vo vete panela, keď teplomer mlčí (`VONKU.tichoMin`), číslo dá
+čidlo bežiacej klímy („meria klíma“), bez teplomera je všetko ako predtým. Krivka dňa je vždy z jedného zdroja - čidlá sú na
+rôznych miestach. Učenie klímy ostáva na čidle klímy do testu okolo 24. 12. (`docs/to do later.md`); `/historia` preto vracia aj
+dni klímy `klima` (`kh:`) a teplomera `vonku` (`vd:`). Teplomer visí na konečnom mieste (severná strana) od 15. 12. okolo 12:10, predtým
+ukazoval asi o 2 °C viac ako klíma - porovnávať sa smú len dni od 16. 12.
 
 ## Nastavenie › Čo máš doma
 
@@ -441,7 +445,7 @@ vypadne, keď je `UCENIE.minDni` čistých. Plán dňa, tok iného dňa a auto b
 po hodinách z predpovede, predošlý deň z predpovede alebo `vcera` modelu), Nastavenie má riadky pri 0 a 10 °C a krivku
 s vetou „Pod X °C klíma nestačí“ (`klimaNestaci`). Námraza podľa vlhkosti (D) bola v šume, vlhkosť sa preto len zbiera
 (B): predpoveď má `rh` po hodinách a snímka predpovede `v` (staršie snímky bez nej ostávajú platné). Teplota izby sa zatiaľ len zbiera (`dn` v objekte `Izba`,
-V3 → V4 v `docs/to do later.md`).
+V3 → V4 v `docs/to do later.md`). Teplomer vonku sa do učenia zatiaľ nepoužíva (U1, sekcia Teplomer vonku).
 
 Plán dňa ráta so živými dátami (`PLAN_ZIVE`): predpoveď za posledným meraním opravuje pomer meranie / predpoveď
 za poslednú hodinu (`opravaPredpovede` v `shared/chart-model.js`, jediné miesto - `dayKwAt` aj graf dňa), štvrťhodina

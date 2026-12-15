@@ -74,6 +74,10 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   Daikinu (`s` v `kh:`). Keď bude aspoň 14 dní s teplomerom a pár dní s inou teplotou doma, učiť kúrenie z rozdielu izba
   − vonku; Plán dňa do budúcna s bežnou teplotou izby, pri riadení appkou s cieľom z Nastavenia. Treba spojiť objekt
   `Izba` s učením v `UcetHuawei` (iný Durable Object). Vlhkosť vonku z teplomera (`vd:`) použiť pri novom pokuse o námrazu.
+  V tom istom kole test U1 (`docs/navrhy/teplomer-namiesto-klimy.html`): na rovnakých dňoch **od 16. 12. 2026** (15. 12. sa teplomer
+  sťahoval) porovnať chybu modelu s čidlom klímy, s teplomerom vonku a s predpoveďou (dni sú v odpovedi `/historia`: `klima`,
+  `vonku`) a prepnúť učenie na najpresnejší zdroj; staršie dni prepočítať zmeraným rozdielom čidiel, nemiešať ich. Základ modelu
+  vyšiel 15. 12. na hornom okraji rozsahu (22 °C) - pozrieť aj to.
 - **Klíma: strop a základ pri skutočnom mraze a teple** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, sekcia 6, S3;
   pozrieť pri prvom dni pod −8 °C a na jar nad 8 °C): model sa učil len na dňoch −6 až +1 °C. Strop pod −6 °C je odhad
   z tabuľky (prepočet na triedu 50) zdvihnutý nameranou hodinou; používateľ zažil −12 °C, keď išla naplno a dokurovalo sa
@@ -82,10 +86,6 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   13 dní (vlhkosť stále okolo 85 %, vlhký teplomer je len posun o 1,3 °C, ten zoberie základ), preto sa nepoužíva. Od 10. 12.
   sa vlhkosť zbiera (B): predpoveď ťahá `relative_humidity_2m` a snímka predpovede dňa má `v` (% po hodinách, `hs:`
   vo Workeri). Vyhodnotiť, keď budú mrazivé dni s rôznou vlhkosťou (suchý mráz oproti hmle).
-- **Teplota vonku z teplomera namiesto klímy** (15. 12. 2026, `docs/navrhy/teplomer-vonku.html`, pozrieť po pár dňoch merania):
-  od nasadenia meria Shelly BLU H&T teplotu a vlhkosť po hodinách (`vd:` v `UcetHuawei`). Najprv porovnať s čidlom klímy (`kh:`, `th`)
-  - iné miesto môže ukazovať inak, v učení ich nemiešať. Potom vymeniť na piatich miestach: dlaždica Klíma, veta a krivka
-    v paneli Klíma, teplota dňa a oprava predpovede v učení (`teplotyDna`, `nauceneKlimy`). Bez teplomera ostáva klíma.
 - **Teplota vonku pre klímu, keď klíma stojí** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3; čidlo vypnutej klímy
   sa od 14. 12. nepoužíva): keď bude veľa dní bez čidla (jar), záloha T4 = spätná teplota z Open-Meteo (`past_days`)
   pribalená k existujúcemu dopytu, pozor na limit 429.

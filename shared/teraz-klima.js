@@ -9,9 +9,11 @@ import { male } from './messages-teraz.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
 import { casti, ciarySkaly, krokSkaly, PANEL_TEXTS, rozlozCiary, skala, spoluKwh, uhniPopisky } from './teraz-panel.js';
+import { vonkuTicho } from './vonku.js';
 
 /** @typedef {import('./klima.js').KlimaStav} KlimaStav */
 /** @typedef {import('./config.js').Tariff} Tariff */
+/** @typedef {import('./vonku.js').VonkuStav} VonkuStav */
 
 const MIN = 60 * 1000;
 
@@ -36,6 +38,9 @@ export const TERAZ_KLIMA_TEXTS = {
     kwhHodina: 'kWh za hodinu',
     /** Veta pod teplotou doma (veľké číslo panela). */
     vonkuVeta: (/** @type {string} */ t) => `Vonku ${t}`,
+    vonkuVlhkost: (/** @type {string} */ t, /** @type {number} */ rh) => `Vonku ${t} · vlhkosť ${rh} %`,
+    /** Spárovaný teplomer mlčí, číslo dáva bežiaca klíma. */
+    vonkuZKlimy: (/** @type {string} */ t) => `Vonku ${t}, meria klíma`,
     bezi: (/** @type {string} */ ako) => `Beží ${ako}`,
     vcera: (/** @type {string} */ kwh) => `včera ${kwh} kWh`,
     rok: 'Tento rok a minulý',
@@ -114,17 +119,55 @@ const ventilatorStupen = (f) => (f === 'A' || f === 'B' ? f : f && /^[3-7]$/.tes
 const cidlo = (k, t) => (k.pow ? t : null);
 
 /**
+ * Teplota vonku (docs/navrhy/teplomer-namiesto-klimy.html, V1 + Z1): zo spárovaného teplomera, kým sa ozýva, aj s vlhkosťou;
+ * inak z čidla zapnutej klímy, inak null. `ticho`: teplomer je spárovaný, ale mlčí.
+ * @param {KlimaStav} k @param {VonkuStav | null | undefined} vonku @param {number} nowMs
+ * @returns {{ t: number | null, rh: number | null, ticho: boolean }}
+ */
+function teplotaVonku(k, vonku, nowMs) {
+    const ticho = !!vonku?.par && vonkuTicho(vonku, nowMs);
+    if (vonku?.par && !ticho) return { t: vonku.t, rh: vonku.rh, ticho };
+    return { t: cidlo(k, k.vonkuC), rh: null, ticho };
+}
+
+/** Veta pod teplotou doma. @param {ReturnType<typeof teplotaVonku>} v */
+function vonkuVeta({ t, rh, ticho }) {
+    const T = TERAZ_KLIMA_TEXTS;
+    if (t === null) return '';
+    if (rh !== null) return T.vonkuVlhkost(tep(t), rh);
+    return ticho ? T.vonkuZKlimy(tep(t)) : T.vonkuVeta(tep(t));
+}
+
+/**
+ * Body krivky vonku celý deň z jedného zdroja (čidlá sú na rôznych miestach, striedanie by kreslilo skoky): keď má dnešok
+ * bod spárovaného teplomera, z neho (výpadok je medzera), inak z klímy. `posledna`: popisok pri teraz, tichý teplomer ho nemá.
+ * @param {KlimaStav} k @param {VonkuStav | null | undefined} vonku @param {Date} now @param {string} tz
+ * @returns {{ body: Array<[number, number]>, posledna: number | null }}
+ */
+function krivkaVonku(k, vonku, now, tz) {
+    const zKlimy = bodyTeploty(k.body, 2);
+    if (!vonku?.par) return { body: zKlimy, posledna: cidlo(k, zKlimy.at(-1)?.[1] ?? null) };
+    // Posledné meranie býva novšie ako posledný bod (ten je raz za VONKU.bodMin).
+    const at = new Date(vonku.at);
+    /** @type {Array<[number, number]>} */ const body = vonku.body.map((b) => [b[0], b[1]]);
+    if (localDateKey(at, tz) === localDateKey(now, tz)) body.push([localMinutes(at, tz), vonku.t]);
+    if (!body.length) return { body: zKlimy, posledna: cidlo(k, zKlimy.at(-1)?.[1] ?? null) };
+    return { body, posledna: vonkuTicho(vonku, now.getTime()) ? null : vonku.t };
+}
+
+/**
  * Dlaždica Klíma (B): príkon veľkým číslom, odrážky „vonku / nastavená“ len hodnotami a „dnes … kWh“, pásik slnko /
  * sieť / drahé pásmo (`podiel`, `draha` v %, kým dnes nič nespotrebovala null). Kompresor beží = zapnutá (`riadi` bezi,
  * biely kruh, Z1). Skript mlčí dlhšie ako KLIMA.tichoMin - tón `chyba` (jantárový rám) a ako dlho.
- * @param {KlimaStav} k @param {Date} now @param {string} tz @param {Tariff | null} tariff
+ * Teplota vonku je z teplomera vonku (`vonku`), bez neho z klímy (teplotaVonku).
+ * @param {KlimaStav} k @param {Date} now @param {string} tz @param {Tariff | null} tariff @param {VonkuStav | null} [vonku]
  * Na dlaždici sú len čísla (docs/navrhy/teraz-dlazdice-cisla.html, B): pod menom teplota vonku a nastavená so značkami (`mv`),
  * dnešné kWh sú v paneli; slová (`odr`) číta čítačka. Meno je režim nastavený na Daikine, vypnutá Off, bez spojenia
  * Off-line; zapnutá ukáže vpravo hore ventilátor (`vent`: A, B tichý, 1 až 5 stupeň), docs/navrhy/teraz-klima-rezim.html.
  * @returns {{ tone: string, riadi: string, zn?: import('./messages-teraz.js').Znacka, velky: string, za?: string, meno: string, odr: string[],
  *   mv: import('./messages-teraz.js').MaleCislo[], podiel: number | null, draha: number, vent?: string | null }}
  */
-export function klimaDlazdica(k, now, tz, tariff) {
+export function klimaDlazdica(k, now, tz, tariff, vonku) {
     const T = TERAZ_KLIMA_TEXTS;
     const dnes = localDateKey(now, tz);
     const e = energiaDnes(k, dnes, tariff);
@@ -148,16 +191,16 @@ export function klimaDlazdica(k, now, tz, tariff) {
     }
     const bezi = k.pow && (k.hz ?? 0) > 0;
     const vent = k.pow ? ventilatorStupen(k.ventilator) : null;
-    const vonku = cidlo(k, k.vonkuC);
+    const tv = teplotaVonku(k, vonku, now.getTime()).t;
     return {
         tone: 'tiche',
         riadi: bezi ? 'bezi' : 'vyp',
         velky: fmt1((k.w ?? 0) / 1000),
         za: T.kw,
         meno: k.pow ? T.menoRezim[k.rezim] : T.menoVypnuta,
-        odr: [`${st(vonku)} / ${st(k.stempC)}`, dnesKwh, ...(vent && k.ventilator ? [T.ventilatorSr(T.ventilator(k.ventilator))] : [])],
+        odr: [`${st(tv)} / ${st(k.stempC)}`, dnesKwh, ...(vent && k.ventilator ? [T.ventilatorSr(T.ventilator(k.ventilator))] : [])],
         vent,
-        mv: [male('vonku', st(vonku)), male('doma', st(k.stempC))],
+        mv: [male('vonku', st(tv)), male('doma', st(k.stempC))],
         ...pasik,
     };
 }
@@ -225,13 +268,13 @@ const sirkaPopisku = (text) => text.length * 6.5;
  * Graf dňa (panel Klíma): krivky teploty doma a vonku z bodov Workera, čiara nastavenej teploty, stĺpce energie za
  * každú hodinu (kúrenie a chladenie, `k` a `c` v % výšky) a čiarka teraz (% šírky dňa). Popisky v % výšky. Bez bodov
  * aj bez hodín null.
- * @param {KlimaStav} k @param {string} dnes @param {number} terazMin
+ * @param {KlimaStav} k @param {string} dnes @param {number} terazMin @param {ReturnType<typeof krivkaVonku>} zv
  */
-function grafDna(k, dnes, terazMin) {
+function grafDna(k, dnes, terazMin, zv) {
     const T = TERAZ_KLIMA_TEXTS;
     const hod = hodinyDnes(k, dnes);
     const doma = bodyTeploty(k.body, 1);
-    const vonku = bodyTeploty(k.body, 2);
+    const vonku = zv.body;
     if (!doma.length && !vonku.length && !hod) return null;
     const nast = k.stempC === null ? [] : [k.stempC];
     const { dole, hore } = rozsah([...doma, ...vonku].map((b) => b[1]).concat(nast));
@@ -254,7 +297,7 @@ function grafDna(k, dnes, terazMin) {
     const popisky = popiskyKriviek(
         [
             { id: 'doma', t: cidlo(k, kd.posledna) },
-            { id: 'vonku', t: cidlo(k, kv.posledna) },
+            { id: 'vonku', t: zv.posledna },
         ],
         y,
         [...r.skala.map((c) => c.y), ...(nastavena ? [nastavena.y] : []), ...(nula === null ? [] : [nula])],
@@ -354,10 +397,10 @@ function podrobnosti(k, now) {
 /**
  * Panel Klíma (docs/navrhy/klima-daikin.html; kostra docs/navrhy/teraz-panely-zladenie.html, C): nadpis, čo robí,
  * teplota doma veľkým číslom a pod ňou vonku, graf dňa, energia dneška podľa zdroja (VT len pri tarife s drahým pásmom)
- * so súčtom, ako dlho dnes beží a včerajšok, 14 dní, rok a podrobnosti.
- * @param {KlimaStav} k @param {Date} now @param {string} tz @param {Tariff | null} tariff
+ * so súčtom, ako dlho dnes beží a včerajšok, 14 dní, rok a podrobnosti. Teplota vonku a vlhkosť sú z teplomera vonku.
+ * @param {KlimaStav} k @param {Date} now @param {string} tz @param {Tariff | null} tariff @param {VonkuStav | null} [vonku]
  */
-export function klimaDetail(k, now, tz, tariff) {
+export function klimaDetail(k, now, tz, tariff, vonku) {
     const T = TERAZ_KLIMA_TEXTS;
     const dnes = localDateKey(now, tz);
     const beh = k.behMin === null ? '' : T.bezi(k.behMin >= 60 ? `${Math.floor(k.behMin / 60)} h ${k.behMin % 60} min` : `${k.behMin} min`);
@@ -367,8 +410,8 @@ export function klimaDetail(k, now, tz, tariff) {
         nadpis: T.meno,
         pod: podText(k, now),
         velke: cidlo(k, k.domaC) === null ? '' : tep(/** @type {number} */ (k.domaC)),
-        veta: cidlo(k, k.vonkuC) === null ? '' : T.vonkuVeta(tep(/** @type {number} */ (k.vonkuC))),
-        graf: grafDna(k, dnes, localMinutes(now, tz)),
+        veta: vonkuVeta(teplotaVonku(k, vonku, now.getTime())),
+        graf: grafDna(k, dnes, localMinutes(now, tz), krivkaVonku(k, vonku, now, tz)),
         energia: casti(e, maDrahu(tariff, dnes)),
         spolu: spoluKwh(casti(e, maDrahu(tariff, dnes))),
         beh: beh ? [beh, vcera].filter(Boolean).join(' · ') : vcera.charAt(0).toUpperCase() + vcera.slice(1),

@@ -588,10 +588,10 @@ export const handleBojlerTerminOznam = cezUcet('/termin-oznam', odberOznamu, ok)
 export const handleBojlerStav = cezUcet('/stav', lenPecat, (r) => json(200, { bojler: r.bojler ?? null }));
 
 /**
- * POST /historia: `{ pecat }` od appky (pečať telefónu, nie odkaz na zdieľanie) -> `{ dni }`, história elektrárne
- * pre učenie Plánu dňa (docs/navrhy/plan-dna-ucenie.html). Len Huawei Northbound - iné zdroje Durable Object nemajú.
+ * POST /historia: `{ pecat }` od appky (pečať telefónu, nie odkaz na zdieľanie) -> `{ dni, klima, vonku }`, história
+ * elektrárne pre učenie Plánu dňa (docs/navrhy/plan-dna-ucenie.html) a dni klímy a teplomera vonku na porovnanie čidiel. Len Huawei Northbound - iné zdroje Durable Object nemajú.
  */
-export const handleHistoria = cezUcet('/historia', lenPecat, (r) => json(200, { dni: r.dni }));
+export const handleHistoria = cezUcet('/historia', lenPecat, (r) => json(200, { dni: r.dni, klima: r.klima, vonku: r.vonku }));
 
 /** Dátum YYYY-MM-DD. */
 const DATUM = /^\d{4}-\d{2}-\d{2}$/;

@@ -1,0 +1,366 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Teplota vonku z teplomera namiesto klímy</title>
+        <style>
+            /* Návrh: výmena čidla klímy za teplomer vonku. Náhľady sú snímky appky (360 px) s vloženým obsahom. */
+            :root {
+                --bg: #eef2f7;
+                --karta: #ffffff;
+                --fg: #17212e;
+                --tlmene: #5b6878;
+                --linka: #d5dde8;
+                --dobre: #2e7d4f;
+                --pozor: #a35a00;
+                --pismo: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #11161d;
+                    --karta: #1a222c;
+                    --fg: #e6ecf3;
+                    --tlmene: #9aa7b6;
+                    --linka: #2c3744;
+                    --dobre: #6fcf97;
+                    --pozor: #f2b35a;
+                    color-scheme: dark;
+                }
+            }
+            @font-face {
+                font-family: 'Archivo';
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font: 16px/1.55 var(--pismo);
+            }
+            main {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 28px 16px 72px;
+                display: grid;
+                gap: 44px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            h1,
+            h2,
+            h3,
+            p {
+                margin: 0;
+            }
+            h1 {
+                font-size: 1.8rem;
+                line-height: 1.2;
+            }
+            h2 {
+                font-size: 1.3rem;
+                line-height: 1.25;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            p,
+            li {
+                max-width: 70ch;
+            }
+            ul,
+            ol {
+                margin: 0;
+                padding-left: 22px;
+                display: grid;
+                gap: 6px;
+            }
+            .tlm {
+                color: var(--tlmene);
+                font-size: 0.92rem;
+            }
+            .dvojica {
+                display: grid;
+                gap: 24px;
+                grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+                align-items: start;
+            }
+            .volba {
+                display: grid;
+                gap: 8px;
+                align-content: start;
+            }
+            .volba img {
+                width: 100%;
+                max-width: 360px;
+                height: auto;
+                border-radius: 16px;
+                display: block;
+            }
+            .odp {
+                color: var(--dobre);
+                font-weight: 700;
+            }
+            .tab {
+                overflow-x: auto;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                min-width: 560px;
+                font-size: 0.94rem;
+            }
+            td,
+            th {
+                text-align: left;
+                padding: 9px 10px 9px 0;
+                border-bottom: 1px solid var(--linka);
+                vertical-align: top;
+            }
+            code {
+                font-size: 0.88em;
+                background: color-mix(in srgb, var(--linka) 55%, transparent);
+                padding: 0 4px;
+                border-radius: 4px;
+            }
+            a {
+                color: inherit;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Teplota vonku z teplomera namiesto klímy</h1>
+                <p>
+                    Karta Teraz môže na teplomer prejsť hneď. Učenie klímy by som prepol až po teste okolo 24. 12., lebo teplomer je zatiaľ
+                    o 2 °C teplejší než čidlo klímy a spoločných dát je necelé dve hodiny.
+                </p>
+                <p class="tlm">
+                    Stav 15. 12. 2026 11:42. Rozhodnuté 15. 12. 2026: V1 + Z1 + U1. Teplomer sa potom okolo 12:10 presunul ďalej od domu na
+                    severnú stranu: ukázal 0,4 °C pri 1 °C z klímy a signál sa zlepšil na −71 dBm. Merania nižšie sú ešte zo starého miesta.
+                    Náhľady sú snímky appky s dosadenými hodnotami.
+                </p>
+            </section>
+            <section>
+                <h2>Čo je zmerané</h2>
+                <p>
+                    Teplomer meria a hlási každú minútu, batéria 100 %. Body má od 9:59, uzavretý deň zatiaľ žiadny. Klíma celý ten čas
+                    kúrila.
+                </p>
+                <div class="tab">
+                    <table>
+                        <tr>
+                            <th>Porovnanie (21 bodov, 9:59 – 11:39)</th>
+                            <th>Priemerný rozdiel</th>
+                            <th>Rozptyl (smerodajná odchýlka)</th>
+                            <th>Od – do</th>
+                        </tr>
+                        <tr>
+                            <td>Teplomer oproti čidlu klímy</td>
+                            <td>+2,0 °C</td>
+                            <td>0,4 °C</td>
+                            <td>+1,6 až +2,6 °C</td>
+                        </tr>
+                        <tr>
+                            <td>Teplomer oproti predpovedi</td>
+                            <td>+3,3 °C</td>
+                            <td>0,1 °C</td>
+                            <td>+3,1 až +3,6 °C</td>
+                        </tr>
+                        <tr>
+                            <td>Čidlo klímy oproti predpovedi</td>
+                            <td>+1,3 °C</td>
+                            <td>0,4 °C</td>
+                            <td>+0,8 až +1,7 °C</td>
+                        </tr>
+                        <tr>
+                            <td>Vlhkosť z teplomera oproti predpovedi</td>
+                            <td>−22 bodov</td>
+                            <td>1 bod</td>
+                            <td>−24 až −19 bodov</td>
+                        </tr>
+                    </table>
+                </div>
+                <p>
+                    Klíma hlási len celé stupne, takže rozptyl oproti nej je z veľkej časti zaokrúhľovanie. Jedno dopoludnie nehovorí nič o
+                    noci, slnku ani mraze.
+                </p>
+                <h3>Prečo asi je teplomer teplejší (odborný odhad)</h3>
+                <ul>
+                    <li>
+                        Nízka vlhkosť nevyzerá ako chyba: množstvo vody vo vzduchu sedí s predpoveďou (tlak pary 5,0 oproti 5,2 hPa). Ten
+                        istý vzduch pri teplote z predpovede by mal 85 %.
+                    </li>
+                    <li>
+                        Teplomer teda môže visieť na teplejšom mieste, napríklad pri stene, okne alebo pod strieškou. Chybu samotnej
+                        predpovede vylúčiť neviem.
+                    </li>
+                    <li>Vonkajšia jednotka pri kúrení ochladzuje vzduch okolo seba, jej čidlo preto môže ukazovať menej.</li>
+                    <li>
+                        Najlepšie miesto je severná strana, tieň, kus od steny a od vonkajšej jednotky. Presun je lepší teraz, kým sa z
+                        teplomera ešte nič neučí.
+                    </li>
+                </ul>
+                <p>Signál je slabý: obe Shelly ho počujú na −92 a −95 dBm, appka za slabý berie všetko pod −86. Výpadok zatiaľ nebol.</p>
+            </section>
+            <section>
+                <h2>1. Dlaždica a krivka</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Dnes: čidlo klímy</h3>
+                        <img
+                            src="img/teplomer-namiesto-klimy/dlazdica-dnes.jpg"
+                            alt="Dlaždica Klíma s teplotou vonku 1°"
+                            style="max-width: 161px"
+                        />
+                        <p>Celé stupne. Pri vypnutej klíme len „–“.</p>
+                    </div>
+                    <div class="volba">
+                        <h3>Po výmene: teplomer</h3>
+                        <img
+                            src="img/teplomer-namiesto-klimy/dlazdica-veta.jpg"
+                            alt="Dlaždica Klíma s teplotou vonku 2,7°"
+                            style="max-width: 161px"
+                        />
+                        <p>Na desatinu, rovnaké číslo ako v okne Vonku. Funguje, aj keď je klíma vypnutá.</p>
+                    </div>
+                </div>
+                <p>
+                    Krivka „vonku“ v paneli bude celý deň z jedného zdroja. Ak má dnešok aspoň jeden bod teplomera, kreslí sa teplomer a
+                    výpadok je medzera. Zmiešaná krivka by ukazovala skoky o 2 °C, ktoré vonku neboli.
+                </p>
+            </section>
+            <section>
+                <h2>2. Vlhkosť v paneli Klíma</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>V1: vo vete <span class="odp">odporúčam</span></h3>
+                        <img src="img/teplomer-namiesto-klimy/panel-veta.jpg" alt="Panel Klíma s vetou Vonku 2,7 °C · vlhkosť 67 %" />
+                        <p>Jedno číslo pri teplote vonku. Priebeh vlhkosti je v okne Vonku. Panel ostane rovnako vysoký.</p>
+                    </div>
+                    <div class="volba">
+                        <h3>V2: vo vete aj krivka</h3>
+                        <img src="img/teplomer-namiesto-klimy/panel-krivka.jpg" alt="Panel Klíma s krivkou vlhkosti pod teplotami" />
+                        <p>Vlhkosť je vidieť vedľa spotreby. Panel je o 76 px vyšší a opakuje to, čo už má okno Vonku.</p>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <h2>3. Keď teplomer mlčí viac ako 15 minút</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Z1: záloha z klímy <span class="odp">odporúčam</span></h3>
+                        <img src="img/teplomer-namiesto-klimy/panel-zaloha.jpg" alt="Panel Klíma s vetou Vonku 1 °C, meria klíma" />
+                        <p>Keď klíma beží, číslo dá ona a veta to povie. Číslo pritom môže skočiť asi o 2 °C. Vypnutá klíma ukáže „–“.</p>
+                    </div>
+                    <div class="volba">
+                        <h3>Z2: bez zálohy</h3>
+                        <p>Dlaždica aj veta ukážu „–“, kým sa teplomer neozve. Číslo nikdy neskočí, ale pri slabom signáli môže chýbať.</p>
+                    </div>
+                </div>
+                <p>Domácnosť bez teplomera uvidí presne to, čo dnes.</p>
+            </section>
+            <section>
+                <h2>4. Učenie klímy</h2>
+                <p>
+                    Appka sa z teploty vonku učí, koľko klíma spotrebuje. Teplejší teplomer by bez prepočtu zmiešal dve mierky. Jeden stupeň
+                    robí v tvojich dňoch asi 1,5 až 2 kWh denne.
+                </p>
+                <div class="tab">
+                    <table>
+                        <tr>
+                            <th>Možnosť</th>
+                            <th>Čo sa stane</th>
+                            <th>Za a proti</th>
+                        </tr>
+                        <tr>
+                            <td><b>U1: najprv test okolo 24. 12.</b> <span class="odp">odporúčam</span></td>
+                            <td>
+                                Učenie ide zatiaľ po starom, dni z teplomera sa zbierajú. Potom porovnám klímu, teplomer a samotnú predpoveď
+                                na rovnakých dňoch a prepnem na najpresnejší zdroj. Staršie dni prepočítam zmeraným rozdielom.
+                            </td>
+                            <td>
+                                Vieme, že zmena pomohla. Treba sa k tomu vrátiť, v rovnakom čase je naplánované aj učenie s teplotou izby.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><b>U2: prepnúť automaticky</b></td>
+                            <td>
+                                Po 5 spoločných dňoch appka sama zmeria rozdiel, prepočíta staré dni na mierku teplomera a ďalej sa učí z
+                                neho.
+                            </td>
+                            <td>
+                                Hotové teraz bez ďalšieho kola. Nikto však neoverí, či je odhad lepší, a ak teplomer presunieš, rozdiel
+                                prestane platiť.
+                            </td>
+                        </tr>
+                        <tr>
+                            <td><b>U3: začať odznova</b></td>
+                            <td>Dni z klímy sa zahodia, učí sa len z teplomera.</td>
+                            <td>
+                                Najjednoduchšie, nič sa nemieša. Aspoň 5 dní však Plán dňa nebude rátať s klímou a stratí sa 15 dní
+                                skúseností.
+                            </td>
+                        </tr>
+                    </table>
+                </div>
+                <h3>Prečo najprv test</h3>
+                <p>
+                    Na 15 dňoch (30. 11. – 14. 12.) som model pustil s dvomi teplotami. S teplotou z Open-Meteo sa mýlil menej než s čidlom
+                    klímy, typicky o 2,8 oproti 3,3 kWh za deň, keď som testovaný deň vždy vynechal z učenia. Meranie bližšie k domu teda
+                    nemusí byť automaticky lepšie. Rozdiel je malý a dní málo, je to náznak, nie dôkaz. Hodinový tvar dňa som pri klíme
+                    prevzal z Open-Meteo, lebo hodinové dáta klímy appka neposiela.
+                </p>
+            </section>
+            <section>
+                <h2>5. Vlhkosť a námraza</h2>
+                <p>
+                    Nameranou vlhkosťou sa to dnes otestovať nedá, nemá ani jeden celý deň. Zopakoval som preto test D z 10. 12. s vlhkosťou
+                    z Open-Meteo na 15 dňoch:
+                </p>
+                <div class="tab">
+                    <table>
+                        <tr>
+                            <th>Model</th>
+                            <th>Typická chyba za deň</th>
+                        </tr>
+                        <tr>
+                            <td>Bez vlhkosti</td>
+                            <td>2,81 kWh</td>
+                        </tr>
+                        <tr>
+                            <td>D: vlhký teplomer</td>
+                            <td>2,78 kWh</td>
+                        </tr>
+                        <tr>
+                            <td>Prirážka 10 % pri vlhkosti nad 85 % a −5 až 3 °C</td>
+                            <td>3,23 kWh</td>
+                        </tr>
+                    </table>
+                </div>
+                <p>
+                    Zlepšenie o 0,03 kWh je v šume, prirážka dokonca škodí. Vlhkosť do modelu nezapájam, len sa ďalej zbiera a skúsi sa
+                    znova v teste U1.
+                </p>
+            </section>
+            <section>
+                <h2>Čo urobím po výbere</h2>
+                <ol>
+                    <li>Dlaždicu, vetu a krivku prepnem na teplomer so zvolenou zálohou a doplním vlhkosť.</li>
+                    <li>
+                        Pri U1 pridám do odpovede Workera dni klímy a teplomera len na čítanie, aby sa test dal spraviť z nameraných dát.
+                    </li>
+                    <li>Doplním testy a popis v CLAUDE.md, upravím zoznam odložených vecí a nasadím.</li>
+                </ol>
+            </section>
+        </main>
+    </body>
+</html>

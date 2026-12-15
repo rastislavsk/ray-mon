@@ -661,11 +661,16 @@ export class UcetHuawei {
 
     /**
      * História elektrárne pre telefón (učenie Plánu dňa): dni od najstaršieho. Bežiaca hodina v nej ešte nie je.
+     * `klima` a `vonku` sú dni klímy (`kh:`) a teplomera vonku (`vd:`) po hodinách - appka ich nečíta, sú na porovnanie čidiel
+     * pred prepnutím učenia (docs/navrhy/teplomer-namiesto-klimy.html, U1).
      * @param {{ pristup: Record<string, unknown> }} req
      */
     async historia(req) {
-        const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${String(req.pristup.plant ?? '')}`));
-        return { dni: dni ?? [] };
+        const plant = String(req.pristup.plant ?? '');
+        const dni = /** @type {DenHistorie[] | undefined} */ (await this.storage.get(`hd:${plant}`));
+        const klima = /** @type {import('../../shared/klima.js').DenKlimy[] | undefined} */ (await this.storage.get(`kh:${plant}`));
+        const vonku = /** @type {import('../../shared/vonku.js').DenVonku[] | undefined} */ (await this.storage.get(`vd:${plant}`));
+        return { dni: dni ?? [], klima: klima ?? [], vonku: vonku ?? [] };
     }
 
     /**

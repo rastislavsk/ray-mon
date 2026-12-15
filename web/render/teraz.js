@@ -1269,7 +1269,7 @@ function renderAutoSheet(state, dom) {
 function klimaTeraz(state) {
     const k = state.klima ?? null;
     if (!k || !klimaUkaz(k, state.now.getTime())) return null;
-    return { id: 'klima', ...klimaDlazdica(k, state.now, state.site.timezone, state.tariff) };
+    return { id: 'klima', ...klimaDlazdica(k, state.now, state.site.timezone, state.tariff, state.vonku) };
 }
 
 /**
@@ -1339,7 +1339,7 @@ function renderZasuvkySheet(state, dom) {
 function renderKlimaSheet(state, dom) {
     const k = state.tzVec === 'klima' && klimaUkaz(state.klima ?? null, state.now.getTime()) ? state.klima : null;
     if (k) {
-        const d = klimaDetail(k, state.now, state.site.timezone, state.tariff);
+        const d = klimaDetail(k, state.now, state.site.timezone, state.tariff, state.vonku);
         setHtml(dom.tzKlimaIco, vecIcon('klima'));
         setText(dom.tzKlimaTtl, d.nadpis);
         setText(dom.tzKlimaPod, d.pod);
