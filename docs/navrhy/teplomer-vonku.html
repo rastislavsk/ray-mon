@@ -1,0 +1,423 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Teplomer vonku Shelly BLU H&amp;T v Ray-mone</title>
+        <style>
+            /* Návrh: vonkajší teplomer Shelly BLU H&T. Náhľady sú snímky skutočnej appky (360 px) s vloženým obsahom. */
+            :root {
+                --bg: #eef2f7;
+                --karta: #ffffff;
+                --fg: #17212e;
+                --tlmene: #5b6878;
+                --linka: #d5dde8;
+                --dobre: #2e7d4f;
+                --pozor: #a35a00;
+                --pismo: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #11161d;
+                    --karta: #1a222c;
+                    --fg: #e6ecf3;
+                    --tlmene: #9aa7b6;
+                    --linka: #2c3744;
+                    --dobre: #6fcf97;
+                    --pozor: #f2b35a;
+                    color-scheme: dark;
+                }
+            }
+            @font-face {
+                font-family: 'Archivo';
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font: 16px/1.55 var(--pismo);
+            }
+            main {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 28px 16px 72px;
+                display: grid;
+                gap: 44px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            h1,
+            h2,
+            h3,
+            p {
+                margin: 0;
+            }
+            h1 {
+                font-size: 1.8rem;
+                line-height: 1.2;
+            }
+            h2 {
+                font-size: 1.3rem;
+                line-height: 1.25;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            p,
+            li {
+                max-width: 70ch;
+            }
+            ul,
+            ol {
+                margin: 0;
+                padding-left: 22px;
+                display: grid;
+                gap: 6px;
+            }
+            .tlm {
+                color: var(--tlmene);
+                font-size: 0.92rem;
+            }
+            .dvojica {
+                display: grid;
+                gap: 24px;
+                grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+                align-items: start;
+            }
+            .volba {
+                display: grid;
+                gap: 8px;
+                align-content: start;
+            }
+            .volba img {
+                width: 100%;
+                max-width: 360px;
+                height: auto;
+                border-radius: 16px;
+                display: block;
+            }
+            .odp {
+                color: var(--dobre);
+                font-weight: 700;
+            }
+            .tab {
+                overflow-x: auto;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                min-width: 560px;
+                font-size: 0.94rem;
+            }
+            td,
+            th {
+                text-align: left;
+                padding: 9px 10px 9px 0;
+                border-bottom: 1px solid var(--linka);
+                vertical-align: top;
+            }
+            code {
+                font-size: 0.88em;
+                background: color-mix(in srgb, var(--linka) 55%, transparent);
+                padding: 0 4px;
+                border-radius: 4px;
+            }
+            a {
+                color: inherit;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Teplomer vonku: Shelly BLU H&amp;T</h1>
+                <p>
+                    Nový teplomer bude v Nastavení ako samostatné zariadenie „Teplomer vonku“. Ťuknutie na oblohu na karte Teraz otvorí okno
+                    s teplotou a vlhkosťou vonku, ťuknutie na elektráreň Elektrinu teraz. Teplotu z klimatizácie nahradíme až v ďalšej
+                    session, tento krok na nej nič nemení.
+                </p>
+                <p class="tlm">
+                    Rozhodnuté 15. 12. 2026: elektráreň aj vedenie, okno s vlhkosťou a predpoveďou, párovanie tlačidlom a posielanie každú
+                    minútu. Čísla v náhľadoch sú vymyslené.
+                </p>
+            </section>
+
+            <section>
+                <h2>Ako sa meranie dostane do appky</h2>
+                <p>
+                    Teplomer si Shelly nevyberá. Každú minútu vyšle meranie cez Bluetooth do okolia a počuje ho každé Shelly v dosahu, podľa
+                    výrobcu do 10 m v dome a do 30 m vonku. Preto:
+                </p>
+                <ol>
+                    <li>Skript z Ray-monu vložíš do Shelly, ktoré je k teplomeru najbližšie a je stále zapnuté.</li>
+                    <li>Ten istý skript môže byť aj v druhom a treťom Shelly ako záloha. Keď jedno vypadne, meranie príde z ďalšieho.</li>
+                    <li>Appka si z viacerých hlásení vezme najnovšie a v Nastavení ukáže, ktoré Shelly teplomer počuje a ako silno.</li>
+                </ol>
+                <p>
+                    Skript len počúva a posiela, nič nezapína. Na jednom Shelly môžu naraz bežať najviac 3 skripty, takže sa zmestí aj vedľa
+                    skriptu klimatizácie.
+                </p>
+            </section>
+
+            <section>
+                <h2>1. Kam sa ťuká</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Len elektráreň</h3>
+                        <img
+                            src="img/teplomer-vonku/tuk-elektraren.jpg"
+                            alt="Scéna karty Teraz: žltá zóna len okolo elektrárne, modrá je obloha"
+                        />
+                        <p>Presne podľa zadania. Ťuknutie na stožiar, drôty či kopec otvorí okno Vonku.</p>
+                    </div>
+                    <div class="volba">
+                        <h3>Elektráreň aj vedenie <span class="odp">odporúčam</span></h3>
+                        <img
+                            src="img/teplomer-vonku/tuk-krajina.jpg"
+                            alt="Scéna karty Teraz: žltá zóna cez elektráreň, stožiar a vedenie až po dom"
+                        />
+                        <p>
+                            Elektráreň, stožiar a drôty patria k elektrine, všetko nad nimi je obloha. Väčšie miesto pre prst a menej
+                            omylov.
+                        </p>
+                    </div>
+                </div>
+                <p>
+                    Elektrinu teraz naďalej otvorí aj riadok s kW pod dňami. Kto teplomer vonku nemá, tomu celá scéna otvára Elektrinu teraz
+                    ako doteraz.
+                </p>
+            </section>
+
+            <section>
+                <h2>2. Okno Vonku</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Jednoduché</h3>
+                        <img src="img/teplomer-vonku/okno-jednoduche.jpg" alt="Okno Vonku s teplotou, vlhkosťou a krivkou teploty dneška" />
+                        <p>Teplota, vlhkosť a krivka teploty od polnoci.</p>
+                    </div>
+                    <div class="volba">
+                        <h3>S vlhkosťou a predpoveďou <span class="odp">odporúčam</span></h3>
+                        <img
+                            src="img/teplomer-vonku/okno-plne.jpg"
+                            alt="Okno Vonku s krivkou teploty a vlhkosti, za teraz čiarkovane predpoveď"
+                        />
+                        <p>
+                            Navyše krivka vlhkosti, čiarkovane predpoveď do konca dňa a zbalených posledných 14 dní. Predpoveď aj vlhkosť po
+                            hodinách už appka sťahuje, takže nepribudne žiadny dopyt.
+                        </p>
+                    </div>
+                </div>
+                <div class="volba">
+                    <h3>To isté okno rozbalené</h3>
+                    <img
+                        src="img/teplomer-vonku/okno-plne-rozbalene.jpg"
+                        alt="Okno Vonku s rozbalenými poslednými 14 dňami a podrobnosťami"
+                    />
+                    <p class="tlm">
+                        Stĺpec dňa ide od najnižšej po najvyššiu teplotu. Keď teplomer mlčí, čísla zosivejú a pod nadpisom je jantárovo,
+                        odkedy sa neozýva, rovnako ako pri teplomere v izbe.
+                    </p>
+                </div>
+            </section>
+
+            <section>
+                <h2>3. Nastavenie › Čo máš doma › Teplomer vonku</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Pri pripájaní</h3>
+                        <img
+                            src="img/teplomer-vonku/nastavenie-nove.jpg"
+                            alt="Okno Teplomer vonku s tlačidlom Skopírovať skript a krokmi"
+                        />
+                    </div>
+                    <div class="volba">
+                        <h3>Keď už meria</h3>
+                        <img
+                            src="img/teplomer-vonku/nastavenie-meria.jpg"
+                            alt="Okno Teplomer vonku s batériou a zoznamom Shelly, ktoré teplomer počujú"
+                        />
+                    </div>
+                </div>
+                <p>Ako appka spozná tvoj teplomer a nie susedov:</p>
+                <ul>
+                    <li>
+                        <b>Stlačením tlačidla na teplomere</b> <span class="odp">odporúčam</span>. Teplomer vtedy vyšle aj správu o stlačení
+                        a appka si ho zapamätá. Nič sa neopisuje a pri výmene teplomera stačí stlačiť tlačidlo na novom.
+                    </li>
+                    <li>
+                        <b>Opísaním adresy teplomera</b> (12 znakov z appky Shelly). Istejšie, keby sa stlačenie cez slabý signál strácalo,
+                        ale ľahko sa pri tom pomýliš.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>4. Ako často posielať</h2>
+                <ul>
+                    <li>
+                        <b>Každých 5 minút</b> <span class="odp">odporúčam</span>. Teplota vonku sa mení pomaly a krivka má aj tak bod po 5
+                        minútach. Asi 600 zápisov denne na jedno Shelly z bezplatných 100 000.
+                    </li>
+                    <li>
+                        <b>Každú minútu</b> ako zásuvky. Asi 1 700 zápisov denne na jedno Shelly, tiež sa zmestí. Vo výsledku uvidíš len
+                        čerstvejší čas merania.
+                    </li>
+                </ul>
+                <p class="tlm">
+                    Batériu teplomera to neovplyvní, vysiela každú minútu tak či tak. Počty zápisov sú môj výpočet, nie meranie.
+                </p>
+            </section>
+
+            <section>
+                <h2>Kde všade je dnes teplota vonku z klimatizácie</h2>
+                <p>Prešiel som kód. Teplotu z vonkajšej jednotky používajú tieto miesta:</p>
+                <div class="tab">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Miesto</th>
+                                <th>Dnes</th>
+                                <th>S novým teplomerom</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Dlaždica Klíma</td>
+                                <td>Teplota vonku, pri vypnutej klíme „–“</td>
+                                <td>Teplota stále, aj pri vypnutej klíme</td>
+                            </tr>
+                            <tr>
+                                <td>Panel Klíma, veta „Vonku“</td>
+                                <td>To isté</td>
+                                <td>Z teplomera</td>
+                            </tr>
+                            <tr>
+                                <td>Panel Klíma, modrá krivka v grafe</td>
+                                <td>Prerušená, keď klíma stojí, po celých stupňoch</td>
+                                <td>Súvislá, po desatinách</td>
+                            </tr>
+                            <tr>
+                                <td>Učenie klímy: teplota dňa po hodinách</td>
+                                <td>Len keď klíma v ten deň bežala aspoň 12 hodín, inak predpoveď</td>
+                                <td>Každý deň, ktorý teplomer meral</td>
+                            </tr>
+                            <tr>
+                                <td>Učenie klímy: oprava predpovede teploty</td>
+                                <td>Rozdiel medzi klímou a predpoveďou</td>
+                                <td>Rozdiel medzi teplomerom a predpoveďou</td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>
+                    Učenie bojlera, oprava strechy, karta 7 dní a sneh na Radare berú teplotu z predpovede počasia, nie z klímy. Tých sa
+                    výmena netýka.
+                </p>
+                <p>
+                    <b>Na čo si dať pozor v ďalšej session:</b> klíma a teplomer visia na iných miestach a môžu ukazovať trochu inak.
+                    Nechcem ich v učení zmiešať. Kým sa k výmene dostaneme, budú merať oba naraz, a z toho zistíme skutočný rozdiel.
+                </p>
+            </section>
+
+            <section>
+                <h2>Postup</h2>
+                <ol>
+                    <li>
+                        <b>Táto session:</b> skript, Nastavenie, okno Vonku, ťuknutie na oblohu a elektráreň. Worker si od prvého dňa
+                        odkladá teplotu a vlhkosť po hodinách, aby učenie malo z čoho brať.
+                    </li>
+                    <li>
+                        <b>Ďalšia session, po pár dňoch merania:</b> porovnať teplomer s klímou a vymeniť teplotu na piatich miestach z
+                        tabuľky.
+                    </li>
+                    <li>
+                        <b>Neskôr, okolo 24. 12.:</b> V4, teda učenie spotreby klímy aj podľa teploty v izbe. Vlhkosť vonku k tomu pomôže
+                        pri odhade námrazy, ktorý 10. 12. nevyšiel, lebo mal len predpovedanú vlhkosť, stále okolo 85 %.
+                    </li>
+                    <li><b>Samostatne:</b> riadenie klímy. V „To do later“ nie je pod V4, ale ako možnosti R1 až R3, odporúčaná je R2.</li>
+                </ol>
+            </section>
+
+            <section>
+                <h2>Čo treba overiť na tvojom teplomere</h2>
+                <ul>
+                    <li>
+                        <b>Mráz.</b> Výrobca udáva prevádzku od −20 °C, to stačí. Koľko vydrží batéria CR2032 v mraze, neudáva. Odhadujem,
+                        že menej ako sľubované 3 roky.
+                    </li>
+                    <li>
+                        <b>Umiestnenie.</b> Do tieňa, najlepšie na sever a pod strechu. Na slnku by ukazoval viac, než je vzduch. Výrobca
+                        hovorí o odolnosti proti striekajúcej vode, nie proti dažďu.
+                    </li>
+                    <li>
+                        <b>Šifrovanie.</b> Keď je v appke Shelly zapnuté, skript meranie neprečíta. Nastavenie to napíše namiesto tichého
+                        čakania.
+                    </li>
+                    <li><b>Signál cez stenu.</b> Dosah je údaj výrobcu, u teba ho ukáže až riadok so signálom v Nastavení.</li>
+                    <li><b>Skript a stlačenie tlačidla.</b> Vychádzajú z dokumentácie Shelly, na tvojom kuse som ich neskúšal.</li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Technické poznámky</h2>
+                <ul class="tlm">
+                    <li>
+                        Skript <code>shared/vonku-skript.js</code>: pasívne <code>BLE.Scanner</code>, služba <code>fcd2</code> (BTHome v2),
+                        objekty 0x00 poradie, 0x01 batéria, 0x2E vlhkosť, 0x45 teplota, 0x3A tlačidlo. Posiela posledný paket každého
+                        teplomera s adresou a silou signálu na <code>POST /vonku</code>, po stlačení tlačidla hneď.
+                    </li>
+                    <li>Kľúč skriptu je pečať so serverom, účtom a elektrárňou bez hesla (ako pri teplomere v izbe, nie pečať bojlera).</li>
+                    <li>
+                        Stav drží Durable Object <code>UcetHuawei</code>, nie nový objekt: učenie klímy beží tam, takže v ďalšej session
+                        netreba spájať dva objekty a nie je potrebná migrácia. Stav, body za 48 hodín a dni po hodinách (teplota, vlhkosť,
+                        najnižšia a najvyššia). Teplomer je pripnutý adresou, iný sa zahodí; nové stlačenie tlačidla ho vymení, len keď ten
+                        starý mlčí (15 minút).
+                    </li>
+                    <li>
+                        Jadro <code>shared/vonku.js</code>, vec <code>vonku</code> v <code>DOMA_DEVICES</code> a <code>NS_OKNA</code>,
+                        pripojený teplomer sa vypnúť nedá (L5b). Nové tlačidlo <code>#tz-elektraren</code> nad scénou ako
+                        <code>#tz-dom</code>, okno je krok navigácie <code>tzChip</code> „vonku“. Len pri Huawei Northbound, ako ostatné
+                        zariadenia.
+                    </li>
+                    <li>
+                        Alternatíva bez skriptu (natívne komponenty BTHome cez Outbound WebSocket) by posielala celý stav Shelly a pri
+                        viacerých Shelly treba teplomer pridávať do každého ručne. Preto skript.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Zdroje</h2>
+                <ul class="tlm">
+                    <li>
+                        <a href="https://shelly-api-docs.shelly.cloud/docs-ble/Devices/BLU/ht">Shelly: BLU H&amp;T</a> (vysielanie každú
+                        minútu, obsah správy, tlačidlo)
+                    </li>
+                    <li>
+                        <a href="https://kb.shelly.cloud/knowledge-base/shelly-blu-h-t">Shelly Knowledge Base: BLU H&amp;T</a> (−20 až 60
+                        °C, CR2032, dosah, šifrovanie)
+                    </li>
+                    <li>
+                        <a href="https://shelly-api-docs.shelly.cloud/gen2/Scripts/APIs/BLE">Shelly: Bluetooth v skriptoch</a> a
+                        <a href="https://shelly-api-docs.shelly.cloud/gen2/ComponentsAndServices/Script">limity skriptov</a>
+                    </li>
+                    <li>
+                        <a href="https://github.com/ALLTERCO/shelly-script-examples/blob/main/ble/ble-shelly-blu.shelly.js"
+                            >Vzorový skript Shelly</a
+                        >
+                        na čítanie BLU zariadení (šifrované nečíta)
+                    </li>
+                </ul>
+            </section>
+        </main>
+    </body>
+</html>

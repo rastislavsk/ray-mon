@@ -154,11 +154,13 @@
                      vpravo. Čísla nemá, sú v poli toku pod pásom dní (#tz-tok); ťuknutie otvorí panel Elektrina teraz
                      (s elektromerom). Kreslí render/teraz-scena.js, čo kresliť, počíta shared/teraz-scena.js. -->
                 <!-- Dom v scéne je tlačidlo panela Svetlo (docs/navrhy/svetlo-shelly.html, U1), keď Worker pozná žiarovku Shelly;
-                     zvyšok scény otvorí Elektrinu teraz. Polohu domu ráta CSS z rozmerov obalu (css/teraz.css). -->
+                     zvyšok scény otvorí Elektrinu teraz. S teplomerom vonku (docs/navrhy/teplomer-vonku.html) obloha otvorí okno
+                     Vonku a Elektrinu teraz elektráreň s vedením. Polohu domu a elektrárne ráta CSS z rozmerov obalu (css/teraz.css). -->
                 <div id="tz-scena-obal" class="scena-obal hidden">
                     <button type="button" id="tz-scena" class="scena hidden">
                         <span id="tz-scena-kresba"></span>
                     </button>
+                    <button type="button" id="tz-elektraren" class="scena-elektraren hidden"></button>
                     <button type="button" id="tz-dom" class="scena-dom hidden"></button>
                 </div>
                 <!-- Kým appka čaká na prvé dáta, v strede obrazovky obiehajú slnko a mesiac okolo obzoru
@@ -1401,6 +1403,36 @@
             </div>
         </dialog>
 
+        <!-- Vonku (docs/navrhy/teplomer-vonku.html): otvorí ho ťuknutie na oblohu v scéne karty Teraz, keď je spárovaný teplomer
+             Shelly BLU H&T. Teplota a vlhkosť, krivky dneška s predpoveďou, 14 dní a podrobnosti. -->
+        <dialog id="tz-vonku-sheet" class="sheet vec-sheet vonku-sheet" aria-labelledby="tz-vonku-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-vonku-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-vonku-ttl"></h2>
+                        <p id="tz-vonku-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-vonku" class="iz">
+                    <div class="iz-velke">
+                        <p><b id="tz-vonku-t"></b><span id="tz-vonku-dnes"></span></p>
+                        <p><b id="tz-vonku-rh"></b><span id="tz-vonku-rh-l"></span></p>
+                    </div>
+                </div>
+                <div id="tz-vonku-graf" class="bj-graf" role="img"></div>
+                <div id="tz-vonku-leg" class="iz-leg vo-leg" aria-hidden="true"></div>
+                <details id="tz-vonku-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-vonku-dni-n"></span></summary>
+                    <div id="tz-vonku-dni" class="pn-dni"></div>
+                </details>
+                <details class="bj-behy-d">
+                    <summary><span id="tz-vonku-podr-n"></span></summary>
+                    <div id="tz-vonku-podr" class="bj-behy kl-podr"></div>
+                </details>
+            </div>
+        </dialog>
+
         <!-- Vymazať údaje: potvrdenie pred vymazaním všetkého uloženého. Nie je to krok, ktorý sa dá vrátiť. -->
         <!-- Okno veci z Čo máš doma (docs/navrhy/nastavenie-doma-cisto.html, R2): oznámenia a všetky pripojenia jednej veci
              s nadpisom časti - riadenie bojlera a teplomer, klimatizácia, zásuvka spotrebiča či oznámenia auta. Časti vyberá render. -->
@@ -1535,6 +1567,27 @@
                         <h3 id="ns-izba-pohodlie-h" class="ns-okno-h"></h3>
                         <p id="ns-izba-pohodlie-note" class="oznam-note"></p>
                         <div id="ns-izba-pohodlie"></div>
+                    </div>
+                    <!-- Teplomer vonku Shelly BLU H&T (docs/navrhy/teplomer-vonku.html): či meria, skript do Shelly, kroky a ktoré Shelly
+                     ho počujú. Len pri meraní Huawei Northbound. -->
+                    <div id="ns-vonku" class="ns-okno-cast hidden">
+                        <h3 id="ns-vonku-h" class="ns-okno-h"></h3>
+                        <p id="ns-vonku-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-vonku-stav-l"></b><small id="ns-vonku-stav" role="status"></small></span>
+                        </div>
+                        <div class="btns"><button type="button" id="ns-vonku-skript" class="pbtn"></button></div>
+                        <p id="ns-vonku-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-vonku-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-vonku-sprava"
+                        ></textarea>
+                        <ol id="ns-vonku-kroky" class="ns-kroky"></ol>
+                        <h3 id="ns-vonku-brany-h" class="ns-okno-h"></h3>
+                        <div id="ns-vonku-brany"></div>
                     </div>
                     <!-- Zásuvka Shelly spotrebiča (docs/navrhy/pracka-zasuvka.html, A + S2): kedy sa zásuvka ozvala a skript do nej.
                      Len pri meraní Huawei Northbound. -->

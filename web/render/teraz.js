@@ -21,11 +21,14 @@ import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
 import { farbaSvetla, rgbNaHs, stavSvetla, svieti, SVETLO_TEXTS } from '../../shared/svetlo.js';
 import { IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/izba.js';
+import { VONKU_TEXTS } from '../../shared/vonku.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { hviezdySvg, mesiacSvg, pocasieHtml, pocasieStav } from '../pocasie.js';
 import { dashboard, shows } from '../state.js';
 import { tokIcon, vecIcon, weatherIcon, znackaIcon } from './icons.js';
+import { skalaHtml } from './skala.js';
 import { scenaSvg, tokPoleHtml } from './teraz-scena.js';
+import { renderVonkuSheet } from './vonku.js';
 import { dialog, setHtml, setText, show } from './write.js';
 
 /** @typedef {import('../../shared/teraz.js').TerazModel} Model */
@@ -306,21 +309,6 @@ const predHtml = (pred) => (pred ? `<span class="sr">${escapeHtml(pred)} </span>
 
 /** Malá jednotka za veľkým číslom („~70 km“), s nezlomiteľnou medzerou - číslo sa nezalomí. @param {string | undefined} za */
 const zaHtml = (za) => (za ? `<span class="pred"> ${escapeHtml(za)}</span>` : '');
-
-/**
- * Skala grafu (docs/navrhy/teraz-grafy-skala.html, S2): jemné čiary cez graf a čísla v pruhu vpravo, jednotka pri hornom.
- * Kreslí sa pred grafom, aby ho čiary podliezli. `?? []`: starý shared/ z cache po nasadení skalu nemá.
- * @param {Array<{ y: number, v: string, jed: string }> | null | undefined} ciary
- */
-const skalaHtml = (ciary) =>
-    (ciary ?? [])
-        .map(
-            (c) =>
-                `<i class="pn-sk" style="top:${c.y}%"></i><span class="pn-sk-t" style="top:${c.y}%">${escapeHtml(c.v)}` +
-                (c.jed ? `<small>${c.jed === '×' ? '' : ' '}${escapeHtml(c.jed)}</small>` : '') +
-                '</span>',
-        )
-        .join('');
 
 /**
  * Plocha krivky nad osou panelov (výroba, príkon) so skalou pod ňou.
@@ -682,16 +670,31 @@ function renderScena(state, m, dom) {
     // (CLAUDE.md, Nasadenie a cache).
     const sv = state.svetlo ?? null;
     renderDom(ok, sv, state.izba ?? null, dom);
-    if (!ok) return null;
+    if (!ok) {
+        show(dom.tzElektraren, false);
+        return null;
+    }
     const siet = meranieToku(state)?.sietKw;
     const s = scenaModel({ vyrobaKw: m.vykon, odhad: m.odhadVykonu, sietKw: typeof siet === 'number' ? siet : null });
     const noc = m.pocasie?.noc === true;
     // Okná vo farbe svietiaceho svetla (O1), inak ako doteraz.
     const farba = sv && svieti(sv) ? { rgb: farbaSvetla(sv), jas: sv.jas } : null;
     setHtml(dom.tzScenaKresba, scenaSvg(s, noc, oknaSvietia(noc, state.now, state.site.timezone), farba));
-    dom.tzScena.setAttribute('aria-label', s.popis);
-    dom.tzScena.toggleAttribute('data-tok', !!s.siet);
+    renderObloha(state.vonku?.par === true, s, dom);
     return s;
+}
+
+/**
+ * Kam vedie ťuknutie na scénu (docs/navrhy/teplomer-vonku.html): so spárovaným teplomerom vonku obloha na okno Vonku
+ * a elektráreň s vedením na Elektrinu teraz, bez neho celá scéna na Elektrinu teraz.
+ * @param {boolean} vonku @param {ReturnType<typeof scenaModel>} s @param {Dom} dom
+ */
+function renderObloha(vonku, s, dom) {
+    show(dom.tzElektraren, vonku);
+    dom.tzElektraren.setAttribute('aria-label', s.popis);
+    dom.tzScena.setAttribute('aria-label', vonku ? VONKU_TEXTS.obloha : s.popis);
+    dom.tzScena.toggleAttribute('data-vonku', vonku);
+    dom.tzScena.toggleAttribute('data-tok', !!s.siet);
 }
 
 /**
@@ -754,7 +757,8 @@ function renderTokSheet(state, dom) {
                 `</svg>`,
         );
     }
-    dialog(dom.tzTokSheet, !!d, () => (shows(state, 'terazky') ? dom.tzScena : null));
+    const opener = state.vonku?.par ? dom.tzElektraren : dom.tzScena;
+    dialog(dom.tzTokSheet, !!d, () => (shows(state, 'terazky') ? opener : null));
 }
 
 /**
@@ -1053,6 +1057,7 @@ export function renderTeraz(state, dom) {
     renderZasuvkySheet(state, dom);
     renderTokSheet(state, dom);
     renderSvetloSheet(state, dom);
+    renderVonkuSheet(state, dom);
 }
 
 /**

@@ -51,6 +51,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['klima', 'Klimatizácia', true],
             ['svetlo', 'Svetlo', false],
             ['izba', 'Teplomer v izbe', false],
+            ['vonku', 'Teplomer vonku', false],
             ['zasuvky', 'Zásuvky', false],
         ],
     );
@@ -71,6 +72,7 @@ test('domaSekcia: veci s prepínačom, pripojenia len pri zapnutej veci a Huawei
             ['klima', 'klima', null],
             ['svetlo', null, null],
             ['izba', null, null],
+            ['vonku', null, null],
             ['zasuvky', null, null],
         ],
     );
@@ -285,4 +287,18 @@ test('teplomer v izbe: pripojený sa vypnúť nedá, okno má stav, adresu a hra
     const ticho = domaSekcia(stav({ izba: { ...izba, at: NOW.getTime() - 5 * 60 * MIN } }), 'x');
     assert.match(ticho.hint, /teplomer v izbe sa neozýva/);
     assert.equal(vec(ticho, 'izba').suhrn.tone, 'stale');
+});
+
+test('teplomer vonku: spárovaný sa vypnúť nedá, okno má stav a skript; kým nie je spárovaný, vypnúť sa dá', () => {
+    const at = NOW.getTime() - MIN;
+    const gw = [{ meno: 'Garáž', vid: at, at, r: -70, bt: true, sif: false }];
+    const vonku = { par: true, at, t: -3.4, rh: 82, bat: 100, gw, body: [], dni: [] };
+    assert.deepEqual(zamknuteVeci(stav({ vonku })), { vonku: DOMA_TEXTS.zamknute.vonku });
+    assert.deepEqual(zamknuteVeci(stav({ vonku: { ...vonku, par: false } })), {});
+    const o = okno({ appSheet: 'vonku', vonku });
+    assert.deepEqual([o.title, o.casti, o.izba], ['Teplomer vonku', { vonku: 'Teplomer Shelly BLU H&T' }, null]);
+    assert.deepEqual([o.vonku?.stav.tone, o.vonku?.brany.length], ['ok', 1]);
+    assert.equal(okno({ doma: ['vonku'], appSheet: 'vonku' }).vonku?.stav.text, 'ešte sa neozval');
+    const ticho = domaSekcia(stav({ vonku: { ...vonku, at: NOW.getTime() - 60 * MIN } }), 'x');
+    assert.equal(vec(ticho, 'vonku').suhrn.tone, 'stale');
 });

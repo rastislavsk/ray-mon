@@ -15,16 +15,17 @@ import { bojlerSekcia, stavRiadenia, teplomerRiadok, terminObjem } from './nasta
 import { klimaSekcia, stavKlimy } from './nastavenie-klima.js';
 import { pripojenieSvetla, SVETLO_NAST_TEXTS, svetloSekcia } from './svetlo.js';
 import { IZBA_NAST_TEXTS, izbaSekcia, pripojenieIzby } from './izba.js';
+import { pripojenieVonku, vonkuSekcia } from './nastavenie-vonku.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
 import { klucOkna, suhrnZasuviek, ZASUVKY_NAST_TEXTS, zasuvkaOkno, zasuvkyMeraju, zasuvkySekcia } from './nastavenie-zasuvky.js';
 
 /**
- * Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, teplomer v izbe, auto, každý spotrebič so zásuvkou
+ * Okná vecí v Nastavení (R2): jedno za vec - bojler, klimatizácia, svetlo, teplomer v izbe a vonku, auto, každý spotrebič so zásuvkou
  * a vlastné zásuvky; k tomu okno jednej vlastnej zásuvky `zv:<kľúč>` (docs/navrhy/spotrebice-vlastne.html).
  */
-export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'izba', 'auto', 'zasuvky', ...ZASUVKA.veci]);
+export const NS_OKNA = /** @type {const} */ (['bojler', 'klima', 'svetlo', 'izba', 'vonku', 'auto', 'zasuvky', ...ZASUVKA.veci]);
 /** @typedef {(typeof NS_OKNA)[number] | `zv:${string}`} NsOkno */
 
 /**
@@ -38,7 +39,14 @@ export function nsOkno(v) {
 
 export const DOMA_TEXTS = {
     /** V Čo máš doma sa auto volá celým menom, inde v appke ostáva „Auto“. @type {Record<string, string>} */
-    nazvy: { auto: 'Elektromobil', klima: 'Klimatizácia', svetlo: 'Svetlo', izba: 'Teplomer v izbe', zasuvky: ZASUVKY_NAST_TEXTS.nazov },
+    nazvy: {
+        auto: 'Elektromobil',
+        klima: 'Klimatizácia',
+        svetlo: 'Svetlo',
+        izba: 'Teplomer v izbe',
+        vonku: 'Teplomer vonku',
+        zasuvky: ZASUVKY_NAST_TEXTS.nazov,
+    },
     nic: 'zatiaľ nič',
     /** Podnadpis (P1): počet zapnutých vecí, pri jednej jej meno - musí sa zmestiť na jeden riadok. */
     pocet: (/** @type {number} */ n) => `${n} ${n < 5 ? 'veci' : 'vecí'}`,
@@ -51,6 +59,7 @@ export const DOMA_TEXTS = {
         klima: 'číta ju Shelly',
         svetlo: 'žiarovka je pripojená',
         izba: 'teplomer je pripojený',
+        vonku: 'teplomer je pripojený',
         auto: 'meria ho Shelly',
         zasuvky: 'ozývajú sa',
     },
@@ -61,6 +70,7 @@ export const DOMA_TEXTS = {
         klima: 'Shelly, ktoré ju číta',
         svetlo: 'Žiarovka Shelly',
         izba: 'Teplomer Shelly H&T',
+        vonku: 'Teplomer Shelly BLU H&T',
         wallbox: 'Shelly pri wallboxe',
         auto: 'Oznámenia o nabíjaní',
     },
@@ -76,7 +86,7 @@ export const DOMA_TEXTS = {
 };
 
 /** @typedef {{ tone: string, text: string }} Stav */
-/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'izba' | 'wallbox' | 'auto'} Cast */
+/** @typedef {'zasuvka' | 'bojler' | 'teplomer' | 'klima' | 'svetlo' | 'izba' | 'vonku' | 'wallbox' | 'auto'} Cast */
 /** @typedef {{ cast: Cast, label: string, stav: Stav }} Pripojenie */
 /** @typedef {{ key: 'bojler' | 'bojlerTermin' | 'zasuvka' | 'z' | 'k', label: string, small: string, on: boolean }} OznamPrepinac */
 
@@ -94,6 +104,7 @@ export const DOMA_TEXTS = {
  *   autoNabija?: { at: number } | null, autoOznam?: { z: boolean, k: boolean }, autoOznamStav?: 'uklada' | 'zakazane' | 'chyba' | null,
  *   svetlo?: import('./svetlo.js').SvetloStav | null, svetloAdresa?: string, svetloKopia?: import('./svetlo.js').SvetloKopia,
  *   izba?: import('./izba.js').IzbaStav | null, izbaAdresa?: string, izbaKopia?: import('./svetlo.js').SvetloKopia,
+ *   vonku?: import('./vonku.js').VonkuStav | null, vonkuKopia?: import('./nastavenie-vonku.js').VonkuKopia, vonkuText?: string,
  *   izbaPohodlie?: import('./izba.js').Pohodlie, vlastne?: import('./zasuvky.js').ZasuvkaInfo[] | null,
  *   zasuvkyUi?: import('./nastavenie-zasuvky.js').ZasuvkyUi, vlastnaSkript?: import('./nastavenie-klima.js').KlimaSkript,
  *   ucenie?: import('./ucenie.js').Naucene | null }} DomaState
@@ -110,6 +121,7 @@ export function zamknuteVeci(s) {
         ...(klimaUkaz(s.klima ?? null, s.now.getTime()) ? { klima: T.klima } : {}),
         ...(s.svetlo ? { svetlo: T.svetlo } : {}),
         ...(s.izba ? { izba: T.izba } : {}),
+        ...(s.vonku?.par ? { vonku: T.vonku } : {}),
         ...(autoMeria(s.autoNabija, s.now.getTime()) ? { auto: T.auto } : {}),
         ...(zasuvkyMeraju(s) ? { zasuvky: T.zasuvky } : {}),
     };
@@ -148,6 +160,7 @@ const JEDNO_PRIPOJENIE = {
     klima: (s) => (s.klima ? stavKlimy(s.klima, s.now, s.site.timezone) : { tone: 'wait', text: DOMA_TEXTS.nepripojena }),
     svetlo: riadokSvetla,
     izba: (s) => (s.izba ? pripojenieIzby(s.izba, s.now, s.site.timezone) : { tone: 'wait', text: IZBA_NAST_TEXTS.nikdy }),
+    vonku: (s) => pripojenieVonku(s.vonku, s.now, s.site.timezone, s.voice),
 };
 
 /**
@@ -234,12 +247,16 @@ function oznamOkna(s, okno) {
 }
 
 /**
- * Časti okna zariadení, ktoré sa k Workeru pripoja samy - žiarovka a teplomer v izbe (len Huawei Northbound).
+ * Časti okna zariadení, ktoré majú jedinú časť - žiarovka, teplomer v izbe a teplomer vonku (len Huawei Northbound).
  * @param {DomaState} s @param {NsOkno} id
  */
 function sekciaZariadenia(s, id) {
     const nb = s.zdroj?.sposob === 'huawei-northbound';
-    return { svetlo: nb && id === 'svetlo' ? svetloSekcia(s) : null, izba: nb && id === 'izba' ? izbaSekcia(s) : null };
+    return {
+        svetlo: nb && id === 'svetlo' ? svetloSekcia(s) : null,
+        izba: nb && id === 'izba' ? izbaSekcia(s) : null,
+        vonku: nb && id === 'vonku' ? vonkuSekcia(s) : null,
+    };
 }
 
 /**
@@ -291,6 +308,7 @@ function oknoZasuviek(s, id) {
         klima: null,
         svetlo: null,
         izba: null,
+        vonku: null,
         zasuvka: null,
         zasuvky: vlastna ? null : zasuvkySekcia(s),
         vlastna,

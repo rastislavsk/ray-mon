@@ -20,6 +20,7 @@ import { initSheet } from './sheet.js';
 import { hsNaRgb, rgbNaHs } from '../shared/svetlo.js';
 import { obnovSvetlo, sledujSvetlo, zmenSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
+import { obnovVonku, sledujVonku } from './vonku.js';
 import { panelChange } from './state.js';
 import { loadRytmus, saveBezi, saveRytmus } from './storage.js';
 
@@ -32,7 +33,14 @@ import { loadRytmus, saveBezi, saveRytmus } from './storage.js';
 export function initTeraz(store, dom, refresh) {
     // Vysvetlenie aj detail spotrebiča sú krok navigácie (robia z Teraz aktívny stĺpec prehľadu),
     // zatvorenie (Escape, ťuknutie vedľa) ten istý krok ako tlačidlo Späť.
-    dom.tzScena.addEventListener('click', () => otvorTok(store, dom));
+    dom.tzScena.addEventListener('click', () => {
+        if (!dom.tzScena.hasAttribute('data-vonku')) return otvorTok(store, dom);
+        store.setState({ tzChip: 'vonku', panel: 'terazky' });
+        void obnovVonku(store);
+    });
+    dom.tzElektraren.addEventListener('click', () => otvorTok(store, dom));
+    initSheet(dom.tzVonkuSheet, () => stepBack(store, { tzChip: null }));
+    sledujVonku(store);
     dom.tzTok.addEventListener('click', () => otvorTok(store, dom));
     initSvetlo(store, dom);
     // Hrebeň týždňa: ťuknutie na deň ukáže jeho plán. Nie je to krok navigácie - Späť z karty odíde.
@@ -230,7 +238,7 @@ function zapis(store, id, zmena, pytaj = false) {
 }
 
 /**
- * Ťuknutie na scénu toku energie alebo na pole toku pod pásom dní (docs/navrhy/teraz-pole-noc-bezi.html, 1A): otvorí
+ * Ťuknutie na elektráreň (bez teplomera vonku na celú scénu toku energie) alebo na pole toku pod pásom dní (docs/navrhy/teraz-pole-noc-bezi.html, 1A): otvorí
  * panel Elektrina teraz - ten istý krok ako vysvetlenie (tzChip) -, keď meranie elektromera hovorí, kam tečie sieť
  * (data-tok, render/teraz.js). Bez neho len urobí z Teraz aktívny stĺpec prehľadu.
  * @param {Store} store @param {Dom} dom

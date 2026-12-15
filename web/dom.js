@@ -735,6 +735,40 @@ function klimaDom() {
     };
 }
 
+/** Teplomer vonku (docs/navrhy/teplomer-vonku.html): elektráreň v scéne, okno Vonku karty Teraz a časť okna v Nastavení. */
+function vonkuDom() {
+    return {
+        tzElektraren: /** @type {HTMLButtonElement} */ (byId('tz-elektraren')),
+        tzVonkuSheet: /** @type {HTMLDialogElement} */ (byId('tz-vonku-sheet')),
+        nsVonkuSkript: /** @type {HTMLButtonElement} */ (byId('ns-vonku-skript')),
+        nsVonkuText: /** @type {HTMLTextAreaElement} */ (byId('ns-vonku-text')),
+        tzVonku: byId('tz-vonku'),
+        tzVonkuIco: byId('tz-vonku-ico'),
+        tzVonkuTtl: byId('tz-vonku-ttl'),
+        tzVonkuPod: byId('tz-vonku-pod'),
+        tzVonkuT: byId('tz-vonku-t'),
+        tzVonkuDnes: byId('tz-vonku-dnes'),
+        tzVonkuRh: byId('tz-vonku-rh'),
+        tzVonkuRhL: byId('tz-vonku-rh-l'),
+        tzVonkuGraf: byId('tz-vonku-graf'),
+        tzVonkuLeg: byId('tz-vonku-leg'),
+        tzVonkuDniD: byId('tz-vonku-dni-d'),
+        tzVonkuDniN: byId('tz-vonku-dni-n'),
+        tzVonkuDni: byId('tz-vonku-dni'),
+        tzVonkuPodrN: byId('tz-vonku-podr-n'),
+        tzVonkuPodr: byId('tz-vonku-podr'),
+        nsVonku: byId('ns-vonku'),
+        nsVonkuH: byId('ns-vonku-h'),
+        nsVonkuIntro: byId('ns-vonku-intro'),
+        nsVonkuStavL: byId('ns-vonku-stav-l'),
+        nsVonkuStav: byId('ns-vonku-stav'),
+        nsVonkuSprava: byId('ns-vonku-sprava'),
+        nsVonkuKroky: byId('ns-vonku-kroky'),
+        nsVonkuBranyH: byId('ns-vonku-brany-h'),
+        nsVonkuBrany: byId('ns-vonku-brany'),
+    };
+}
+
 /** Vlastné zásuvky (docs/navrhy/spotrebice-vlastne.html): panel Zásuvky na karte Teraz, okno Zásuvky a okno jednej zásuvky v Nastavení. */
 function zasuvkyDom() {
     return {
@@ -791,6 +825,7 @@ export function collectDom() {
         ...terazBojlerDom(),
         ...svetloDom(),
         ...izbaDom(),
+        ...vonkuDom(),
         ...terazAutoDom(),
         ...klimaDom(),
         ...terazZapisDom(),

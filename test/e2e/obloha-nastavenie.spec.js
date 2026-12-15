@@ -16,6 +16,8 @@ import {
     WORKER_KLIMA_URL,
     WORKER_SVETLO_STAV_URL,
     WORKER_IZBA_STAV_URL,
+    WORKER_VONKU_STAV_URL,
+    WORKER_VONKU_URL,
     WORKER_SVETLO_URL,
     SVETLO,
     WORKER_SPOTREBIC_URL,
@@ -52,6 +54,9 @@ import { WALLBOX_TEXTS } from '../../shared/nastavenie-auto.js';
 import { skriptBojlera } from '../../shared/bojler-skript.js';
 import { klimaStavZ, zHlasenia } from '../../shared/klima.js';
 import { DOMA_TEXTS } from '../../shared/nastavenie-doma.js';
+import { skriptVonku } from '../../shared/vonku-skript.js';
+import { VONKU_TEXTS, vonkuPanel } from '../../shared/vonku.js';
+import { VONKU_NAST_TEXTS } from '../../shared/nastavenie-vonku.js';
 import { skriptKlimy } from '../../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS } from '../../shared/nastavenie-klima.js';
 import { SVETLO_NAST_TEXTS, SVETLO_TEXTS, stavSvetla, svetloZ } from '../../shared/svetlo.js';
@@ -2685,6 +2690,107 @@ test.describe('teplomer v izbe', () => {
         await expect(page.locator('#ns-izba-pohodlie .prah-v').nth(3)).toHaveText('62 %');
         expect(await page.evaluate(() => localStorage.getItem('izba-v1'))).toBe(JSON.stringify({ tOd: 20, tDo: 24, rhOd: 40, rhDo: 62 }));
         expect((await new AxeBuilder({ page }).include('#ns-izba').analyze()).violations).toEqual([]);
+        expect(errors).toEqual([]);
+    });
+});
+
+// Teplomer vonku Shelly BLU H&T (docs/navrhy/teplomer-vonku.html): obloha otvorí okno Vonku, elektráreň s vedením Elektrinu
+// teraz; bez spárovaného teplomera celá scéna Elektrinu teraz. V Nastavení skript do Shelly a ktoré Shelly teplomer počujú.
+test.describe('teplomer vonku', () => {
+    const NB_ZDROJ = { sposob: 'huawei-northbound', pecat: 'v1.TestPecat0123456789abcdefgh', nazov: 'Dvorany' };
+    const T0 = FIXED_NOW.getTime();
+    const GW = { meno: 'shelly1g3-543204abcdef', vid: T0, at: T0 - 60e3, r: -70, bt: true, sif: false };
+    const VONKU = {
+        par: true,
+        at: T0 - 60e3,
+        t: -13.4,
+        rh: 82,
+        bat: 100,
+        gw: [GW],
+        body: Array.from({ length: 150 }, (_, i) => [i * 5, -16 + i / 60, 95 - i / 12]),
+        dni: Array.from({ length: 13 }, (_, i) => ({
+            d: `2026-0${i < 9 ? 8 : 9}-${String(i < 9 ? 23 + i : i - 8).padStart(2, '0')}`,
+            lo: -18 + i,
+            hi: -9 + i,
+        })),
+    };
+    const KLUC = 'v1.klucVonku';
+    const PV = { sietKw: 1.2, measuredAt: new Date(T0 - 60e3).toISOString() };
+
+    /** @param {import('@playwright/test').Page} page @param {object | null} vonku */
+    const sWorkerom = (page, vonku) => page.route(WORKER_VONKU_STAV_URL, (route) => route.fulfill({ json: { vonku, kluc: KLUC } }));
+
+    for (const width of [390, 320]) {
+        test(`obloha otvorí okno Vonku, elektráreň Elektrinu teraz (šírka ${width} px)`, async ({ page }) => {
+            await page.setViewportSize({ width, height: 780 });
+            await sWorkerom(page, VONKU);
+            const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, pvNavyse: PV });
+            await expect(page.locator('#tz-scena')).toHaveAccessibleName(VONKU_TEXTS.obloha);
+            await page.locator('#tz-scena').click({ position: { x: 150, y: 40 } });
+            const sheet = page.locator('#tz-vonku-sheet');
+            await expect(sheet).toBeVisible();
+            const o = vonkuPanel(/** @type {any} */ (VONKU), null, FIXED_NOW, 'Europe/Bratislava');
+            await expect(page.locator('#tz-vonku-pod')).toHaveText(o.pod);
+            await expect(page.locator('#tz-vonku-t')).toHaveText(`${o.t}°C`);
+            await expect(page.locator('#tz-vonku-rh')).toHaveText('82%');
+            await expect(page.locator('#tz-vonku-dnes')).toHaveText(o.dnes);
+            await expect(page.locator('#tz-vonku-graf .vo-pred').first()).toHaveAttribute('d', /^M/);
+            await page.screenshot({ path: test.info().outputPath('vonku.png') });
+            await page.locator('#tz-vonku-dni-n').click();
+            await page.locator('#tz-vonku-podr-n').click();
+            await expect(page.locator('#tz-vonku-dni .vo-dni i')).toHaveCount(14);
+            // Nič nevytŕča z okna.
+            const trci = await sheet.evaluate((el) => {
+                const r = el.getBoundingClientRect();
+                return [...el.querySelectorAll('*')].filter((x) => x.getBoundingClientRect().right > r.right + 0.5).map((x) => x.className);
+            });
+            expect(trci).toEqual([]);
+            expect((await new AxeBuilder({ page }).include('#tz-vonku-sheet').analyze()).violations).toEqual([]);
+            await page.goBack();
+            await expect(sheet).toBeHidden();
+            await page.locator('#tz-elektraren').click({ position: { x: 20, y: 60 } });
+            await expect(page.locator('#tz-tok-sheet')).toBeVisible();
+            await page.goBack();
+            await expect(page.locator('#tz-tok-sheet')).toBeHidden();
+            expect(errors).toEqual([]);
+        });
+    }
+
+    test('bez spárovaného teplomera otvára celá scéna Elektrinu teraz', async ({ page }) => {
+        await sWorkerom(page, { ...VONKU, par: false });
+        await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, pvNavyse: PV });
+        await expect(page.locator('#tz-scena')).toBeVisible();
+        await expect(page.locator('#tz-elektraren')).toBeHidden();
+        await page.locator('#tz-scena').click({ position: { x: 150, y: 40 } });
+        await expect(page.locator('#tz-tok-sheet')).toBeVisible();
+    });
+
+    test('Nastavenie: skript do schránky, výzva stlačiť tlačidlo a po spárovaní Shelly, ktoré teplomer počujú', async ({ page }) => {
+        await page.addInitScript(() => {
+            Object.defineProperty(navigator, 'clipboard', {
+                value: { writeText: (/** @type {string} */ x) => /** @type {any} */ ((window.__schranka = x), Promise.resolve()) },
+            });
+        });
+        await sWorkerom(page, { ...VONKU, par: false });
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ }, pvNavyse: PV });
+        await page.locator('#nav-nastavenie').click();
+        await page.locator('#ns-fold-doma').click();
+        await page.locator('#ns-doma [data-device="vonku"]').click();
+        await page.locator('#ns-doma [data-ns-okno="vonku"]').click();
+        await expect(page.locator('#ns-okno-title')).toHaveText('Teplomer vonku');
+        await expect(page.locator('#ns-vonku-stav')).toHaveText(VONKU_NAST_TEXTS.stlac[0]);
+        await page.locator('#ns-vonku-skript').click();
+        await expect(page.locator('#ns-vonku-sprava')).toHaveText(VONKU_NAST_TEXTS.sprava.hotovo[0]);
+        expect(await page.evaluate(() => /** @type {any} */ (window).__schranka)).toBe(skriptVonku({ url: WORKER_VONKU_URL, pecat: KLUC }));
+        // Po spárovaní sa okno samo obnoví pri ďalšom otvorení.
+        await page.goBack();
+        await sWorkerom(page, VONKU);
+        await page.locator('#ns-doma [data-ns-okno="vonku"]').click();
+        await expect(page.locator('#ns-vonku-stav')).toHaveText('meranie 12:59 · batéria 100 %');
+        await expect(page.locator('#ns-vonku-brany .it')).toHaveCount(1);
+        await page.screenshot({ path: test.info().outputPath('nastavenie.png'), fullPage: true });
+        expect((await new AxeBuilder({ page }).include('#ns-okno').analyze()).violations).toEqual([]);
+        await expect(page.locator('#ns-doma [data-device="vonku"]')).toBeDisabled();
         expect(errors).toEqual([]);
     });
 });

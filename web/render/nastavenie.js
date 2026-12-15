@@ -143,6 +143,7 @@ function renderOkno(o, dom) {
         [dom.nsKlimaH, o.casti.klima ?? ''],
         [dom.nsSvetloH, o.casti.svetlo ?? ''],
         [dom.nsIzbaH, o.casti.izba ?? ''],
+        [dom.nsVonkuH, o.casti.vonku ?? ''],
         [dom.nsZasuvkaH, o.casti.zasuvka ?? o.casti.wallbox ?? ''],
     ];
     for (const [el, text] of nadpisy) {
@@ -168,6 +169,7 @@ function renderOkno(o, dom) {
     renderKlima(o.klima, dom);
     renderSvetlo(o.svetlo, dom);
     renderIzba(o.izba, dom);
+    renderVonku(o.vonku, dom);
     renderZasuvka(o.zasuvka, dom);
     renderZasuvky(o.zasuvky, dom);
     renderVlastna(o.vlastna, dom);
@@ -331,6 +333,34 @@ function renderZasuvka(z, dom) {
     show(dom.nsZasuvkaText, !!z.skript);
     if (dom.nsZasuvkaText.value !== z.skript) dom.nsZasuvkaText.value = z.skript;
     setHtml(dom.nsZasuvkaKroky, z.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
+}
+
+/**
+ * Teplomer vonku (docs/navrhy/teplomer-vonku.html): či meria, skript do Shelly, kroky a ktoré Shelly ho počujú.
+ * @param {NonNullable<Model['doma']['okno']>['vonku']} v @param {Dom} dom
+ */
+function renderVonku(v, dom) {
+    show(dom.nsVonku, !!v);
+    if (!v) return;
+    setText(dom.nsVonkuIntro, v.intro);
+    setText(dom.nsVonkuStavL, v.stavLabel);
+    setHtml(dom.nsVonkuStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsVonkuSkript, v.tlacidlo);
+    renderSprava(dom.nsVonkuSprava, v.sprava);
+    show(dom.nsVonkuText, !!v.skript);
+    if (dom.nsVonkuText.value !== v.skript) dom.nsVonkuText.value = v.skript;
+    setHtml(dom.nsVonkuKroky, v.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
+    show(dom.nsVonkuBranyH, !!v.branyNadpis);
+    setText(dom.nsVonkuBranyH, v.branyNadpis);
+    setHtml(
+        dom.nsVonkuBrany,
+        v.brany
+            .map(
+                (g) =>
+                    `<div class="it"><span><b>${escapeHtml(g.meno)}</b><small><span data-tone="${g.tone}">${escapeHtml(g.text)}</span></small></span></div>`,
+            )
+            .join(''),
+    );
 }
 
 /**

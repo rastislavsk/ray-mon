@@ -34,6 +34,8 @@
 // POST /svetlo-stav: pečať telefónu -> stav svetla a adresa s kľúčom pre žiarovku. POST /svetlo: farba, biela a jas.
 // GET /izba-ws?k=<kľúč>: WebSocket teplomera Shelly H&T (docs/navrhy/teplomer-doma.html, worker/src/izba.js).
 // POST /izba-stav: pečať telefónu -> posledné meranie teplomera s bodmi a adresa s kľúčom pre teplomer.
+// POST /vonku: skript na Shelly posiela merania teplomera vonku z Bluetooth (docs/navrhy/teplomer-vonku.html).
+// POST /vonku-stav: pečať telefónu -> posledné meranie vonku s bodmi a dňami a kľúč do skriptu (worker/src/ucet.js).
 //
 // Huawei Northbound meria cez Durable Object účtu (worker/src/ucet.js): telefón a zásuvka by sa inak
 // navzájom odhlasovali. Ten si pamätá aj reláciu a stav bojlera; heslo nie.
@@ -71,6 +73,8 @@ import {
     WORKER_SVETLO_WS_PATH,
     WORKER_IZBA_STAV_PATH,
     WORKER_IZBA_WS_PATH,
+    WORKER_VONKU_PATH,
+    WORKER_VONKU_STAV_PATH,
     WORKER_TRASY_PATH,
     WORKER_UCENIE_PATH,
     WORKER_ZDIELAJ_PATH,
@@ -352,7 +356,8 @@ async function dopytBojlera(request, key, now, max = MAX_BODY) {
  * zdieľanie), z ktorého `dopyt` vyberie, čo ide do objektu (null = zlé telo, 400), a `odpoved` z výsledku objektu
  * zloží odpoveď. Bez kľúča pečate či objektov 503, chyba zdroja ako pri meraní (chyba).
  * @param {string} path cesta v objekte (worker/src/ucet.js) @param {(req: any) => object | null} dopyt
- * @param {(r: any) => Response} odpoved @param {number} [max] najdlhšie telo
+ * @param {(r: any, pecat: (sposob: string, polia: string[]) => Promise<string>) => Response | Promise<Response>} odpoved
+ *   `pecat` vydá kľúč iného spôsobu s vybranými poľami prístupu @param {number} [max] najdlhšie telo
  * @returns {(request: Request, env: Env, now: Date) => Promise<Response>}
  */
 function cezUcet(path, dopyt, odpoved, max = MAX_BODY) {
@@ -363,7 +368,10 @@ function cezUcet(path, dopyt, odpoved, max = MAX_BODY) {
         const navyse = obsah ? dopyt(req) : null;
         if (!obsah || !navyse) return json(400, { chyba: 'udaje' });
         try {
-            return odpoved(await ucet(env.UCTY, obsah.pristup, path, now, navyse));
+            const r = await ucet(env.UCTY, obsah.pristup, path, now, navyse);
+            return await odpoved(r, (sposob, polia) =>
+                zapecat(key, { sposob, pristup: Object.fromEntries(polia.map((k) => [k, obsah.pristup[k]])) }),
+            );
         } catch (err) {
             return chyba(err);
         }
@@ -706,6 +714,37 @@ export const handleIzbaStav = cezZariadenie('izba', '/stav', lenPecat, async (r,
     json(200, { izba: r.izba ?? null, adresa: await adresa() }),
 );
 
+/** Spôsob v kľúči skriptu teplomera vonku: nesie len server, meno účtu a elektráreň, bez hesla - nič nemeria. */
+const VONKU_SPOSOB = 'vonku';
+
+/**
+ * POST /vonku: `{ pecat, id, m, bt, x, n }` od skriptu na Shelly (shared/vonku-skript.js) -> `{ ok }`. Stav skladá Durable
+ * Object účtu (shared/vonku.js). Kľúč nie je pečať telefónu ani zásuvky. Zlé hlásenie či kľúč -> 400.
+ * @param {Request} request @param {Env} env @param {Date} now
+ */
+export async function handleVonku(request, env, now) {
+    const key = pecatKey(env.PECAT_KLUC);
+    if (!key || !env.UCTY) return json(503, { chyba: 'server' });
+    /** @type {any} */ let req = null;
+    try {
+        req = JSON.parse((await telo(request)) ?? '');
+    } catch {
+        return json(400, { chyba: 'udaje' });
+    }
+    const obsah = isObj(req) && typeof req.pecat === 'string' ? await otvor(key, req.pecat, now) : null;
+    if (!obsah || obsah.sposob !== VONKU_SPOSOB) return json(400, { chyba: 'udaje' });
+    const { id, m, bt, x, n } = req;
+    return okAleboZle(await ucet(env.UCTY, obsah.pristup, '/vonku', now, { hlasenie: { id, m, bt, x, n } }));
+}
+
+/**
+ * POST /vonku-stav: `{ pecat }` od appky (pečať telefónu) -> `{ vonku, kluc }`, posledné meranie teplomera vonku s dnešnými
+ * bodmi a rozsahmi dní (null, kým sa skript neozval) a kľúč do skriptu.
+ */
+export const handleVonkuStav = cezUcet('/vonku-stav', lenPecat, async (r, pecat) =>
+    json(200, { vonku: r.vonku ?? null, kluc: await pecat(VONKU_SPOSOB, ['server', 'meno', 'plant']) }),
+);
+
 /**
  * Cesty POST. `limit`: počet volaní z jednej adresy je obmedzený - pripojenie by sa inak dalo
  * použiť na skúšanie cudzích hesiel u výrobcov a odbery na zapĺňanie úložiska. Meranie (/pv)
@@ -750,6 +789,9 @@ const CESTY = {
     [WORKER_SVETLO_PATH]: { limit: false, run: handleSvetlo },
     [WORKER_SVETLO_STAV_PATH]: { limit: false, run: handleSvetloStav },
     [WORKER_IZBA_STAV_PATH]: { limit: false, run: handleIzbaStav },
+    // Skript na Shelly hlási každú minútu, appka sa pýta pri každej obnove; bez platnej pečate nič nespraví.
+    [WORKER_VONKU_PATH]: { limit: false, run: handleVonku },
+    [WORKER_VONKU_STAV_PATH]: { limit: false, run: handleVonkuStav },
     [WORKER_HISTORIA_PATH]: { limit: true, run: handleHistoria },
     // Appka sa pýta pri každej obnove dát, bez platnej pečate nič nespraví (ako meranie).
     [WORKER_BEZI_PATH]: { limit: false, run: handleBezi },
