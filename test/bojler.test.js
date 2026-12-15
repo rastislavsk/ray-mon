@@ -7,6 +7,7 @@ import {
     PAMAT_ZACIATOK,
     prahyZ,
     prebytokBezBojlera,
+    meranieZaostava,
     prebytokPriMerani,
     rozhodni,
     suctyDna,
@@ -64,7 +65,7 @@ test('prebytok pri meraní: meranie spred zapnutia či vypnutia ráta s príkono
     });
     // 10:30:41 rozhodol zapnúť, 10:31:42 zásuvka hreje 2251 W; meranie siete je z 10:28:43, keď bojler nehrial.
     const zapol = zmenaPrikonu(b(630, false, 0), true, 2251);
-    assert.deepEqual(zapol, { at: 630 * M, w: 0 });
+    assert.deepEqual(zapol, { at: 630 * M, w: 0, kw: null });
     assert.equal(prebytokPriMerani(-0.537, 628 * M, true, 2251, zapol), -0.537, 'nie 1,7 kW');
     // Meranie v tom istom hlásení, po ktorom zásuvka prepla, je ešte bez bojlera.
     assert.equal(prebytokPriMerani(-0.537, 630 * M, true, 2251, zapol), -0.537);
@@ -74,14 +75,38 @@ test('prebytok pri meraní: meranie spred zapnutia či vypnutia ráta s príkono
     assert.equal(zmenaPrikonu({ ...b(631, true, 2251), zmenaPrikonu: zapol }, true, 2239), zapol);
     // Vypnutie: meranie spred neho bojler ešte mal - jeho príkon sa pripočíta, nie nula.
     const vypol = zmenaPrikonu(b(649, true, 2262.8), false, 0);
-    assert.deepEqual(vypol, { at: 649 * M, w: 2262.8 });
+    assert.deepEqual(vypol, { at: 649 * M, w: 2262.8, kw: null });
     assert.equal(prebytokPriMerani(-2.011, 649 * M, false, 0, vypol), 0.252);
     assert.equal(prebytokPriMerani(0.669, 651 * M, false, 0, vypol), 0.669);
     // Termostat vypol pri zapnutom relé: zmena aj bez prepnutia relé.
-    assert.deepEqual(zmenaPrikonu(b(700, true, 2200), true, 3), { at: 700 * M, w: 2200 });
+    assert.deepEqual(zmenaPrikonu(b(700, true, 2200), true, 3), { at: 700 * M, w: 2200, kw: null });
     // Bez predošlého hlásenia či bez zmeny ako predtým.
     assert.equal(zmenaPrikonu(null, true, 2200), undefined);
     assert.equal(prebytokPriMerani(0.1, 5, true, 2200, undefined), 2.3);
+});
+
+test('meranie stiahnuté tesne po zmene ohrevu ju ešte nemá - platí prebytok spred nej', () => {
+    const M = 60 * 1000;
+    // 15. 12. 2026 po západe slnka: zapol o 15:45:37, meranie z 15:49:37 bojler ešte nemalo, to z 15:55:37 áno.
+    const zapol = { at: 945 * M, w: 0, kw: -1.276 };
+    assert.equal(prebytokPriMerani(-1.276, 944 * M, true, 2178.3, zapol), -1.276);
+    assert.equal(prebytokPriMerani(-1.366, 949 * M, true, 2173.7, zapol), -1.276, 'nie +0,808 kW');
+    assert.equal(prebytokPriMerani(-3.535, 955 * M, true, 2166.2, zapol), -1.369);
+    // Vypnutie o 14:17:37: meranie o 2 minúty bojler ešte malo.
+    const vypol = { at: 857 * M, w: 2277.1, kw: -1.079 };
+    assert.equal(prebytokPriMerani(-3.35, 859 * M, false, 0, vypol), -1.079, 'nie -3,35 kW');
+    assert.equal(prebytokPriMerani(-1.043, 865 * M, false, 0, vypol), -1.043);
+    // Zapnutie zo slnka býva hneď po meraní: ďalšie príde o 5 minút a platí, na oblak sa nečaká dlhšie.
+    assert.equal(meranieZaostava(950 * M, zapol), false);
+    assert.equal(meranieZaostava(945 * M, zapol), false, 'meranie spred zmeny');
+    assert.equal(meranieZaostava(949 * M, undefined), false);
+    // Druhá zmena krátko po prvej drží ďalej prebytok, ktorý platil pred prvou.
+    const druha = zmenaPrikonu(
+        { kontaktAt: 949 * M, rele: true, w: 2170, prebytokKw: -1.276, prahy: { zapKw: 2.3, vypKw: 2 }, den: null, rucne: false },
+        false,
+        0,
+    );
+    assert.equal(prebytokPriMerani(-1.366, 949 * M, false, 0, druha), -1.276, 'nie 0,804 kW');
 });
 
 test('prahy zo skriptu: v rozsahu a s medzerou, inak predvolené', () => {

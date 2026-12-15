@@ -581,6 +581,9 @@ export const TRASY_STORAGE_KEY = 'trasy-v1';
  * to isté robí skript v zásuvke, keď mu `tichoMin` neodpovedá Worker. Príkon pod `hotovoW` pri
  * zapnutom relé znamená, že termostat bojler vypol (voda nahriata). Prahy sa v appke dajú meniť
  * po `krokKw` medzi `minKw` a `maxKw`; vypnutie musí byť aspoň o `medzeraKw` nižšie ako zapnutie.
+ * Huawei dáva číslo staré až niekoľko minút, hoci ho Worker stiahol práve teraz: meranie stiahnuté menej než `zaostavaMin`
+ * po zmene ohrevu ju mať nemusí, preto dovtedy platí prebytok spred zmeny (prebytokPriMerani). V 21 zmenách 14. a 15. 12. 2026
+ * ju merania do 4 minút často nemali, od 5 minút vždy.
  * Zásuvka, ktorá sa neozvala `riadenyHod` hodín, bojler už neriadi - appka s ním radí ako predtým.
  * Teplomer vo vode (docs/navrhy/bojler-teplota.html, B2): zásuvka si pri každom hlásení prečíta teplotu zo Shelly
  * s Add-onom v domácej sieti (snímač `teplomerId`, najviac `teplomerS` sekúnd) a pošle ju Workerovi. Keď teplomer odmietne
@@ -599,6 +602,7 @@ export const BOJLER = {
     minChodMin: 15,
     minPauzaMin: 10,
     tichoMin: 15,
+    zaostavaMin: 4.5,
     hotovoW: 50,
     krokKw: 0.1,
     minKw: 0.5,
@@ -1034,10 +1038,11 @@ export const BEHY_HIST_STORAGE_KEY = 'behy-hist-v1';
 /**
  * Učenie Plánu dňa z histórie (docs/navrhy/plan-dna-ucenie.html, C + M1, shared/ucenie.js): tabuľky sa každý deň
  * prepočítajú z histórie (HISTORIA.dni dní), novší deň váži viac (`polcasDni`). Políčko tabuľky platí od `minDni` dní,
- * potreba bojlera od `minDniBojler` dní spotreby podľa modelu M2; inak predvolené hodnoty. Hodina histórie sa ráta, keď
+ * potreba bojlera od `minDniBojler` dní, ktoré zmerala zásuvka; inak predvolené hodnoty. Hodina histórie sa ráta, keď
  * má aspoň `minMerani` meraní a predpoveď aspoň `minKw`. Pomer meranie / predpoveď v jednej hodine je orezaný na
  * `pomer`, výsledná oprava predpovede na `oprava`. Oblačnosť sa delí na jasno / polojasno / zamračené hranicami
- * `oblacnost` (%), teplota dňa pre bojler hranicami `teploty` (°C), potreba bojlera je v rozsahu `bojlerWh`.
+ * `oblacnost` (%), teplota dňa pre bojler hranicami `teploty` (°C), potreba bojlera je v rozsahu `bojlerWh`
+ * (strop 15 kWh: v decembri 2026 zásuvka namerala najviac 11,7 kWh za deň, medián 7,95 - strop 6 kWh ju orezával).
  */
 export const UCENIE = {
     polcasDni: 14,
@@ -1049,7 +1054,7 @@ export const UCENIE = {
     oprava: [0.5, 1.5],
     oblacnost: [30, 70],
     teploty: [5, 15],
-    bojlerWh: [500, 6000],
+    bojlerWh: [500, 15000],
 };
 /**
  * Klimatizácia Daikin Sensira (vonkajšia RXF50D5V1B, vnútorná FTXF50D2V1B) pri kúrení, z výrobných údajov
