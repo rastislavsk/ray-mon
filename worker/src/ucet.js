@@ -82,6 +82,7 @@ import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
 import { dniVonku, hlasenieVonkuZ, infoVonku, krokVonku, pridajBodVonku } from '../../shared/vonku.js';
+import { veciShelly } from '../../shared/shelly-mena.js';
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd, staraKlima, zaznamUcenia } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
@@ -1563,7 +1564,21 @@ export class UcetHuawei {
         if (!s) return { vonku: null };
         const body = /** @type {import('../../shared/vonku.js').BodVonku[] | undefined} */ (await this.storage.get(`vb:${plant}`)) ?? [];
         const dni = /** @type {import('../../shared/vonku.js').DenVonku[] | undefined} */ (await this.storage.get(`vd:${plant}`)) ?? [];
-        return { vonku: infoVonku(s, body, dni, now.getTime(), NB.pasmo) };
+        return { vonku: infoVonku(s, { body, dni, veci: await this.veciShelly(plant) }, now.getTime(), NB.pasmo) };
+    }
+
+    /**
+     * Čo ktoré Shelly domácnosti meria či riadi - názov pre Shelly bez vlastného mena (shared/shelly-mena.js).
+     * @param {string} plant
+     */
+    async veciShelly(plant) {
+        const { zoznam, stavy } = await this.vlastneZasuvky(plant);
+        return veciShelly({
+            bojler: /** @type {string | undefined} */ (await this.storage.get(`bd:${plant}`)),
+            auto: stavAutaZ(await this.storage.get(`an:${plant}`)),
+            spotrebice: /** @type {Record<string, { id: string }> | undefined} */ (await this.storage.get(`zs:${plant}`)),
+            zasuvky: zoznam.map((z) => ({ n: z.n, id: stavy[z.k]?.id })),
+        });
     }
 
     /**

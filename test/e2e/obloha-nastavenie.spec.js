@@ -55,7 +55,7 @@ import { skriptBojlera } from '../../shared/bojler-skript.js';
 import { klimaStavZ, zHlasenia } from '../../shared/klima.js';
 import { DOMA_TEXTS } from '../../shared/nastavenie-doma.js';
 import { skriptVonku } from '../../shared/vonku-skript.js';
-import { VONKU_TEXTS, vonkuPanel } from '../../shared/vonku.js';
+import { signal, VONKU_TEXTS, vonkuPanel } from '../../shared/vonku.js';
 import { VONKU_NAST_TEXTS } from '../../shared/nastavenie-vonku.js';
 import { skriptKlimy } from '../../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS } from '../../shared/nastavenie-klima.js';
@@ -2699,7 +2699,8 @@ test.describe('teplomer v izbe', () => {
 test.describe('teplomer vonku', () => {
     const NB_ZDROJ = { sposob: 'huawei-northbound', pecat: 'v1.TestPecat0123456789abcdefgh', nazov: 'Dvorany' };
     const T0 = FIXED_NOW.getTime();
-    const GW = { meno: 'shelly1g3-543204abcdef', vid: T0, at: T0 - 60e3, r: -70, bt: true, sif: false };
+    // Najdlhšie meno, aké Worker prijme (40 znakov): v podrobnostiach sa zalomí.
+    const GW = { meno: 'Technická miestnosť pri garáži na prízemí', vid: T0, at: T0 - 60e3, r: -70, bt: true, sif: false };
     const VONKU = {
         par: true,
         at: T0 - 60e3,
@@ -2739,6 +2740,8 @@ test.describe('teplomer vonku', () => {
             await page.locator('#tz-vonku-dni-n').click();
             await page.locator('#tz-vonku-podr-n').click();
             await expect(page.locator('#tz-vonku-dni .vo-dni i')).toHaveCount(14);
+            await expect(page.locator('#tz-vonku-podr')).toContainText(`${GW.meno} · ${signal(GW.r)}`);
+            await page.locator('#tz-vonku-podr').screenshot({ path: test.info().outputPath('podrobnosti.png') });
             // Nič nevytŕča z okna.
             const trci = await sheet.evaluate((el) => {
                 const r = el.getBoundingClientRect();

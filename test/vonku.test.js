@@ -45,6 +45,7 @@ function shelly({ ble = { enable: true }, meno = 'Záhrada' } = {}) {
         /** @type {any} */ pocul: null,
         /** @type {any} */ krok: null,
         starty: 0,
+        meno,
         bezi: true,
     };
     vm.runInNewContext(text, {
@@ -53,8 +54,8 @@ function shelly({ ble = { enable: true }, meno = 'Záhrada' } = {}) {
         Date: { now: () => s.ms },
         Timer: { set: (/** @type {number} */ ms, /** @type {boolean} */ stale, /** @type {any} */ f) => void (s.krok = f) },
         Shelly: {
-            getDeviceInfo: () => ({ id: 'shelly1g3-x', name: meno }),
-            getComponentConfig: () => ble,
+            getDeviceInfo: () => ({ id: 'shelly1g3-x' }),
+            getComponentConfig: (/** @type {string} */ k) => (k === 'sys' ? { device: { name: s.meno } } : ble),
             call: (/** @type {string} */ m, /** @type {any} */ p, /** @type {any} */ f) => {
                 assert.equal(m, 'HTTP.POST');
                 s.poslane.push({ url: p.url, ...JSON.parse(p.body) });
@@ -106,11 +107,12 @@ test('skript: číta BTHome a raz za minútu pošle posledné meranie každého 
     ok();
     s.krok();
     assert.deepEqual(s.poslane[2].n, []);
-    // Počúvanie, ktoré niečo zastavilo, spustí znova.
+    // Počúvanie, ktoré niečo zastavilo, spustí znova; nové meno Shelly pošle bez reštartu.
     ok();
     s.bezi = false;
+    s.meno = 'Terasa';
     s.krok();
-    assert.equal(s.starty, 2);
+    assert.deepEqual([s.starty, s.poslane[2].m, s.poslane[3].m], [2, 'Záhrada', 'Terasa']);
 });
 
 test('skript: stlačenie tlačidla ide hneď, nedoručené znova', () => {
@@ -220,14 +222,13 @@ test('body raz za 5 minút a uzavreté dni po hodinách', () => {
     assert.equal(dniVonku(dni, body, NOW, TZ), dni, 'deň, ktorý už je, sa neprepíše');
     const info = infoVonku(
         { ...stavV(NOW), gw: { g1: { meno: '', vid: NOW, at: NOW, r: -70, bt: true, sif: false } } },
-        body,
-        dni,
+        { body, dni },
         NOW,
         TZ,
     );
     assert.deepEqual(info.body, [[780, -3.4, 82]]);
     assert.deepEqual(info.dni, [{ d: '2026-12-14', lo: -6, hi: -5 }]);
-    assert.deepEqual([info.par, info.gw[0].meno], [true, 'g1']);
+    assert.deepEqual([info.par, info.gw[0].meno], [true, 'Shelly']);
     assert.deepEqual(vonkuStavZ(JSON.parse(JSON.stringify(info))), info);
 });
 

@@ -5,6 +5,7 @@
 
 import { HISTORIA, MINUTES_PER_DAY, PANEL_DNI, VONKU } from './config.js';
 import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
+import { menaShelly } from './shelly-mena.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { ciarySkaly, krokSkaly, PANEL_TEXTS } from './teraz-panel.js';
 import { isObj, objs } from './valid.js';
@@ -165,10 +166,16 @@ export function dniVonku(dni, body, nowMs, tz) {
 }
 
 /**
- * Stav pre appku: meranie, Shelly, dnešné body a rozsahy predošlých dní.
- * @param {StavVonku} s @param {BodVonku[]} body @param {DenVonku[]} dni @param {number} nowMs @param {string} tz @returns {VonkuStav}
+ * Stav pre appku: meranie, Shelly s menom pre človeka (menaShelly), dnešné body a rozsahy predošlých dní. `veci`: čo ktoré
+ * Shelly v appke meria (veciShelly).
+ * @param {StavVonku} s @param {{ body: BodVonku[], dni: DenVonku[], veci?: Map<string, string> }} d @param {number} nowMs
+ * @param {string} tz @returns {VonkuStav}
  */
-export function infoVonku(s, body, dni, nowMs, tz) {
+export function infoVonku(s, { body, dni, veci }, nowMs, tz) {
+    const mena = menaShelly(
+        Object.entries(s.gw).map(([id, g]) => ({ id, meno: g.meno })),
+        veci,
+    );
     const dnes = localDateKey(new Date(nowMs), tz);
     const od = nowMs / MIN - MINUTES_PER_DAY - 60;
     return {
@@ -177,7 +184,7 @@ export function infoVonku(s, body, dni, nowMs, tz) {
         t: s.t,
         rh: s.rh,
         bat: s.bat,
-        gw: Object.entries(s.gw).map(([id, g]) => ({ ...g, meno: g.meno || id })),
+        gw: Object.values(s.gw).map((g, i) => ({ ...g, meno: mena[i] })),
         body: body.flatMap(([m, t, rh]) => {
             const at = new Date(m * MIN);
             return m > od && localDateKey(at, tz) === dnes ? [/** @type {BodDna} */ ([localMinutes(at, tz), t / 10, rh])] : [];

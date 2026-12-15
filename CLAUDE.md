@@ -256,7 +256,11 @@ meranie skript neprečíta, vypnutý Bluetooth aj šifrovanie povie Nastavenie. 
 beží tam): `vo:` stav a Shelly, `vb:` body po 5 min za 48 h, `vd:` dni po hodinách s teplotou aj vlhkosťou (pre učenie klímy, V4).
 Na karte Teraz so spárovaným teplomerom obloha (`#tz-scena`) otvorí okno Vonku (`tzChip` 'vonku', `web/render/vonku.js`)
 a `#tz-elektraren` Elektrinu teraz; bez neho celá scéna Elektrinu teraz. Kým je okno otvorené, appka sa pýta každú minútu
-(`sledujVonku`), v okne Nastavenia každých 10 s. Spárovaný teplomer sa vypnúť nedá (L5b). Teplotu z klimatizácie zatiaľ **nenahrádza** -
+(`sledujVonku`), v okne Nastavenia každých 10 s. Spárovaný teplomer sa vypnúť nedá (L5b).
+Shelly má v appke vždy meno pre človeka, nikdy systémové ID (`docs/navrhy/shelly-mena.html`, A, 15. 12. 2026; `menaShelly`
+v `shared/shelly-mena.js`): meno zo Shelly (do zariadenia ho pošle až prepínač „Sync device name“ v appke Shelly, skript ho číta pri
+každom odoslaní), bez neho vec, ktorú to Shelly meria či riadi (`veciShelly` z `bd:`, `an:`, `zs:`, `zl:`), inak typ; rovnaké
+rozlíši číslo. Meno skladá Worker pri `/vonku-stav`. Teplotu z klimatizácie zatiaľ **nenahrádza** -
 miesta sú v tabuľke návrhu, výmena je ďalší krok (`docs/to do later.md`). Formát správ je z dokumentácie Shelly, na kuse
 zatiaľ neoverený.
 

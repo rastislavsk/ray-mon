@@ -2352,6 +2352,9 @@ test('teplomer vonku: skript hlási kľúčom bez hesla, tlačidlo spáruje, app
         );
     assert.equal((await hlas(1, {})).status, 200);
     assert.deepEqual([(await stav(1)).vonku.par, (await stav(1)).vonku.gw[0].meno], [false, 'Garáž']);
+    // Bez mena v Shelly typ, nikdy systémové ID.
+    assert.equal((await hlas(1, {}, { m: '' })).status, 200);
+    assert.equal((await stav(1)).vonku.gw[0].meno, 'Shelly 1 Gen3');
     assert.equal((await hlas(2, { k: true })).status, 200);
     assert.equal((await hlas(3, { t: -3 })).status, 200);
     const s = (await stav(3)).vonku;
