@@ -669,6 +669,7 @@ test('zaznamUcenia: riadok do logu Workera - z čoho sa klíma učí a čo vyšl
             sCidlom: 5,
             poHodinach: 1,
             snimky: 1,
+            bojler: { pasma: [null, null, null], vsetky: null },
             snimkyKlimy: 1,
             klima: ['ua', 'zaklad', 'maxW', 'oprava', 'dni'],
         },
