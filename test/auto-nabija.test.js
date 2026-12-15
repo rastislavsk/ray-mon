@@ -451,11 +451,32 @@ test('texty oznámení o nabíjaní', () => {
     assert.match(autoZmenaText({ zacal: true, beh: { ...BEH, kw: 0 }, slnkoKw: 0 }, TZ).body, /Teraz zo siete/);
     assert.deepEqual(autoZmenaText({ zacal: false, beh: { ...BEH, k: T0 }, slnkoKw: 0 }, TZ), {
         title: 'Nabíjanie auta skončilo',
-        body: '12:00 – 13:00, 7,2 kWh ≈ 40 km, 63 % zo slnka.',
+        body: '12:00 – 13:00 · 7,2 kWh ≈ 40 km\n63 % zo slnka',
     });
     assert.equal(
         autoZmenaText({ zacal: false, beh: { ...BEH, k: T0, wh: 0, whSiet: 0 }, slnkoKw: 0 }, TZ).body,
-        '12:00 – 13:00, 0,0 kWh, 0 % zo slnka.',
+        '12:00 – 13:00 · 0,0 kWh\n0 % zo slnka',
+    );
+});
+
+test('oznámenie o nabíjaní nesie všetky dnešné nabíjania so súčtom', () => {
+    const rano = { ...BEH, m: T0 - 4 * 60 * MIN, k: T0 - 2 * 60 * MIN, wh: 12440, whSiet: 12440 };
+    const vcera = { ...rano, m: rano.m - 24 * 60 * MIN, k: rano.k - 24 * 60 * MIN };
+    // Cez polnoc: patrí dňu, v ktorom skončilo.
+    const noc = { ...rano, m: T0 - 14 * 60 * MIN, k: T0 - 12 * 60 * MIN, wh: 5000, whSiet: 5000 };
+    const behy = [vcera, noc, rano, BEH];
+    assert.equal(
+        autoZmenaText({ zacal: true, beh: BEH, slnkoKw: 3.6 }, TZ, [vcera, rano, BEH]).body,
+        'Od 12:00, 7,2 kW. Slnko teraz dáva 50 %.\nDnes už:\n09:00 – 11:00 · 12,4 kWh ≈ 70 km',
+    );
+    assert.equal(
+        autoZmenaText({ zacal: false, beh: { ...BEH, k: T0 }, slnkoKw: 0 }, TZ, behy).body,
+        [
+            '12:00 – 13:00 · 7,2 kWh ≈ 40 km',
+            '09:00 – 11:00 · 12,4 kWh ≈ 70 km',
+            '23:00 – 01:00 · 5,0 kWh ≈ 30 km',
+            'Spolu 24,6 kWh ≈ 140 km · 18 % zo slnka',
+        ].join('\n'),
     );
 });
 

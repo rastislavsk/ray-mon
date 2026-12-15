@@ -450,3 +450,46 @@ test.describe('oznámenia', () => {
         expect(zapisane.druhe).toEqual(zapisane.prve);
     });
 });
+
+test('push s textom: každá vec má jednu správu, bojler ju prepíše potichu, upozornenie zazvoní', async ({ page }) => {
+    await otvor(page);
+    const sw = await sluzba(page);
+    const ukazane = await sw.evaluate(async () => {
+        const glob = /** @type {any} */ (self);
+        /** @type {Array<[string, boolean, string]>} */ const out = [];
+        /** Správy v lište podľa značky - test nemá povolenie oznámenia naozaj ukázať. @type {Record<string, any>} */ const lista = {};
+        glob.registration.getNotifications = async (/** @type {{ tag: string }} */ { tag }) => (lista[tag] ? [lista[tag]] : []);
+        glob.registration.showNotification = async (/** @type {string} */ _t, /** @type {any} */ o) => {
+            lista[o.tag] = o;
+            out.push([o.tag, o.renotify, o.body]);
+        };
+        const spravy = [
+            { tag: 'bojler', bezZvonenia: true },
+            { tag: 'bojler', bezZvonenia: true },
+            { tag: 'bojler', title: 'Voda nestihne 16:00' },
+            { tag: 'bojler', bezZvonenia: true },
+            { tag: 'bojler', bezZvonenia: true },
+            { tag: 'auto' },
+            { tag: 'koniec-pracka' },
+        ];
+        for (const s of spravy) {
+            /** @type {Promise<unknown> | undefined} */ let hotovo;
+            const e = Object.assign(new Event('push'), {
+                data: { json: () => ({ title: 'Nadpis', body: 'Text', ...s }) },
+                waitUntil: (/** @type {Promise<unknown>} */ p) => (hotovo = p),
+            });
+            glob.dispatchEvent(e);
+            await hotovo;
+        }
+        return out;
+    });
+    expect(ukazane).toEqual([
+        ['bojler', false, 'Text'],
+        ['bojler', false, 'Text'],
+        ['bojler', true, 'Text'],
+        ['bojler', false, 'Text\nVoda nestihne 16:00.'],
+        ['bojler', false, 'Text\nVoda nestihne 16:00.'],
+        ['auto', true, 'Text'],
+        ['koniec-pracka', true, 'Text'],
+    ]);
+});

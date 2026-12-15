@@ -10,7 +10,7 @@
 
 import { OZNAMENIA, openMeteoUrl, WORKER_BOJLER_PLAN_URL, WORKER_OZNAMENIA_URL, WORKER_PRIPOMEN_URL } from './shared/config.js';
 import { oznameniaTexts } from './shared/messages-core.js';
-import { cielPushu, klikUrl, klikZnacka, swNotice, swVstupy, vapidKeyBytes, znackaPushu } from './shared/oznamenia.js';
+import { cielPushu, klikUrl, klikZnacka, swNotice, swVstupy, vapidKeyBytes } from './shared/oznamenia.js';
 
 // Koreň appky. Tento súbor importuje aj obloha/sw.js (odbery z čias, keď appka bývala v obloha/), takže adresy sa nesmú počítať voči
 // rozsahu ani adrese service workera, ale voči tomuto súboru.
@@ -136,15 +136,33 @@ self.addEventListener('install', () => self.skipWaiting());
 /**
  * Push s obsahom (docs/navrhy/spotrebic-koniec-opakovanie.html): koniec programu, zmena ohrevu bojlera či nabíjanie auta -
  * text poslal Worker zašifrovaný, netreba nič počítať. Prázdny push je ranné oznámenie či pripomienka (ukaz). Ťuknutie
- * otvorí appku. `tiche`: v noci bez zvuku a vibrácie (docs/navrhy/auto-nabija.html, N3). Každá zmena bojlera je samostatná
- * správa (`znackaPushu`), cieľ ťuknutia sa ráta z pôvodnej značky.
+ * otvorí appku. `tiche`: v noci bez zvuku a vibrácie (docs/navrhy/auto-nabija.html, N3). Každá vec
+ * má v lište jednu správu, nová nahradí starú (docs/navrhy/oznamenia-jedna-sprava.html). `bezZvonenia`: zmena ohrevu
+ * bojlera predošlú správu prepíše potichu, zazvoní, len keď v lište žiadna nie je.
  * @param {{ title: string, body: string, tag: string, tiche?: boolean }} d
  */
-const ukazText = (d) =>
-    ukazOznamenie(znackaPushu(d.tag, Date.now()), d, {
-        data: { app: './', ciel: cielPushu(d.tag) },
+async function ukazText(d) {
+    const u = await upozornenie(d);
+    await ukazOznamenie(d.tag, u && d.bezZvonenia === true ? { ...d, body: `${d.body}\n${u.text}` } : d, {
+        data: { app: './', ciel: cielPushu(d.tag), ...(u ? { upozornenie: u } : {}) },
         ...(d.tiche === true ? { silent: true } : {}),
+        ...(d.bezZvonenia === true ? { renotify: false } : {}),
     });
+}
+
+/**
+ * Upozornenie na vodu, ktoré nesie správa bojlera: oznámenie o termíne je ním samo, zmena ohrevu prevezme to zo správy,
+ * ktorú prepisuje - inak by ho „Bojler sa zapol“ o minútu zmazal neprečítané. Platí len v ten istý deň, inak null.
+ * @param {{ title: string, tag: string, bezZvonenia?: boolean }} d @returns {Promise<{ text: string, den: string } | null>}
+ */
+async function upozornenie(d) {
+    if (d.tag !== OZNAMENIA.bojler) return null;
+    const den = new Date().toDateString();
+    if (d.bezZvonenia !== true) return { text: `${d.title}.`, den };
+    const [stara] = await self.registration.getNotifications({ tag: d.tag });
+    const u = stara?.data?.upozornenie;
+    return u?.den === den ? u : null;
+}
 
 /** Obsah pushu ako JSON s nadpisom, textom a značkou, inak null. */
 function obsah(data) {

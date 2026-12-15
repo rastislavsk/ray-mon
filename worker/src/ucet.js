@@ -95,7 +95,7 @@ import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd, staraKlima, zaznamUcenia } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
 import { podielDomu, prikonySpotrebicov, rozdelSlnko, slnkoPre } from '../../shared/slnko-spotrebicov.js';
-import { hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
+import { behyOznamenia, hlasenieZ, infoZasuviek, krokZasuvky, prijmiZasuvku, prikonZasuviekKw, vecZasuvky } from '../../shared/zasuvka.js';
 import {
     infoZasuviek as infoVlastnych,
     klucZasuvky,
@@ -577,7 +577,7 @@ export class UcetHuawei {
             /** @type {import('../../shared/auto-nabija.js').BodyAuta | undefined} */ (await this.storage.get(`ab:${plant}`)) ?? [];
         const nove = pridajBodAuta(body, h.at, h.w);
         await this.storage.put({ [`an:${plant}`]: r.stav, ...(nove === body ? {} : { [`ab:${plant}`]: nove }) });
-        if (r.zmena) await this.oznamAuto(plant, r.zmena, now);
+        if (r.zmena) await this.oznamAuto(plant, r.zmena, r.stav.behy, now);
         return { ok: true };
     }
 
@@ -611,14 +611,16 @@ export class UcetHuawei {
 
     /**
      * Push o začiatku či konci nabíjania telefónom, ktoré ho chcú; v noci potichu (autoTiche, N3).
-     * @param {string} plant @param {import('../../shared/auto-nabija.js').ZmenaAuta} zmena @param {Date} now
+     * Text nesie všetky dnešné nabíjania z `behy`.
+     * @param {string} plant @param {import('../../shared/auto-nabija.js').ZmenaAuta} zmena
+     * @param {import('../../shared/auto-nabija.js').BehAuta[]} behy @param {Date} now
      */
-    async oznamAuto(plant, zmena, now) {
+    async oznamAuto(plant, zmena, behy, now) {
         const kluc = `ao:${plant}`;
         const odbery = /** @type {OdberAuta[]} */ ((await this.storage.get(kluc)) ?? []);
         const komu = odbery.filter((o) => (zmena.zacal ? o.z : o.k));
         const tiche = autoTiche(now.getTime(), NB.pasmo) ? { tiche: true } : {};
-        await this.posliVsetkym(kluc, odbery, komu, { ...autoZmenaText(zmena, NB.pasmo), ...tiche, tag: OZNAMENIA.auto }, now);
+        await this.posliVsetkym(kluc, odbery, komu, { ...autoZmenaText(zmena, NB.pasmo, behy), ...tiche, tag: OZNAMENIA.auto }, now);
     }
 
     /**
@@ -1311,11 +1313,12 @@ export class UcetHuawei {
 
     /**
      * Push s textom o zmene ohrevu všetkým odberom elektrárne. Odber, ktorý push služba už nepozná (404, 410), zmaže.
+     * `bezZvonenia`: predošlú správu bojlera v lište prepíše potichu (sw.js); oznámenie o termíne (oznamTermin) zazvoní vždy.
      * @param {string} plant @param {{ title: string, body: string }} text @param {Date} now
      */
     async oznamZmenu(plant, text, now) {
         const odbery = /** @type {OdberBojlera[]} */ ((await this.storage.get(`bo:${plant}`)) ?? []);
-        await this.posliVsetkym(`bo:${plant}`, odbery, odbery, { ...text, tag: OZNAMENIA.bojler }, now);
+        await this.posliVsetkym(`bo:${plant}`, odbery, odbery, { ...text, tag: OZNAMENIA.bojler, bezZvonenia: true }, now);
     }
 
     /**
@@ -1364,7 +1367,7 @@ export class UcetHuawei {
         /** @type {Record<string, unknown>} */ const zapis = { [kluc]: { ...zasuvky, [vec]: r.stav } };
         const priebeh = await this.priebehZasuvky(plant, vec, h, r);
         await this.storage.put({ ...zapis, ...(await this.behZasuvky(plant, vec, r, now)), ...priebeh });
-        if (r.skoncil) await this.oznamKoniec(plant, vec, now);
+        if (r.skoncil) await this.oznamKoniec(plant, vec, r.stav, now);
         return { ok: true };
     }
 
@@ -1418,13 +1421,19 @@ export class UcetHuawei {
     /**
      * Push o konci behu zo zásuvky všetkým telefónom, ktoré si ho zapli (`zo:`). Text ako pri konci programu z „Už beží“,
      * so značkou `koniec-<spotrebič>` (ťuknutie oživí jeho dlaždicu).
-     * @param {string} plant @param {string} vec @param {Date} now
+     * @param {string} plant @param {string} vec @param {import('../../shared/zasuvka.js').StavZasuvky} stav @param {Date} now
      */
-    async oznamKoniec(plant, vec, now) {
+    async oznamKoniec(plant, vec, stav, now) {
         const kluc = `zo:${plant}`;
         const odbery = /** @type {OdberBojlera[]} */ ((await this.storage.get(kluc)) ?? []);
         const name = MOZEM_ITEMS.find((i) => i.id === vec)?.device ?? vec;
-        await this.posliVsetkym(kluc, odbery, odbery, { ...koniecText({ id: vec, name, caka: null }), tag: `koniec-${vec}` }, now);
+        await this.posliVsetkym(
+            kluc,
+            odbery,
+            odbery,
+            { ...koniecText({ id: vec, name, caka: null, behy: behyOznamenia(stav) }), tag: `koniec-${vec}` },
+            now,
+        );
     }
 
     /**

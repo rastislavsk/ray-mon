@@ -3,12 +3,13 @@
 // a appky v Nastavení. Plán počíta shared/plan-dna.js, vety skladá shared/messages-core.js.
 
 import { OZNAMENIA, PLAN_DNA, TARIFF_LIMITS } from './config.js';
+import { beziaci, behySpravy } from './bezi.js';
 import { koniecText, oznameniaTexts, planNoticeText, reminderText } from './messages-core.js';
 import { dayCtx, planWindows } from './mozem-jadro.js';
 import { planDna, vec, vstupTerminu } from './plan-dna.js';
 import { bojlerRiadeny } from './teraz-bojler.js';
 import { bojlerInfoZ } from './bojler.js';
-import { buildForecast, localMinutes } from './solar.js';
+import { buildForecast, localDateKey, localMinutes } from './solar.js';
 import { naucenaPredpoved, nauceneZ } from './ucenie.js';
 import { isObj } from './valid.js';
 import { vyhladOznamenia } from './vyhlad.js';
@@ -67,16 +68,6 @@ export function cielPushu(tag) {
     if (tag === OZNAMENIA.ceny) return { udalost: 'ceny', vec: 'tarifa' };
     const vec = /^koniec-([a-z]+)$/.exec(tag)?.[1];
     return vec ? { udalost: 'koniec', vec } : PLAN;
-}
-
-/**
- * Značka, pod ktorou telefón ukáže oznámenie s obsahom. Rovnaká značka nové oznámenie nahradí starým, preto bojler dostane
- * vlastnú pre každú zmenu (`at`, čas prijatia v ms) - každá zmena ohrevu je v lište samostatná správa. Ostatné ostávajú:
- * koniec programu či nabíjanie auta nahradí staršie toho istého druhu.
- * @param {string} tag @param {number} at @returns {string}
- */
-export function znackaPushu(tag, at) {
-    return tag === OZNAMENIA.bojler ? `${tag}-${at}` : tag;
 }
 
 /** Adresa, ktorú service worker otvorí, keď appka nebeží. @param {string} href @param {Ciel} [ciel] @returns {string} */
@@ -154,14 +145,27 @@ export function planNotice(input, { devices, voice = 'drzy', posledny = null }) 
 /**
  * Oznámenie o konci programu spotrebiča `id` (docs/navrhy/spotrebic-koniec-opakovanie.html), zložené v chvíli zápisu
  * z plánu dňa, ktorý s behom už ráta. Pri praní povie aj, čo sušička, ktorá naň čaká: plán ju dáva hneď po ňom
- * a jej podiel slnka hovorí, či ju v tej chvíli utiahne slnko.
+ * a jej podiel slnka hovorí, či ju v tej chvíli utiahne slnko. Pod tým sú dnešné behy spotrebiča vrátane tohto.
  * @param {import('./day-plan.js').PlanInput} input @param {{ id: string, devices: readonly string[] }} o
  */
 export function koniecNotice(input, { id, devices }) {
     const rows = input.forecast ? planDna(dayCtx(input), input, devices) : [];
     const caka = Object.keys(PLAN_DNA.after).find((k) => PLAN_DNA.after[k] === id);
     const r = rows.find((x) => x.id === caka && (x.kind === 'sun' || x.kind === 'siet'));
-    return koniecText({ id, name: vec(id).device.name, caka: r ? { name: vec(r.id).device.name, slnko: r.kind === 'sun' } : null });
+    const list = input.bezi ?? [];
+    const tz = input.site.timezone;
+    const beh = beziaci(list, id, localDateKey(input.now, tz), localMinutes(input.now, tz));
+    return koniecText({
+        id,
+        name: vec(id).device.name,
+        caka: r ? { name: vec(r.id).device.name, slnko: r.kind === 'sun' } : null,
+        behy: beh
+            ? behySpravy(
+                  list.filter((z) => z.id === id),
+                  beh,
+              )
+            : [],
+    });
 }
 
 /** @param {import('./plan-dna.js').PlanRow} r */

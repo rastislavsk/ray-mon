@@ -6,6 +6,7 @@
 import { MINUTES_PER_DAY, MOZEM_ITEMS, ZASUVKA } from './config.js';
 import { doStvrte, zoSiete } from './slnko-spotrebicov.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { behySpravy } from './bezi.js';
 import { isObj } from './valid.js';
 
 const MIN = 60 * 1000;
@@ -254,6 +255,18 @@ export const infoZasuviek = (zasuvky, d) =>
             },
         ]),
     );
+
+/**
+ * Behy zásuvky do oznámenia o konci posledného z nich: dnešné skončené s energiou, najnovší prvý (behySpravy).
+ * @param {StavZasuvky} stav
+ */
+export function behyOznamenia(stav) {
+    const behy = stav.behy.flatMap((b) =>
+        typeof b.d === 'string' && typeof b.m === 'number' ? [{ d: b.d, m: b.m, k: b.m + b.min, wh: b.wh }] : [],
+    );
+    const posledny = behy.at(-1);
+    return posledny ? behySpravy(behy, posledny) : [];
+}
 
 /**
  * Stav zásuviek od Workera (nedôveryhodný): len spotrebiče zo ZASUVKA.veci s číslami, inak prázdny.
