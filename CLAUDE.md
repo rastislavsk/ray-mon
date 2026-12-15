@@ -459,6 +459,8 @@ Učenie (`shared/ucenie.js`, `UCENIE`) nemá vlastný stav: `web/ucenie.js` po k
 predpovede a behov, keď nemá model od Workera. Naučená oprava predpovede sa pridáva na jednom
 mieste - `sNaucenim` vo `web/render/index.js` pred kreslením; v stave ostáva predpoveď tak, ako prišla, lebo z nej sa
 učí. Spotreba domu po hodinách (`ctx.dom`) a potreba bojlera (`potrebaBojlera`) idú do Plánu dňa cez `input.ucenie`.
+Potreba bojlera je medián energie dní, ktorú zmerala zásuvka (`b` v `hd:`, 15. 12. 2026), najviac `UCENIE.bojlerWh` - odhad z odberov a strát
+M2 (14. 12.) narazil na vtedajší strop 6 kWh, hoci zásuvka merala okolo 8 kWh.
 Hodina, v ktorej je medián domu nad `PLAN_ZIVE.domMax` (nabíjanie auta, niečo veľké), sa do profilu domu nezaráta
 (`hodinaDomu` v `shared/ucenie.js`, to isté pravidlo má `domDnes` večerného prepisu auta), 24. 11. 2026.
 „Začať odznova“ v Nastavení len posunie deň, od ktorého sa učí (`ucenie-od-v1`), a najprv sa pýta v okne `#ns-odznova-sheet`
