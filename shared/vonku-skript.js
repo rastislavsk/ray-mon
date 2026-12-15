@@ -11,9 +11,10 @@ const PECAT = /^[A-Za-z0-9._-]+$/;
 /**
  * Telo skriptu. DLZKY sú dĺžky hodnôt BTHome podľa ID, ktoré môžu byť pred vlhkosťou (46) a teplotou (69); pri neznámej sa
  * čítanie skončí. Nedoručené stlačenie tlačidla (58) sa pošle znova, inak by ho človek musel opakovať. O počúvanie treba
- * požiadať, aj keď Bluetooth už počúva niekto iný (firmvér 1.5 a novší).
+ * požiadať, aj keď Bluetooth už počúva niekto iný (firmvér 1.5 a novší). Meno Shelly sa číta pri každom odoslaní, aby sa
+ * premenovanie prejavilo bez reštartu skriptu.
  */
-const TELO = `var INFO = Shelly.getDeviceInfo();
+const TELO = `var ID = Shelly.getDeviceInfo().id;
 var DLZKY = { '0': 1, '1': 1, '2': 2, '3': 2, '12': 2, '46': 1, '58': 1, '69': 2 };
 var pocute = {};
 var sifrovane = false;
@@ -80,7 +81,9 @@ function posli() {
     pocute = {};
     var ble = Shelly.getComponentConfig('ble');
     var zapnuty = !(ble && ble.enable === false);
-    var telo = { pecat: PECAT, id: INFO.id, m: INFO.name || '', bt: zapnuty, x: sifrovane, n: n };
+    var sys = Shelly.getComponentConfig('sys');
+    var meno = (sys && sys.device && sys.device.name) || '';
+    var telo = { pecat: PECAT, id: ID, m: meno, bt: zapnuty, x: sifrovane, n: n };
     sifrovane = false;
     Shelly.call('HTTP.POST', { url: ADRESA, body: JSON.stringify(telo), timeout: 25 }, function (res, chyba) {
         posiela = false;

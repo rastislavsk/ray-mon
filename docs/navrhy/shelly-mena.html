@@ -1,0 +1,245 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Mená Shelly v Ray-mone</title>
+        <style>
+            /* Návrh: meno Shelly namiesto systémového ID. Náhľady sú snímky skutočnej appky (360 px) s vymyslenými menami a signálom. */
+            :root {
+                --bg: #eef2f7;
+                --karta: #ffffff;
+                --fg: #17212e;
+                --tlmene: #5b6878;
+                --linka: #d5dde8;
+                --dobre: #2e7d4f;
+                --pozor: #a35a00;
+                --pismo: 'Archivo', -apple-system, 'Segoe UI', Arial, sans-serif;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #11161d;
+                    --karta: #1a222c;
+                    --fg: #e6ecf3;
+                    --tlmene: #9aa7b6;
+                    --linka: #2c3744;
+                    --dobre: #6fcf97;
+                    --pozor: #f2b35a;
+                    color-scheme: dark;
+                }
+            }
+            @font-face {
+                font-family: 'Archivo';
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font: 16px/1.55 var(--pismo);
+            }
+            main {
+                max-width: 900px;
+                margin: 0 auto;
+                padding: 28px 16px 72px;
+                display: grid;
+                gap: 44px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            h1,
+            h2,
+            h3,
+            p {
+                margin: 0;
+            }
+            h1 {
+                font-size: 1.8rem;
+                line-height: 1.2;
+            }
+            h2 {
+                font-size: 1.3rem;
+                line-height: 1.25;
+            }
+            h3 {
+                font-size: 1.05rem;
+            }
+            p,
+            li {
+                max-width: 70ch;
+            }
+            ul,
+            ol {
+                margin: 0;
+                padding-left: 22px;
+                display: grid;
+                gap: 6px;
+            }
+            .tlm {
+                color: var(--tlmene);
+                font-size: 0.92rem;
+            }
+            .dvojica {
+                display: grid;
+                gap: 24px;
+                grid-template-columns: repeat(auto-fit, minmax(min(300px, 100%), 1fr));
+                align-items: start;
+            }
+            .volba {
+                display: grid;
+                gap: 8px;
+                align-content: start;
+            }
+            .volba img {
+                width: 100%;
+                max-width: 360px;
+                height: auto;
+                border-radius: 16px;
+                display: block;
+            }
+            .odp {
+                color: var(--dobre);
+                font-weight: 700;
+            }
+            .tab {
+                overflow-x: auto;
+            }
+            table {
+                border-collapse: collapse;
+                width: 100%;
+                min-width: 560px;
+                font-size: 0.94rem;
+            }
+            td,
+            th {
+                text-align: left;
+                padding: 9px 10px 9px 0;
+                border-bottom: 1px solid var(--linka);
+                vertical-align: top;
+            }
+            code {
+                font-size: 0.88em;
+                background: color-mix(in srgb, var(--linka) 55%, transparent);
+                padding: 0 4px;
+                border-radius: 4px;
+            }
+            a {
+                color: inherit;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Mená Shelly namiesto systémových ID</h1>
+                <p>
+                    Appka tvoje meno ukázať vie, len ho od Shelly nedostane: v zariadeniach uložené nie je. Dá sa to zapnúť prepínačom v
+                    appke Shelly. Odporúčam možnosť A, ktorá má zrozumiteľný názov aj pre Shelly bez mena.
+                </p>
+                <p class="tlm">
+                    Rozhodnuté 15. 12. 2026: možnosť A. Mená, signál a časy v náhľadoch sú vymyslené, vzhľad je zo skutočnej appky.
+                </p>
+            </section>
+
+            <section>
+                <h2>Čo som zistil</h2>
+                <ul>
+                    <li>
+                        ID sa ukazuje na dvoch miestach, obe pri teplomere vonku: v Nastavení a v okne Vonku. Inde v appke ani v oznámeniach
+                        nie.
+                    </li>
+                    <li>Všetkých 7 Shelly, ktoré som našiel v domácej sieti, má meno v zariadení prázdne.</li>
+                    <li>
+                        Appka Shelly má pri mene prepínač <b>Sync device name</b>. Až ten pošle meno do zariadenia, a to len jedným smerom,
+                        z appky do zariadenia. Píše to návod Shelly pre
+                        <a href="https://us.shelly.com/blogs/documentation/shelly-plug-s-gen-3-device-smart-control">Plug S Gen3</a> a
+                        <a href="https://us.shelly.com/blogs/documentation/shelly-plug-m-gen3-device-smart-control">Plug M Gen3</a>. Pre
+                        Shelly 1 Gen3 a 3EM-63 som taký návod nenašiel, predpokladám, že je to rovnaké.
+                    </li>
+                </ul>
+            </section>
+
+            <section>
+                <h2>Ako to bude vyzerať</h2>
+                <div class="dvojica">
+                    <div class="volba">
+                        <h3>Dnes</h3>
+                        <img src="img/shelly-mena/nastavenie-dnes.png" alt="systémové ID" />
+                        <img src="img/shelly-mena/okno-dnes.png" alt="Podrobnosti v okne Vonku: systémové ID" />
+                    </div>
+                    <div class="volba">
+                        <h3>Meno zo Shelly</h3>
+                        <img src="img/shelly-mena/nastavenie-shelly.png" alt="mená od človeka" />
+                        <img src="img/shelly-mena/okno-shelly.png" alt="Podrobnosti v okne Vonku: mená od človeka" />
+                    </div>
+                    <div class="volba">
+                        <h3>Shelly bez mena</h3>
+                        <img src="img/shelly-mena/nastavenie-zaloha.png" alt="názvy, ktoré appka pozná sama" />
+                        <img src="img/shelly-mena/okno-zaloha.png" alt="Podrobnosti v okne Vonku: názvy, ktoré appka pozná sama" />
+                    </div>
+                </div>
+            </section>
+
+            <section>
+                <h2>Možnosti</h2>
+                <div class="volba">
+                    <h3>A. Meno zo Shelly, bez neho názov od appky <span class="odp">odporúčam</span></h3>
+                    <p>
+                        Appka ukáže meno zo Shelly. Keď chýba, použije to, čo o zariadení vie: Elektromobil pri meraní wallboxu, meno tvojej
+                        zásuvky (Kávovar), Bojler, Práčka. Keď nevie nič, ukáže typ, napr. Shelly 1 Gen3.
+                    </p>
+                    <ul>
+                        <li>Výhoda: ID zmizne hneď, aj keď v Shelly nič nezapneš. Meno držíš na jednom mieste, v Shelly.</li>
+                        <li>Nevýhoda: pre vlastné mená treba raz zapnúť prepínač pri každom Shelly, ktoré teplomer počúva.</li>
+                        <li>
+                            Skript: meniť ho nemusíš. Ten dnešný si však meno prečíta len pri štarte, takže po zapnutí prepínača ho treba
+                            raz zastaviť a spustiť. Nový skript z appky by si neskoršie premenovanie všimol sám.
+                        </li>
+                    </ul>
+                </div>
+                <div class="volba">
+                    <h3>B. Premenovanie priamo v Ray-mone</h3>
+                    <p>Pri každom Shelly v zozname by bola ceruzka a meno by si napísal v našej appke.</p>
+                    <ul>
+                        <li>Výhoda: v Shelly netreba nič, platí hneď pre celú domácnosť.</li>
+                        <li>Nevýhoda: to isté meno píšeš druhýkrát a po premenovaní v Shelly sa mená rozídu. Najviac nového v appke.</li>
+                        <li>Skript: bez zmeny.</li>
+                    </ul>
+                </div>
+                <div class="volba">
+                    <h3>C. Mená z účtu Shelly cez internet</h3>
+                    <p>Ray-mon by sa pýtal priamo servera Shelly.</p>
+                    <ul>
+                        <li>Výhoda: žiadna, o ktorej by som vedel s istotou. Či server meno z appky vôbec vráti, dokumentácia neuvádza.</li>
+                        <li>
+                            Nevýhoda: potrebuje kľúč k tvojmu účtu, ktorým sa dajú zariadenia aj ovládať, a po zmene hesla ho treba zadať
+                            znova (<a href="https://shelly-api-docs.shelly.cloud/cloud-control-api/">dokumentácia Shelly</a>). Kvôli dvom
+                            riadkom v appke to za to riziko nestojí.
+                        </li>
+                        <li>Skript: bez zmeny.</li>
+                    </ul>
+                </div>
+            </section>
+
+            <section>
+                <h2>Čo by si pri A urobil ty</h2>
+                <ol>
+                    <li>V appke Shelly otvor zariadenie, potom jeho nastavenia a Device name.</li>
+                    <li>Zapni Sync device name a ulož. Názvy v slovenskej verzii appky môžu byť iné, túto obrazovku som nevidel.</li>
+                    <li>Na webe toho Shelly v Scripts zastav a znova spusti skript teplomera vonku.</li>
+                </ol>
+                <p class="tlm">
+                    Stačí to pri Shelly so skriptom teplomera vonku. Na dvoch z nich som ho našiel: meranie wallboxu a zásuvka kávovaru. Do
+                    dvoch Shelly chránených heslom som nevidel.
+                </p>
+            </section>
+        </main>
+    </body>
+</html>

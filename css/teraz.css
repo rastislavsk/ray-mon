@@ -2476,9 +2476,15 @@
 .vonku-sheet .bj-pod[data-upozorni] {
     color: var(--amber-text);
 }
-/* Meno Shelly môže byť dlhé ID bez medzier. */
+/* Meno Shelly od človeka môže byť dlhé - zalomí sa, riadok podrastie. */
+.vonku-sheet .kl-podr p {
+    height: auto;
+    min-height: 40px;
+    padding-block: 6px;
+}
 .vonku-sheet .kl-podr b {
     min-width: 0;
+    white-space: normal;
     text-align: right;
     overflow-wrap: anywhere;
 }
