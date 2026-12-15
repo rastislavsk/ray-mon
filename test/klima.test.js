@@ -4,7 +4,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import vm from 'node:vm';
-import { ALL_DAYS, ALL_MONTHS, KLIMA, TARIFF, UCENIE_KLIMA, WORKER_KLIMA_URL } from '../shared/config.js';
+import { ALL_DAYS, ALL_MONTHS, KLIMA, TARIFF, UCENIE_KLIMA, VONKU, WORKER_KLIMA_URL } from '../shared/config.js';
 import { bodyDna, daikin, dniKlimy, klimaSpojena, klimaStavZ, klimaUkaz, pridajBod, slnkoKlimy, zHlasenia } from '../shared/klima.js';
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { KLIMA_NAST_TEXTS, klimaNastZ, klimaSekcia } from '../shared/nastavenie-klima.js';
@@ -346,6 +346,58 @@ test('klimaDetail: vypnutá, mlčí, bez dát a ventilátor', () => {
     assert.equal(len?.doma, '');
     assert.equal(len?.nastavena, null);
     assert.equal(len?.popisky.length, 0);
+});
+
+// Teplota vonku z teplomera Shelly BLU H&T (docs/navrhy/teplomer-namiesto-klimy.html, V1 + Z1).
+/** @param {Partial<import('../shared/vonku.js').VonkuStav>} [x] @returns {import('../shared/vonku.js').VonkuStav} */
+const teplomer = (x = {}) => ({
+    par: true,
+    at: NOW - 60000,
+    t: 0.4,
+    rh: 75,
+    bat: 100,
+    gw: [],
+    body: [
+        [0, -1.5, 80],
+        [5, -1.4, 80],
+    ],
+    dni: [],
+    ...x,
+});
+
+test('teplomer vonku: dlaždica, veta s vlhkosťou a krivka z neho, aj pri vypnutej klíme', () => {
+    const d = (/** @type {object} */ k, /** @type {any} */ v) => klimaDetail(odWorkera(k), new Date(NOW), TZ, null, v);
+    const popisok = (/** @type {ReturnType<typeof d>} */ x) => x.graf?.popisky.find((p) => p.id === 'vonku')?.text;
+    for (const pow of [true, false]) {
+        assert.equal(klimaDlazdica(odWorkera({ pow }), new Date(NOW), TZ, null, teplomer()).mv[0].t, '0,4°');
+        const p = d({ pow }, teplomer());
+        assert.equal(p.veta, 'Vonku 0,4 °C · vlhkosť 75 %');
+        assert.equal(popisok(p), 'vonku 0,4°');
+        // Dva body a posledné meranie po medzere - krivka sa preruší, body klímy v nej nie sú.
+        assert.equal(p.graf?.vonku.match(/M/g)?.length, 2);
+        assert.equal(p.graf?.vonku.match(/[ML]/g)?.length, 3);
+    }
+});
+
+test('teplomer vonku mlčí: číslo z bežiacej klímy s poznámkou, krivka dneška ostane z teplomera bez popisku', () => {
+    const ticho = teplomer({ at: NOW - VONKU.tichoMin * 60000 - 1 });
+    const t = (/** @type {object} */ k, /** @type {any} */ v) => klimaDetail(odWorkera(k), new Date(NOW), TZ, null, v);
+    assert.equal(klimaDlazdica(odWorkera(), new Date(NOW), TZ, null, ticho).mv[0].t, '2°');
+    const p = t({}, ticho);
+    assert.equal(p.veta, 'Vonku 2 °C, meria klíma');
+    assert.equal(
+        p.graf?.popisky.some((x) => x.id === 'vonku'),
+        false,
+    );
+    assert.equal(p.graf?.vonku.match(/[ML]/g)?.length, 3);
+    assert.equal(t({ pow: false }, ticho).veta, '');
+    assert.equal(klimaDlazdica(odWorkera({ pow: false }), new Date(NOW), TZ, null, ticho).mv[0].t, '–');
+    // Dnes ešte nič nenameral: krivka z klímy.
+    const vcera = teplomer({ at: NOW - 24 * 3600000, body: [] });
+    assert.deepEqual(t({}, vcera).graf, t({}, null).graf);
+    // Nespárovaný či žiadny teplomer: všetko ako predtým.
+    assert.deepEqual(t({}, teplomer({ par: false })), t({}, undefined));
+    assert.equal(t({}, null).veta, 'Vonku 2 °C');
 });
 
 test('skriptKlimy: zlá pečať, adresa Workera či klimatizácie - null', () => {

@@ -2384,6 +2384,42 @@ test.describe('klimatizácia Daikin (docs/navrhy/klima-daikin.html)', () => {
         expect(errors).toEqual([]);
     });
 
+    test('teplomer vonku: dlaždica a panel Klíma majú teplotu a vlhkosť z neho (320 px)', async ({ page }) => {
+        await page.setViewportSize({ width: 320, height: 780 });
+        const vonku = {
+            par: true,
+            at: t - 60000,
+            t: -12.4,
+            rh: 100,
+            bat: 100,
+            gw: [],
+            body: Array.from({ length: 150 }, (_, i) => [i * 5, -14 + i / 100, 90]),
+            dni: [],
+        };
+        await page.route(WORKER_KLIMA_STAV_URL, (route) => route.fulfill({ json: { klima: KLIMA } }));
+        await page.route(WORKER_VONKU_STAV_URL, (route) => route.fulfill({ json: { vonku, kluc: 'v1.klucVonku' } }));
+        const errors = await openObloha(page, { settings: { ...OWNER, zdroj: NB_ZDROJ } });
+        const k = /** @type {import('../../shared/klima.js').KlimaStav} */ (klimaStavZ(KLIMA));
+        const v = /** @type {import('../../shared/vonku.js').VonkuStav} */ (/** @type {unknown} */ (vonku));
+        const dl = page.locator('#tz-dlazdice [data-vec="klima"]');
+        await expect(dl.locator('.mv > span')).toHaveText(klimaDlazdica(k, FIXED_NOW, SITE.timezone, TARIFF, v).mv.map((x) => x.t));
+        const pretek = await dl.evaluate((el) => {
+            const r = el.getBoundingClientRect();
+            return [...el.querySelectorAll('.mv, .mv > span')].filter(
+                (x) => x.scrollWidth > x.clientWidth + 0.5 || x.getBoundingClientRect().right > r.right,
+            ).length;
+        });
+        expect(pretek).toBe(0);
+        await dl.click();
+        const d = klimaDetail(k, FIXED_NOW, SITE.timezone, TARIFF, v);
+        await expect(page.locator('#tz-klima-veta')).toHaveText(d.veta);
+        await expect(page.locator('#tz-klima-graf .kl-c[data-k="vonku"]')).toHaveAttribute('d', d.graf?.vonku ?? '');
+        await expect(page.locator('#tz-klima-graf .kl-t')).toHaveText((d.graf?.popisky ?? []).map((p) => p.text));
+        expect(await popiskyNaCiarach(page, '#tz-klima-graf')).toEqual([]);
+        await page.screenshot({ path: test.info().outputPath('klima-teplomer.png') });
+        expect(errors).toEqual([]);
+    });
+
     test('Nastavenie: adresa klimatizácie a skript na Shelly do schránky', async ({ page }) => {
         await page.addInitScript(() => {
             Object.defineProperty(navigator, 'clipboard', {

@@ -1942,7 +1942,7 @@ test('história: Durable Object skladá hodiny z meraní a deň bojlera, telefó
     const { s, env, telefon, zasuvka } = await sBojlerom({ sietW: () => -1409 });
     const historia = async (/** @type {string} */ pecat, /** @type {number} */ m) =>
         handleHistoria(post('/historia', JSON.stringify({ pecat })), env, po(m));
-    assert.deepEqual(await (await historia(telefon, 0)).json(), { dni: [] }, 'zatiaľ nič');
+    assert.deepEqual(await (await historia(telefon, 0)).json(), { dni: [], klima: [], vonku: [] }, 'zatiaľ nič');
     // 13:01 a 13:06 miestneho času: dve merania, 14:01 uzavrie hodinu 13. Bojler hreje 2 kW - do domu nepatrí.
     const pv = (await (await handlePv(pvRequest(telefon), env, po(1), s.impl)).json()).pv;
     await handleBojler(bojlerReq({ pecat: zasuvka, rele: true, w: 2000, e: 100 }), env, po(2));
@@ -2363,6 +2363,9 @@ test('teplomer vonku: skript hlási kľúčom bez hesla, tlačidlo spáruje, app
     assert.equal((await hlas(24 * 60, { t: 1 })).status, 200);
     const zajtra = (await stav(24 * 60)).vonku;
     assert.deepEqual([zajtra.dni.length, zajtra.dni[0].lo, zajtra.dni[0].hi, zajtra.body.length], [1, -3.4, -3.4, 1]);
+    // Uzavretý deň po hodinách ide s históriou - na porovnanie čidla klímy a teplomera (docs/navrhy/teplomer-namiesto-klimy.html).
+    const h = await (await handleHistoria(post('/historia', JSON.stringify({ pecat: telefon })), env, po(24 * 60))).json();
+    assert.deepEqual([h.vonku.length, h.vonku[0].t[13], h.vonku[0].rh[13], h.klima], [1, -3.4, 82, []]);
     // Kľúč skriptu neotvorí nič iné a pečať telefónu či zásuvky nehlási.
     assert.equal((await handleVonkuStav(post('/vonku-stav', JSON.stringify({ pecat: prvy.kluc })), env, po(4))).status, 400);
     assert.equal((await hlas(4, {}, { pecat: telefon })).status, 400);
