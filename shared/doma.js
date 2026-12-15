@@ -7,10 +7,11 @@ import { isObj } from './valid.js';
 /**
  * Čo sa dá vybrať: veci karty Môžem?, ktoré majú spotrebič, klimatizácia - tá v Pláne dňa nie je, appka ju len sleduje
  * (docs/navrhy/klima-daikin.html, docs/navrhy/nastavenie-co-mas-doma.html) -, svetlo Shelly, ktorému appka mení farbu
- * (docs/navrhy/svetlo-shelly.html), teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html) a vlastné zásuvky, ktoré
+ * (docs/navrhy/svetlo-shelly.html), teplomer v izbe Shelly H&T (docs/navrhy/teplomer-doma.html),
+ * teplomer vonku Shelly BLU H&T (docs/navrhy/teplomer-vonku.html) a vlastné zásuvky, ktoré
  * appka len sleduje (docs/navrhy/spotrebice-vlastne.html).
  */
-export const DOMA_DEVICES = [...MOZEM_ITEMS.filter((i) => i.device).map((i) => i.id), 'klima', 'svetlo', 'izba', 'zasuvky'];
+export const DOMA_DEVICES = [...MOZEM_ITEMS.filter((i) => i.device).map((i) => i.id), 'klima', 'svetlo', 'izba', 'vonku', 'zasuvky'];
 
 /** Verzia uloženej voľby: od 2 pozná klimatizáciu (staršia ju nemohla mať, appka ju raz doplní podľa adresy). */
 const DOMA_VERZIA = 2;

@@ -797,6 +797,25 @@ export const IZBA = {
 };
 
 /**
+ * Teplomer vonku Shelly BLU H&T (docs/navrhy/teplomer-vonku.html, 15. 12. 2026): vysiela každú minútu, skript v Shelly
+ * hlási raz za minútu. `tichoMin` po poslednom meraní sa „neozýva“. Body vo Workeri: jeden za `bodMin` minút, `bodyHod`
+ * hodín; krivku preruší medzera nad `medzeraMin`. Shelly so skriptom najviac `maxBran`, po `branaDni` dňoch ticha sa
+ * zabudne; z jedného hlásenia najviac `maxPaketov` teplomerov v okolí. `signal`: od koľkých dBm je dobrý a slabší (odhad).
+ */
+export const VONKU = {
+    tichoMin: 15,
+    bodMin: 5,
+    bodyHod: 48,
+    medzeraMin: 20,
+    maxBran: 5,
+    branaDni: 7,
+    maxPaketov: 12,
+    signal: [-72, -86],
+    minC: -40,
+    maxC: 60,
+};
+
+/**
  * Skupiny vecí: každá je jedna dlaždica s jednou odpoveďou. `size` je jej miesto
  * (`wide` cez celú šírku s pásom dňa, `half` polovica). Mená sú v messages.
  * @type {Array<{ id: string, items: string[], size: 'wide' | 'half' }>}
@@ -1301,6 +1320,12 @@ export const WORKER_SVETLO_WS_PATH = '/svetlo-ws';
 export const WORKER_IZBA_STAV_PATH = '/izba-stav';
 export const WORKER_IZBA_STAV_URL = new URL(WORKER_IZBA_STAV_PATH, WORKER_URL).href;
 export const WORKER_IZBA_WS_PATH = '/izba-ws';
+// Teplomer vonku (docs/navrhy/teplomer-vonku.html): skript na Shelly hlási `/vonku` každú minútu s kľúčom bez hesla, ktorý
+// appke dá `/vonku-stav` spolu s posledným meraním.
+export const WORKER_VONKU_PATH = '/vonku';
+export const WORKER_VONKU_URL = new URL(WORKER_VONKU_PATH, WORKER_URL).href;
+export const WORKER_VONKU_STAV_PATH = '/vonku-stav';
+export const WORKER_VONKU_STAV_URL = new URL(WORKER_VONKU_STAV_PATH, WORKER_URL).href;
 /**
  * História elektrárne z Durable Objectu účtu Huawei (docs/navrhy/plan-dna-ucenie.html). Model učenia z nej počíta Worker
  * (WORKER_UCENIE_PATH); appka si ju stiahne raz za deň po západe slnka - dnešné hodiny domu na večerný prepis auta zo

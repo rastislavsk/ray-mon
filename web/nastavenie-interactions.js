@@ -4,7 +4,15 @@
 // prevziať nastavenie z otvoreného odkazu. Zbaľovanie sekcií a sekcie Čo máš doma, Oznámenia,
 // Vzhľad a Appka: spotrebiče, ranný plán dňa, tón hlášok, živá obloha, Zdieľať appku a Vymazať údaje.
 
-import { VOICES, WORKER_AUTO_MERANIE_URL, WORKER_BOJLER_URL, WORKER_KLIMA_URL, WORKER_SPOTREBIC_URL, ZASUVKA } from '../shared/config.js';
+import {
+    VOICES,
+    WORKER_AUTO_MERANIE_URL,
+    WORKER_BOJLER_URL,
+    WORKER_KLIMA_URL,
+    WORKER_VONKU_URL,
+    WORKER_SPOTREBIC_URL,
+    ZASUVKA,
+} from '../shared/config.js';
 import { posunHranicu } from '../shared/bojler-voda.js';
 import { posunObjem, posunTermin } from '../shared/bojler-termin.js';
 import { posunNajnizsiu, posunSlnko } from '../shared/bojler-m2.js';
@@ -27,6 +35,8 @@ import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { zacniOdznova } from './ucenie.js';
 import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
 import { zmenPohodlie } from '../shared/izba.js';
+import { skriptVonku } from '../shared/vonku-skript.js';
+import { obnovVonku } from './vonku.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { NS_FOLDS, panelChange } from './state.js';
@@ -67,6 +77,7 @@ export function initNastavenie(store, dom, refresh) {
     initKlima(store, dom);
     initSvetlo(store, dom);
     initIzba(store, dom);
+    initVonku(store, dom);
     initZasuvka(store, dom);
     initZasuvky(store, dom);
     initOkno(store, dom);
@@ -109,7 +120,14 @@ function initDoma(store, dom) {
         const nic = /** @type {const} */ ({ stav: 'nic', text: '', schranka: false });
         if (sheet) {
             const ui = { ...store.get().zasuvkyUi, chyba: null, pridana: null, zmaz: null };
-            return store.setState({ appSheet: sheet, zasuvkyUi: ui, ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}) });
+            if (sheet === 'vonku') void obnovVonku(store);
+            return store.setState({
+                appSheet: sheet,
+                zasuvkyUi: ui,
+                vonkuKopia: 'nic',
+                vonkuText: '',
+                ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}),
+            });
         }
         const btn = el?.closest('[data-device]');
         if (!(btn instanceof HTMLButtonElement) || btn.disabled || !btn.dataset.device) return;
@@ -311,6 +329,27 @@ function initIzba(store, dom) {
         if (novy === p) return;
         saveIzbaPohodlie(novy);
         store.setState({ izbaPohodlie: novy });
+    });
+}
+
+/**
+ * Teplomer vonku (docs/navrhy/teplomer-vonku.html): „Skopíruj skript“ poskladá skript s kľúčom od Workera a dá ho do
+ * schránky; kde schránka nie je, ukáže ho v poli. Bez kľúča (Worker neodpovedal) si ho najprv vypýta.
+ * @param {Store} store @param {Dom} dom
+ */
+function initVonku(store, dom) {
+    dom.nsVonkuSkript.addEventListener('click', async () => {
+        if (!store.get().vonkuKluc) await obnovVonku(store);
+        const text = skriptVonku({ url: WORKER_VONKU_URL, pecat: store.get().vonkuKluc });
+        if (!text) {
+            store.setState({ vonkuKopia: 'chyba', vonkuText: '' });
+            return;
+        }
+        const ok = await navigator.clipboard?.writeText(text).then(
+            () => true,
+            () => false,
+        );
+        store.setState(ok === true ? { vonkuKopia: 'hotovo', vonkuText: '' } : { vonkuKopia: 'rucne', vonkuText: text });
     });
 }
 

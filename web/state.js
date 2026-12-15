@@ -18,7 +18,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * `mzHra` posuvník dňa sa prehráva (Play, web/mozem-hrac.js; docs/navrhy/dnes-prehravanie.html) - s kartou zastane,
  * `tzDen` deň zvolený v hrebeni týždňa karty Teraz (poradie od dneška, 0 = dnes; docs/navrhy/teraz-vyhlad-alternativy.html),
  * `tzOziv` na čo sa ťuklo v oznámení, kým čaká alebo beží oživená ikona dlaždice (docs/navrhy/oznamenia-animacie.html, web/oznamenia-klik.js),
- * `tzChip` otvorený panel Elektrina teraz zo scény či poľa toku energie karty Teraz (`tok`) alebo panel Svetlo z domu v scéne (`svetlo`),
+ * `tzChip` otvorený panel Elektrina teraz zo scény či poľa toku energie karty Teraz (`tok`) panel Svetlo z domu v scéne (`svetlo`) alebo okno Vonku z oblohy (`vonku`),
  * `mzChip` otvorená bublina poľa dlaždice na karte Dnes: vysvetlenie triedy dňa (`dnes`, večer `zajtra`; docs/navrhy/dnes-upravy.html)
  *   alebo bublina iného poľa (BUBLINY, docs/navrhy/dnes-bubliny-poli.html),
  * `weekDetail` otvorený detail karty 7 dní (deň, týždeň,
@@ -37,7 +37,7 @@ import { setupInit } from '../shared/setup-flow.js';
  * @typedef {'nacitavam' | 'ok' | 'chyba' | 'ticho' | 'mimo' | 'bezpolohy'} RadarStav
  * @typedef {'day' | 'week'} WeekDetail
  * @typedef {'share' | 'reset' | 'odznova' | import('../shared/nastavenie-doma.js').NsOkno} AppSheet
- * @typedef {'tok' | 'svetlo'} TzChip
+ * @typedef {'tok' | 'svetlo' | 'vonku'} TzChip
  * @typedef {{ id: string, d: string, behy: import('../shared/bezi.js').Zapis[], k: number | null }} VecBublina
  * @typedef {'dnes' | 'zajtra' | import('../shared/dnes-bubliny.js').Bublina} MzChip
  * @typedef {(typeof NS_FOLDS)[number]} NsFold
@@ -123,6 +123,10 @@ import { setupInit } from '../shared/setup-flow.js';
  *   izbaAdresa: string,
  *   izbaKopia: import('../shared/svetlo.js').SvetloKopia,
  *   izbaPohodlie: import('../shared/izba.js').Pohodlie,
+ *   vonku: import('../shared/vonku.js').VonkuStav | null,
+ *   vonkuKluc: string,
+ *   vonkuKopia: import('../shared/nastavenie-vonku.js').VonkuKopia,
+ *   vonkuText: string,
  * }} AppState
  * @typedef {ReturnType<typeof import('./store.js').createStore<AppState>>} Store
  */
@@ -249,6 +253,12 @@ const telefon = ({
     izbaAdresa: '',
     izbaKopia: /** @type {import('../shared/svetlo.js').SvetloKopia} */ ('nic'),
     izbaPohodlie,
+    // Teplomer vonku Shelly BLU H&T (docs/navrhy/teplomer-vonku.html): posledné meranie z Workera (web/vonku.js), kľúč do
+    // skriptu, či sa skript skopíroval a jeho text, keď schránka nie je.
+    vonku: /** @type {import('../shared/vonku.js').VonkuStav | null} */ (null),
+    vonkuKluc: '',
+    vonkuKopia: /** @type {import('../shared/nastavenie-vonku.js').VonkuKopia} */ ('nic'),
+    vonkuText: '',
 });
 
 /**
@@ -513,11 +523,12 @@ const tzVecOf = (panel, dash, vec) =>
     null;
 
 /**
- * Otvorený panel Elektrina teraz či Svetlo z položky histórie. Patrí karte Teraz ako Plán dňa; položka zo skoršej verzie
+ * Otvorený panel Elektrina teraz, Svetlo či Vonku z položky histórie. Patrí karte Teraz ako Plán dňa; položka zo skoršej verzie
  * ho nemá a panel vysvetlenia riadku nad dlaždicami (`stav`, `siet`) už nie je. @param {Panel} panel @param {boolean} dash
  * @param {unknown} chip @returns {TzChip | null}
  */
-const tzChipOf = (panel, dash, chip) => ((panel === 'terazky' || dash) && (chip === 'tok' || chip === 'svetlo') ? chip : null);
+const tzChipOf = (panel, dash, chip) =>
+    (panel === 'terazky' || dash) && (chip === 'tok' || chip === 'svetlo' || chip === 'vonku') ? chip : null;
 
 /**
  * Otvorená bublina poľa karty Dnes z položky histórie. Patrí karte Dnes (v prehľade ktorémukoľvek

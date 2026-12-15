@@ -20,6 +20,8 @@
 // si to zapli (`ao:`). Appka si stav vezme cez /auto.
 // Klimatizácia Daikin (docs/navrhy/klima-daikin.html, shared/klima.js): skript na Shelly hlási cez /klima, objekt drží
 // posledný stav (`kl:`) a body za KLIMA.bodyDni dní (`kt:`); appka si stav vezme cez /klima-stav.
+// Teplomer vonku (docs/navrhy/teplomer-vonku.html, shared/vonku.js): skript na Shelly hlási cez /vonku, objekt drží stav
+// (`vo:`), body (`vb:`) a dni po hodinách (`vd:`, pre učenie klímy); appka si stav vezme cez /vonku-stav.
 // Spotrebiče na zásuvkách Shelly (docs/navrhy/pracka-zasuvka.html, shared/zasuvka.js): skript hlási cez /spotrebic, objekt
 // drží stav zásuviek (`zs:`), beh zapíše do spoločných behov (`bz:`) a pri konci pošle push telefónom, ktoré ho chcú
 // (`zo:`). Príkon zásuviek sa do spotreby domu nepočíta. Appka dostane stav zásuviek s /bezi.
@@ -79,6 +81,7 @@ import { dovodTicha, hranicaZ, pridajTeplotu, strazVodu, teplotaZ, teplotyDna } 
 import { bojlerDni, domBezBojlera, sBojlerom, zapisMeranie, zlucBehy, zlucSnimky } from '../../shared/historia.js';
 import { NB } from '../../shared/huawei-nb.js';
 import { bodyDna, dniKlimy, pridajBod, slnkoKlimy, zHlasenia } from '../../shared/klima.js';
+import { dniVonku, hlasenieVonkuZ, infoVonku, krokVonku, pridajBodVonku } from '../../shared/vonku.js';
 import { addDays, localDateKey, localMinutes } from '../../shared/solar.js';
 import { naucene, spolocneOd, staraKlima, zaznamUcenia } from '../../shared/ucenie.js';
 import { autoZmenaText, bojlerZmenaText, koniecText, terminText } from '../../shared/messages-oznamenia.js';
@@ -414,6 +417,8 @@ export class UcetHuawei {
                 '/auto-oznam': () => this.autoOznam(req),
                 '/klima': () => this.klima(req, now),
                 '/klima-stav': () => this.klimaStav(req, now),
+                '/vonku': () => this.vonku(req, now),
+                '/vonku-stav': () => this.vonkuStav(req, now),
                 '/spotrebic': () => this.spotrebic(req, now),
                 '/spotrebic-oznam': () => this.spotrebicOznam(req),
                 '/zasuvka': () => this.zasuvka(req, now),
@@ -1519,6 +1524,46 @@ export class UcetHuawei {
             ...(dni === stareDni ? {} : { [`kh:${plant}`]: dni, [`um:${plant}`]: null }),
         });
         return { ok: true };
+    }
+
+    /**
+     * Hlásenie teplomera vonku od skriptu na Shelly (shared/vonku-skript.js): stav (`vo:`), pri novom meraní bod raz za
+     * VONKU.bodMin (`vb:`) a prvé meranie dňa uzavrie predošlé dni (`vd:`). `ok` false, keď je hlásenie zlé.
+     * @param {{ pristup: Record<string, unknown>, hlasenie: unknown }} req @param {Date} now
+     */
+    async vonku(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        const h = hlasenieVonkuZ(req.hlasenie, now.getTime());
+        if (!h) return { ok: false };
+        const stary = /** @type {import('../../shared/vonku.js').StavVonku | undefined} */ (await this.storage.get(`vo:${plant}`));
+        const { stav, nove } = krokVonku(stary, h, now.getTime());
+        /** @type {Record<string, unknown>} */ const zapis = { [`vo:${plant}`]: stav };
+        if (nove) {
+            const body =
+                /** @type {import('../../shared/vonku.js').BodVonku[] | undefined} */ (await this.storage.get(`vb:${plant}`)) ?? [];
+            const novsie = pridajBodVonku(body, stav);
+            if (novsie !== body) zapis[`vb:${plant}`] = novsie;
+            if (stary?.at && localDateKey(new Date(stary.at), NB.pasmo) !== localDateKey(new Date(stav.at), NB.pasmo)) {
+                const dni =
+                    /** @type {import('../../shared/vonku.js').DenVonku[] | undefined} */ (await this.storage.get(`vd:${plant}`)) ?? [];
+                zapis[`vd:${plant}`] = dniVonku(dni, body, stav.at, NB.pasmo);
+            }
+        }
+        await this.storage.put(zapis);
+        return { ok: true };
+    }
+
+    /**
+     * Teplomer vonku pre appku (infoVonku). Null, kým sa žiadny skript neozval.
+     * @param {{ pristup: Record<string, unknown> }} req @param {Date} now
+     */
+    async vonkuStav(req, now) {
+        const plant = String(req.pristup.plant ?? '');
+        const s = /** @type {import('../../shared/vonku.js').StavVonku | undefined} */ (await this.storage.get(`vo:${plant}`));
+        if (!s) return { vonku: null };
+        const body = /** @type {import('../../shared/vonku.js').BodVonku[] | undefined} */ (await this.storage.get(`vb:${plant}`)) ?? [];
+        const dni = /** @type {import('../../shared/vonku.js').DenVonku[] | undefined} */ (await this.storage.get(`vd:${plant}`)) ?? [];
+        return { vonku: infoVonku(s, body, dni, now.getTime(), NB.pasmo) };
     }
 
     /**

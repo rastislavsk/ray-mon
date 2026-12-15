@@ -60,6 +60,10 @@ const VECI = {
     izba:
         '<path d="M8 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M10 11v6"/>' +
         '<path d="M19 7.5c0 1.2-.8 2-1.8 2s-1.8-.8-1.8-2c0-1 1.8-3 1.8-3s1.8 2 1.8 3z"/>',
+    // Teplomer so slnkom (docs/navrhy/teplomer-vonku.html).
+    vonku:
+        '<path d="M6 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M8 11v6"/><circle cx="17.5" cy="7.5" r="2.3"/>' +
+        '<path d="M17.5 2.6v1M17.5 11.4v1M12.9 7.5h.9M21.2 7.5h1M14.3 4.3l.6.6M20.1 10.1l.6.6M14.3 10.7l.6-.6M20.1 4.9l.6-.6"/>',
 };
 
 /** Ikona spotrebiča podľa id veci (MOZEM_ITEMS); neznámy spotrebič ikonu nemá. @param {string} id */

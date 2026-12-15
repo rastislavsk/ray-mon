@@ -244,6 +244,22 @@ vynechané hlásenia - dlhšie ticho je výpadok (8. – 9. 12. vybitá batéria
 V Nastavení › Čo máš doma je vec „Teplomer v izbe“ (`izba`, N1 - „teplomer“ je aj čidlo bojlera): stav, adresa, kroky a hranice
 pohodlia s - / + (`izba-v1`, len tento telefón, `zmenPohodlie`). Pripojený teplomer sa vypnúť nedá (L5b).
 
+## Teplomer vonku Shelly BLU H&T
+
+Návrh a rozhodnutia: `docs/navrhy/teplomer-vonku.html` (obloha / elektráreň s vedením, okno s vlhkosťou a predpoveďou, párovanie
+tlačidlom, hlásenie každú minútu, 15. 12. 2026). Teplomer vysiela BTHome cez Bluetooth každú minútu (nastaviť sa to nedá, batériu
+naše počúvanie nestojí nič) a počuje ho každé Shelly v dosahu - Shelly si nevyberá. Skript (`shared/vonku-skript.js`) počúva
+pasívne a raz za minútu, po stlačení tlačidla hneď, pošle `POST /vonku` s kľúčom bez hesla (server, meno, elektráreň; spôsob
+`vonku`, dá ho `/vonku-stav`). Ten istý skript môže byť vo viacerých Shelly, platí najnovšie meranie (`krokVonku` v `shared/vonku.js`).
+Teplomer domácnosti je ten, na ktorom človek stlačil tlačidlo; iný ho nahradí, až keď starý mlčí `VONKU.tichoMin`. Šifrované
+meranie skript neprečíta, vypnutý Bluetooth aj šifrovanie povie Nastavenie. Stav drží `UcetHuawei` (nie nový objekt - učenie klímy
+beží tam): `vo:` stav a Shelly, `vb:` body po 5 min za 48 h, `vd:` dni po hodinách s teplotou aj vlhkosťou (pre učenie klímy, V4).
+Na karte Teraz so spárovaným teplomerom obloha (`#tz-scena`) otvorí okno Vonku (`tzChip` 'vonku', `web/render/vonku.js`)
+a `#tz-elektraren` Elektrinu teraz; bez neho celá scéna Elektrinu teraz. Kým je okno otvorené, appka sa pýta každú minútu
+(`sledujVonku`), v okne Nastavenia každých 10 s. Spárovaný teplomer sa vypnúť nedá (L5b). Teplotu z klimatizácie zatiaľ **nenahrádza** -
+miesta sú v tabuľke návrhu, výmena je ďalší krok (`docs/to do later.md`). Formát správ je z dokumentácie Shelly, na kuse
+zatiaľ neoverený.
+
 ## Nastavenie › Čo máš doma
 
 Návrh a rozhodnutie: `docs/navrhy/nastavenie-co-mas-doma.html` (A + L5b + P1 + P3, 27. 11. 2026). Sekcia je zoznam vecí

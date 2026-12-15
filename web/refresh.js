@@ -35,6 +35,7 @@ import { obnovKlimu } from './klima.js';
 import { obnovZasuvky } from './zasuvky.js';
 import { obnovSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
+import { obnovVonku } from './vonku.js';
 
 /**
  * Polia stavu, ktoré obnova číta a zapisuje.
@@ -64,6 +65,8 @@ import { obnovIzbu } from './izba.js';
  *   svetloChyba?: boolean,
  *   izba?: import('../shared/izba.js').IzbaStav | null,
  *   izbaAdresa?: string,
+ *   vonku?: import('../shared/vonku.js').VonkuStav | null,
+ *   vonkuKluc?: string,
  *   vlastne?: import('../shared/zasuvky.js').ZasuvkaInfo[] | null,
  * }} RefreshState
  * @typedef {{ get: () => RefreshState, setState: (patch: Partial<RefreshState>) => void }} RefreshStore
@@ -303,6 +306,8 @@ export function createRefresh(store) {
         void obnovSvetlo(store);
         // Teplomer v izbe, ktorý sa pripojil k Workeru (web/izba.js, docs/navrhy/teplomer-doma.html).
         void obnovIzbu(store);
+        // Teplomer vonku zo skriptu na Shelly (web/vonku.js, docs/navrhy/teplomer-vonku.html).
+        void obnovVonku(store);
     };
     return ({ skus = false } = {}) => {
         // Kým appka nepozná polohu, nie je pre čo sťahovať.

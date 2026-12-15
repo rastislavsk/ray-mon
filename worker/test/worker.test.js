@@ -31,6 +31,8 @@ import {
     handleSvetlo,
     handleSvetloStav,
     handleIzbaStav,
+    handleVonku,
+    handleVonkuStav,
 } from '../src/index.js';
 import { Svetlo } from '../src/svetlo.js';
 import { Izba } from '../src/izba.js';
@@ -2321,4 +2323,51 @@ test('izba: teplomer pošle stav cez WebSocket, appka dostane meranie, body a ad
     assert.equal((await handleRequest(ws2(`https://w.test/izba-ws?k=${kluc}`), env, po(1))).status, 503);
     assert.equal((await handleIzbaStav(post('/izba-stav', JSON.stringify({ pecat: telefon })), env, po(1))).status, 503);
     assert.equal((await handleRequest(post('/izba-stav', JSON.stringify({ pecat: telefon })), envI, po(1))).status, 200);
+});
+
+test('teplomer vonku: skript hlási kľúčom bez hesla, tlačidlo spáruje, appka dostane meranie, body a dni', async () => {
+    const { env, telefon, zasuvka } = await sBojlerom();
+    const stav = async (/** @type {number} */ min) =>
+        await (await handleVonkuStav(post('/vonku-stav', JSON.stringify({ pecat: telefon })), env, po(min))).json();
+    const prvy = await stav(0);
+    assert.equal(prvy.vonku, null, 'kým sa skript neozval');
+    const kluc = await otvor(pecatKey(env.PECAT_KLUC), prvy.kluc, NOW);
+    assert.deepEqual([kluc?.sposob, Object.keys(kluc?.pristup ?? {}).sort()], ['vonku', ['meno', 'plant', 'server']], 'bez hesla');
+    const hlas = (/** @type {number} */ min, /** @type {object} */ n, /** @type {object} */ navyse = {}) =>
+        handleVonku(
+            post(
+                '/vonku',
+                JSON.stringify({
+                    pecat: prvy.kluc,
+                    id: 'shelly1g3-a',
+                    m: 'Garáž',
+                    bt: true,
+                    x: false,
+                    n: [{ a: '7c:c6:b6:00:00:01', t: -3.4, h: 82, b: 100, r: -70, k: false, s: 0, ...n }],
+                    ...navyse,
+                }),
+            ),
+            env,
+            po(min),
+        );
+    assert.equal((await hlas(1, {})).status, 200);
+    assert.deepEqual([(await stav(1)).vonku.par, (await stav(1)).vonku.gw[0].meno], [false, 'Garáž']);
+    assert.equal((await hlas(2, { k: true })).status, 200);
+    assert.equal((await hlas(3, { t: -3 })).status, 200);
+    const s = (await stav(3)).vonku;
+    assert.deepEqual([s.par, s.t, s.rh, s.bat, s.body.length, s.dni], [true, -3, 82, 100, 1, []]);
+    // Prvé meranie ďalšieho dňa uzavrie včerajšok.
+    assert.equal((await hlas(24 * 60, { t: 1 })).status, 200);
+    const zajtra = (await stav(24 * 60)).vonku;
+    assert.deepEqual([zajtra.dni.length, zajtra.dni[0].lo, zajtra.dni[0].hi, zajtra.body.length], [1, -3.4, -3.4, 1]);
+    // Kľúč skriptu neotvorí nič iné a pečať telefónu či zásuvky nehlási.
+    assert.equal((await handleVonkuStav(post('/vonku-stav', JSON.stringify({ pecat: prvy.kluc })), env, po(4))).status, 400);
+    assert.equal((await hlas(4, {}, { pecat: telefon })).status, 400);
+    assert.equal((await hlas(4, {}, { pecat: zasuvka })).status, 400);
+    assert.equal((await hlas(4, {}, { pecat: 5 })).status, 400);
+    assert.equal((await hlas(4, {}, { id: '' })).status, 400);
+    assert.equal((await handleVonku(post('/vonku', '{'), env, po(4))).status, 400);
+    assert.equal((await handleVonku(post('/vonku', '{}'), ENV, po(4))).status, 503);
+    assert.equal((await handleRequest(post('/vonku', JSON.stringify({ pecat: prvy.kluc, id: 'x' })), env, po(5))).status, 200);
+    assert.equal((await handleRequest(post('/vonku-stav', JSON.stringify({ pecat: telefon })), env, po(5))).status, 200);
 });

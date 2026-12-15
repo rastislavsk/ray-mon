@@ -68,12 +68,12 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   R2 posúvať nastavenú teplotu Daikinu - kaskáda, kompresor riadi Daikin sám (odporúčané), R3 R2 + predkúrenie zo slnka
   (teplo do domu ako do batérie, kúrenie v Pláne dňa ako bojler M2). Zápis do Daikinu musí robiť skript na Shelly (Worker
   na domácu sieť nevidí), Worker rozhoduje o cieli, skript drží poistku aj bez internetu (ako `strazVodu`); keď teplomer či
-  Worker mlčí, vrátiť Daikinu pôvodnú nastavenú teplotu. Teplomer na batérii hlási až zmenu 0,5 °C či raz za 2 h - na
+  Worker mlčí, vrátiť Daikinu pôvodnú nastavenú teplotu. Teplota a vlhkosť vonku chodia každú minútu (teplomer vonku). Teplomer na batérii hlási až zmenu 0,5 °C či raz za 2 h - na
   reguláciu USB alebo nižší prah. Aktualizácia firmvéru adaptéra môže lokálne API zrušiť.
 - **Učenie klímy s teplotou v izbe - V4** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, sekcia 5; pozrieť okolo 24. 12. 2026): od 10. 12. sa zbiera teplota izby po hodinách (`dn` v objekte `Izba`, `dniIzby`) a nastavená teplota
   Daikinu (`s` v `kh:`). Keď bude aspoň 14 dní s teplomerom a pár dní s inou teplotou doma, učiť kúrenie z rozdielu izba
   − vonku; Plán dňa do budúcna s bežnou teplotou izby, pri riadení appkou s cieľom z Nastavenia. Treba spojiť objekt
-  `Izba` s učením v `UcetHuawei` (iný Durable Object).
+  `Izba` s učením v `UcetHuawei` (iný Durable Object). Vlhkosť vonku z teplomera (`vd:`) použiť pri novom pokuse o námrazu.
 - **Klíma: strop a základ pri skutočnom mraze a teple** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, sekcia 6, S3;
   pozrieť pri prvom dni pod −8 °C a na jar nad 8 °C): model sa učil len na dňoch −6 až +1 °C. Strop pod −6 °C je odhad
   z tabuľky (prepočet na triedu 50) zdvihnutý nameranou hodinou; používateľ zažil −12 °C, keď išla naplno a dokurovalo sa
@@ -82,6 +82,10 @@ Odložené 19. 11. 2026 pri návrhu učenia Plánu dňa z histórie (`docs/navrh
   13 dní (vlhkosť stále okolo 85 %, vlhký teplomer je len posun o 1,3 °C, ten zoberie základ), preto sa nepoužíva. Od 10. 12.
   sa vlhkosť zbiera (B): predpoveď ťahá `relative_humidity_2m` a snímka predpovede dňa má `v` (% po hodinách, `hs:`
   vo Workeri). Vyhodnotiť, keď budú mrazivé dni s rôznou vlhkosťou (suchý mráz oproti hmle).
+- **Teplota vonku z teplomera namiesto klímy** (15. 12. 2026, `docs/navrhy/teplomer-vonku.html`, pozrieť po pár dňoch merania):
+  od nasadenia meria Shelly BLU H&T teplotu a vlhkosť po hodinách (`vd:` v `UcetHuawei`). Najprv porovnať s čidlom klímy (`kh:`, `th`)
+  - iné miesto môže ukazovať inak, v učení ich nemiešať. Potom vymeniť na piatich miestach: dlaždica Klíma, veta a krivka
+    v paneli Klíma, teplota dňa a oprava predpovede v učení (`teplotyDna`, `nauceneKlimy`). Bez teplomera ostáva klíma.
 - **Teplota vonku pre klímu, keď klíma stojí** (10. 12. 2026, `docs/navrhy/ucenie-klima.html`, T3; čidlo vypnutej klímy
   sa od 14. 12. nepoužíva): keď bude veľa dní bez čidla (jar), záloha T4 = spätná teplota z Open-Meteo (`past_days`)
   pribalená k existujúcemu dopytu, pozor na limit 429.

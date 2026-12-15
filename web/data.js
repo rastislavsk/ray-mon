@@ -22,6 +22,7 @@ import {
     WORKER_PV_URL,
     WORKER_SVETLO_STAV_URL,
     WORKER_IZBA_STAV_URL,
+    WORKER_VONKU_STAV_URL,
     WORKER_SVETLO_URL,
     WORKER_TRASY_URL,
     WORKER_UCENIE_URL,
@@ -32,6 +33,7 @@ import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
 import { svetloZ } from '../shared/svetlo.js';
 import { izbaStavZ } from '../shared/izba.js';
+import { vonkuStavZ } from '../shared/vonku.js';
 import { pocetBehovZ } from '../shared/bezi.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 import { vlastneZ } from '../shared/zasuvky.js';
@@ -314,6 +316,22 @@ export async function izbaZWorkera(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_IZBA_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'izba' in body ? { izba: izbaStavZ(body.izba), adresa: textOf(body.adresa) } : null;
+    } catch {
+        return null;
+    }
+}
+
+/**
+ * Teplomer vonku (Worker `/vonku-stav`, docs/navrhy/teplomer-vonku.html): `{ vonku, kluc }` - posledné meranie s bodmi (null,
+ * kým sa skript neozval) a kľúč do skriptu, alebo null, keď ho Worker nedá.
+ * @param {string} pecat zapečatený prístup tejto appky @param {typeof fetch} [fetchImpl]
+ * @returns {Promise<{ vonku: import('../shared/vonku.js').VonkuStav | null, kluc: string } | null>}
+ */
+export async function vonkuZWorkera(pecat, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_VONKU_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) && 'vonku' in body ? { vonku: vonkuStavZ(body.vonku), kluc: textOf(body.kluc) } : null;
     } catch {
         return null;
     }

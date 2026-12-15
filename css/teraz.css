@@ -628,13 +628,23 @@
     margin: 8px 0 10px;
     container-type: size;
 }
+/* Elektráreň so stožiarom a vedením až po dom (docs/navrhy/teplomer-vonku.html), keď obloha otvára okno Vonku. */
+.scena-elektraren {
+    left: 0;
+    top: calc(100cqh - 116 * var(--k));
+    width: calc(50cqw + 74 * var(--k));
+    height: calc(116 * var(--k));
+}
 .scena-dom {
-    --k: max(100cqw / 330, 100cqh / 234);
-    position: absolute;
     left: calc(50cqw + 78 * var(--k));
     top: calc(100cqh - 120 * var(--k));
     width: min(87 * var(--k), 100cqw - (50cqw + 78 * var(--k)));
     height: calc(120 * var(--k));
+}
+.scena-dom,
+.scena-elektraren {
+    --k: max(100cqw / 330, 100cqh / 234);
+    position: absolute;
     padding: 0;
     border: 0;
     border-radius: 14px;
@@ -2457,6 +2467,78 @@
 }
 .iz .bj-behy-d {
     margin-top: 0;
+}
+/* Okno Vonku (docs/navrhy/teplomer-vonku.html): krivka teploty biela, vlhkosti modrá, predpoveď čiarkovane, 14 dní ako rozsah
+   od najnižšej po najvyššiu teplotu. */
+.vonku-sheet {
+    --vo-rh: #8fd3ff;
+}
+.vonku-sheet .bj-pod[data-upozorni] {
+    color: var(--amber-text);
+}
+/* Meno Shelly môže byť dlhé ID bez medzier. */
+.vonku-sheet .kl-podr b {
+    min-width: 0;
+    text-align: right;
+    overflow-wrap: anywhere;
+}
+.vo-krivka {
+    position: relative;
+    height: 96px;
+}
+.vo-krivka[data-k='rh'] {
+    height: 56px;
+    margin: 18px 0 8px;
+}
+.vo-krivka svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.vo-krivka path {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.5;
+    stroke-linejoin: round;
+}
+.vo-krivka[data-k='rh'] path {
+    stroke: var(--vo-rh);
+}
+.vo-krivka .vo-pred {
+    stroke-width: 2;
+    stroke-dasharray: 4 4;
+    opacity: 0.65;
+}
+.vo-leg i {
+    border-top: 3px solid #fff;
+}
+.vo-leg i[data-k='rh'] {
+    border-top-color: var(--vo-rh);
+}
+.vo-leg i[data-k='p'] {
+    border-top: 2px dashed rgba(255, 255, 255, 0.7);
+}
+.vo-dni {
+    position: relative;
+    display: flex;
+    gap: 4px;
+    height: 84px;
+}
+.vo-dni span {
+    position: relative;
+    flex: 1;
+}
+.vo-dni i {
+    position: absolute;
+    left: 15%;
+    right: 15%;
+    border-radius: 4px;
+    background: rgba(255, 255, 255, 0.6);
+}
+.vo-dni i[data-dnes] {
+    background: #fff;
 }
 /* Svetlo pod teplomerom: vlastná hlavička s farbou svetla, farba a biela zbalené (pri samotnom svetle rozbalené bez nadpisu). */
 .sv-cast {
