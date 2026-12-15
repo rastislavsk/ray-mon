@@ -56,6 +56,17 @@ export function parseBezi(raw) {
 /** Beh spotrebiča `id` v deň `d`, ktorý o minúte `nowMin` ešte beží, alebo null. @param {Zapis[]} list @param {string} id @param {string} d @param {number} nowMin */
 export const beziaci = (list, id, d, nowMin) => list.find((z) => z.id === id && z.d === d && nowMin < z.k) ?? null;
 
+/**
+ * Behy do oznámenia o konci behu `posledny` (docs/navrhy/oznamenia-jedna-sprava.html): všetky, ktoré skončili v ten istý
+ * deň ako on a nie po ňom, najnovší prvý. Beh cez polnoc patrí dňu, v ktorom skončil.
+ * @template {{ d: string, m: number, k: number }} T @param {T[]} behy @param {T} posledny @returns {T[]}
+ */
+export function behySpravy(behy, posledny) {
+    const den = (/** @type {T} */ b) => addDays(b.d, Math.floor(b.k / MINUTES_PER_DAY));
+    const poradie = (/** @type {T} */ b) => b.k % MINUTES_PER_DAY;
+    return behy.filter((b) => den(b) === den(posledny) && poradie(b) <= poradie(posledny)).sort((a, b) => poradie(b) - poradie(a));
+}
+
 /** Číslo v rozsahu. @param {number} x @param {number} od @param {number} po */
 const medzi = (x, od, po) => Math.max(od, Math.min(po, x));
 

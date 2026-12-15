@@ -20,7 +20,6 @@ import {
     swVstupy,
     swNotice,
     vapidKeyBytes,
-    znackaPushu,
 } from '../shared/oznamenia.js';
 import { dayCtx } from '../shared/mozem-jadro.js';
 import { planDna } from '../shared/plan-dna.js';
@@ -84,13 +83,6 @@ test('cielPushu: koniec programu a zmena ohrevu bojlera podľa značky, inak pl�
     assert.deepEqual(cielPushu(OZNAMENIA.bojler), { udalost: 'bojler', vec: 'bojler' });
     assert.deepEqual(cielPushu(OZNAMENIA.ceny), { udalost: 'ceny', vec: 'tarifa' });
     assert.deepEqual(cielPushu('ine'), { udalost: 'plan' });
-});
-
-test('znackaPushu: každá zmena bojlera má vlastnú značku, ostatné oznámenia nahradia staršie toho istého druhu', () => {
-    assert.equal(znackaPushu(OZNAMENIA.bojler, 1000), `${OZNAMENIA.bojler}-1000`);
-    assert.notEqual(znackaPushu(OZNAMENIA.bojler, 1000), znackaPushu(OZNAMENIA.bojler, 2000));
-    assert.equal(znackaPushu(OZNAMENIA.auto, 1000), OZNAMENIA.auto);
-    assert.equal(znackaPushu('koniec-pracka', 1000), 'koniec-pracka');
 });
 
 test('parseOznamenia: predvolene vypnuté o 9:00, poškodené a neznáme hodnoty nahradí, nič nezahodí celé', () => {
@@ -190,10 +182,18 @@ test('koniec programu: čo je hotové, pri praní aj sušička podľa plánu v c
     const d = '2026-09-05';
     // Práčka beží od 10:00 do 12:00 - sušička ide hneď po nej, za jasného poludnia zo slnka.
     const pranie = koniecNotice(input(at('10:00'), { bezi: [{ id: 'pracka', d, m: 600, k: 720 }] }), { id: 'pracka', devices: DEVICES });
-    assert.deepEqual(pranie, { title: 'Práčka dobehla', body: 'Pranie je hotové. Sušička má teraz slnko.' });
+    assert.deepEqual(pranie, { title: 'Práčka dobehla', body: 'Pranie je hotové. Sušička má teraz slnko.\n10:00 – 12:00' });
     // Večer už slnko nie je.
     const vecer = koniecNotice(input(at('19:00'), { bezi: [{ id: 'pracka', d, m: 1140, k: 1260 }] }), { id: 'pracka', devices: DEVICES });
-    assert.equal(vecer.body, 'Pranie je hotové. Sušička pôjde zo siete.');
+    assert.equal(vecer.body, 'Pranie je hotové. Sušička pôjde zo siete.\n19:00 – 21:00');
+    // Oznámenie nahradí predošlé, preto nesie aj skorší dnešný beh tej istej práčky.
+    const behy = [
+        { id: 'pracka', d, m: 480, k: 550 },
+        { id: 'umyvacka', d, m: 500, k: 600 },
+        { id: 'pracka', d, m: 1140, k: 1260 },
+    ];
+    const druhe = koniecNotice(input(at('19:00'), { bezi: behy }), { id: 'pracka', devices: ['pracka'] });
+    assert.equal(druhe.body, 'Pranie je hotové.\n19:00 – 21:00\n08:00 – 09:10');
     // Bez sušičky doma či bez predpovede len to, čo je hotové.
     assert.equal(koniecNotice(input(at('10:00')), { id: 'pracka', devices: ['pracka'] }).body, 'Pranie je hotové.');
     assert.equal(koniecNotice(input(at('10:00'), { forecast: null }), { id: 'pracka', devices: DEVICES }).body, 'Pranie je hotové.');

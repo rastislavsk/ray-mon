@@ -57,7 +57,10 @@ test('POST /koniec: budík na čas konca, alarm pošle push s textom, ktorý tel
     const { env, objekty, pushe, nastav } = await prostredie();
     const { ua, keys } = await odberTelefonu();
     const koniec = (/** @type {object} */ o) => ulozKoniec(JSON.stringify({ endpoint: FCM, keys, ...o }), env, NOW);
-    assert.equal(await koniec({ id: 'pracka', at: po(85).toISOString(), title: 'Práčka dobehla', body: 'Pranie je hotové.' }), 200);
+    assert.equal(
+        await koniec({ id: 'pracka', at: po(85).toISOString(), title: 'Práčka dobehla', body: 'Pranie je hotové.\n10:00 – 11:25' }),
+        200,
+    );
     assert.equal(await koniec({ id: 'umyvacka', at: po(150).toISOString(), title: 'Umývačka dobehla', body: 'Riad je umytý.' }), 200);
     const { b, u } = /** @type {{ b: Budik, u: any }} */ (objekty.get(FCM));
     assert.equal(u.alarm, po(85).getTime(), 'alarm na najbližší koniec');
@@ -69,7 +72,7 @@ test('POST /koniec: budík na čas konca, alarm pošle push s textom, ktorý tel
     assert.equal(pushe[0].init.headers['content-encoding'], 'aes128gcm');
     assert.deepEqual(JSON.parse(await rozsifruj(pushe[0].init.body, ua, keys.auth)), {
         title: 'Práčka dobehla',
-        body: 'Pranie je hotové.',
+        body: 'Pranie je hotové.\n10:00 – 11:25',
         tag: 'koniec-pracka',
     });
     assert.equal(u.alarm, po(150).getTime());
@@ -94,7 +97,8 @@ test('POST /koniec: zlé údaje 400, bez objektu či kľúča 503, cez cestu Wor
         { at: po(-2).toISOString() },
         { title: '' },
         { body: 'x'.repeat(PUSH_TEXT.maxText + 1) },
-        { body: 'riadok\nďalší' },
+        { body: 'tab\tje zakázaný' },
+        { title: 'riadok\nďalší' },
     ])
         assert.equal(await uloz(zle), 400, JSON.stringify(zle));
     assert.equal(await ulozKoniec('nie json', env, NOW), 400);

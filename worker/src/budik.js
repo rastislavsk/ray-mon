@@ -18,6 +18,9 @@ import { klucOdberu, platnyOdber, posliPush, vapidKlic } from './webpush.js';
 /** Krátky text bez riadiacich znakov, inak null. @param {unknown} s */
 const text = (s) => (typeof s === 'string' && s.length > 0 && s.length <= PUSH_TEXT.maxText && !/[\x00-\x1f]/.test(s) ? s : null);
 
+/** Text oznámenia: smie mať viac riadkov (dnešné behy spotrebiča), inak ako `text`. @param {unknown} s */
+const telo = (s) => (typeof s === 'string' && text(s.replaceAll('\n', ' ')) ? s : null);
+
 /**
  * POST /koniec: `{ endpoint, keys, id, at, title, body }`. Vráti stav odpovede: 200 uložené či zrušené, 400 zlé údaje,
  * 503 Worker nemá objekt budíkov alebo kľúč VAPID.
@@ -56,7 +59,7 @@ function dopyt(raw) {
 function zvonenie(req, keys, now) {
     const at = typeof req.at === 'string' ? Date.parse(req.at) : NaN;
     const title = text(req.title);
-    const body = text(req.body);
+    const body = telo(req.body);
     const ahead = at - now.getTime();
     if (!Number.isFinite(at) || ahead < -60000 || ahead > PUSH_TEXT.maxDopreduH * 3600000 || !title || !body) return undefined;
     return { at, endpoint: req.endpoint, keys, title, body };

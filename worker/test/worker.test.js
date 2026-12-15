@@ -1644,7 +1644,7 @@ test('nabíjanie auta: objekt ho spozná z hlásení Shelly 3EM, pošle push o z
     const kon = await nove();
     assert.equal(kon.length, 1);
     assert.equal(kon[0].title, 'Nabíjanie auta skončilo');
-    assert.match(kon[0].body, /^13:02 – 13:04, 0,1 kWh, 55 % zo slnka\.$/);
+    assert.match(kon[0].body, /^13:02 – 13:04 · 0,1 kWh\n55 % zo slnka$/);
     // Vypnuté obe: nič.
     await oznam({ z: false, k: false, keys: null });
     await hlas(30, 6800);
@@ -1858,7 +1858,8 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     assert.deepEqual([priebeh.b.length, ...priebeh.b.slice(1, 3).flat()], [96, 1, 2000, 2, 2000]);
     assert.deepEqual(priebeh.skoncil.min, 90);
     const push = JSON.parse(await rozsifruj(s.pushe[0].init.body, ua, keys.auth));
-    assert.deepEqual(push, { title: 'Práčka dobehla', body: 'Pranie je hotové.', tag: 'koniec-pracka' });
+    assert.match(push.body, /^Pranie je hotové\.\n13:01 – 14:31 · 0,9 kWh$/);
+    assert.deepEqual({ ...push, body: '' }, { title: 'Práčka dobehla', body: '', tag: 'koniec-pracka' });
     // Vypnuté oznámenie: ďalší beh bez pushu.
     await oznam({ on: false, keys: null });
     for (let m = 100; m <= 200; m++) await hlas(m, 500);

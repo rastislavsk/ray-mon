@@ -1,0 +1,232 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Oznámenia: jedna správa za vec</title>
+        <style>
+            /* Návrh: jedno oznámenie na vec. Náhľady kreslí táto stránka podľa oznámení Androidu, nie sú to snímky telefónu. Čísla sú vymyslené. */
+            :root {
+                --bg: #eef2f7;
+                --karta: #ffffff;
+                --fg: #17212e;
+                --tlmene: #5b6878;
+                --linka: #d5dde8;
+                --dobre: #2e7d4f;
+            }
+            @media (prefers-color-scheme: dark) {
+                :root {
+                    --bg: #11161d;
+                    --karta: #1f2935;
+                    --fg: #e6ecf3;
+                    --tlmene: #9aa7b6;
+                    --linka: #2c3744;
+                    --dobre: #6fcf97;
+                    color-scheme: dark;
+                }
+            }
+            * {
+                box-sizing: border-box;
+            }
+            body {
+                margin: 0;
+                background: var(--bg);
+                color: var(--fg);
+                font:
+                    16px/1.5 Roboto,
+                    'Segoe UI',
+                    Arial,
+                    sans-serif;
+            }
+            main {
+                max-width: 1120px;
+                margin: 0 auto;
+                padding: 28px 16px 64px;
+                display: grid;
+                gap: 40px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+            }
+            h1,
+            h2,
+            h3,
+            p {
+                margin: 0;
+            }
+            h1 {
+                font-size: 1.7rem;
+                line-height: 1.2;
+            }
+            h2 {
+                font-size: 1.25rem;
+            }
+            h3 {
+                font-size: 0.95rem;
+                color: var(--tlmene);
+                font-weight: 600;
+            }
+            p,
+            li {
+                max-width: 72ch;
+            }
+            ul {
+                margin: 0;
+                padding-left: 22px;
+                display: grid;
+                gap: 6px;
+            }
+            .rad {
+                display: grid;
+                gap: 20px;
+                grid-template-columns: repeat(auto-fit, minmax(min(320px, 100%), 1fr));
+                align-items: start;
+            }
+            .stav {
+                display: grid;
+                gap: 8px;
+                align-content: start;
+            }
+            .ozn {
+                width: 100%;
+                max-width: 344px;
+                background: var(--karta);
+                border-radius: 22px;
+                padding: 12px 14px 14px 16px;
+                font-size: 14px;
+                line-height: 20px;
+                display: grid;
+                grid-template-columns: 24px 1fr;
+                column-gap: 12px;
+            }
+            .ozn img {
+                width: 24px;
+                height: 24px;
+                border-radius: 50%;
+                margin-top: 2px;
+            }
+            .ozn small {
+                color: var(--tlmene);
+                font-size: 12px;
+            }
+            .ozn b {
+                display: block;
+                font-weight: 600;
+            }
+            .ozn .t {
+                white-space: pre-line;
+                font-variant-numeric: tabular-nums;
+            }
+            .zbal .t {
+                white-space: nowrap;
+                overflow: hidden;
+                text-overflow: ellipsis;
+            }
+            .ozn > div {
+                min-width: 0;
+            }
+            .odp {
+                color: var(--dobre);
+                font-weight: 700;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>Oznámenia: jedna správa za každú vec</h1>
+                <p>
+                    Bojler, auto, práčka, sušička a umývačka majú v lište každý najviac jednu správu. Nová nahradí starú, aj neprečítanú.
+                    Pri aute a spotrebičoch správa nesie celý dnešok, takže sa nahradením nič nestratí. Čísla v ukážkach sú vymyslené, km sú
+                    zaokrúhlené na desiatky nadol ako v appke.
+                </p>
+            </section>
+            <section>
+                <h2>1. Bojler</h2>
+                <p>Texty ostávajú. Staršie prepnutia sú v paneli Bojler dnes.</p>
+                <div class="rad" data-ukazky="bojler"></div>
+            </section>
+            <section>
+                <h2>2. Auto</h2>
+                <p>
+                    Najnovšie nabíjanie je hore, lebo zbalená správa ukáže len prvý riadok. Podiel slnka je na konci, pri viacerých
+                    nabíjaniach so súčtom dňa.
+                </p>
+                <div class="rad" data-ukazky="auto"></div>
+            </section>
+            <section>
+                <h2>3. Práčka, sušička, umývačka</h2>
+                <p>
+                    Každá má vlastnú správu, ako dnes len o konci. Pribudnú dnešné behy s časom a kWh, kilometre tu nemajú význam. Bez
+                    zásuvky Shelly sa energia nemeria, preto sú tam len časy.
+                </p>
+                <div class="rad" data-ukazky="spotrebic"></div>
+            </section>
+            <section>
+                <h2>Čo platí pre všetky</h2>
+                <ul>
+                    <li>Do správy patrí všetko, čo dnes skončilo. Nabíjanie cez polnoc je v správe dňa, v ktorom skončilo.</li>
+                    <li>Nový deň začína od nuly. Včerajšia správa ostane v lište, kým ju nezotrieš alebo nepríde nová.</li>
+                    <li>Klíma a vlastné zásuvky oznámenia nemajú, nič sa pri nich nemení.</li>
+                </ul>
+            </section>
+            <section>
+                <h2>Zvuk pri bojleri</h2>
+                <ul>
+                    <li>
+                        <span class="odp">Odporúčam: prepíše sa potichu.</span> Zazvoní, len keď v lište žiadna správa bojlera nie je.
+                        Upozornenie, že voda nebude včas nahriata, zazvoní vždy a jeho text v správe v ten deň ostane.
+                    </li>
+                    <li>Ako doteraz: zazvoní pri každom zapnutí aj vypnutí, aj keď správa ostane len jedna.</li>
+                </ul>
+                <p>Auto a spotrebiče zvonia ako doteraz, auto v noci od 22:00 do 6:00 potichu.</p>
+            </section>
+        </main>
+        <script>
+            const U = {
+                bojler: [
+                    ['10:42', '10:42', 'Bojler sa zapol', 'Prebytok 2,4 kW · riadi Ray-mon'],
+                    ['12:15, nahradila predošlú', '12:15', 'Bojler sa vypol', 'Voda má 60 °C, viac nehreje.'],
+                ],
+                auto: [
+                    ['Prvé nabíjanie začalo', '9:10', 'Auto sa nabíja', 'Od 9:10, 5,0 kW. Slnko teraz dáva 35 %.'],
+                    ['Prvé skončilo', '11:40', 'Nabíjanie auta skončilo', '9:10 – 11:40 · 12,4 kWh ≈ 70 km\n35 % zo slnka'],
+                    [
+                        'Druhé začalo',
+                        '13:05',
+                        'Auto sa nabíja',
+                        'Od 13:05, 5,8 kW. Slnko teraz dáva 60 %.\nDnes už:\n9:10 – 11:40 · 12,4 kWh ≈ 70 km',
+                    ],
+                    [
+                        'Druhé skončilo',
+                        '15:30',
+                        'Nabíjanie auta skončilo',
+                        '13:05 – 15:30 · 14,1 kWh ≈ 80 km\n9:10 – 11:40 · 12,4 kWh ≈ 70 km\nSpolu 26,5 kWh ≈ 150 km · 48 % zo slnka',
+                    ],
+                    ['Tá istá správa zbalená', '15:30', 'Nabíjanie auta skončilo', '13:05 – 15:30 · 14,1 kWh ≈ 80 km', 1],
+                ],
+                spotrebic: [
+                    ['Práčka na zásuvke, prvé pranie', '8:50', 'Práčka dobehla', 'Pranie je hotové.\n7:40 – 8:50 · 0,9 kWh'],
+                    [
+                        'Práčka na zásuvke, druhé pranie',
+                        '11:20',
+                        'Práčka dobehla',
+                        'Pranie je hotové.\n10:05 – 11:20 · 0,7 kWh\n7:40 – 8:50 · 0,9 kWh',
+                    ],
+                    ['Sušička bez zásuvky („Už beží“)', '13:00', 'Sušička dobehla', 'Sušenie je hotové.\n11:30 – 13:00\n9:00 – 10:30'],
+                ],
+            };
+            for (const [k, list] of Object.entries(U))
+                for (const [popis, cas, nadpis, text, zbal] of list) {
+                    const d = document.createElement('div');
+                    d.className = 'stav';
+                    d.innerHTML = `<h3></h3><div class="ozn${zbal ? ' zbal' : ''}"><img src="../../icon-192.png" alt=""><div><small>RAY-MON · ${cas}</small><b></b><div class="t"></div></div></div>`;
+                    d.querySelector('h3').textContent = popis;
+                    d.querySelector('b').textContent = nadpis;
+                    d.querySelector('.t').textContent = text;
+                    document.querySelector(`[data-ukazky="${k}"]`).append(d);
+                }
+        </script>
+    </body>
+</html>

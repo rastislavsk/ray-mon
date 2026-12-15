@@ -1,11 +1,12 @@
 // Texty ranného oznámenia a pripomienky (shared/oznamenia.js). Čisté funkcie bez DOM.
 
+import { MINUTES_PER_DAY } from './config.js';
 import { kmBehu } from './auto-nabija.js';
 import { predOdberom } from './bojler-m2.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { mozemTexts, planDnaRowText } from './messages-mozem.js';
 import { andList, cap, dniSlovo, hm, onDay, polite } from './messages-zaklad.js';
-import { localMinutes } from './solar.js';
+import { localDateKey, localMinutes } from './solar.js';
 
 // ---- Ranné oznámenie (shared/oznamenia.js) -------------------------------------------
 // Jedno oznámenie ráno: nadpis o dni a v texte poradie spotrebičov. Text do ~200 znakov, zamknutá
@@ -222,12 +223,16 @@ const HOTOVE = { pracka: 'Pranie je hotové.', susicka: 'Sušenie je hotové.', 
 
 /**
  * Oznámenie o konci programu: „Práčka dobehla“ a čo je hotové, pri praní aj čo sušička - podľa plánu dňa
- * v čase zápisu (`caka`: sušička a či ju v tej chvíli utiahne slnko).
- * @param {{ id: string, name: string, caka: { name: string, slnko: boolean } | null }} k
+ * v čase zápisu (`caka`: sušička a či ju v tej chvíli utiahne slnko). Nové oznámenie nahradí staré, preto nesie všetky
+ * dnešné behy (`behy`, najnovší prvý; minúty dňa, `wh` len zo zásuvky Shelly; docs/navrhy/oznamenia-jedna-sprava.html).
+ * @param {{ id: string, name: string, caka: { name: string, slnko: boolean } | null, behy?: Array<{ m: number, k: number, wh?: number }> }} k
  */
-export function koniecText({ id, name, caka }) {
+export function koniecText({ id, name, caka, behy = [] }) {
     const veta = caka ? (caka.slnko ? `${caka.name} má teraz slnko.` : `${caka.name} pôjde zo siete.`) : '';
-    return { title: `${name} dobehla`, body: [HOTOVE[id] ?? 'Program skončil.', veta].filter(Boolean).join(' ') };
+    const cas = (/** @type {number} */ min) => minutesToTimeStr(min % MINUTES_PER_DAY);
+    const riadky = behy.map((b) => `${cas(b.m)} – ${cas(b.k)}${b.wh === undefined ? '' : ` · ${fmt1(b.wh / 1000)} kWh`}`);
+    const uvod = [HOTOVE[id] ?? 'Program skončil.', veta].filter(Boolean).join(' ');
+    return { title: `${name} dobehla`, body: [uvod, ...riadky].join('\n') };
 }
 
 /**
@@ -307,22 +312,28 @@ export function terminText({ druh, info, t, kontaktAt }, tz) {
 /**
  * Nabíjanie auta (docs/navrhy/auto-shelly-3em.html, meria Shelly 3EM pri wallboxe; N3): začalo - od kedy, príkon a koľko
  * z neho teraz dáva slnko; skončilo - od - do, kWh, km a podiel slnka. Či je auto nabité, alebo ho niekto odpojil, 3EM
- * nespozná - text to nehovorí. Časy v pásme elektrárne `tz`.
- * @param {import('./auto-nabija.js').ZmenaAuta} z @param {string} tz
+ * nespozná - text to nehovorí. Časy v pásme elektrárne `tz`. Nové oznámenie nahradí staré, preto nesie aj ostatné nabíjania
+ * z `behy`, ktoré skončili v ten istý deň, najnovšie prvé, pri viacerých so súčtom zo zaokrúhlených častí
+ * (docs/navrhy/oznamenia-jedna-sprava.html).
+ * @param {import('./auto-nabija.js').ZmenaAuta} z @param {string} tz @param {import('./auto-nabija.js').BehAuta[]} [behy]
  */
-export function autoZmenaText({ zacal, beh, slnkoKw }, tz) {
+export function autoZmenaText({ zacal, beh, slnkoKw }, tz, behy = []) {
     const cas = (/** @type {number} */ at) => minutesToTimeStr(localMinutes(new Date(at), tz));
+    const den = (/** @type {number} */ at) => localDateKey(new Date(at), tz);
+    const skor = behy.filter((b) => b.k !== null && b.m < beh.m && den(b.k) === den(beh.k ?? beh.m)).sort((a, b) => b.m - a.m);
+    const energia = (/** @type {number} */ kwh, /** @type {number} */ km) => `${fmt1(kwh)} kWh${km ? ` ≈ ${km} km` : ''}`;
+    const riadok = (/** @type {import('./auto-nabija.js').BehAuta} */ b) =>
+        `${cas(b.m)} – ${cas(/** @type {number} */ (b.k))} · ${energia(b.wh / 1000, kmBehu(b))}`;
     if (zacal) {
         const pct = beh.kw > 0 ? Math.round((100 * Math.min(slnkoKw, beh.kw)) / beh.kw) : 0;
         const slnko = pct >= 95 ? 'Celé teraz zo slnka.' : pct >= 5 ? `Slnko teraz dáva ${pct} %.` : 'Teraz zo siete.';
-        return { title: 'Auto sa nabíja', body: `Od ${cas(beh.m)}, ${fmt1(beh.kw)} kW. ${slnko}` };
+        const teraz = `Od ${cas(beh.m)}, ${fmt1(beh.kw)} kW. ${slnko}`;
+        return { title: 'Auto sa nabíja', body: [teraz, ...(skor.length ? ['Dnes už:', ...skor.map(riadok)] : [])].join('\n') };
     }
-    const pct = beh.wh > 0 ? Math.round((100 * (beh.wh - Math.min(beh.wh, beh.whSiet))) / beh.wh) : 0;
-    const km = kmBehu(beh);
-    return {
-        title: 'Nabíjanie auta skončilo',
-        body:
-            `${cas(beh.m)} – ${cas(/** @type {number} */ (beh.k))}, ${fmt1(beh.wh / 1000)} kWh` +
-            `${km ? ` ≈ ${km} km` : ''}, ${pct} % zo slnka.`,
-    };
+    const vsetky = [beh, ...skor];
+    const sucet = (/** @type {(b: import('./auto-nabija.js').BehAuta) => number} */ f) => vsetky.reduce((x, b) => x + f(b), 0);
+    const wh = sucet((b) => b.wh);
+    const slnko = `${wh > 0 ? Math.round((100 * sucet((b) => b.wh - Math.min(b.wh, b.whSiet))) / wh) : 0} % zo slnka`;
+    const spolu = `Spolu ${energia(sucet((b) => Math.round(b.wh / 100)) / 10, sucet(kmBehu))} · ${slnko}`;
+    return { title: 'Nabíjanie auta skončilo', body: [...vsetky.map(riadok), skor.length ? spolu : slnko].join('\n') };
 }
