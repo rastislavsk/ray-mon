@@ -581,6 +581,9 @@ export const TRASY_STORAGE_KEY = 'trasy-v1';
  * to isté robí skript v zásuvke, keď mu `tichoMin` neodpovedá Worker. Príkon pod `hotovoW` pri
  * zapnutom relé znamená, že termostat bojler vypol (voda nahriata). Prahy sa v appke dajú meniť
  * po `krokKw` medzi `minKw` a `maxKw`; vypnutie musí byť aspoň o `medzeraKw` nižšie ako zapnutie.
+ * Huawei dáva číslo staré až niekoľko minút, hoci ho Worker stiahol práve teraz: meranie stiahnuté menej než `zaostavaMin`
+ * po zmene ohrevu ju mať nemusí, preto dovtedy platí prebytok spred zmeny (prebytokPriMerani). V 21 zmenách 14. a 15. 12. 2026
+ * ju merania do 4 minút často nemali, od 5 minút vždy.
  * Zásuvka, ktorá sa neozvala `riadenyHod` hodín, bojler už neriadi - appka s ním radí ako predtým.
  * Teplomer vo vode (docs/navrhy/bojler-teplota.html, B2): zásuvka si pri každom hlásení prečíta teplotu zo Shelly
  * s Add-onom v domácej sieti (snímač `teplomerId`, najviac `teplomerS` sekúnd) a pošle ju Workerovi. Keď teplomer odmietne
@@ -599,6 +602,7 @@ export const BOJLER = {
     minChodMin: 15,
     minPauzaMin: 10,
     tichoMin: 15,
+    zaostavaMin: 4.5,
     hotovoW: 50,
     krokKw: 0.1,
     minKw: 0.5,

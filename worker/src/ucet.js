@@ -42,7 +42,16 @@ import {
     prikonAutaKw,
     stavAutaZ,
 } from '../../shared/auto-nabija.js';
-import { bojlerStav, prahyZ, prebytokPriMerani, zaznamenaj, zariadenieBojlera, zmenaOhrevu, zmenaPrikonu } from '../../shared/bojler.js';
+import {
+    bojlerStav,
+    meranieZaostava,
+    prahyZ,
+    prebytokPriMerani,
+    zaznamenaj,
+    zariadenieBojlera,
+    zmenaOhrevu,
+    zmenaPrikonu,
+} from '../../shared/bojler.js';
 import { krokRychlosti, objemZ, prikonBojlera, RYCHLOSTI_ZACIATOK, terminZ, vstupyZ } from '../../shared/bojler-termin.js';
 import {
     cielTeploty,
@@ -213,7 +222,8 @@ const drziNajnizsiu = (stary, rele) => stary?.m2?.podNajnizsou ?? (rele && hrial
 
 /**
  * Prebytok bez bojlera (kW) z merania, ktoré nie je staršie než BOJLER.tichoMin; inak null - zo slnka sa vtedy nehreje.
- * Meranie spred poslednej zmeny ohrevu (`zmena`) ráta s príkonom bojlera spred nej (prebytokPriMerani).
+ * Meranie spred poslednej zmeny ohrevu (`zmena`) ráta s príkonom bojlera spred nej, tesne po nej platí prebytok spred zmeny
+ * (prebytokPriMerani).
  * @param {number | null} sietKw @param {number} meranieAt @param {Date} now
  * @param {{ rele: boolean, w: number, zmena: import('../../shared/bojler.js').ZmenaPrikonu | undefined }} b
  */
@@ -815,6 +825,7 @@ export class UcetHuawei {
             prebytokKw: prebytokZ(sietKw, meranieAt, now, { rele, w, zmena }),
             meranie: { sietKw, vyrobaKw, at: meranieAt },
             meranieAt,
+            zaostava: meranieZaostava(meranieAt, zmena),
             t: teplotaZ(req.t),
             v,
             sTeplomerom: stary?.voda != null,
@@ -859,10 +870,11 @@ export class UcetHuawei {
      * deň (`bmo:`): pri „Istote“, keď plný bojler v termíne už nestihne, pri „Len učení“, keď nestihne najbližší odber.
      * @param {string} plant
      * @param {{ now: Date, rele: boolean, w: number, eWh: number | null, t: number | null, sTeplomerom: boolean, rucne: boolean,
-     *   prebytokKw: number | null, meranieAt: number, v: { voda: { t: number, at: number } | null, hranica: number | null,
+     *   prebytokKw: number | null, meranieAt: number, zaostava?: boolean, v: { voda: { t: number, at: number } | null, hranica: number | null,
      *   nahriata: boolean }, hrialo: import('../../shared/bojler-m2.js').DovodM2 | null, drzi: boolean,
      *   meranie?: { sietKw: number | null, vyrobaKw: number | null, at: number } }} x
      * `meranie` len do logu (historiaM2): z neho sa dá overiť, o koľko meranie Huawei zaostáva za zapnutím bojlera.
+     * `zaostava`: meranie tesne po zmene ohrevu (meranieZaostava) - oprava predpovede sa z neho neučí.
      */
     async riadenieM2(plant, x) {
         const at = x.now.getTime();
@@ -936,7 +948,7 @@ export class UcetHuawei {
         const at = x.now.getTime();
         const d = localDateKey(x.now, NB.pasmo);
         const qDnes = Math.floor(localMinutes(x.now, NB.pasmo) / BOJLER_TERMIN.stvrtMin);
-        const vs = await this.vstupyM2(plant, { at, d, qDnes, meranieAt: x.meranieAt, prebytokKw: x.prebytokKw });
+        const vs = await this.vstupyM2(plant, { at, d, qDnes, meranieAt: x.meranieAt, prebytokKw: x.zaostava ? null : x.prebytokKw });
         const p = await this.ulozenyPlanM2(
             plant,
             {
