@@ -201,18 +201,6 @@ function sTeplotou(s, dni, h, n) {
 }
 
 /**
- * Spotreba bojlera po dňoch pre učenie potreby bojlera (shared/ucenie.js): veľké odbery a drobné zo záznamov dní a straty
- * plného bojlera za 24 h pri naučených `k` - toľko energie treba za deň dodať, aby bol bojler znova plný. Drobné sa
- * pripisujú dňu kotvy „plný“, deň bez nej ich má v ďalšom; medián dní to vyrovná.
- * @param {DenM2[]} dni @param {StavM2} s @param {number} plnyC teplota plného bojlera (cielTeploty)
- * @returns {Array<{ d: string, wh: number }>}
- */
-export function spotrebaDniM2(dni, s, plnyC) {
-    const stratyDen = s.k * Math.max(0, plnyC - M.okolieC) * 24;
-    return dni.map((x) => ({ d: x.d, wh: Math.round(x.o.reduce((a, [, wh]) => a + wh, 0) + x.m + stratyDen) }));
-}
-
-/**
  * Termostat vypol: kotva „plný“ pri teplote čidla, ktorú si zapamätá ako teplotu termostatu (pri plnom bojleri ju čidlo ukazuje).
  * @param {StavM2} s @param {DenM2[]} dni @param {{ at: number, t: number | null }} h
  * @param {{ objemL: number, hranica: number | null, tz: string }} n @returns {{ s: StavM2, dni: DenM2[] }}

@@ -34,7 +34,6 @@ import {
     rozhodniM2,
     slnkoZ,
     spotreba24,
-    spotrebaDniM2,
     stavM2Z,
     stavZaciatok,
     studenaVoda,
@@ -140,29 +139,6 @@ test('kotva bez predošlej len nastaví plný; záznamy dní najviac BOJLER_M2.d
     }));
     const s = { ...stavZaciatok(0), kotva: { at: POLNOC - HOD, E: 9000, dod: 500, str: 100 } };
     assert.equal(kotvaPlny(s, dni, POLNOC, 9000, TZ).dni.length, M.dni);
-});
-
-test('spotreba dní pre učenie potreby bojlera: veľké odbery + drobné + straty plného bojlera za 24 h', () => {
-    const s = { ...stavZaciatok(0), k: 1.5 };
-    const dni = [
-        {
-            d: '2026-12-01',
-            v: false,
-            o: /** @type {Array<[number, number]>} */ ([
-                [420, 1500],
-                [1200, 800],
-            ]),
-            m: 300,
-        },
-        { d: '2026-12-02', v: false, o: [], m: 0 },
-    ];
-    // Straty: 1,5 W/°C × (65 − okolie) × 24 h.
-    const straty = 1.5 * (65 - M.okolieC) * 24;
-    assert.deepEqual(spotrebaDniM2(dni, s, 65), [
-        { d: '2026-12-01', wh: Math.round(2600 + straty) },
-        { d: '2026-12-02', wh: Math.round(straty) },
-    ]);
-    assert.equal(spotrebaDniM2(dni, s, M.okolieC - 5)[1].wh, 0, 'pod okolím bez strát');
 });
 
 /** Deň s odbermi. @param {string} d @param {Array<[number, number]>} o */

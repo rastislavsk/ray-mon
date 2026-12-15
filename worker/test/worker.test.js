@@ -37,7 +37,6 @@ import {
 import { Svetlo } from '../src/svetlo.js';
 import { Izba } from '../src/izba.js';
 import { naucene } from '../../shared/ucenie.js';
-import { spotrebaDniM2, stavZaciatok } from '../../shared/bojler-m2.js';
 import { autoTiche } from '../../shared/auto-nabija.js';
 import { NB } from '../../shared/huawei-nb.js';
 import { UcetHuawei } from '../src/ucet.js';
@@ -2029,30 +2028,24 @@ test('učenie: Worker počíta model raz za deň a všetky telefóny účtu dost
     assert.equal((await handleRequest(post('/ucenie', JSON.stringify({ pecat: telefon })), env, po(8))).status, 200);
 });
 
-test('učenie: potreba bojlera zo spotreby dní modelu M2 (bm:, bmd:), dnešný model spred nej sa prepočíta hneď', async () => {
+test('učenie: potreba bojlera z energie dní zo zásuvky (hd:), dnešný model spred nej sa prepočíta hneď', async () => {
     const { s, env, telefon } = await sBojlerom();
     const ucenie = async (/** @type {number} */ m) =>
         (await (await handleUcenie(post('/ucenie', JSON.stringify({ pecat: telefon })), env, po(m))).json()).ucenie;
     await handlePv(pvRequest(telefon), env, po(0), s.impl);
-    assert.equal((await ucenie(1)).bojler.vsetky, null, 'bez modelu M2 nič');
+    assert.equal((await ucenie(1)).bojler.vsetky, null, 'bez dní zásuvky nič');
     const { u } = /** @type {any} */ ([...env.UCTY.objekty.values()][0]);
     const plant = [...u.m.keys()].find((/** @type {string} */ k) => k.startsWith('m:')).slice(2);
-    const stav = { ...stavZaciatok(0), k: 1.5 };
     const dni = ['2026-09-01', '2026-09-02', '2026-09-03', '2026-09-04'].map((d, i) => ({
         d,
-        v: false,
-        o: [[1200, 2000 + i * 100]],
-        m: 200,
+        h: Array(24).fill(null),
+        b: { wh: 7000 + i * 1000, hotovo: false },
     }));
-    u.m.set(`bm:${plant}`, stav);
-    u.m.set(`bmd:${plant}`, dni);
-    u.m.set(`bh:${plant}`, 60);
-    // Model uložený dnes ešte bez spotreby z M2 (`m2`) neplatí.
-    u.m.set(`um:${plant}`, { d: '2026-09-05', model: u.m.get(`um:${plant}`).model });
-    const ocakavane = spotrebaDniM2(/** @type {any} */ (dni), stav, 60).map((x) => x.wh);
-    const median = [...ocakavane].sort((a, b) => a - b);
-    assert.equal((await ucenie(2)).bojler.vsetky, Math.round((median[1] + median[2]) / 2));
-    assert.equal(u.m.get(`um:${plant}`).m2, true);
+    u.m.set(`hd:${plant}`, dni);
+    // Model uložený dnes ešte s odhadom z M2 (`m2`, bez `zas`) neplatí.
+    u.m.set(`um:${plant}`, { d: '2026-09-05', model: u.m.get(`um:${plant}`).model, m2: true });
+    assert.equal((await ucenie(2)).bojler.vsetky, 8500);
+    assert.equal(u.m.get(`um:${plant}`).zas, true);
 });
 
 test('učenie: zmena histórie staršieho dňa zahodí model, prepočíta sa pri ďalšom dopyte', async () => {
