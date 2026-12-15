@@ -66,8 +66,9 @@ export const prebytokBezBojlera = (sietKw, rele, w) => Math.round((sietKw + (rel
 
 /**
  * Kedy sa naposledy zmenilo, či bojler hreje (`at` - predošlé hlásenie, po jeho odpovedi zásuvka prepla), a jeho príkon
- * pred tým (`w`, W). Bez zmeny ostáva predošlá; bez predošlého hlásenia nič.
- * @typedef {{ at: number, w: number }} ZmenaPrikonu
+ * pred tým (`w`, W) a prebytok bez bojlera, ktorý vtedy platil (`kw`, od staršieho Workera chýba). Bez zmeny ostáva predošlá;
+ * bez predošlého hlásenia nič.
+ * @typedef {{ at: number, w: number, kw?: number | null }} ZmenaPrikonu
  */
 
 /**
@@ -77,17 +78,28 @@ export const prebytokBezBojlera = (sietKw, rele, w) => Math.round((sietKw + (rel
 export function zmenaPrikonu(stary, rele, w) {
     if (!stary) return undefined;
     if (hrejeTo(stary) === hrejeTo({ rele, w })) return stary.zmenaPrikonu;
-    return { at: stary.kontaktAt, w: stary.rele ? Math.max(0, stary.w) : 0 };
+    return { at: stary.kontaktAt, w: stary.rele ? Math.max(0, stary.w) : 0, kw: stary.prebytokKw };
 }
+
+/**
+ * Stiahol Worker meranie tak skoro po zmene ohrevu, že ju ešte nemusí mať (BOJLER.zaostavaMin)? `meranieAt` je čas stiahnutia,
+ * vek samotného čísla Huawei nepovie.
+ * @param {number} meranieAt @param {ZmenaPrikonu | undefined} zmena
+ */
+export const meranieZaostava = (meranieAt, zmena) =>
+    zmena !== undefined && meranieAt > zmena.at && meranieAt < zmena.at + BOJLER.zaostavaMin * 60 * 1000;
 
 /**
  * Prebytok bez bojlera z merania siete v čase `meranieAt`: meranie Huawei je najviac raz za 5 minút, takže po zapnutí bojlera
  * ešte chvíľu platí meranie, v ktorom bojler nehrial - k nemu sa jeho príkon nepripočíta (14. 12. 2026 to o 10:31 dalo
- * prebytok 1,7 kW bez slnka). Meranie spred zmeny (`zmena`, ZmenaPrikonu) berie príkon bojlera spred nej.
+ * prebytok 1,7 kW bez slnka). Meranie spred zmeny (`zmena`, ZmenaPrikonu) berie príkon bojlera spred nej. Meranie tesne po nej
+ * (meranieZaostava) sa nepoužije, platí prebytok spred zmeny - 15. 12. 2026 o 15:49 dalo po západe slnka prebytok 0,8 kW.
  * @param {number} sietKw @param {number} meranieAt @param {boolean} rele @param {number} w @param {ZmenaPrikonu | undefined} zmena
  */
-export const prebytokPriMerani = (sietKw, meranieAt, rele, w, zmena) =>
-    zmena && meranieAt <= zmena.at ? prebytokBezBojlera(sietKw, true, zmena.w) : prebytokBezBojlera(sietKw, rele, w);
+export function prebytokPriMerani(sietKw, meranieAt, rele, w, zmena) {
+    if (zmena && typeof zmena.kw === 'number' && (meranieAt <= zmena.at || meranieZaostava(meranieAt, zmena))) return zmena.kw;
+    return zmena && meranieAt <= zmena.at ? prebytokBezBojlera(sietKw, true, zmena.w) : prebytokBezBojlera(sietKw, rele, w);
+}
 
 /**
  * Má byť bojler zapnutý? Nové meranie Huawei (iný `meranieAt` než posledné) sa započíta do `nad`

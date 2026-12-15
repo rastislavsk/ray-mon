@@ -1403,6 +1403,27 @@ test('overenie slnka (docs/navrhy/bojler-overenie-slnka.html): slnečný úsek p
     assert.ok(po4.length > 0 && !po4.includes(52), JSON.stringify(po4));
 });
 
+test('meranie Huawei tesne po zapnutí bojler ešte nemá: platí prebytok spred zapnutia a oprava predpovede sa z neho neučí', async () => {
+    // Elektromer ukazuje 3 kW dodávky stále - ako keby číslo od Huawei bolo spred zapnutia (15. 12. 2026).
+    const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 3000 });
+    const vstupy = { pecat: telefon, d: '2026-09-05', free: Array(96).fill(3), cena: Array(96).fill(0.3), slnko: 0.05 };
+    await handleBojlerPlan(post('/bojler-plan', JSON.stringify(vstupy)), env, po(-3));
+    const hlas = async (/** @type {number} */ min, /** @type {boolean} */ rele) =>
+        (await handleBojler(bojlerReq({ pecat: zasuvka, rele, w: rele ? 2200 : 0, e: 1 + min * 37, t: 54 }), env, po(min))).json();
+    const { u } = /** @type {{ u: { m: Map<string, unknown> } }} */ ([...env.UCTY.objekty.values()][0]);
+    const oprava = () =>
+        /** @type {{ k: number }} */ (u.m.get(/** @type {string} */ ([...u.m.keys()].find((x) => x.startsWith('bkr:'))))).k;
+    await hlas(-2, false);
+    await hlas(1, false);
+    // Zásuvka prepla po hlásení o 13:01, nové meranie je z 13:03.
+    assert.equal((await hlas(2, true)).prebytokKw, 3);
+    assert.equal((await hlas(3, true)).prebytokKw, 3, 'nie 5,2 kW');
+    assert.equal(oprava(), 1);
+    // Meranie o 5 minút neskôr už platí.
+    assert.equal((await hlas(8, true)).prebytokKw, 5.2);
+    assert.ok(oprava() > 1);
+});
+
 test('termín, objem a režim z Nastavenia: Worker ich uloží, stav ich hneď ukáže; zlé hodnoty 400', async () => {
     const { env, telefon, zasuvka } = await sBojlerom({ sietW: () => 100 });
     const nastav = (/** @type {unknown} */ termin, /** @type {unknown} */ objem, /** @type {object} */ o = {}) =>
