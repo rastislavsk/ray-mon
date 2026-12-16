@@ -532,7 +532,7 @@ for (const { width, height, name: kde } of VSETKY) {
             /** @type {string[]} */
             const zle = [];
             await walk(page, async (where) => {
-                const r = await new AxeBuilder({ page }).analyze();
+                const r = await new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
                 for (const v of r.violations.filter((x) => x.impact === 'serious' || x.impact === 'critical'))
                     zle.push(`${where}: ${v.id} ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
             });

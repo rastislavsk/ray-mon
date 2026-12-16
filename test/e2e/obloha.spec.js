@@ -387,10 +387,10 @@ test('uložené nastavenie appka ukáže a nič v ňom nemení', async ({ page }
 const vazneNalezy = async (page, { vynechajKontrast } = {}) => {
     const runs = vynechajKontrast
         ? [
-              new AxeBuilder({ page }).disableRules(['color-contrast']),
+              new AxeBuilder({ page }).disableRules(['color-contrast', 'meta-viewport']),
               new AxeBuilder({ page }).withRules(['color-contrast']).exclude(vynechajKontrast),
           ]
-        : [new AxeBuilder({ page })];
+        : [new AxeBuilder({ page }).disableRules(['meta-viewport'])];
     const nalezy = [];
     for (const axe of runs) nalezy.push(...(await axe.analyze()).violations);
     return nalezy
@@ -448,6 +448,25 @@ test('každý panel zdola má krížik Zavrieť', async ({ page }) => {
 });
 
 /** Iná karta začína navrchu, nie na výške, kam bola odscrollovaná predošlá. */
+test('stránka sa nezväčšuje, mapa Radaru si dva prsty rieši sama (web/bez-zoomu.js)', async ({ page }) => {
+    const errors = await openObloha(page);
+    const viewport = await page.locator('meta[name="viewport"]').getAttribute('content');
+    expect(viewport).toContain('maximum-scale=1');
+    expect(viewport).toContain('user-scalable=no');
+    expect(await page.evaluate(() => getComputedStyle(document.documentElement).touchAction)).toBe('pan-x pan-y');
+    // Safari na iPhone: zväčšenie dvoma prstami príde ako gesturestart - mimo mapy ho appka zruší, na mape nie.
+    const zrusene = (/** @type {string} */ sel) =>
+        page.evaluate((s) => {
+            const el = document.querySelector(s);
+            const e = new Event('gesturestart', { bubbles: true, cancelable: true });
+            el?.dispatchEvent(e);
+            return e.defaultPrevented;
+        }, sel);
+    expect(await zrusene('#panel-terazky')).toBe(true);
+    expect(await zrusene('#rd-mapa')).toBe(false);
+    expect(errors).toEqual([]);
+});
+
 test('po prepnutí karty je stránka navrchu', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 400 });
     const errors = await openObloha(page);

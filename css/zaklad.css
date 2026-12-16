@@ -98,6 +98,9 @@
     /* Chrome na Androide by pri každom ťuknutí prebliknul polopriehľadný obdĺžnik v tvare prvku.
        Pôvodná appka ho mala vypnutý tiež; s jej štýlmi (#434) to pravidlo zmizlo. */
     -webkit-tap-highlight-color: transparent;
+    /* Stránka sa nezväčšuje dvoma prstami ani dvojitým ťuknutím (web/bez-zoomu.js). Posúvanie ostáva, plochy
+       s pan-y či none ho zúžia ďalej - touch-action sa skladá cez predkov. */
+    touch-action: pan-x pan-y;
 }
 
 body {

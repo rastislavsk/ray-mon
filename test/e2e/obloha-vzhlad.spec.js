@@ -422,7 +422,7 @@ test('sprievodca pri tarife nespomína ciferník, hovorí o páse plánu dňa', 
 
 /** Závažné a kritické nálezy axe. @param {import('@playwright/test').Page} page */
 const vazneNalezy = async (page) =>
-    (await new AxeBuilder({ page }).analyze()).violations
+    (await new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze()).violations
         .filter((v) => v.impact === 'serious' || v.impact === 'critical')
         .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
 

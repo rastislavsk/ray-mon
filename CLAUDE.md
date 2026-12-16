@@ -664,6 +664,11 @@ to je pre bežný obsah správne, dopisovať ho netreba.
 
 Mapa a časová os karty Radar majú `touch-action: none`: karta zaberá celú obrazovku, stránka sa na nej neposúva.
 
+**Stránka sa nezväčšuje** (rozhodnuté 16. 12. 2026, aj pre iPhone): `user-scalable=no` vo viewport `index.html`,
+`touch-action: pan-x pan-y` na `:root` (`css/zaklad.css`) a `web/bez-zoomu.js` ruší `gesturestart` Safari - okrem
+mapy Radaru, ktorá si dva prsty rieši sama. Kto zväčšenie potrebuje, má väčšie písmo v systéme. Pravidlo axe
+`meta-viewport` je preto v e2e testoch celej stránky vypnuté; stráži to e2e „stránka sa nezväčšuje“.
+
 **Karty sa ťahom prsta nelistujú**, len ťuknutím v navigácii. Ťah do strán má
 dve miesta: dni v detaile dňa karty 7 dní (`web/day-pager.js`, rozhodnutia v `shared/day-pager.js`)
 a pás kariet pod číslami na karte Dnes. Pás posúva prehliadač sám (CSS scroll-snap, `web/mozem-karty.js`
