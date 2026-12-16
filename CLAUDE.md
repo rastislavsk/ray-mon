@@ -770,4 +770,6 @@ pre `byId`.
 ## Proces
 
 Vetvy `claude/<téma>`, jeden pull request na tému, commit správy v štýle `feat: …`,
-`fix: …`. Pred zlúčením musí byť CI zelené.
+`fix: …`. Pred zlúčením musí byť CI zelené. Každý nový pull request dostane hneď zapnutý Automerge
+(squash, `gh api -X PUT repos/rastislavsk/ray-mon/pulls/<číslo>/ccr/auto_merge -f merge_method=squash`),
+zlúči sa sám, keď CI prejde - rozhodnuté 16. 12. 2026.
