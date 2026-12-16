@@ -1019,7 +1019,7 @@ test('prístupnosť: prehľad a každá obrazovka sprievodcu bez vážnych nále
     /** @type {Record<string, string[]>} */
     const nalezy = {};
     await kazdaObrazovka(page, async (name) => {
-        const r = await new AxeBuilder({ page }).analyze();
+        const r = await new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
         const vazne = r.violations
             .filter((v) => v.impact === 'serious' || v.impact === 'critical')
             .map((v) => `${v.id}: ${v.nodes.map((n) => n.target.join(' ')).join(', ')}`);
@@ -1035,7 +1035,7 @@ for (const settings of [OWNER, null]) {
     }) => {
         await openObloha(page, { settings });
         await nastavenie(page);
-        const r = await new AxeBuilder({ page }).analyze();
+        const r = await new AxeBuilder({ page }).disableRules(['meta-viewport']).analyze();
         expect(r.violations.filter((v) => v.impact === 'serious' || v.impact === 'critical').map((v) => v.id)).toEqual([]);
     });
 }

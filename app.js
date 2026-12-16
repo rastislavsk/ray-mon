@@ -31,6 +31,7 @@ import {
 import { initOznamZosulad, initOznamZrkadlo, oznamStav } from './web/oznamenia.js';
 import { initOznamKlik } from './web/oznamenia-klik.js';
 import { initHesloOko } from './web/heslo-oko.js';
+import { initBezZoomu } from './web/bez-zoomu.js';
 import { obnovOznamBojlera } from './web/bojler-oznam.js';
 import { obnovOznamAuta } from './web/auto-nabija.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
@@ -115,5 +116,6 @@ render(store.get(), dom);
 initOznamKlik(store, dom);
 // Oko v poliach s heslom (sprievodca pripojenia, teplomer bojlera).
 initHesloOko();
+initBezZoomu();
 refresh();
 preloadParts(store, dom, refresh);
