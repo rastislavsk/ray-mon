@@ -359,7 +359,7 @@ test.describe('kontrast textu na oblohe a na skle', () => {
 // a západ pod oblúkom, svetové strany na kompasoch, hodiny pod osou a čísla skaly panelov karty Teraz): smú byť menšie
 // než ostatný text, nie však pod 10 px.
 const OSI =
-    '.bj-osi span, .pn-dni-os span, .pn-sk-t, .pn-sk-t small, .dc-t, .dc-y, .dc-limit-t, .wb-n, .hm-t, .hm-d, .tariff-ring .hour, .mz-os-cas, .planes-compass text, .mini-compass text';
+    '.bj-osi span, .pn-dni-os span, .pn-sk-t, .pn-sk-t small, .dd-chart text, .wb-n, .hm-t, .hm-d, .tariff-ring .hour, .mz-os-cas, .planes-compass text, .mini-compass text';
 const MIN_PX = 12;
 const MIN_OS_PX = 10;
 

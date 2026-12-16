@@ -4,7 +4,6 @@
 // časť Dotyk a kurzor: rozhoduje typ vstupu, nie druh udalosti.
 
 import { PREVIEW, SWIPE } from '../shared/config.js';
-import { chartMinutes } from '../shared/day-chart.js';
 
 /**
  * @typedef {{
@@ -13,19 +12,19 @@ import { chartMinutes } from '../shared/day-chart.js';
  *   nowMin: () => number,
  *   preview: (min: number) => void,
  *   reset: () => void,
- *   naCas?: (rel: number) => number | null,
+ *   naCas: (rel: number) => number | null,
  * }} ScrubHooks
  * `active`: je graf na obrazovke (bez predpovede nie je čoho); `current`: čas náhľadu, null = teraz;
  * `nowMin`: minúta dňa teraz; `preview`: ukáž náhľad v tom čase; `reset`: späť na teraz; `naCas`: čas pre miesto
- * na posúvači ako podiel jeho šírky (null = teraz) - bez neho podľa osi grafu dňa (chartMinutes).
+ * na posúvači ako podiel jeho šírky (null = teraz).
  */
 
 /** Koľko px musí prst prejsť, kým je jasné, či ide do strán (náhľad) alebo zvislo (posun stránky). */
 const AXIS_PX = 8;
 
 /**
- * Rozsah náhľadu: prvá a posledná štvrťhodina osi grafu. Render ho dáva do `aria-valuemin`
- * a `aria-valuemax` (chartRange v shared/day-chart.js) - stav appky tu netreba.
+ * Rozsah náhľadu: prvá a posledná štvrťhodina osi. Render ho dáva do `aria-valuemin`
+ * a `aria-valuemax` - stav appky tu netreba.
  * @param {HTMLElement} chart
  */
 function rangeOf(chart) {
@@ -33,8 +32,8 @@ function rangeOf(chart) {
 }
 
 /**
- * Náhľad v čase pod prstom či kurzorom. Čas sa počíta z polohy v SVG grafu (nie v jeho rámčeku),
- * tým istým meradlom, akým graf kreslí (chartMinutes na osi grafu).
+ * Náhľad v čase pod prstom či kurzorom. Čas sa počíta z polohy v SVG posúvača (nie v jeho rámčeku)
+ * meradlom, ktoré dá appka (`naCas`).
  * @param {HTMLElement} chart @param {ScrubHooks} h @param {number} clientX
  */
 function previewAt(chart, h, clientX) {
@@ -42,8 +41,7 @@ function previewAt(chart, h, clientX) {
     const svg = chart.querySelector('svg');
     const box = (svg || chart).getBoundingClientRect();
     const rel = (clientX - box.left) / (box.width || 1);
-    const r = rangeOf(chart);
-    const min = h.naCas ? h.naCas(rel) : chartMinutes(rel, { from: r.min, to: r.max + PREVIEW.keyStepMin });
+    const min = h.naCas(rel);
     if (h.current() === min) return;
     if (min === null) h.reset();
     else h.preview(min);

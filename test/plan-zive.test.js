@@ -4,7 +4,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOJLER, HOUSE_BASE_KW, PLAN_ZIVE, PLANT, SITE, TARIFF } from '../shared/config.js';
 import { simulujBojler } from '../shared/bojler.js';
-import { dayKwAt, opravaPredpovede, opravenaPredpoved } from '../shared/chart-model.js';
+import { dayKwAt, opravaPredpovede } from '../shared/chart-model.js';
 import { planDnaRowText, planTileText, terazRiadokText } from '../shared/messages.js';
 import { dayCtx, freeKw, ziveMeranie } from '../shared/mozem-jadro.js';
 import { planDna, planDnaModel, vstupTerminu } from '../shared/plan-dna.js';
@@ -37,14 +37,6 @@ test('oprava predpovede: pomer za poslednú hodinu, obmedzený, s prahom, celý 
     assert.equal(opravaPredpovede(krivka(8, 10, 0.1), rovna(PLAN_ZIVE.minKw / 2), 600), null);
     assert.equal(opravaPredpovede(null, fc, 600), null);
     assert.equal(opravaPredpovede(krivka(8, 10, 2), [], 600), null);
-});
-
-test('opravenaPredpoved: graf dňa ukazuje tú istú opravu ako dayKwAt, pred meraním nič nemení', () => {
-    const fc = rovna(4);
-    const o = opravenaPredpoved(krivka(8, 10, 2), fc, 600);
-    assert.deepEqual([o[9].kw, o[10].kw, o[11].kw, o[13].kw], [4, 4, 2, 4]);
-    assert.equal(o[11].kw, dayKwAt(660, krivka(8, 10, 2), fc, 600));
-    assert.equal(opravenaPredpoved(krivka(8, 10, 4), fc, 600), fc, 'bez opravy ten istý zoznam');
 });
 
 /** Vstup s predpoveďou z fixtures a vlastným meraním. @param {string} hm @param {object} [pv] @param {object} [extra] */

@@ -32,16 +32,16 @@ import {
 import { TERAZ_BEZI } from './messages-teraz.js';
 import { dayCtx, planWindows } from './mozem-jadro.js';
 import { mozemModel } from './mozem.js';
-import { chosen } from './plan-dna.js';
 import { offlineLead, pvStatus } from './mozem-sky.js';
 import { pocasie } from './pocasie.js';
 import { pristupModel } from './pristup.js';
 import { addDays, localDateKey, localMinutes, localToUtc } from './solar.js';
-import { bojlerRiadeny, maDrahu } from './teraz-bojler.js';
+import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { tokDnaModel } from './teraz-scena.js';
+import { spotrebaDna } from './spotreba-dna.js';
 import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok, nudzoveCasy } from './tyzden.js';
-import { domSKlimou, potrebaBojlera, teplotaDna } from './ucenie.js';
+import { domSKlimou } from './ucenie.js';
 import { zdrojeBehu } from './slnko-spotrebicov.js';
 import { koniecNevedno, meria } from './zasuvka.js';
 
@@ -51,7 +51,6 @@ import { koniecNevedno, meria } from './zasuvka.js';
  *   pristup?: import('./pristup.js').Odmietnutie | null, vecNavrh?: { id: string, min: number } | null,
  *   autoDen?: import('./auto-slnko.js').AutoDen | null, autoNabija?: import('./auto-nabija.js').AutoInfo | null,
  *   zasuvky?: Record<string, import('./zasuvka.js').ZasuvkaInfo>, behyDni?: Record<string, number[]> }} TerazInput
- * @typedef {import('./day-chart.js').Tone} Tone
  */
 
 /**
@@ -121,18 +120,11 @@ function tyzdenOf(input, rows, teraz, { span, devices, den, voice }) {
 
 /**
  * Tok iného dňa pod pásom dní (docs/navrhy/teraz-pole-ine-dni.html, B): výroba dňa z predpovede (s učením, ak ho
- * volajúci pridal) a spotreba domu za deň - naučený profil domu s klimatizáciou podľa predpovede dňa (domSKlimou, bez učenia
- * HOUSE_BASE_KW), bojler podľa
- * naučenej potreby pri teplote dňa (keď je doma alebo ho riadi zásuvka) a typický program každého ďalšieho spotrebiča
- * Plánu dňa, lebo plán iného dňa ich rozvrhne všetky (zo slnka alebo núdzovo). Auto v pláne nie je, nie je ani tu.
+ * volajúci pridal) a spotreba za deň - tá istá, akú ukáže detail dňa na karte 7 dní (spotrebaDna).
  * @param {TerazInput} input @param {import('./solar.js').ForecastDay} day @param {readonly string[]} devices
  */
 function tokDna(input, day, devices) {
-    const teplota = teplotaDna(day);
-    const bojler = devices.includes('bojler') || (!!input.bojler && bojlerRiadeny(input.bojler, input.now));
-    const veci = chosen(devices).reduce((sum, { item }) => (item.id === 'bojler' ? sum : sum + (item.runKwh ?? 0)), 0);
-    const dom = domSKlimou(input.ucenie, input.forecast?.days, day.date).reduce((a, b) => a + b, 0);
-    return tokDnaModel(day.kwhTotal, dom + veci + (bojler ? potrebaBojlera(input.ucenie, teplota) / 1000 : 0));
+    return tokDnaModel(day.kwhTotal, spotrebaDna(input, day, devices).spolu);
 }
 
 /**

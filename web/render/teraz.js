@@ -3,6 +3,7 @@
 // dňa je v paneli karty Dnes (render/graf.js). Všetko počíta shared/teraz.js a texty sú v
 // shared/messages.js - tu sa len zapisuje do DOM.
 
+import { spotrebicePlanu } from '../../shared/spotreba-dna.js';
 import { AUTO_NABIJA_TEXTS, autoDetail } from '../../shared/auto-nabija.js';
 import { BEZI, HVIEZDY, SVETLO } from '../../shared/config.js';
 import { dayPlan } from '../../shared/day-plan.js';
@@ -643,7 +644,7 @@ const riadeny = (state) => bojlerRiadeny(state.bojler ?? null, state.now);
  * Spotrebiče, s ktorými appka radí: bojler, ktorý riadi zásuvka, nie - má vlastnú dlaždicu so stavom.
  * @param {import('../state.js').AppState} state
  */
-const spotrebice = (state) => (riadeny(state) ? state.doma.filter((d) => d !== 'bojler') : state.doma);
+const spotrebice = (state) => spotrebicePlanu(state.doma, state.bojler, state.now);
 
 /**
  * Meranie elektromera pre smer toku - len čerstvé (nie staršie než 15 minút), inak null.

@@ -48,6 +48,16 @@ async function domVecer(store, d, fetchImpl) {
     const s = store.get();
     const dni = s.zdroj?.sposob === 'huawei-northbound' ? await historiaZWorkera(s.zdroj.pecat, fetchImpl) : [];
     if (!dni) return undefined;
+    return domZHistorie(s, d, dni);
+}
+
+/**
+ * Spotreba domu dneška `d` po hodinách z histórie Workera `dni` (domDnes): uzavretá bežná hodina nameraná, s hodinou
+ * klimatizácie z adaptéra (bez nej naučenou), ostatné hodiny naučený profil s klimatizáciou. Berie ju aj detail dneška
+ * na karte 7 dní (web/sedem-dom.js).
+ * @param {ReturnType<Store['get']>} s @param {string} d @param {import('../shared/historia.js').DenHistorie[]} dni
+ */
+export function domZHistorie(s, d, dni) {
     const naucena = klimaKw(s.ucenie, s.forecast?.days, d);
     const hod = s.klima?.hod?.d === d ? s.klima.hod.k : null;
     const klima = naucena.map((kw, h) => (hod ? hod[h] / 1000 : kw));

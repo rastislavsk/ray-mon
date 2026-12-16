@@ -10,7 +10,8 @@ import { heroModel } from '../shared/hero-model.js';
 import * as M from '../shared/messages.js';
 import { mozemModel } from '../shared/mozem.js';
 import { mozemSkyModel } from '../shared/mozem-sky.js';
-import { sedemDayModel, sedemModel, sedemWeekModel } from '../shared/sedem-dni.js';
+import { detailDna, odcitanieHodiny, sedemDetail } from '../shared/sedem-detail.js';
+import { sedemModel, sedemWeekModel } from '../shared/sedem-dni.js';
 import { typicalSettings } from '../shared/settings.js';
 import { statistikaModel } from '../shared/statistika.js';
 import { STATS_PERIODS } from '../shared/stats.js';
@@ -101,9 +102,11 @@ export function sampleTexts(voice) {
             if (i.forecast) {
                 strings(heroModel(i, v), `${p}.hero`, out);
                 strings(heroModel({ ...i, previewMinutes: 600 }, v), `${p}.heroPreview`, out);
-                i.forecast.days.forEach((/** @type {unknown} */ _, /** @type {number} */ d) =>
-                    strings(sedemDayModel(i, d, v), `${p}.day${d}`, out),
-                );
+                const sd = sedemDetail(i, ['pracka', 'umyvacka', 'susicka', 'bojler', 'auto']);
+                i.forecast.days.forEach((/** @type {unknown} */ _, /** @type {number} */ d) => {
+                    strings(detailDna(i, sd, d, v), `${p}.day${d}`, out);
+                    strings(odcitanieHodiny(sd, d, d % 2 ? 12 : null, v), `${p}.day${d}.hodina`, out);
+                });
                 strings(sedemWeekModel(i, v), `${p}.week`, out);
             }
             for (const period of STATS_PERIODS) strings(summaryModel(i, period, v), `${p}.summary.${period}`, out);
@@ -136,17 +139,6 @@ function directDay(out, v) {
                 strings(M.getSlotMessage(level, kw, forecast, th, v), `slot.${level}.${kw}.${f}`, out);
         }
     }
-    const pts = [
-        { hour: 8, kw: 1 },
-        { hour: 11, kw: 4 },
-        { hour: 13, kw: 6 },
-        { hour: 15, kw: 4.5 },
-        { hour: 18, kw: 1 },
-    ];
-    const weak = [{ hour: 12, kw: 0.8 }];
-    strings(M.dayDetailMessage(pts, th, v), 'dayDetail.silny', out);
-    strings(M.dayDetailMessage(weak, th, v), 'dayDetail.slaby', out);
-    strings(M.sedemDayMessage(pts, th, false, v), 'sedemDay.bezOkna', out);
 }
 
 /** Veci karty Môžem? a ich zápis. @param {Record<string, string>} out @param {import('../shared/messages.js').Voice} [v] */

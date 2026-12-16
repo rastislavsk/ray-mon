@@ -5,8 +5,7 @@
 // prepis skutočnosťou (web/auto-den.js). Čisté funkcie - čas a dáta prichádzajú ako parametre.
 
 import { AUTO_SLNKO, MINUTES_PER_DAY, NABIJACKA_KW } from './config.js';
-import { forecastDayPlan } from './day-plan.js';
-import { dayCtx, freeKw, kmOf } from './mozem-jadro.js';
+import { dayCtx, denCtx, freeKw, kmOf } from './mozem-jadro.js';
 import { bojlerDna, bojlerInyDen } from './plan-dna.js';
 import { hodinaDomu } from './ucenie.js';
 import { DATE_RE, isObj } from './valid.js';
@@ -57,7 +56,7 @@ export function autoDnes(input, dom = null) {
  */
 export function autoDna(input, index, dom) {
     const date = input.forecast.days[index].date;
-    const den = { ...dayCtx(input), nowMin: 0, plan: forecastDayPlan(input, index), dom };
+    const den = { ...denCtx(dayCtx(input), input, index), dom };
     return { ...zDna(den, (free) => bojlerInyDen(input, date, free)), vecer: false };
 }
 

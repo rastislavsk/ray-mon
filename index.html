@@ -358,31 +358,49 @@
                     <p id="sd-hint" class="sub note"></p>
                 </div>
                 <div id="sd-day" class="hidden">
-                    <!-- Šípka späť a čipy dní stoja; pás #sd-day-track pod nimi ide pri listovaní za prstom
-                         (web/day-pager.js). Čipy skladá render (render/sedem.js). -->
-                    <div class="day-nav">
-                        <button type="button" id="sd-day-back" class="day-back">
+                    <!-- Detail dňa (docs/navrhy/7dni-detail-dna.html, A). Pás 7 dní hore a šípka späť stoja; pás #sd-day-track
+                         ide pri listovaní za prstom (web/day-pager.js). Pás dní, graf a riadky skladá render (render/sedem.js). -->
+                    <div id="sd-day-strip" class="dd-dni"></div>
+                    <div class="dd-obal">
+                        <button type="button" id="sd-day-back" class="dd-spat">
                             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg
                             ><span class="sr">Späť na <span id="sd-day-back-text"></span></span>
                         </button>
-                        <div id="sd-day-strip" class="day-strip"></div>
-                    </div>
-                    <div id="sd-day-pager" class="day-pager">
-                        <div id="sd-day-track" class="day-track">
-                            <h2 class="ttl dttl"><span id="sd-day-title"></span><span id="sd-day-icon"></span></h2>
-                            <p id="sd-day-sub" class="sub"></p>
-                            <div id="sd-day-nums" class="nums"></div>
-                            <div id="sd-day-chart" class="glass dchart" role="img"></div>
-                            <p id="sd-day-legend" class="legend"></p>
-                            <div id="sd-day-facts" class="glass facts">
-                                <p id="sd-day-done"></p>
-                                <p id="sd-day-clear"></p>
+                        <div id="sd-day-pager" class="day-pager">
+                            <div id="sd-day-track" class="day-track">
+                                <div class="dd-hlava">
+                                    <h2 id="sd-day-title" class="dd-ttl"></h2>
+                                    <p id="sd-day-sub" class="dd-sub"></p>
+                                </div>
+                                <p id="sd-day-velke" class="dd-velke"><span id="sd-day-kwh"></span> <small>kWh</small></p>
+                                <p id="sd-day-veta" class="dd-veta"></p>
+                                <section class="dd-sk dd-graf" aria-labelledby="sd-day-odc-n">
+                                    <p class="dd-odc" aria-live="polite"><b id="sd-day-odc-n"></b><span id="sd-day-odc-t"></span></p>
+                                    <div id="sd-day-chart" class="dd-chart" role="img"></div>
+                                    <p id="sd-day-legend" class="dd-leg"></p>
+                                </section>
+                                <section class="dd-sk" aria-labelledby="sd-day-sp-n">
+                                    <h3 class="dd-kap"><span id="sd-day-sp-n"></span><b id="sd-day-sp"></b></h3>
+                                    <p id="sd-day-stoh" class="dd-stoh" aria-hidden="true"></p>
+                                    <div id="sd-day-zdroje" class="dd-zdroje"></div>
+                                    <p id="sd-day-von" class="dd-pozn"></p>
+                                    <p id="sd-day-auto" class="dd-riadok"></p>
+                                </section>
+                                <section class="dd-sk" aria-labelledby="sd-day-kto-n">
+                                    <h3 id="sd-day-kto-n" class="dd-kap"></h3>
+                                    <div id="sd-day-kto"></div>
+                                </section>
+                                <div class="dd-viac">
+                                    <details id="sd-day-kedy-d">
+                                        <summary id="sd-day-kedy-n"></summary>
+                                        <div id="sd-day-kedy"></div>
+                                    </details>
+                                    <details>
+                                        <summary id="sd-day-poc-n"></summary>
+                                        <div id="sd-day-poc"></div>
+                                    </details>
+                                </div>
                             </div>
-                            <div class="glass msg">
-                                <h3 id="sd-day-msg-title"></h3>
-                                <p id="sd-day-msg-body"></p>
-                            </div>
-                            <p id="sd-day-hint" class="sub note"></p>
                         </div>
                     </div>
                     <!-- Po prelistovaní dňa ho ohlási čítačka. Mimo pásu, aby ho nekopírovali susedné dni. -->

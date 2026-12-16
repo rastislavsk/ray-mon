@@ -276,6 +276,41 @@ function terazDom() {
     };
 }
 
+/** Detail dňa karty 7 dní (docs/navrhy/7dni-detail-dna.html, A). */
+function sedemDenDom() {
+    return {
+        sdDay: byId('sd-day'),
+        sdDayBack: byId('sd-day-back'),
+        sdDayBackText: byId('sd-day-back-text'),
+        sdDayStrip: byId('sd-day-strip'),
+        sdDayPager: byId('sd-day-pager'),
+        sdDayTrack: byId('sd-day-track'),
+        sdDayLive: byId('sd-day-live'),
+        sdDayTitle: byId('sd-day-title'),
+        sdDaySub: byId('sd-day-sub'),
+        sdDayVelke: byId('sd-day-velke'),
+        sdDayKwh: byId('sd-day-kwh'),
+        sdDayVeta: byId('sd-day-veta'),
+        sdDayOdcN: byId('sd-day-odc-n'),
+        sdDayOdcT: byId('sd-day-odc-t'),
+        sdDayChart: byId('sd-day-chart'),
+        sdDayLegend: byId('sd-day-legend'),
+        sdDaySpN: byId('sd-day-sp-n'),
+        sdDaySp: byId('sd-day-sp'),
+        sdDayStoh: byId('sd-day-stoh'),
+        sdDayZdroje: byId('sd-day-zdroje'),
+        sdDayVon: byId('sd-day-von'),
+        sdDayAuto: byId('sd-day-auto'),
+        sdDayKtoN: byId('sd-day-kto-n'),
+        sdDayKto: byId('sd-day-kto'),
+        sdDayKedyD: byId('sd-day-kedy-d'),
+        sdDayKedyN: byId('sd-day-kedy-n'),
+        sdDayKedy: byId('sd-day-kedy'),
+        sdDayPocN: byId('sd-day-poc-n'),
+        sdDayPoc: byId('sd-day-poc'),
+    };
+}
+
 /** Karta 7 dní: prehľad dní, detail dňa a detail týždňa. */
 function sedemDom() {
     return {
@@ -295,25 +330,7 @@ function sedemDom() {
         sdGuessBtn: byId('sd-guess-btn'),
         sdDays: byId('sd-days'),
         sdHint: byId('sd-hint'),
-        sdDay: byId('sd-day'),
-        sdDayBack: byId('sd-day-back'),
-        sdDayBackText: byId('sd-day-back-text'),
-        sdDayStrip: byId('sd-day-strip'),
-        sdDayPager: byId('sd-day-pager'),
-        sdDayTrack: byId('sd-day-track'),
-        sdDayLive: byId('sd-day-live'),
-        sdDayTitle: byId('sd-day-title'),
-        sdDayIcon: byId('sd-day-icon'),
-        sdDaySub: byId('sd-day-sub'),
-        sdDayNums: byId('sd-day-nums'),
-        sdDayChart: byId('sd-day-chart'),
-        sdDayLegend: byId('sd-day-legend'),
-        sdDayFacts: byId('sd-day-facts'),
-        sdDayDone: byId('sd-day-done'),
-        sdDayClear: byId('sd-day-clear'),
-        sdDayMsgTitle: byId('sd-day-msg-title'),
-        sdDayMsgBody: byId('sd-day-msg-body'),
-        sdDayHint: byId('sd-day-hint'),
+        ...sedemDenDom(),
         sdWeek: byId('sd-week'),
         sdWeekBack: byId('sd-week-back'),
         sdWeekBackText: byId('sd-week-back-text'),

@@ -1,11 +1,12 @@
 // Poslucháče karty 7 dní: otvorenie detailu dňa a týždňa, návrat do prehľadu
-// (šípka späť, Escape), listovanie dní v detaile dňa a „Skúsiť znova“. Každý končí volaním
+// (šípka späť, Escape), listovanie dní v detaile dňa, ťuknutie na hodinu v grafe dňa a „Skúsiť znova“. Každý končí volaním
 // setState (alebo krokom v histórii); kreslí render/sedem.js. Tlačidlo Späť v telefóne rieši
 // trackHistory - detail je krok navigácie, deň v ňom nie.
 
 import { initDayPager } from './day-pager.js';
 import { closeDetail } from './nav-back.js';
 import { renderSedem } from './render/sedem.js';
+import { sledujDomDnes } from './sedem-dom.js';
 import { shows } from './state.js';
 
 /** @typedef {import('./state.js').Store} Store */
@@ -33,17 +34,24 @@ function initDays(store, dom) {
         snapshot: (days) => {
             const s = store.get();
             const out = days.map((weekDay) => {
-                renderSedem({ ...s, weekDay }, dom);
+                renderSedem({ ...s, weekDay, weekHour: null }, dom);
                 return /** @type {HTMLElement} */ (dom.sdDayTrack.cloneNode(true));
             });
             renderSedem(s, dom);
             return out;
         },
-        commit: (weekDay) => store.setState({ weekDay }),
+        commit: (weekDay) => store.setState({ weekDay, weekHour: null }),
     });
     dom.sdDayStrip.addEventListener('click', (e) => {
         const chip = e.target instanceof Element ? e.target.closest('[data-day]') : null;
         if (chip instanceof HTMLElement) pager.goTo(Number(chip.dataset.day));
+    });
+    // Ťuknutie na hodinu v grafe ukáže jej čísla, druhé ťuknutie na tú istú ich schová.
+    dom.sdDayChart.addEventListener('click', (e) => {
+        const h = e.target instanceof Element ? e.target.closest('[data-h]')?.getAttribute('data-h') : null;
+        if (h == null) return;
+        const hod = Number(h);
+        store.setState({ weekHour: store.get().weekHour === hod ? null : hod });
     });
 }
 
@@ -52,10 +60,12 @@ function initDays(store, dom) {
  */
 export function initSedem(store, dom, refresh) {
     initDays(store, dom);
+    sledujDomDnes(store);
     dom.sdDays.addEventListener('click', (e) => {
         const row = e.target instanceof Element ? e.target.closest('[data-day]') : null;
         // Detail robí zo 7 dní aktívny stĺpec prehľadu (na telefóne je 7 dní aktívna karta).
-        if (row instanceof HTMLElement) store.setState({ weekDetail: 'day', weekDay: Number(row.dataset.day), panel: '7dni' });
+        if (row instanceof HTMLElement)
+            store.setState({ weekDetail: 'day', weekDay: Number(row.dataset.day), weekHour: null, panel: '7dni' });
     });
     dom.sdSum.addEventListener('click', () => store.setState({ weekDetail: 'week', panel: '7dni' }));
     for (const btn of [dom.sdDayBack, dom.sdWeekBack]) btn.addEventListener('click', () => closeDetail(store));

@@ -89,6 +89,5 @@ test('slušné odporúčania a hláška dňa vykajú', () => {
     const th = powerThresholds(PLANT);
     assert.equal(M.getSlotMessage('lacna', 6, null, th, 'slusny')?.headline, 'Najlepší čas dňa — zapnite všetko');
     assert.equal(M.getSlotMessage('lacna', 6, null, th)?.headline, 'Najlepší čas dňa — zapni všetko');
-    assert.match(M.dayDetailMessage([{ hour: 12, kw: 0.1 }], th, 'slusny').body, /naplánujte/);
-    assert.match(M.sedemDayMessage([{ hour: 12, kw: 9 }], th, false, 'slusny').body, /naplánujte/);
+    assert.equal(M.voiceTexts('slusny').SEDEM_TEXTS.detailTukni, 'ťuknite na hodinu');
 });

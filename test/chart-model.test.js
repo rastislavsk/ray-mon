@@ -14,7 +14,6 @@ import {
     RING,
     ringPoint,
     tiltModel,
-    usePct,
     weekDayTiers,
     weekListModel,
     weekStatsModel,
@@ -122,7 +121,6 @@ test('weekStatsModel', () => {
     // Kiosk dennú výrobu neposlal (null) - to nie je nameraná nula, takže ani progress.
     assert.equal(weekStatsModel(forecast.days, { ...pv, dailyEnergyKwh: null }, false).progress, null);
     assert.equal(typeof s.trendPct, 'number');
-    assert.equal(usePct({ ...forecast.days[0], clearKwhTotal: 0 }), null);
 });
 
 test('kompas: osem výsekov, zvolený svieti, slnko na poludnie na juhu (na južnej pologuli na severe)', () => {

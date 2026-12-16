@@ -22,7 +22,8 @@ import { setupInit } from '../shared/setup-flow.js';
  * `mzChip` otvorená bublina poľa dlaždice na karte Dnes: vysvetlenie triedy dňa (`dnes`, večer `zajtra`; docs/navrhy/dnes-upravy.html)
  *   alebo bublina iného poľa (BUBLINY, docs/navrhy/dnes-bubliny-poli.html),
  * `weekDetail` otvorený detail karty 7 dní (deň, týždeň,
- * null = prehľad dní) a `weekDay` deň v ňom (index v predpovedi), `statsPeriod` obdobie karty Štatistika,
+ * null = prehľad dní) a `weekDay` deň v ňom (index v predpovedi), `weekHour` hodina ťuknutá v grafe detailu dňa (null = žiadna),
+ * `domDnes` spotreba domu dneška po hodinách z histórie Workera pre detail dneška (web/sedem-dom.js), `statsPeriod` obdobie karty Štatistika,
  * `online`, či má telefón internet - podľa toho karta bez dát povie prečo, a `incoming` nastavenie
  * z otvoreného odkazu, ktoré čaká na potvrdenie. `voice` je tón hlášok a `liveSky` živá obloha (Nastavenie › Vzhľad), `appSheet`
  * otvorené okno karty Nastavenie (Zdieľať appku, potvrdenie Vymazať údaje či Začať učenie odznova, okno veci z Čo máš doma - NS_OKNA), `nsOpen` rozbalená sekcia
@@ -55,6 +56,8 @@ import { setupInit } from '../shared/setup-flow.js';
  *   mzChip: MzChip | null,
  *   weekDetail: WeekDetail | null,
  *   weekDay: number,
+ *   weekHour: number | null,
+ *   domDnes: (import('../shared/sedem-detail.js').DomDnes & { at: number }) | null,
  *   statsPeriod: import('../shared/stats.js').StatsPeriod,
  *   radarRozsah: import('../shared/radar.js').RadarRozsah,
  *   radarOblaky: boolean,
@@ -345,6 +348,8 @@ export function initialState(
         // Trasy autom z domu pre plagát Štatistiky (shared/trasy.js); sťahuje ich časť Štatistika.
         trasy,
         weekDay: 0,
+        weekHour: null,
+        domDnes: null,
         statsPeriod: /** @type {import('../shared/stats.js').StatsPeriod} */ ('dnes'),
         ...radarStart(phone),
         online,
