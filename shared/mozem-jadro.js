@@ -3,7 +3,7 @@
 // karty, aby Plán dňa a trieda dňa nemuseli importovať kartu, ktorá importuje ich.
 
 import { DEVICES, EVERYDAY, HOUSE_BASE_KW, MOZEM_ITEMS, PLAN_ZIVE, powerThresholds, TARIFF_LIMITS } from './config.js';
-import { dayPlan } from './day-plan.js';
+import { dayPlan, forecastDayPlan } from './day-plan.js';
 import { domBezBojlera } from './historia.js';
 import { domSKlimou } from './ucenie.js';
 import { weekDayName } from './format.js';
@@ -69,11 +69,6 @@ export function planWindows(plan, ok) {
 /** Okná na veľké veci: zelené úseky plánu dňa. @param {import('./day-plan.js').PlanSlot[]} plan @returns {Window[]} */
 export function sunWindows(plan) {
     return planWindows(plan, (s) => s.tier === 'green');
-}
-
-/** Hlavné okno dňa: najdlhšie, pri rovnakej dĺžke skoršie. @param {Window[]} windows @returns {Window | null} */
-export function mainWindow(windows) {
-    return windows.reduce((best, w) => (!best || w.to - w.from > best.to - best.from ? w : best), /** @type {Window | null} */ (null));
 }
 
 /**
@@ -300,5 +295,23 @@ export function dayCtx(input) {
         zive: ziveMeranie(input, nowMin),
         // Dom aj s klimatizáciou podľa predpovede dneška (dom sa učí bez nej, docs/navrhy/ucenie-klima.html).
         dom: domSKlimou(input.ucenie, days, today),
+    };
+}
+
+/**
+ * Kontext iného dňa predpovede (`index` vo `forecast.days`) pre plán od polnoci: plán toho dňa, slabý deň a spotreba domu
+ * s klimatizáciou v ten deň (domSKlimou jeho dátumu - dom dneška má inú klímu a v sobotu by plánoval ako v pracovný deň).
+ * Živé meranie patrí len dnešku, iný deň ho nevidí. `ctx` je kontext dneška (dayCtx).
+ * @param {DayCtx} ctx @param {PlanInput & { forecast: import('./solar.js').Forecast }} input @param {number} index @returns {DayCtx}
+ */
+export function denCtx(ctx, input, index) {
+    const day = input.forecast.days[index];
+    return {
+        ...ctx,
+        nowMin: 0,
+        plan: forecastDayPlan(input, index),
+        weakToday: day.peakKw < ctx.th.weakPeakKw,
+        zive: { nowMin: -1, vyrobaKw: null, zakladKw: null },
+        dom: domSKlimou(input.ucenie, input.forecast.days, day.date),
     };
 }

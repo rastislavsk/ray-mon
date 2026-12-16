@@ -3,21 +3,11 @@
 import { MINUTES_PER_DAY, PLAN_DNA } from './config.js';
 import { fmt1, kwpRoughText } from './format.js';
 import { MOZEM_ITEM_TEXTS, MOZEM_SKY_TEXTS, PLAN_AFTER, PLAN_PO_BOJLERI, countdownText } from './messages-mozem.js';
-import { cap, endHm, hm, onDay, polite, spanText } from './messages-zaklad.js';
+import { cap, hm, onDay, polite, spanText } from './messages-zaklad.js';
 
 // ---- Karta Teraz -----------------------------------------------------
 // Výkon, odporúčanie a plán dňa počíta heroModel a
 // dayPlan; tu sú len texty (shared/teraz.js).
-
-/**
- * Čo znamená farba pásu plánu pod grafom: zelená slnko stačí, modrá lacná sieť, červená drahá
- * sieť, inak bežná cena. Legenda pod pásom ich píše slovom, aby farba nebola jediný nosič významu.
- * @type {Record<import('./day-chart.js').Tone, string>}
- */
-export const TERAZ_TONES = { sun: 'slnko stačí', cheap: 'lacná sieť', costly: 'drahá sieť', plain: 'bežná cena' };
-
-/** Legenda čiar a riadkov grafu dňa (nápis hranice je TERAZ_TEXTS.limit). */
-export const DAY_CHART_KEYS = { power: 'výkon', forecast: 'predpoveď', cloud: 'oblačnosť' };
 
 /** Pevné texty karty: popisky, tlačidlá a výzvy. */
 export const TERAZ_TEXTS = {
@@ -432,36 +422,10 @@ export function terazTypicalText(kwp, voice = 'drzy') {
     return `typická strecha ${kwpRoughText(kwp)} v tvojej obci, nie tvoja`;
 }
 
-/**
- * Popisok čiary náhľadu v grafe: len čas. Výkon ukazuje veľké číslo nad grafom a čo vtedy platí
- * farba pásu plánu pod krivkou - v grafe by sa opakovali. @param {number} min
- */
-export function terazPreviewTime(min) {
-    return hm(min);
-}
-
 /** Okno na veľké veci dnes: prebieha či príde, už bolo, alebo nebude. @param {{ from: number, to: number } | null} w @param {boolean} past */
 export function terazWindowText(w, past) {
     if (!w) return 'Okno na veľké veci dnes nebude.';
     return `Okno na veľké veci ${past ? 'bolo ' : ''}${spanText(w)}.`;
-}
-
-/**
- * Textový popis grafu dňa pre čítačku: os grafu (deň so slnkom), pri dnešku teraz, potom okno na
- * veľké veci, lacná a drahá sieť za celý deň. Graf v detaile iného dňa než dnešok značku „teraz“
- * nemá (`now` je null).
- * @param {{ span: { from: number, to: number }, now: { min: number, kwText: string, tone: import('./day-chart.js').Tone } | null,
- *   sun: Array<{ from: number, to: number }>, cheap: Array<{ from: number, to: number }>, costly: Array<{ from: number, to: number }> }} d
- */
-export function dayChartText({ span, now, sun, cheap, costly }) {
-    const list = (/** @type {Array<{ from: number, to: number }>} */ ws) => ws.map(spanText).join(', ');
-    const full = span.from === 0 && span.to === MINUTES_PER_DAY;
-    const parts = [full ? 'Výroba počas dňa.' : `Výroba od ${hm(span.from)} do ${endHm(span.to)}.`];
-    if (now) parts.push(`Teraz ${hm(now.min)}: ${now.kwText} kW, ${TERAZ_TONES[now.tone]}.`);
-    parts.push(sun.length ? `Okno na veľké veci ${list(sun)}.` : `Okno na veľké veci ${now ? 'dnes ' : ''}nebude.`);
-    if (cheap.length) parts.push(`Lacná sieť ${list(cheap)}.`);
-    if (costly.length) parts.push(`Drahá sieť ${list(costly)}.`);
-    return parts.join(' ');
 }
 
 /**
@@ -492,16 +456,6 @@ export const SKY_WORDS = { jasno: 'jasno', polojasno: 'polojasno', zamracene: 'z
 
 /** Teplota v celých stupňoch: „8°“, pod nulou so znamienkom mínus („−3°“). @param {number} c */
 export const stupne = (c) => `${Math.round(c) < 0 ? '−' : ''}${Math.abs(Math.round(c))}°`;
-
-/**
- * Teplota dňa v celých stupňoch, od najnižšej po najvyššiu: „6° / 22°“, pod nulou so znamienkom
- * mínus („−3° / 4°“). Bez teploty v dátach prázdny text.
- * @param {{ tempMinC: number | null, tempMaxC: number | null }} day
- */
-export function dayTempText(day) {
-    if (day.tempMinC == null || day.tempMaxC == null) return '';
-    return `${stupne(day.tempMinC)} / ${stupne(day.tempMaxC)}`;
-}
 
 /** Časti dňa pre zrážky v popise počasia, od hodiny `od` (shared/dnes-faza.js, PREDPOVED_HODINY). */
 export const CASTI_DNA = [

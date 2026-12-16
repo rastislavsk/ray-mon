@@ -1,8 +1,8 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { PLANT, powerThresholds, TYPICAL_PLANT } from '../shared/config.js';
+import { PLANT, powerThresholds } from '../shared/config.js';
 import { PRICE_LEVELS } from '../shared/config.js';
-import { dayDetailMessage, getSlotMessage, NIGHT_MESSAGES, PRICE_MESSAGES, SLOT_MESSAGES, weekMessage } from '../shared/messages.js';
+import { getSlotMessage, NIGHT_MESSAGES, PRICE_MESSAGES, SLOT_MESSAGES, weekMessage } from '../shared/messages.js';
 
 const th = powerThresholds(PLANT);
 
@@ -28,38 +28,6 @@ test('getSlotMessage: override pri silnejšom slnku, pri bežnej cene rozhodne z
     assert.match(getSlotMessage('bezna', 0.5, { tomorrowSunny: true }, th)?.body || '', /Zajtra bude slnečno/);
     assert.match(getSlotMessage('bezna', 0.5, { tomorrowSunny: false }, th)?.body || '', /slnečno nebude/);
     assert.equal(getSlotMessage('lacna', 6, null, th)?.headline, 'Najlepší čas dňa — zapni všetko');
-});
-
-/** Detail dňa má nad správou hlavičku s názvom dňa, takže text deň nepomenúva - inak by
- * sa "Zajtra bude slabšie" ukázalo aj pri štvrtku. */
-test('dayDetailMessage: text platí pre ktorýkoľvek deň, lebo deň nepomenúva', () => {
-    assert.equal(dayDetailMessage([{ hour: 12, kw: 0.8 }], th).title, 'Slabý deň');
-    assert.equal(dayDetailMessage([], th).title, 'Slabý deň');
-    const pts = [
-        { hour: 8, kw: 1 },
-        { hour: 11, kw: 4 },
-        { hour: 13, kw: 6 },
-        { hour: 15, kw: 4.5 },
-        { hour: 18, kw: 1 },
-    ];
-    const msg = dayDetailMessage(pts, th);
-    assert.equal(msg.title, 'Najsilnejšie slnko okolo 13:00');
-    assert.match(msg.body, /~6,0 kW/);
-    assert.match(msg.body, /medzi 11:00 a 16:00/);
-    // Žiadne "dnes" ani "zajtra" - správa sa ukazuje aj pri dňoch o päť dní ďalej.
-    assert.doesNotMatch(`${msg.title} ${msg.body}`, /dnes|zajtra/i);
-});
-
-test('slabý deň sa meria veľkosťou elektrárne, nie pevnými kilowattmi', () => {
-    // Špička 1 kW je pre Dvorany (menič 10 kW) slabý deň, pre ukážku s polovičným meničom nie.
-    const den = [
-        { hour: 10, kw: 0.6 },
-        { hour: 12, kw: 1 },
-        { hour: 14, kw: 0.6 },
-    ];
-    const mala = powerThresholds(TYPICAL_PLANT);
-    assert.equal(dayDetailMessage(den, th).title, 'Slabý deň');
-    assert.equal(dayDetailMessage(den, mala).title, 'Najsilnejšie slnko okolo 12:00');
 });
 
 test('weekMessage: najsilnejší a najslabší deň', () => {

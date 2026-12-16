@@ -358,9 +358,25 @@ riadok Učenie (`3 z 3 dní merania`, potom „naučené z N dní“).
 
 Iný deň v páse nemá nad dlaždicami meno, dátum ani hlášku, ale pole toku ako dnešok (`docs/navrhy/teraz-pole-ine-dni.html`, B, 26. 11. 2026): slnko → dom → sieť za celý deň v celých kWh so stojacími šípkami (`tokDnaModel` v `shared/teraz-scena.js`,
 `tokDna` v `shared/teraz.js`, kreslí to isté `tokPoleHtml` do `#tz-tok`, vtedy s `data-den` a vypnuté). Slnko je predpoveď dňa,
-dom naučený profil (bez učenia `HOUSE_BASE_KW`) + bojler podľa `potrebaBojlera` + typický program každého ďalšieho spotrebiča
-Plánu dňa (auto nie), sieť je rozdiel zaokrúhlených čísel - netto za deň. Hláška triedy dňa (`DEN_WORDS.iny`) ostala len
+spotreba `spotrebaDna` (`shared/spotreba-dna.js`, tá istá ako v detaile dňa karty 7 dní): dom s klímou toho dňa (bez učenia
+`HOUSE_BASE_KW`) + bojler podľa `potrebaBojlera` + typický program každého ďalšieho spotrebiča Plánu dňa (auto nie), sieť je
+rozdiel zaokrúhlených čísel - netto za deň. Iný deň Plán dňa aj týždeň na Teraz plánujú s kontextom `denCtx`
+(`shared/mozem-jadro.js`): plán, dom a klíma toho dňa, nie dneška (16. 12. 2026 sobotná práčka vyšla s dnešným domom o pol hodiny inak). Hláška triedy dňa (`DEN_WORDS.iny`) ostala len
 na karte Dnes; pravidlá s „novou vecou“ z PR #525 boli zrušené už predtým.
+
+## Karta 7 dní: detail dňa
+
+Návrh a rozhodnutie: `docs/navrhy/7dni-detail-dna.html` (A „Z čoho dom v ten deň žije“, 16. 12. 2026). Hore pás 7 dní
+(skratka, ikona aj s dažďom a snehom, celé kWh, žlté nad hranicou veľkých spotrebičov), pod ním šípka späť s nadpisom, veľké
+číslo výroby s vetou, koľko z dňa pokryje slnko, graf 0 – 24 h po polhodinách (spotreba zo slnka, siete a drahej siete,
+výroba navyše obrysom, jasná obloha prerušovane, pod osou ikona a teplota po 3 h), Spotreba po zdrojoch, Kto koľko minie
+a zbalené Kedy čo zapnúť a Počasie podrobne. Cena v eurách tam nie je, auto len riadok s km (`autoDna`). Model počíta
+`shared/sedem-detail.js` pre všetky dni naraz - os grafu je jedna pre týždeň (`DETAIL_DNA`) - a render ho drží
+(`detailTyzdna` vo `web/render/sedem.js`). Deň ide po minútach: výroba z plánu dňa, dom `domSKlimou`, spotrebiče v časoch
+Plánu dňa (dnes `planDnaModel` s behmi, iný deň ako Teraz: `najlepsiDen` + `nudzoveCasy`), bojler riadený zásuvkou zo
+simulácie a zvyšok potreby `dohrevZoSiete` - **odhad**: najlacnejšie štvrťhodiny mimo drahej siete pred termínom, pri rovnakej
+cene neskôr. Súčet iného dňa sa rovná toku dňa na Teraz (`spotrebaDna`). Dnes sú hodiny, ktoré prešli, namerané z histórie
+Workera (`web/sedem-dom.js`, `domDnes` v stave, len Huawei Northbound). Ťuknutá hodina grafu je `weekHour` v stave.
 
 ## Panely dlaždíc karty Teraz: jedna kostra
 
@@ -450,7 +466,7 @@ s vetou „Pod X °C klíma nestačí“ (`klimaNestaci`). Námraza podľa vlhko
 V3 → V4 v `docs/to do later.md`). Teplomer vonku sa do učenia zatiaľ nepoužíva (U1, sekcia Teplomer vonku).
 
 Plán dňa ráta so živými dátami (`PLAN_ZIVE`): predpoveď za posledným meraním opravuje pomer meranie / predpoveď
-za poslednú hodinu (`opravaPredpovede` v `shared/chart-model.js`, jediné miesto - `dayKwAt` aj graf dňa), štvrťhodina
+za poslednú hodinu (`opravaPredpovede` v `shared/chart-model.js`, jediné miesto - `dayKwAt`), štvrťhodina
 teraz je z výkonu teraz a spotreba domu z elektromera bez bežiacich spotrebičov a bojlera (`ziveMeranie`, `freeKw`
 v `shared/mozem-jadro.js`). Živé meranie platí len pre kontext teraz - kópie kontextu od polnoci (iné dni, trieda
 dňa) ho nevidia. Bojler, ktorý riadi zásuvka, ide v pláne pred všetkými: `simulujBojler` (`shared/bojler.js`) púšťa

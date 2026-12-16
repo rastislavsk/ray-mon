@@ -1,7 +1,6 @@
-// Ikony počasia: jasno, polojasno, zamračené. Vlastná malá sada podľa návrhu
-// (docs/navrhy/smer-b-obloha.html, `wIcon`), nie emoji - tie kreslí každý telefón inak. Dážď
-// nie je: appka zrážky nesťahuje, preto ani zamračené nemá kvapky. Ikona je len ozdoba
-// (aria-hidden), počasie slovom nesie text vedľa nej.
+// Ikony počasia: jasno, polojasno, zamračené, v noci mesiac, dážď a sneh. Vlastná malá sada podľa návrhu
+// (docs/navrhy/smer-b-obloha.html, `wIcon`; noc a zrážky docs/navrhy/7dni-detail-dna.html), nie emoji - tie kreslí
+// každý telefón inak. Ikona je len ozdoba (aria-hidden), počasie slovom nesie text vedľa nej.
 
 /** Slnko v strede plochy 24 × 24. */
 const SUN =
@@ -11,16 +10,34 @@ const SUN =
 /** Oblak dole v ploche 24 × 24. @param {string} cls */
 const cloud = (cls) => `<path d="M7 18h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 7 11.2 3.4 3.4 0 0 0 7 18z" class="${cls}"/>`;
 
-/** @type {Record<import('../../shared/sky.js').SkyWeather, string>} */
+/** Mesiac v strede plochy 24 × 24. */
+const MOON = '<path class="wi-moon" d="M15.5 4.2A8 8 0 1 0 19.8 15 6.6 6.6 0 0 1 15.5 4.2z"/>';
+
+/** Obloha s menším oblakom vpravo dole: polojasno dňom aj v noci. @param {string} nebo */
+const sOblakom = (nebo) =>
+    `<g transform="translate(-3 -3) scale(.85)">${nebo}</g><g transform="translate(3 3) scale(.85)">${cloud('wi-cloud')}</g>`;
+
+/** Tmavý oblak posunutý nahor, pod ním zrážky. @param {string} pod */
+const zrazky = (pod) => `<g transform="translate(0 -4)">${cloud('wi-cloud wi-dark')}</g>${pod}`;
+
+/** @type {Record<import('../../shared/sedem-detail.js').IkonaPocasia, string>} */
 const INNER = {
     jasno: SUN,
-    polojasno: `<g transform="translate(-3 -3) scale(.85)">${SUN}</g><g transform="translate(3 3) scale(.85)">${cloud('wi-cloud')}</g>`,
+    polojasno: sOblakom(SUN),
     zamracene: cloud('wi-cloud wi-dark'),
+    noc: MOON,
+    'noc-polojasno': sOblakom(MOON),
+    dazd: zrazky('<path class="wi-drop" d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>'),
+    sneh: zrazky('<path class="wi-flake" d="M8.5 19.5h.01M12.5 21h.01M16.5 19.5h.01"/>'),
 };
 
-/** Ikona počasia. `data-w` nesie stav, aby ho testy aj štýly poznali bez čítania tvaru. @param {import('../../shared/sky.js').SkyWeather} w */
-export function weatherIcon(w) {
-    return `<svg class="wi" data-w="${w}" viewBox="0 0 24 24" aria-hidden="true" focusable="false">${INNER[w]}</svg>`;
+/**
+ * Ikona počasia. `data-w` nesie stav, aby ho testy aj štýly poznali bez čítania tvaru. `attrs` ju umiestni vnútri iného
+ * SVG (graf dňa na karte 7 dní).
+ * @param {import('../../shared/sedem-detail.js').IkonaPocasia} w @param {string} [attrs]
+ */
+export function weatherIcon(w, attrs = '') {
+    return `<svg class="wi" data-w="${w}"${attrs ? ` ${attrs}` : ''} viewBox="0 0 24 24" aria-hidden="true" focusable="false">${INNER[w]}</svg>`;
 }
 
 /** Fajka po dobehnutom programe (docs/navrhy/oznamenia-animacie.html): skrytá, nakreslí ju CSS. @param {string} d */

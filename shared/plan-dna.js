@@ -16,11 +16,10 @@ import { daSaZapisat } from './bezi.js';
 import { cenyRiadenia } from './tarifa-ceny.js';
 import { simulujBojler } from './bojler.js';
 import { DEVICES, MOZEM_ITEMS, PLAN_DNA, PRICE_LEVELS, TARIFF_LIMITS } from './config.js';
-import { forecastDayPlan } from './day-plan.js';
 import { weekDayName } from './format.js';
 import { bandAt, scheduleFor } from './tariff.js';
 import { planDnaRowText, PLAN_DNA_NOTE, planTileText } from './messages-core.js';
-import { dayCtx, freeKw, programDraw } from './mozem-jadro.js';
+import { dayCtx, denCtx, freeKw, programDraw } from './mozem-jadro.js';
 import { NB } from './huawei-nb.js';
 import { addDays, localDateKey } from './solar.js';
 import { bojlerRiadeny } from './teraz-bojler.js';
@@ -400,8 +399,12 @@ export function bojlerDna(ctx, input, free) {
 export function bojlerInyDen(input, date, free) {
     const b = input.bojler;
     if (!b || !bojlerRiadeny(b, input.now)) return null;
-    // Termín Workera patrí dnešku - iný deň začína bez plánu.
-    return simulujBojler(free, { ...b, rele: false, w: 0, den: null, nahriata: false, termin: undefined }, simVstup(input, date, 0)).odber;
+    // Termín aj plán M2 Workera (štvrťhodiny dneška) patria dnešku - iný deň začína bez plánu a hreje len z prebytku.
+    return simulujBojler(
+        free,
+        { ...b, rele: false, w: 0, den: null, nahriata: false, termin: undefined, m2: undefined },
+        simVstup(input, date, 0),
+    ).odber;
 }
 
 /**
@@ -438,7 +441,7 @@ function bojlerPrvy(ctx, currency, list, { pred, cakaj }, sim) {
 
 /**
  * Ďalšie dni predpovede pre veci `rest`: každý deň tým istým rozvrhom ako dnešok, s rozpočtom
- * slnka od polnoci. Miesta zapíše do `rows` a vráti to, čo sa nezmestí celý týždeň.
+ * slnka od polnoci a spotrebou domu toho dňa (denCtx). Miesta zapíše do `rows` a vráti to, čo sa nezmestí celý týždeň.
  * @param {DayCtx} ctx @param {import('./day-plan.js').PlanInput} input
  * @param {ReturnType<typeof chosen>} rest @param {Map<string, PlanRow>} rows
  */
@@ -446,8 +449,7 @@ function ineDni(ctx, input, rest, rows) {
     const { forecast } = input;
     for (const { day, index } of ctx.later) {
         if (!rest.length || !forecast) break;
-        const plan = forecastDayPlan({ ...input, forecast }, index);
-        const dctx = { ...ctx, nowMin: 0, plan, weakToday: day.peakKw < ctx.th.weakPeakKw };
+        const dctx = denCtx(ctx, { ...input, forecast }, index);
         for (const r of najlepsiDen(dctx, input.tariff.currency, rest)) {
             const at = { name: weekDayName(day.date, index), date: day.date, index, start: r.start };
             rows.set(r.id, { id: r.id, kind: 'later', day: at, end: r.end, after: r.after, podiel: r.podiel, draha: r.draha });

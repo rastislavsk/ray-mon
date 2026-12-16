@@ -28,11 +28,6 @@ export function hoursText(min) {
     return `${String(Math.round((min / 60) * 100) / 100).replace('.', ',')} h`;
 }
 
-/** Celá hodina -> "HH:00". @param {number} hour */
-export function hourLabel(hour) {
-    return `${pad2(hour)}:00`;
-}
-
 /** Číslo s jedným desatinným miestom a slovenskou čiarkou. @param {number} n */
 export function fmt1(n) {
     return n.toFixed(1).replace('.', ',');
@@ -63,12 +58,6 @@ export function kwpText(kwp) {
  * (kwpText) patrí tam, kde sa strecha zadáva; zaokrúhľuje sa len text, výpočet ostáva. @param {number} kwp */
 export function kwpRoughText(kwp) {
     return `asi ${Math.max(1, Math.round(kwp))} kWp`;
-}
-
-/** Popisok mriežky v kW: celé číslo bez desatín, inak max. dve desatiny bez koncovej nuly. @param {number} kw */
-export function formatGridKw(kw) {
-    if (Number.isInteger(kw)) return String(kw);
-    return kw.toFixed(2).replace(/0$/, '').replace('.', ',');
 }
 
 /** Rozloží "YYYY-MM-DD" na deň, mesiac a deň v týždni (0 = nedeľa). @param {string} dateStr */

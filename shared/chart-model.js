@@ -36,28 +36,6 @@ export function interpolate(pts, x, field = 'kw', xField = 'hour') {
     return last[field];
 }
 
-/**
- * Krok vodorovnej mriežky: najjemnejší s okrúhlymi číslami, ktorý sa na plátno ešte zmestí.
- * `maxLines` obmedzuje počet čiar podľa dostupnej výšky - na nízkom plátne by ich desať
- * splynulo do jedného stĺpca číslic. Slúži kW v grafe priebehu aj kWh v dennej výrobe, preto
- * rad siaha od štvrtín po tisícky: od malej strechy v zamračenom týždni po stovky kWh za deň.
- * @param {number} maxKw @param {number} [maxLines]
- */
-export function kwGridStep(maxKw, maxLines = 10) {
-    const limit = Math.max(1, Math.min(10, Math.floor(maxLines)));
-    const steps = [0.25, 0.5, 1, 2, 2.5, 5, 10, 20, 25, 50, 100, 200, 250, 500, 1000];
-    return steps.find((s) => maxKw / s <= limit) || steps[steps.length - 1];
-}
-
-/** Hodina v produkčnom okne grafu (HOUR_RANGE). @param {number} hour */
-const inHours = (hour) => hour >= HOUR_RANGE.min && hour <= HOUR_RANGE.max;
-
-/** Body dňa v produkčnom okne grafu (HOUR_RANGE) - mimo neho sú len nulové nočné hodiny,
- * ktoré by skreslili špičku aj text správy dňa. @template {{ hour: number }} T @param {T[]} pts */
-export function visibleHours(pts) {
-    return pts.filter((p) => inHours(p.hour));
-}
-
 // ---- Kruh dňa (rozvrh tarify) -----------------------------------------------------
 // Kruh sa číta ako 24-hodinový: poludnie hore, 06:00 vľavo, 18:00 vpravo, polnoc dole.
 // Deň ide v smere hodinových ručičiek, takže slnko prejde zľava cez vrch doprava.
@@ -162,17 +140,6 @@ function nasobok(o, minutes) {
     const za = minutes - o.od;
     const w = za <= PLAN_ZIVE.plnaMin ? 1 : Math.max(0, (PLAN_ZIVE.doMin - za) / (PLAN_ZIVE.doMin - PLAN_ZIVE.plnaMin));
     return 1 + (o.k - 1) * w;
-}
-
-/**
- * Hodinová predpoveď dneška opravená meraním (opravaPredpovede) - pre graf dňa, aby ukazoval to isté ako dayKwAt.
- * Body pred hranicou ostanú. Bez opravy ten istý zoznam.
- * @param {Array<{hour: number, kw: number}> | null | undefined} realCurve @param {HourPoint[]} hourly @param {number} nowMinutes
- * @returns {HourPoint[]}
- */
-export function opravenaPredpoved(realCurve, hourly, nowMinutes) {
-    const o = opravaPredpovede(realCurve, hourly, nowMinutes);
-    return o ? hourly.map((p) => (p.hour * 60 > o.od ? { ...p, kw: p.kw * nasobok(o, p.hour * 60) } : p)) : hourly;
 }
 
 /**
@@ -282,11 +249,6 @@ export function weekListModel(days, selDay) {
         kwh: Math.round(d.kwhTotal),
         barPct: max > 0 ? Math.round((100 * d.kwhTotal) / max) : 0,
     }));
-}
-
-/** Percento využitia jasnej oblohy pre deň. @param {ForecastDay} day */
-export function usePct(day) {
-    return day.clearKwhTotal > 0 ? Math.round((100 * day.kwhTotal) / day.clearKwhTotal) : null;
 }
 
 // ---- Sprievodca nastavením: kompas, sklon strechy, mriežka panelov -----------------

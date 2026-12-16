@@ -1,49 +1,30 @@
 // Karta 7 dní. Počíta: súčty a najlepší deň z weekStatsModel, kWh v riadkoch z weekListModel,
 // okno na veľké veci z plánu dňa (dnešok presne dayPlan, ako na kartách Môžem? a Teraz), farby
-// hodín z dayHourTiers, hlášky z dayDetailMessage a weekMessage. Tu sa to len skladá pre nový
-// vzhľad - prehľad dní ako predpoveď počasia, detail dňa s grafom z day-chart.js a detail
-// týždňa. Čisté funkcie, čas aj dáta prichádzajú v parametroch. Texty sú v shared/messages.js.
+// hodín z dayHourTiers a hlášku z weekMessage. Tu sa to len skladá - prehľad dní ako predpoveď
+// počasia a detail týždňa; detail dňa je v shared/sedem-detail.js. Čisté funkcie, čas aj dáta
+// prichádzajú v parametroch. Texty sú v shared/messages.js.
 
-import {
-    bestDayIndex,
-    dayKwAt,
-    HOUR_RANGE,
-    opravenaPredpoved,
-    realCurveBoundary,
-    usePct,
-    visibleHours,
-    WEEK_HOURS,
-    weekListModel,
-    weekStatsModel,
-} from './chart-model.js';
-import { installedKw, powerThresholds } from './config.js';
-import { chartLegend, dayChartModel, planCells, slotTone } from './day-chart.js';
+import { bestDayIndex, HOUR_RANGE, WEEK_HOURS, weekListModel, weekStatsModel } from './chart-model.js';
+import { installedKw } from './config.js';
 import { dayHourTiers, forecastDayPlan } from './day-plan.js';
-import { dateParts, dayNameShort, fmt1, fmtSum, weekDayLong, weekDayName, weekDayShort } from './format.js';
+import { dateParts, dayNameShort, fmt1, fmtSum, weekDayName, weekDayShort } from './format.js';
 import {
-    dayChartText,
-    dayTempText,
     sedemBarsText,
-    sedemClearText,
-    sedemDayMessage,
     sedemGuessText,
     sedemHeatText,
     sedemRangeText,
     sedemRowText,
     sedemSumText,
     sedemTitle,
-    sedemWindowTile,
     SKY_WORDS,
     voiceTexts,
     weekMessage,
 } from './messages.js';
-import { mainWindow, planWindows, sunWindows } from './mozem-jadro.js';
+import { sunWindows } from './mozem-jadro.js';
 
-export { mainWindow, sunWindows };
+export { sunWindows };
 import { offlineLead } from './mozem-sky.js';
 import { skyWeather } from './sky.js';
-import { daylightSpan, localDateKey, localMinutes } from './solar.js';
-import { todayCard } from './teraz.js';
 
 /**
  * @typedef {import('./day-plan.js').PlanInput & { zdroj: unknown, loading: boolean,
@@ -77,16 +58,6 @@ export function dayWeather(day) {
 }
 
 /**
- * Riadok pod nadpisom detailu dňa: počasie slovom a teplota dňa
- * („zamračené · 6° / 22°“). Čo v dátach nie je, vypadne; bez oboch prázdny text.
- * @param {ForecastDay} day
- */
-export function dayHeadSub(day) {
-    const weather = dayWeather(day);
-    return [weather ? SKY_WORDS[weather] : '', dayTempText(day)].filter(Boolean).join(' · ');
-}
-
-/**
  * Zelené úseky pásu v riadku dňa: poloha a šírka v % pásu, ktorý ide cez produkčné okno
  * (HOUR_RANGE). Čo je mimo, sa oreže; deň bez okna má pás prázdny.
  * @param {Window[]} windows @returns {Array<{ left: number, width: number }>}
@@ -95,9 +66,6 @@ export function windowBand(windows) {
     const pct = (/** @type {number} */ min) => ((Math.max(SPAN.from, Math.min(SPAN.to, min)) - SPAN.from) / (SPAN.to - SPAN.from)) * 100;
     return windows.map((w) => ({ left: r1(pct(w.from)), width: r1(pct(w.to) - pct(w.from)) })).filter((b) => b.width > 0);
 }
-
-/** Je deň v predpovedi dnešok? Po polnoci pred obnovou dát predpoveď začína ešte včerajškom. @param {SedemInput} input @param {ForecastDay} day */
-const isToday = (input, day) => day.date === localDateKey(input.now, input.site.timezone);
 
 /**
  * Prehľad karty. `kind`: `ask` (appka nepozná polohu), `loading` (prvé načítanie), `offline`
@@ -162,77 +130,6 @@ function rowsOf(days, list, windows, best, estimate) {
             label: sedemRowText({ shown, name: list[i].name, word, kwh: list[i].kwh, windows: windows[i], best: i === best, estimate }),
         };
     });
-}
-
-/**
- * Detail dňa: nadpis s počasím, tri čísla (kWh, špička, okno), graf dňa s pásom plánu (pri
- * dnešku so značkou „teraz“ a nameranou krivkou), čo už nabehlo, strop jasnej oblohy, cena zo
- * siete a hláška. Čísla (kWh a špička na desatinu).
- * @param {SedemData} input @param {number} index deň v `forecast.days` @param {import('./messages.js').Voice} [voice] tón hlášky
- */
-export function sedemDayModel(input, index, voice = 'drzy') {
-    const SEDEM_TEXTS = voiceTexts(voice).SEDEM_TEXTS;
-    const days = input.forecast.days;
-    const day = days[index];
-    const th = powerThresholds(input.plant);
-    const plan = forecastDayPlan(input, index);
-    const windows = sunWindows(plan);
-    const weather = dayWeather(day);
-    const today = isToday(input, day);
-    const nowMin = today ? localMinutes(input.now, input.site.timezone) : null;
-    return {
-        index,
-        first: index === 0,
-        last: index === days.length - 1,
-        title: weekDayLong(day.date, index),
-        weather,
-        sub: [dayHeadSub(day), input.known === 'poloha' ? SEDEM_TEXTS.typical : ''].filter(Boolean).join(' · '),
-        nums: [
-            { value: fmt1(day.kwhTotal), label: SEDEM_TEXTS.kwhDay },
-            { value: Number.isFinite(day.peakKw) ? fmt1(day.peakKw) : '–', label: SEDEM_TEXTS.kwPeak },
-            sedemWindowTile(mainWindow(windows)),
-        ],
-        chart: chartOf(input, day, plan, nowMin),
-        done: nowMin === null ? '' : todayCard(input, plan, nowMin).line,
-        clear: sedemClearText(day.clearKwhTotal, usePct(day)),
-        message: sedemDayMessage(visibleHours(day.hourly), th, windows.length > 0, voice),
-    };
-}
-
-/**
- * Graf dňa z kroku 3 (day-chart.js): predpoveď dňa, pri dnešku nameraná krivka a „teraz“,
- * hranica veľkých spotrebičov, pás plánu s legendou a popis pre čítačku.
- * @param {SedemData} input @param {ForecastDay} day @param {import('./day-plan.js').PlanSlot[]} plan @param {number | null} nowMin
- */
-function chartOf(input, day, plan, nowMin) {
-    const curve = nowMin !== null && input.pv ? input.pv.realCurveToday : [];
-    const hourly = nowMin !== null ? opravenaPredpoved(curve, input.forecast.hourlyToday, nowMin) : day.hourly;
-    const nowKw = nowMin === null ? NaN : dayKwAt(nowMin, curve, hourly, nowMin);
-    const tone = (/** @type {number} */ min) => slotTone(plan[Math.floor(min / plan[0].min)]);
-    const windows = (/** @type {import('./day-chart.js').Tone} */ t) => planWindows(plan, (s) => slotTone(s) === t);
-    const span = daylightSpan(input.site, day.date);
-    return {
-        ...dayChartModel({
-            span,
-            plan,
-            hourly,
-            real: curve,
-            boundary: nowMin === null ? null : realCurveBoundary(curve, nowMin),
-            nowMin,
-            nowKw,
-            limitKw: powerThresholds(input.plant).lowKw,
-            limitText: voiceTexts().TERAZ_TEXTS.limit,
-            preview: null,
-        }),
-        legend: chartLegend(planCells(plan, span)),
-        desc: dayChartText({
-            span,
-            now: nowMin === null ? null : { min: nowMin, kwText: Number.isFinite(nowKw) ? fmt1(nowKw) : '–', tone: tone(nowMin) },
-            sun: windows('sun'),
-            cheap: windows('cheap'),
-            costly: windows('costly'),
-        }),
-    };
 }
 
 /** Rozmery stĺpcov týždňa (viewBox) podľa návrhu: stĺpce od `top` po `base`, pod nimi mená dní. */
@@ -340,20 +237,4 @@ function heatOf(input, days) {
 }
 
 /** @typedef {ReturnType<typeof sedemModel>} SedemModel */
-/** @typedef {ReturnType<typeof sedemDayModel>} SedemDayModel */
 /** @typedef {ReturnType<typeof sedemWeekModel>} SedemWeekModel */
-
-/**
- * Čipy dní nad detailom dňa: skratka dňa (aj pri dnešku - „Dnes“ stojí
- * v nadpise pod nimi), znenie pre čítačku a ktorý deň je otvorený. Znenie začína skratkou:
- * kto ovláda telefón hlasom, povie to, čo vidí (WCAG 2.5.3).
- * @param {import('./solar.js').ForecastDay[]} days @param {number} sel
- */
-export function dayStripModel(days, sel) {
-    return days.map((d, i) => ({
-        index: i,
-        short: dayNameShort(d.date),
-        label: `${dayNameShort(d.date)}, ${weekDayLong(d.date, i)}`,
-        current: i === sel,
-    }));
-}

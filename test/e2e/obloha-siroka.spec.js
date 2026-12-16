@@ -420,68 +420,41 @@ test.describe('klávesnica na počítači', () => {
     });
 });
 
-// Graf v detaile dňa karty 7 dní (krok 8, úloha z kontroly): nápis hranice veľkých spotrebičov neprekrýva krivky
-// ani značku „teraz“ (polohu počíta shared/day-chart.js).
+// Detail dňa karty 7 dní (docs/navrhy/7dni-detail-dna.html, A) na každej šírke: nič z neho nevytŕča do strán a graf je
+// celý v skle, aj v stĺpci 7 dní prehľadu.
 
 /**
- * Vykreslené popisky grafu a čo nápis hranice prekrýva: body kriviek (predpoveď, nameraná),
- * značku „teraz“, čiaru náhľadu a čas nad ňou v jeho obdĺžniku.
- * @param {import('@playwright/test').Page} page @param {string} sel graf (#sd-day-chart)
+ * Prvky detailu dňa, ktoré vytŕčajú zo svojho skla či z obrazovky (meno triedy a o koľko px).
+ * @param {import('@playwright/test').Page} page
  */
-const popiskyGrafu = (page, sel) =>
-    page.locator(sel).evaluate((chart) => {
-        const lim = /** @type {Element} */ (chart.querySelector('.dc-limit-t')).getBoundingClientRect();
-        const svg = /** @type {SVGSVGElement} */ (chart.querySelector('svg'));
-        const ctm = /** @type {DOMMatrix} */ (svg.getScreenCTM());
-        const inside = (/** @type {{ x: number, y: number }} */ p) =>
-            p.x >= lim.left && p.x <= lim.right && p.y >= lim.top && p.y <= lim.bottom;
-        /** @type {string[]} */
-        const hits = [];
-        for (const path of chart.querySelectorAll('.dc-fc, .dc-real')) {
-            const curve = /** @type {SVGPathElement} */ (path);
-            const len = curve.getTotalLength();
-            for (let i = 0; i <= len; i += 0.5)
-                if (inside(curve.getPointAtLength(i).matrixTransform(ctm))) hits.push(curve.getAttribute('class') ?? '');
+const vytrca = (page) =>
+    page.locator('#sd-day').evaluate((den) => {
+        const box = den.getBoundingClientRect();
+        /** @type {string[]} */ const zle = [];
+        for (const el of den.querySelectorAll('.dd-sk, .dd-sk *, .dd-hlava *, .dd-velke, .dd-veta, .dd-viac summary')) {
+            const r = el.getBoundingClientRect();
+            if (!r.width) continue;
+            const sk = el.closest('.dd-sk')?.getBoundingClientRect() ?? box;
+            const von = Math.max(sk.left - r.left, r.right - sk.right, box.left - r.left, r.right - box.right);
+            if (von > 1) zle.push(`${el.tagName.toLowerCase()}.${el.getAttribute('class') ?? ''} o ${Math.round(von)} px`);
         }
-        const across = (/** @type {string} */ s) => {
-            const r = chart.querySelector(s)?.getBoundingClientRect();
-            return !!r && r.right >= lim.left && r.left <= lim.right && r.bottom >= lim.top && r.top <= lim.bottom;
-        };
-        if (across('.dc-now-dot')) hits.push('teraz');
-        if (across('.dc-prev')) hits.push('náhľad');
-        if (across('.dc-at-t')) hits.push('čas náhľadu');
-        const px = (/** @type {string} */ s) => [...chart.querySelectorAll(s)].map((e) => e.getBoundingClientRect().height);
-        return {
-            ticks: px('.dc-t'),
-            limit: lim.height,
-            time: px('.dc-at-t'),
-            graf: svg.getBoundingClientRect().width,
-            hits: [...new Set(hits)],
-        };
+        return zle;
     });
 
-test.describe('graf v detaile dňa na každej šírke', () => {
-    const SIRKY = [TELEFON, TABLET_VYSKA, TABLET_SIRKA, POCITAC];
-    const CASY = ['07:30', '13:00', '15:30', '18:00', '21:00'];
-
-    for (const size of SIRKY)
-        test(`šírka ${size.width} px: nápis „veľké spotrebiče“ neprekrýva krivku ani „teraz“ v detaile dňa`, async ({ page }) => {
-            test.slow();
-            /** @type {string[]} */
-            const zle = [];
-            for (const hm of CASY) {
-                const errors = await openObloha(page, size, { time: at(hm) });
-                const stlpce = size === TABLET_SIRKA || size === POCITAC;
-                // Detail dňa: dnes (so značkou „teraz“) a pozajtra.
-                for (const day of [0, 2]) {
-                    if (!stlpce) await page.locator('#nav-7dni').click();
-                    await page.locator(`#sd-days [data-day="${day}"]`).click();
-                    await expect(page.locator('#sd-day-chart .dc-limit-t')).toBeVisible();
-                    for (const h of (await popiskyGrafu(page, '#sd-day-chart')).hits) zle.push(`detail dňa ${day} o ${hm}: ${h}`);
-                    await page.locator('#sd-day-back').click();
-                }
-                expect(errors).toEqual([]);
+test.describe('detail dňa na každej šírke', () => {
+    for (const size of [TELEFON, TABLET_VYSKA, TABLET_SIRKA, POCITAC])
+        test(`šírka ${size.width} px: dnes aj iný deň celý v skle, graf a pás dní na mieste`, async ({ page }) => {
+            const errors = await openObloha(page, size);
+            const stlpce = size === TABLET_SIRKA || size === POCITAC;
+            for (const day of [0, 2]) {
+                if (!stlpce) await page.locator('#nav-7dni').click();
+                await page.locator(`#sd-days [data-day="${day}"]`).click();
+                await expect(page.locator('#sd-day-chart > svg')).toBeVisible();
+                await expect(page.locator('#sd-day-strip .dd-den')).toHaveCount(7);
+                expect(await vytrca(page), `deň ${day}`).toEqual([]);
+                await page.locator('#sd-day-back').click();
             }
-            expect(zle).toEqual([]);
+            expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'stránka ide do strán').toBe(true);
+            expect(errors).toEqual([]);
         });
 });

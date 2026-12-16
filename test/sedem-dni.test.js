@@ -2,42 +2,23 @@
 // (weekStatsModel, weekListModel, dayDetailMessage, weekMessage) a okno z plánu dňa.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestDayIndex, usePct, visibleHours, weekListModel, weekStatsModel } from '../shared/chart-model.js';
-import { ALL_DAYS, ALL_MONTHS, installedKw, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
-import { chartLegend, DAY_CHART, dayChartModel, FULL_DAY, planCells, planLegend } from '../shared/day-chart.js';
+import { bestDayIndex, weekListModel, weekStatsModel } from '../shared/chart-model.js';
+import { installedKw, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
 import { dayHourTiers, dayPlan, forecastDayPlan } from '../shared/day-plan.js';
 import { kwpRoughText } from '../shared/format.js';
 import {
-    dayChartText,
-    dayDetailMessage,
-    dayTempText,
     SEDEM_TEXTS,
     sedemBarsText,
-    sedemClearText,
-    sedemDayMessage,
     sedemGuessText,
     sedemHeatText,
     sedemRowText,
     sedemSumText,
     sedemTitle,
     sedemWindowsText,
-    sedemWindowTile,
     weekMessage,
 } from '../shared/messages.js';
 import { planWindows } from '../shared/mozem-jadro.js';
-import {
-    dayHeadSub,
-    dayStripModel,
-    dayWeather,
-    mainWindow,
-    rowName,
-    sedemDayModel,
-    sedemModel,
-    sedemWeekModel,
-    sunWindows,
-    WEEK_HEAT,
-    windowBand,
-} from '../shared/sedem-dni.js';
+import { dayWeather, rowName, sedemModel, sedemWeekModel, sunWindows, WEEK_HEAT, windowBand } from '../shared/sedem-dni.js';
 import { typicalSettings } from '../shared/settings.js';
 import { FIXED_NOW, fixtureData, pvAt } from './helpers.js';
 
@@ -56,35 +37,11 @@ const input = {
 };
 const m = (/** @type {number} */ h, /** @type {number} */ min = 0) => h * 60 + min;
 
-/** Predpoveď, v ktorej má jeden deň výrobu stiahnutú na zlomok (slabý deň bez okna). @param {number} index @param {number} f */
-function weakDay(index, f) {
-    const days = forecast.days.map((d, i) =>
-        i === index ? { ...d, kwhTotal: d.kwhTotal * f, peakKw: d.peakKw * f, hourly: d.hourly.map((p) => ({ ...p, kw: p.kw * f })) } : d,
-    );
-    return { ...forecast, days };
-}
-
 test('rowName: Dnes, Zajtra, potom skratka dňa s dňom v mesiaci', () => {
     assert.deepEqual(
         forecast.days.map((d, i) => rowName(d.date, i)),
         ['Dnes', 'Zajtra', 'Po 7.', 'Ut 8.', 'St 9.', 'Št 10.', 'Pi 11.'],
     );
-});
-
-test('dayTempText: celé stupne od najnižšej po najvyššiu, pod nulou mínus, bez teploty nič', () => {
-    assert.equal(dayTempText({ tempMinC: 6.4, tempMaxC: 21.6 }), '6° / 22°');
-    assert.equal(dayTempText({ tempMinC: -3.2, tempMaxC: 4 }), '−3° / 4°');
-    // -0,4 sa zaokrúhli na nulu, nie na „−0°“.
-    assert.equal(dayTempText({ tempMinC: -0.4, tempMaxC: 0.2 }), '0° / 0°');
-    assert.equal(dayTempText({ tempMinC: null, tempMaxC: null }), '');
-});
-
-test('dayHeadSub: počasie slovom a teplota dňa; čo v dátach nie je, vypadne', () => {
-    const day = forecast.days[0];
-    assert.equal(dayHeadSub(day), `jasno · ${dayTempText(day)}`);
-    assert.equal(dayHeadSub({ ...day, tempMinC: null, tempMaxC: null }), 'jasno');
-    assert.equal(dayHeadSub({ ...day, cloudAvgPct: null }), dayTempText(day));
-    assert.equal(dayHeadSub({ ...day, cloudAvgPct: null, tempMinC: null, tempMaxC: null }), '');
 });
 
 test('dayWeather: stav z oblačnosti tou istou hranicou ako obloha, bez oblačnosti nič', () => {
@@ -109,14 +66,6 @@ test('windowBand: poloha okna v páse cez produkčné okno 5-21 h, orezanie, pr�
         ]).length,
         2,
     );
-});
-
-test('mainWindow: najdlhšie okno, pri zhode skoršie; bez okien null', () => {
-    assert.equal(mainWindow([]), null);
-    const a = { from: m(8), to: m(10) };
-    const b = { from: m(11), to: m(15) };
-    const c = { from: m(16), to: m(20) };
-    assert.equal(mainWindow([a, b, c]), b);
 });
 
 test('forecastDayPlan: dnešok je presne dayPlan, iný deň z predpovede toho dňa a jeho pásma tarify', () => {
@@ -212,40 +161,6 @@ test('sedemModel: poloha bez panelov - typická strecha, odhad v riadkoch a výz
     assert.ok(s.rows.every((r) => r.kwh.startsWith('~') && r.label.endsWith('odhad pre typickú strechu')));
 });
 
-test('sedemDayModel: dnešok - čísla, okno, „teraz“, nameraná krivka a čo nabehlo', () => {
-    const d = sedemDayModel(input, 0);
-    const day = forecast.days[0];
-    assert.equal(d.title, 'Dnes 5.9.');
-    assert.equal(d.sub, dayHeadSub(day));
-    assert.match(d.sub, /^jasno · \d+° \/ \d+°$/);
-    const w = mainWindow(sunWindows(dayPlan(input)));
-    assert.deepEqual(d.nums, [{ value: '61,4', label: 'kWh za deň' }, { value: '7,9', label: 'kW špička' }, sedemWindowTile(w)]);
-    assert.ok(d.chart.now, 'pri dnešku je značka teraz');
-    assert.ok(d.chart.real, 'a nameraná krivka');
-    assert.match(d.done, /^Predpoveď 61,4 kWh, už nabehlo/);
-    assert.equal(d.clear, sedemClearText(day.clearKwhTotal, usePct(day)));
-    assert.deepEqual(d.message, dayDetailMessage(visibleHours(day.hourly), powerThresholds(PLANT)));
-    assert.match(d.chart.desc, /^Výroba od 05:00 do 21:00\. Teraz 13:00: /);
-    assert.deepEqual(d.chart.legend, chartLegend(planCells(dayPlan(input))));
-    assert.equal(d.first, true);
-    assert.equal(d.last, false);
-});
-
-test('sedemDayModel: iný deň bez „teraz“ a bez merania; deň bez okna „bez okna“ a slabý deň', () => {
-    const d = sedemDayModel(input, 6);
-    assert.equal(d.chart.now, null);
-    assert.equal(d.chart.real, '');
-    assert.equal(d.done, '');
-    assert.equal(d.last, true);
-    assert.doesNotMatch(d.chart.desc, /Teraz/);
-    const weak = sedemDayModel({ ...input, forecast: weakDay(4, 0.15) }, 4);
-    assert.deepEqual(weak.nums[2], { value: '–', label: 'bez okna' });
-    assert.equal(weak.message.title, 'Slabý deň');
-    assert.match(weak.chart.desc, /Okno na veľké veci nebude\./);
-    // Typická strecha to povie aj v detaile.
-    assert.equal(sedemDayModel({ ...input, known: 'poloha' }, 2).sub, `${dayHeadSub(forecast.days[2])} · typická strecha`);
-});
-
 test('sedemWeekModel: čísla zo súhrnu, 7 stĺpcov, mapa 7 × hodiny, hláška weekMessage', () => {
     const w = sedemWeekModel(input);
     const stats = weekStatsModel(forecast.days, input.pv, forecast.tomorrowSunny);
@@ -309,10 +224,6 @@ test('texty karty 7 dní', () => {
         sedemRowText({ shown: 'Dnes', name: 'Dnes', word: null, kwh: 3, windows: [], best: true, estimate: true }),
         'Dnes, 3 kWh, bez okna, najlepší deň, odhad pre typickú strechu',
     );
-    assert.deepEqual(sedemWindowTile({ from: m(10, 15), to: m(14, 30) }), { value: '10:15', label: 'do 14:30' });
-    assert.deepEqual(sedemWindowTile(null), { value: '–', label: 'bez okna' });
-    assert.equal(sedemClearText(65, 94), 'Jasná obloha by dala 65,0 kWh, predpoveď je 94 % z toho.');
-    assert.equal(sedemClearText(0, null), '');
     assert.equal(
         sedemBarsText(
             [
@@ -330,63 +241,4 @@ test('texty karty 7 dní', () => {
         ]),
         'Hodiny, keď slnko stačí na veľké spotrebiče: Dnes od 9 do 12 h, Zajtra vôbec.',
     );
-    const th = powerThresholds(PLANT);
-    const pts = visibleHours(forecast.days[0].hourly);
-    assert.deepEqual(sedemDayMessage(pts, th, true), dayDetailMessage(pts, th));
-    assert.equal(sedemDayMessage(pts, th, false).title, 'Slabý deň');
-});
-
-test('dayChartText: bez „teraz“ pre iný deň, s ním teraz výkon a stav', () => {
-    const w = [{ from: m(9), to: m(17) }];
-    assert.equal(
-        dayChartText({ span: FULL_DAY, now: null, sun: [], cheap: w, costly: [] }),
-        'Výroba počas dňa. Okno na veľké veci nebude. Lacná sieť 09:00 – 17:00.',
-    );
-    assert.equal(
-        dayChartText({ span: FULL_DAY, now: { min: m(13), kwText: '5,0', tone: 'sun' }, sun: w, cheap: [], costly: [] }),
-        'Výroba počas dňa. Teraz 13:00: 5,0 kW, slnko stačí. Okno na veľké veci 09:00 – 17:00.',
-    );
-    assert.equal(
-        dayChartText({ span: FULL_DAY, now: { min: m(13), kwText: '0,0', tone: 'plain' }, sun: [], cheap: [], costly: w }),
-        'Výroba počas dňa. Teraz 13:00: 0,0 kW, bežná cena. Okno na veľké veci dnes nebude. Drahá sieť 09:00 – 17:00.',
-    );
-});
-
-test('dayChartModel: bez „teraz“ (iný deň) značka chýba a stupnica ide len z kriviek', () => {
-    /** @type {import('../shared/config.js').Tariff} */
-    const flat = {
-        currency: '€',
-        bands: [{ id: 'j', name: 'Cena', level: 'bezna', price: null }],
-        schedules: [{ days: ALL_DAYS, months: ALL_MONTHS, changes: [{ from: '00:00', band: 'j' }] }],
-    };
-    const plan = forecastDayPlan({ ...input, tariff: flat }, 2);
-    const geo = dayChartModel({
-        span: FULL_DAY,
-        plan,
-        hourly: forecast.days[2].hourly,
-        real: [],
-        boundary: null,
-        nowMin: null,
-        nowKw: 99,
-        limitKw: 2,
-        limitText: 'veľké spotrebiče',
-        preview: null,
-    });
-    assert.equal(geo.now, null);
-    assert.equal(geo.real, '');
-    // Výkon „teraz“ (99 kW) do stupnice nevstúpi, keď značka nie je.
-    assert.ok(geo.limitY < DAY_CHART.base - 12);
-    assert.deepEqual(
-        planLegend(planCells(plan)).map((l) => l.tone),
-        ['sun', 'plain'],
-    );
-});
-
-test('dayStripModel: skratka dňa aj pri dnešku, celé meno pre čítačku, otvorený deň', () => {
-    const days = /** @type {any} */ ([{ date: '2026-09-05' }, { date: '2026-09-06' }, { date: '2026-09-07' }]);
-    assert.deepEqual(dayStripModel(days, 2), [
-        { index: 0, short: 'So', label: 'So, Dnes 5.9.', current: false },
-        { index: 1, short: 'Ne', label: 'Ne, Zajtra 6.9.', current: false },
-        { index: 2, short: 'Po', label: 'Po, Pondelok 7.9.', current: true },
-    ]);
 });

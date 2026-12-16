@@ -1,13 +1,14 @@
 // Karta 7 dní: prehľad dní ako predpoveď počasia (nadpis s najlepším dňom, súčet
-// týždňa, riadky so zeleným pásom okna), detail dňa s grafom z karty Teraz a detail týždňa so
-// stĺpcami a mapou hodina × deň. Všetko počíta shared/sedem-dni.js (nad modelmi karty 7 dní
-// ) a texty sú v shared/messages.js - tu sa len zapisuje do DOM.
+// týždňa, riadky so zeleným pásom okna), detail dňa „Z čoho dom v ten deň žije“ (docs/navrhy/7dni-detail-dna.html, A)
+// a detail týždňa so stĺpcami a mapou hodina × deň. Všetko počíta shared/sedem-dni.js a shared/sedem-detail.js
+// a texty sú v shared/messages.js - tu sa len zapisuje do DOM.
 
 import { escapeHtml, weekDayPosition } from '../../shared/format.js';
 import { voiceTexts } from '../../shared/messages.js';
-import { dayStripModel, sedemDayModel, sedemModel, sedemWeekModel, WEEK_BARS, WEEK_HEAT } from '../../shared/sedem-dni.js';
-import { dayChartHtml, legendHtml } from '../day-chart.js';
-import { weatherIcon } from './icons.js';
+import { detailDna, GRAF, odcitanieHodiny, pasDni, sedemDetail } from '../../shared/sedem-detail.js';
+import { sedemModel, sedemWeekModel, WEEK_BARS, WEEK_HEAT } from '../../shared/sedem-dni.js';
+import { spotrebicePlanu } from '../../shared/spotreba-dna.js';
+import { tokIcon, vecIcon, weatherIcon } from './icons.js';
 import { dashboard, shows } from '../state.js';
 import { setHtml, setText, show } from './write.js';
 
@@ -35,7 +36,7 @@ function rowsHtml(rows) {
         .join('');
 }
 
-/** Tri čísla v detaile: veľké číslo a popisok pod ním. @param {Array<{ value: string, label: string }>} nums */
+/** Tri čísla v detaile týždňa: veľké číslo a popisok pod ním. @param {Array<{ value: string, label: string }>} nums */
 const numsHtml = (nums) => nums.map((n) => `<div><b>${escapeHtml(n.value)}</b>${escapeHtml(n.label)}</div>`).join('');
 
 /** Prehľad dní, výzvy a stavy bez dát. @param {ReturnType<typeof sedemModel>} m @param {Dom} dom @param {Texts['SEDEM_TEXTS']} SEDEM_TEXTS */
@@ -65,52 +66,176 @@ function renderList(m, dom, SEDEM_TEXTS) {
 }
 
 /**
- * Čipy dní vedľa šípky späť: na ktorom dni týždňa stojíme a že sa dá listovať ďalej. Tie isté ako
- * (dayStripModel). Deň prepnú poslucháč v sedem-interactions.js.
- * @param {ReturnType<typeof dayStripModel>} chips
+ * Pás 7 dní nad detailom (pasDni): skratka, ikona počasia, celé kWh - žlté, keď deň prekročí hranicu veľkých spotrebičov.
+ * Deň prepne poslucháč v sedem-interactions.js.
+ * @param {ReturnType<typeof pasDni>} dni
  */
-const stripHtml = (chips) =>
-    chips
+const pasHtml = (dni) =>
+    dni
         .map(
-            (c) =>
-                `<button type="button" class="day-chip" data-day="${c.index}" aria-label="${escapeHtml(c.label)}"${c.current ? ' aria-current="true"' : ''}>` +
-                `${escapeHtml(c.short)}</button>`,
+            (d) =>
+                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}"${d.current ? ' aria-current="true"' : ''}${d.nad ? ' data-nad' : ''}>` +
+                // Medzera za skratkou: bez nej by text tlačidla bol „So61“ a nesedel by so začiatkom jeho mena.
+                `<b>${escapeHtml(d.kratko)}</b> ${d.ikona ? weatherIcon(d.ikona) : '<span class="wi"></span>'}<small>${escapeHtml(d.kwh)}</small></button>`,
         )
         .join('');
 
-/** Detail dňa. @param {SedemData} data @param {number} index @param {Dom} dom @param {AppState['voice']} voice */
-function renderDay(data, index, dom, voice) {
-    const SEDEM_TEXTS = voiceTexts(voice).SEDEM_TEXTS;
-    const d = sedemDayModel(data, index, voice);
-    const days = data.forecast.days;
+/**
+ * Graf dňa ako SVG (model v shared/sedem-detail.js): čiary osi, stĺpce polhodín, jasná obloha, „teraz“, hodiny, ikony
+ * a teploty po troch hodinách a plochy na ťuknutie. Zvolená hodina `hod` ostane sýta, ostatné stĺpce zoslabnú.
+ * @param {ReturnType<typeof detailDna>['graf']} g @param {number | null} hod
+ */
+function grafSvg(g, hod) {
+    const ciary = g.ciary
+        .map(
+            (c) =>
+                `<path class="dd-mriezka" d="M0 ${c.y}H${GRAF.sirka}"/><text x="${g.w}" y="${c.y + 4}" text-anchor="end">${escapeHtml(c.text)}</text>`,
+        )
+        .join('');
+    const stlpce = g.stlpce
+        .map(
+            (s) =>
+                `<g${hod !== null && s.hod !== hod ? ' class="dd-tlm"' : ''}>` +
+                s.casti.map((c) => `<rect x="${s.x}" y="${c.y}" width="${s.w}" height="${c.h}" data-t="${c.tone}"/>`).join('') +
+                '</g>',
+        )
+        .join('');
+    const jasna = g.jasna ? `<path class="dd-jasna" d="${g.jasna}"/>` : '';
+    const teraz = g.teraz === null ? '' : `<path class="dd-teraz" d="M${g.teraz} 0V${g.zaklad}"/>`;
+    const hodiny = g.hodiny
+        .map((h) => `<text x="${h.x}" y="${g.zaklad + GRAF.hodinyY}" text-anchor="${h.kotva}">${h.text}</text>`)
+        .join('');
+    const bloky = g.bloky
+        .map(
+            (b) =>
+                (b.ikona ? weatherIcon(b.ikona, `x="${b.ikonaX}" y="${g.zaklad + GRAF.ikonyY}" width="24" height="24"`) : '') +
+                (b.teplota === null
+                    ? ''
+                    : `<text class="dd-t" x="${b.x}" y="${g.zaklad + GRAF.teplotyY}" text-anchor="middle">${escapeHtml(b.teplota)}</text>`),
+        )
+        .join('');
+    const tuk = g.tuk.map((t) => `<rect class="dd-tuk" data-h="${t.hod}" x="${t.x}" y="0" width="${t.w}" height="${g.h}"/>`).join('');
+    return `<svg viewBox="0 0 ${g.w} ${g.h}" aria-hidden="true">${ciary}${stlpce}${jasna}${teraz}${hodiny}${bloky}${tuk}</svg>`;
+}
+
+/** Posledný výpočet detailu - nový len pri iných dátach či v inej minúte. */
+let pamat = { kluc: /** @type {unknown[]} */ ([]), sd: /** @type {ReturnType<typeof sedemDetail> | null} */ (null) };
+
+/**
+ * Detail všetkých dní (sedemDetail) - drahší výpočet, preto ho render drží, kým sa nezmenia dáta, s ktorými ráta.
+ * Susedné dni pri listovaní tak nerátajú nič znova. @param {SedemData & AppState} state
+ */
+function detailTyzdna(state) {
+    const kluc = [
+        state.forecast,
+        state.ucenie,
+        state.bojler,
+        state.bezi,
+        state.doma,
+        state.tariff,
+        state.site,
+        state.plant,
+        state.pv,
+        state.autoDen,
+        state.domDnes,
+        state.known,
+        Math.floor(state.now.getTime() / 60000),
+    ];
+    if (!pamat.sd || kluc.some((k, i) => k !== pamat.kluc[i])) {
+        pamat = { kluc, sd: sedemDetail(state, spotrebicePlanu(state.doma, state.bojler, state.now)) };
+    }
+    return /** @type {ReturnType<typeof sedemDetail>} */ (pamat.sd);
+}
+
+/** Detail dňa. @param {SedemData & AppState} state @param {number} index @param {Dom} dom */
+function renderDay(state, index, dom) {
+    const SEDEM_TEXTS = voiceTexts(state.voice).SEDEM_TEXTS;
+    const sd = detailTyzdna(state);
+    const d = detailDna(state, sd, index, state.voice);
+    const days = state.forecast.days;
     setText(dom.sdDayBackText, SEDEM_TEXTS.back);
-    // Na úzkom telefóne sa čipy posúvajú do strán - nový deň sa postaví do stredu pásu.
-    if (setHtml(dom.sdDayStrip, stripHtml(dayStripModel(days, index)))) {
+    // Na úzkom telefóne sa pás dní posúva do strán - nový deň sa postaví do stredu pásu.
+    if (setHtml(dom.sdDayStrip, pasHtml(pasDni(sd, index, d.odhad)))) {
         const chip = dom.sdDayStrip.querySelector('[aria-current]');
         if (chip instanceof HTMLElement) dom.sdDayStrip.scrollLeft = chip.offsetLeft - (dom.sdDayStrip.clientWidth - chip.offsetWidth) / 2;
     }
     // Po prelistovaní dňa ho ohlási čítačka.
     setText(dom.sdDayLive, weekDayPosition(days[index].date, index, days.length));
     setText(dom.sdDayTitle, d.title);
-    setHtml(dom.sdDayIcon, d.weather ? weatherIcon(d.weather) : '');
     show(dom.sdDaySub, d.sub !== '');
     setText(dom.sdDaySub, d.sub);
-    dom.sdDayNums.classList.toggle('est', data.known === 'poloha');
-    setHtml(dom.sdDayNums, numsHtml(d.nums));
-    setHtml(dom.sdDayChart, dayChartHtml(d.chart));
-    dom.sdDayChart.setAttribute('aria-label', d.chart.desc);
-    setHtml(dom.sdDayLegend, legendHtml(d.chart.legend));
-    for (const [el, text] of /** @type {const} */ ([
-        [dom.sdDayDone, d.done],
-        [dom.sdDayClear, d.clear],
-    ])) {
-        show(el, text !== '');
-        setText(el, text);
-    }
-    show(dom.sdDayFacts, !!(d.done || d.clear));
-    setText(dom.sdDayMsgTitle, d.message.title);
-    setText(dom.sdDayMsgBody, d.message.body);
-    setText(dom.sdDayHint, SEDEM_TEXTS.dayHint);
+    dom.sdDayVelke.classList.toggle('est', d.odhad);
+    setText(dom.sdDayKwh, d.velke);
+    setText(dom.sdDayVeta, d.veta);
+    renderGraf(state, sd, d, index, dom);
+    renderSpotreba(d, SEDEM_TEXTS, dom);
+}
+
+/**
+ * Graf dňa s čítaním zvolenej hodiny a legendou.
+ * @param {SedemData & AppState} state @param {ReturnType<typeof sedemDetail>} sd @param {ReturnType<typeof detailDna>} d
+ * @param {number} index @param {Dom} dom
+ */
+function renderGraf(state, sd, d, index, dom) {
+    const SEDEM_TEXTS = voiceTexts(state.voice).SEDEM_TEXTS;
+    const odc = odcitanieHodiny(sd, index, state.weekHour, state.voice);
+    setText(dom.sdDayOdcN, odc.nadpis);
+    setText(dom.sdDayOdcT, odc.text);
+    setHtml(dom.sdDayChart, grafSvg(d.graf, state.weekHour));
+    dom.sdDayChart.setAttribute('aria-label', d.popis);
+    const Z = SEDEM_TEXTS.detailZdroje;
+    const leg = [
+        ...d.spotreba.zdroje.map((z) => `<span><i data-t="${z.k}"></i>${Z[z.k]}</span>`),
+        `<span><i data-t="navyse"></i>${SEDEM_TEXTS.detailLegenda.navyse}</span>`,
+        `<span><i data-t="jasna"></i>${SEDEM_TEXTS.detailLegenda.jasna}</span>`,
+    ];
+    setHtml(dom.sdDayLegend, leg.join(''));
+}
+
+/**
+ * Spotreba po zdrojoch, auto zo slnka, kto koľko minie, kedy čo zapnúť a počasie podrobne.
+ * @param {ReturnType<typeof detailDna>} d @param {Texts['SEDEM_TEXTS']} SEDEM_TEXTS @param {Dom} dom
+ */
+function renderSpotreba(d, SEDEM_TEXTS, dom) {
+    const Z = SEDEM_TEXTS.detailZdroje;
+    setText(dom.sdDaySpN, SEDEM_TEXTS.detailSpotreba);
+    setText(dom.sdDaySp, `${d.spotreba.spolu} kWh`);
+    setHtml(
+        dom.sdDayStoh,
+        d.spotreba.zdroje.map((z) => (z.podiel > 0 ? `<i data-t="${z.k}" style="flex:${z.podiel} 1 0"></i>` : '')).join(''),
+    );
+    setHtml(
+        dom.sdDayZdroje,
+        d.spotreba.zdroje.map((z) => `<p><b>${escapeHtml(z.text)}</b><small><i data-t="${z.k}"></i>${Z[z.k]}</small></p>`).join(''),
+    );
+    setText(dom.sdDayVon, d.spotreba.von);
+    show(dom.sdDayAuto, d.spotreba.auto !== null);
+    setHtml(
+        dom.sdDayAuto,
+        d.spotreba.auto === null ? '' : `${vecIcon('auto')}<span>${SEDEM_TEXTS.detailAuto}</span><b>${d.spotreba.auto} km</b>`,
+    );
+    setText(dom.sdDayKtoN, SEDEM_TEXTS.detailKto);
+    setHtml(
+        dom.sdDayKto,
+        d.kto
+            .map(
+                (k) =>
+                    `<p class="dd-kto">${k.id === 'dom' ? tokIcon('dom') : vecIcon(k.id === 'spotrebice' ? 'pracka' : k.id)}` +
+                    `<span>${SEDEM_TEXTS.detailVeci[k.id]}</span><span class="dd-pruh" aria-hidden="true"><i style="width:${k.sirka}%"></i></span><b>${escapeHtml(k.text)}<span class="sr"> kWh</span></b></p>`,
+            )
+            .join(''),
+    );
+    show(dom.sdDayKedyD, d.kedy.length > 0);
+    setText(dom.sdDayKedyN, SEDEM_TEXTS.detailKedy);
+    setHtml(
+        dom.sdDayKedy,
+        d.kedy.map((k) => `<p class="dd-riadok"><span>${escapeHtml(k.meno)}</span><span>${escapeHtml(k.text)}</span></p>`).join(''),
+    );
+    setText(dom.sdDayPocN, SEDEM_TEXTS.detailPocasie);
+    setHtml(
+        dom.sdDayPoc,
+        d.pocasie.map((p) => `<p class="dd-riadok"><span>${escapeHtml(p.k)}</span><span>${escapeHtml(p.v)}</span></p>`).join(''),
+    );
 }
 
 /** Stĺpce dní ako SVG: najlepší zelený, ostatné biele priesvitné, nad stĺpcom kWh. @param {ReturnType<typeof sedemWeekModel>['bars']} bars */
@@ -202,7 +327,8 @@ export function renderSedem(state, dom) {
     show(dom.sdDay, detail === 'day');
     show(dom.sdWeek, detail === 'week');
     renderList(m, dom, voiceTexts(state.voice).SEDEM_TEXTS);
-    if (data && detail === 'day') renderDay(data, Math.min(state.weekDay, data.forecast.days.length - 1), dom, state.voice);
+    if (data && detail === 'day')
+        renderDay({ ...state, forecast: data.forecast }, Math.min(state.weekDay, data.forecast.days.length - 1), dom);
     if (data && detail === 'week') renderWeek(data, dom, state.voice);
     moveFocus(state, detail, dom, y);
 }

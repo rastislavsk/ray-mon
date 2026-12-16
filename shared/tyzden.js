@@ -5,10 +5,9 @@
 // polnoci. Čisté funkcie bez DOM, texty skladá shared/messages-core.js.
 
 import { MINUTES_PER_DAY, PLAN_DNA, PREDPOVED_HODINY, TARIFF_LIMITS, TYZDEN } from './config.js';
-import { forecastDayPlan } from './day-plan.js';
 import { dayNameShort, weekDayName } from './format.js';
 import { planDnaRowText, terazNudzaText, terazRiadokText, terazVecText } from './messages-core.js';
-import { dayCtx, programDraw } from './mozem-jadro.js';
+import { dayCtx, denCtx, programDraw } from './mozem-jadro.js';
 import { cheapFrom, chosen, najlepsiDen, podielDrahy, podielSlnka, vec, volne } from './plan-dna.js';
 import { skyWeather } from './sky.js';
 import { localDateKey } from './solar.js';
@@ -28,7 +27,7 @@ const STEP = TARIFF_LIMITS.stepMin;
 
 /**
  * Dni od dneška: každý so svojím plánom a tým, čo sa v ňom zmestí na slnko (dnes od teraz, iný deň
- * od polnoci). Len keď predpoveď začína dneškom - inak by poradie dňa nesedelo - a je čo plánovať.
+ * od polnoci so svojou spotrebou domu). Len keď predpoveď začína dneškom - inak by poradie dňa nesedelo - a je čo plánovať.
  * @param {import('./day-plan.js').PlanInput} input @param {readonly string[]} devices
  */
 export function dniTyzdna(input, devices) {
@@ -37,10 +36,8 @@ export function dniTyzdna(input, devices) {
     if (!forecast || !list.length || forecast.days[0]?.date !== localDateKey(input.now, input.site.timezone)) return [];
     const ctx = dayCtx(input);
     return forecast.days.slice(0, TYZDEN.dni).map((day, index) => {
-        const dctx =
-            index === 0
-                ? ctx
-                : { ...ctx, nowMin: 0, plan: forecastDayPlan({ ...input, forecast }, index), weakToday: day.peakKw < ctx.th.weakPeakKw };
+        // Iný deň má svoj dom aj klímu (denCtx) - s dnešnými by sobotu plánoval ako dnešnú stredu.
+        const dctx = index === 0 ? ctx : denCtx(ctx, { ...input, forecast }, index);
         return { day, index, name: weekDayName(day.date, index), ctx: dctx, slnko: najlepsiDen(dctx, input.tariff.currency, list) };
     });
 }

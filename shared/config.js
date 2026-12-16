@@ -1535,6 +1535,26 @@ export const VYHLAD = { maxDni: 3 };
  */
 export const TYZDEN = { dni: 4, minPodiel: 0.25 };
 
+/**
+ * Detail dňa na karte 7 dní (docs/navrhy/7dni-detail-dna.html, A, 16. 12. 2026). Ikona dňa ukáže dážď, keď za deň naprší
+ * aspoň `dazdIkonaMm`, sneh pri aspoň `snehHod` hodinách sneženia; podnadpis povie dážď od `dazdTextMm`. Os grafu ide do
+ * najvyššej polhodiny týždňa, nahor na najmenší krok z `krokyKw`, pri ktorom je čiar najviac `ciar`. Do siete pod
+ * `vonMinKwh` je „takmer nič“. Spotrebič je „zo slnka“ od podielu `slnkoPodiel`, „časť zo slnka“ od TYZDEN.minPodiel.
+ * Spotrebič, ktorému je čas jedno (bez slnka, sieť celý deň za rovnakú cenu), graf kreslí od `bezCasuMin` - odhad. Nameranú
+ * spotrebu domu dneška z histórie Workera si otvorený detail dneška pýta najviac raz za `domObnovaMin` minút.
+ */
+export const DETAIL_DNA = {
+    dazdIkonaMm: 3,
+    dazdTextMm: 0.5,
+    snehHod: 3,
+    krokyKw: [1, 2, 5, 10],
+    ciar: 5,
+    vonMinKwh: 0.5,
+    slnkoPodiel: 0.85,
+    bezCasuMin: 1080,
+    domObnovaMin: 15,
+};
+
 export const OZNAMENIA = {
     hours: [7, 8, 9],
     hour: 9,

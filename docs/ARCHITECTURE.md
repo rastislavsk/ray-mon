@@ -93,11 +93,12 @@ aktuálneho času. Všetko, čo potrebuje, dostane parametrom.
 | `dnes-nebo.js`                                                               | Karta Dnes hore: výkon, počasie a slnko v čase posuvníka dňa, východ a západ na ňom a kam bežec skočí pod prstom.                      |
 | `teraz.js`                                                                   | Karta Teraz novej appky: číslo, odporúčanie a plán z `hero-model.js` a `day-plan.js`, pás odporúčaní.                                  |
 | `teraz-scena.js`                                                             | Scéna toku energie na karte Teraz: výroba, dom a sieť ako čísla bez slov, počet lúčov a bodov na vedení, veta pre čítačku.             |
-| `day-chart.js`                                                               | Graf dňa v detaile dňa karty 7 dní: oblačnosť, krivky, os kW, hranica s plochou, „teraz“, náhľad, pás plánu, okno.                     |
+| `sedem-detail.js`                                                            | Detail dňa karty 7 dní: deň po minútach (výroba, dom, spotrebiče, bojler), graf po polhodinách, zdroje, pás dní.                       |
+| `spotreba-dna.js`                                                            | Spotreba iného dňa po častiach - tá istá pre tok dňa na karte Teraz aj detail dňa karty 7 dní.                                         |
 | `setup-flow.js`                                                              | Sprievodca nastavením ako zmeny stavu: čo urobí každé tlačidlo a pole, kam ide „Ďalej“ a „Späť“. Pre obe appky.                        |
 | `setup-texts.js`                                                             | Texty a čísla sprievodcu: otázky, nápisy tlačidiel, hlásenia pod poľami, riadky zhrnutia. Pre obe appky.                               |
 | `nastavenie.js`                                                              | Karta Nastavenie novej appky: karta strechy, riadky ELEKTRÁREŇ, výzva dokončiť a záložky pri úprave.                                   |
-| `sedem-dni.js`                                                               | Karta 7 dní novej appky: riadky dní s oknom a počasím, detail dňa a týždňa z modelov karty 7 dní súčasnej appky.                       |
+| `sedem-dni.js`                                                               | Karta 7 dní novej appky: riadky dní s oknom a počasím a detail týždňa z modelov karty 7 dní súčasnej appky.                            |
 
 **`boot.js` – vstup stránky.** `index.html` spúšťa len jeho; on načíta `app.js` dynamickým
 `import()` a keď sa graf modulov nezíde (stará verzia modulu z cache prehliadača po nasadení),
@@ -313,39 +314,23 @@ Karta Teraz má v oboch appkách to isté rozloženie (súčasná vo vlastných 
 návrh A v `docs/navrhy/terazky-ako-obloha.html`). Ciferník a denný prstenec zanikli, ich úlohu
 preberá graf dňa. `terazModel` v `shared/teraz.js` berie výkon, pásmo a odporúčanie z `heroModel`
 a plán z `dayPlan`. Graf dňa bol od 11. 11. 2026 v paneli zdola na karte Dnes; 23. 11. 2026 zanikol
-(`docs/navrhy/dnes-nizsie-dlazdice.html`) a krivku dňa ukazuje už len detail dňa karty 7 dní. Kreslí ju
-`web/day-chart.js`; ťah po čase obsluhuje `web/teraz-gestures.js` - dnes pre posuvník dňa karty Dnes. Meranie, ktoré mlčí (`pvFreshness`), už nie
-je výkon „teraz“ v žiadnej appke (`freshPowerKw` v `shared/hero-model.js`): číslo, graf aj veta
-karty Môžem? vtedy počítajú z krivky dňa a povedia, že je to odhad a odkedy meranie mlčí. Geometriu grafu kreslí
-`shared/day-chart.js` (návrh C2 v `docs/navrhy/terazky-casova-os.html`): hore oblačnosť po hodinách
-ako riadok buniek (sýtosť je oblačnosť), predpoveď ako prerušovanú čiaru, nameranú krivku po posledný
-bod ako plnú, os kW s okrúhlym krokom (`kwGridStep`), hranicu veľkých spotrebičov (`lowKw`
-z `powerThresholds`, od nej je plán zelený) a plochu pod krivkou dňa – sýtu nad hranicou, jemnú pod
-ňou (`fillPath`). Pod grafom je pás plánu po polhodinách – bunka má farbu štvrťhodiny vo svojom
-strede – a pod ním zátvorka nad každým oknom, keď slnko stačí, s nápisom „Zapni veľké · 9–17:30“
-pod najdlhším (`fitLabel`, ten istý ako v páse spotrebičov v 7 dňoch súčasnej appky). Graf je zároveň posúvač času
-(`role="slider"`): prst, kurzor aj šípky ukážu náhľad. V novej appke je náhľad krok navigácie (`preview`
-v kroku histórie), takže ho zruší aj Späť; posun po grafe nový krok nepridá. V súčasnej appke krokom
-nie je, rovnako ako vybraný deň. Pás odporúčaní listuje prehliadač (`scroll-snap`), bodky ukazujú stránku zo stavu.
+(`docs/navrhy/dnes-nizsie-dlazdice.html`) a 16. 12. 2026 aj z detailu dňa karty 7 dní (nahradil ho graf spotreby, nižšie).
+Ťah po čase obsluhuje `web/teraz-gestures.js` - dnes pre posuvník dňa karty Dnes. Meranie, ktoré mlčí (`pvFreshness`), už nie
+je výkon „teraz“ v žiadnej appke (`freshPowerKw` v `shared/hero-model.js`): číslo aj veta
+karty Môžem? vtedy počítajú z krivky dňa a povedia, že je to odhad a odkedy meranie mlčí.
+Pás odporúčaní listuje prehliadač (`scroll-snap`), bodky ukazujú stránku zo stavu.
 
 Karta 7 dní ukazuje dni ako predpoveď počasia. `shared/sedem-dni.js` berie súčty a najlepší deň
 z `weekStatsModel` (deň vyberá `bestDayIndex`, ten istý v oboch appkách), celé kWh riadkov
-z `weekListModel`, hlášky z `dayDetailMessage` a `weekMessage` – čísla sú tie isté ako na karte
+z `weekListModel`, hlášku z `weekMessage` – čísla sú tie isté ako na karte
 7 dní súčasnej appky. Zelený pás v riadku je okno na veľké veci: zelené úseky plánu dňa po
 štvrťhodinách (`forecastDayPlan` v `day-plan.js`; dnešok je presne `dayPlan`, takže okno sedí
 s kartami Môžem? a Teraz, iný deň počíta to isté z predpovede toho dňa). Ikona počasia je
 z priemernej oblačnosti dňa cez `skyWeather` (tá istá hranica ako obloha) a kreslí ju vlastná
-sada troch SVG v `web/render/icons.js`. Detail dňa kreslí ten istý graf ako karta Teraz
-(`web/day-chart.js`, spoločný pre obe appky), pri inom dni než dnešok bez značky „teraz“. „Teraz“ je
-bod na konci nameranej krivky, stlmené bunky pásu plánu, ktoré už prešli, a bez náhľadu aj čiara
-náhľadu s časom – stojí na „teraz“, kým ju prst neposunie. Krivky sú v SVG, ktoré sa s grafom
-zväčšuje; popisky (hodiny, čísla osi kW, nápis hranice veľkých spotrebičov, čas náhľadu, nápis okna) sú
-HTML nad ním s pevnou veľkosťou v px, takže na tablete a počítači nerastú. Nápis hranice kladie
-`limitSpot` v `shared/day-chart.js` tak, aby na žiadnej šírke neprekryl krivky, bod
-„teraz“ ani čiaru náhľadu (aj s časom nad ňou): tesne nad čiaru na konci alebo na začiatku, inak nad
-krivku. Keď prst pri náhľade prejde ponad nápis, nápis preskočí na voľné miesto. Polohy sú dve – pre úzky graf a pre
-graf široký aspoň 448 px – a vyberá ich container query v `css/`. Detail je krok
-navigácie (`detail` v kroku histórie): Späť, Escape aj šípka späť (v detaile dňa prvý čip v riadku
+sada SVG v `web/render/icons.js` (v detaile dňa aj noc, dážď a sneh). Detail dňa „Z čoho dom v ten deň žije“
+(`docs/navrhy/7dni-detail-dna.html`, A) počíta `shared/sedem-detail.js` pre všetky dni naraz (os grafu je jedna pre
+týždeň) a render ho drží, kým sa nezmenia dáta. Detail je krok
+navigácie (`detail` v kroku histórie): Späť, Escape aj šípka späť (v detaile dňa pri nadpise pod pásom
 dní) vrátia do prehľadu, posun prehľadu aj fokus na riadok si pamätá render. Listovanie dní
 v detaile nový krok nepridá; ťahom, čipmi aj šípkami na klávesnici ho vedie `web/day-pager.js`,
 ten istý ako v súčasnej appke.

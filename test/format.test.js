@@ -5,7 +5,6 @@ import {
     fmt1,
     fmt2,
     fmtSum,
-    formatGridKw,
     kwpText,
     weekDayLabel,
     weekDayLong,
@@ -26,9 +25,6 @@ test('čísla a popisky', () => {
     assert.equal(fmtSum(1234567, 0), '1 234 567');
     assert.equal(kwpText(10.44), '10,44 kWp');
     assert.equal(kwpText(5.2), '5,20 kWp');
-    assert.equal(formatGridKw(2), '2');
-    assert.equal(formatGridKw(0.25), '0,25');
-    assert.equal(formatGridKw(0.5), '0,5');
     assert.equal(weekDayShort('2026-09-05', 0), 'Dnes');
     assert.equal(weekDayShort('2026-09-06', 1), 'Zajtra');
     assert.equal(weekDayShort('2026-09-07', 2), 'Po');
