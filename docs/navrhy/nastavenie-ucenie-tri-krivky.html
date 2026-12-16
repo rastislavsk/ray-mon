@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>Strecha oproti predpovedi: tri krivky</title>
+        <link rel="stylesheet" href="../../css/zaklad.css" />
+        <link rel="stylesheet" href="../../css/dnes.css" />
+        <link rel="stylesheet" href="../../css/nastavenie.css" />
+        <style>
+            /* Návrh (16. 12. 2026): graf strechy v Nastavenie › Učenie z histórie s krivkou pre každú oblačnosť. Náhľady majú
+               štýly a písmo appky (css/), šírka telefónu 360 px. „U teba dnes“ sú skutočné čísla modelu zo 16. 12. 2026,
+               „Keď sa naučí všetko“ sú vymyslené na ukážku. */
+            body {
+                --s1: #3b6fb6;
+                --s2: #2a5596;
+                margin: 0;
+                padding: 16px 0;
+                display: flex;
+                flex-wrap: wrap;
+                gap: 24px;
+                align-items: flex-start;
+            }
+            .telefon {
+                width: 360px;
+            }
+            .telefon h2 {
+                margin: 0 14px;
+                font-size: 1rem;
+            }
+            .telefon figure {
+                border-top: 0;
+                margin: 0;
+                padding: 0;
+            }
+            /* Nové štýly grafu. */
+            .uk-leg {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 2px 14px;
+                margin: 0;
+                padding: 0;
+                list-style: none;
+                font-size: 0.8125rem;
+            }
+            .uk-leg li {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                color: #fff;
+            }
+            .uk-leg i {
+                width: 14px;
+                height: 4px;
+                border-radius: 2px;
+                background: var(--k);
+            }
+            .uk-leg .malo {
+                color: var(--dim);
+            }
+            [data-k='0'] {
+                --k: #ffd166;
+            }
+            [data-k='1'] {
+                --k: #fff;
+            }
+            [data-k='2'] {
+                --k: #8ec5ff;
+            }
+            .ns-ucenie-grafy polyline[data-k] {
+                stroke: var(--k);
+                stroke-width: 2;
+                stroke-linecap: round;
+            }
+            .ns-ucenie-grafy circle[data-k] {
+                fill: var(--k);
+                opacity: 1;
+            }
+            .ns-ucenie-grafy line.mriezka {
+                stroke: rgba(255, 255, 255, 0.14);
+                stroke-dasharray: none;
+            }
+        </style>
+    </head>
+    <body>
+        <section class="telefon">
+            <h2>U teba dnes (skutočné čísla)</h2>
+            <div id="dnes" class="glass ns-ucenie-grafy"></div>
+        </section>
+        <section class="telefon">
+            <h2>Keď sa naučí všetko (vymyslené čísla)</h2>
+            <div id="vsetko" class="glass ns-ucenie-grafy"></div>
+        </section>
+        <script>
+            const MENA = ['Jasno', 'Polojasno', 'Zamračené'];
+            const X = (h) => 44 + ((h - 7) / 10) * 204;
+            const Y = (v) => 50 - (v - 1) * 76;
+            // Hodina s násobkom presne 1 nie je naučená (menej ako 5 dní) - krivka tam nie je.
+            function graf(id, data) {
+                const krivky = data
+                    .map((o, k) => {
+                        const useky = [];
+                        o.forEach((v, i) => {
+                            if (v === 1) return;
+                            if (i && o[i - 1] !== 1) useky.at(-1).push([X(7 + i), Y(v)]);
+                            else useky.push([[X(7 + i), Y(v)]]);
+                        });
+                        return useky
+                            .map(
+                                (u) =>
+                                    `<polyline data-k="${k}" points="${u.map((b) => b.join(',')).join(' ')}"></polyline>` +
+                                    u.map(([x, y]) => `<circle data-k="${k}" cx="${x}" cy="${y}" r="2.6"></circle>`).join(''),
+                            )
+                            .join('');
+                    })
+                    .join('');
+                const os = [1.5, 1, 0.5]
+                    .map(
+                        (v, i) =>
+                            `<line class="${i === 1 ? 'zaklad' : 'mriezka'}" x1="40" x2="256" y1="${Y(v)}" y2="${Y(v)}"></line>` +
+                            `<text x="34" y="${Y(v) + 3.5}" text-anchor="end">${['+50 %', '0 %', '−50 %'][i]}</text>`,
+                    )
+                    .join('');
+                const hod = [7, 12, 17]
+                    .map((h) => `<text x="${X(h)}" y="108" text-anchor="middle">${h}${h === 17 ? ' h' : ''}</text>`)
+                    .join('');
+                document.getElementById(id).innerHTML =
+                    `<figure><figcaption>Strecha oproti predpovedi</figcaption><ul class="uk-leg">` +
+                    data
+                        .map((o, k) => {
+                            const malo = o.every((v) => v === 1);
+                            return `<li data-k="${k}"${malo ? ' class="malo"' : ''}><i></i>${MENA[k]}${malo ? ' – málo dní' : ''}</li>`;
+                        })
+                        .join('') +
+                    `</ul><svg viewBox="0 0 260 112">${os}${krivky}${hod}</svg><p class="ns-ucenie-veta">Prerušovaná čiara je predpoveď: nad ňou ` +
+                    `strecha dáva viac, ako sľúbila, pod ňou menej. O toľko appka predpoveď posunie. Hodina má bod, keď je na ňu aspoň 5 dní.</p></figure>`;
+            }
+            const nic = Array(11).fill(1);
+            graf('dnes', [nic, nic, [1, 1, 0.725, 0.878, 0.974, 0.858, 0.558, 0.5, 0.5, 1, 1]]);
+            graf('vsetko', [
+                [0.82, 0.95, 1.06, 1.1, 1.12, 1.12, 1.1, 1.07, 1.02, 0.9, 0.78],
+                [0.7, 0.84, 0.93, 1.02, 1.05, 1.06, 1.03, 0.96, 0.88, 0.76, 0.66],
+                [0.6, 0.66, 0.73, 0.85, 0.95, 0.88, 0.78, 0.7, 0.62, 0.56, 0.5],
+            ]);
+        </script>
+    </body>
+</html>

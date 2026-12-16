@@ -9,7 +9,7 @@ import { shareUrl } from '../../shared/settings.js';
 import { savedSettings } from '../../shared/setup-flow.js';
 import { escapeHtml } from '../../shared/format.js';
 import { nastavenieModel } from '../../shared/nastavenie.js';
-import { UCENIE_GRAF } from '../../shared/nastavenie-ucenie.js';
+import { STRECHA_GRAF, UCENIE_GRAF } from '../../shared/nastavenie-ucenie.js';
 import { IMPORT_OFFER, importOfferText, LINK_ERRORS } from '../../shared/setup-texts.js';
 import { qrPainter } from '../qr.js';
 import { plantGrid, renderWizard } from './sprievodca.js';
@@ -652,6 +652,38 @@ const popisky = (p, y, cls = '') =>
     p.map((t) => `<text x="${t.x}" y="${t.y ?? y}" text-anchor="middle"${cls ? ` class="${cls}"` : ''}>${escapeHtml(t.t)}</text>`).join('');
 
 /**
+ * Graf strechy (docs/navrhy/nastavenie-ucenie-tri-krivky.html): legenda a krivka s bodmi hodín pre každú oblačnosť.
+ * @param {NonNullable<Model['ucenie']['grafy']>['strecha']} s
+ */
+function grafStrechyHtml(s) {
+    const S = STRECHA_GRAF;
+    const legenda = s.krivky
+        .map((c) => `<li data-k="${c.k}"${c.malo ? ' data-malo' : ''}><i aria-hidden="true"></i>${escapeHtml(c.nazov)}</li>`)
+        .join('');
+    const ciary = s.ciary
+        .map(
+            (c) =>
+                `<line class="${c.zaklad ? 'zaklad' : 'mriezka'}" x1="${S.od}" y1="${c.y}" x2="${S.po}" y2="${c.y}"></line>` +
+                `<text x="${S.popis}" y="${c.y + 3.5}" text-anchor="end">${escapeHtml(c.t)}</text>`,
+        )
+        .join('');
+    const krivky = s.krivky
+        .flatMap((c) =>
+            c.useky.map(
+                (u) =>
+                    `<polyline data-k="${c.k}" points="${u.map((b) => `${b.x},${b.y}`).join(' ')}"></polyline>` +
+                    u.map((b) => `<circle data-k="${c.k}" cx="${b.x}" cy="${b.y}" r="2.6"></circle>`).join(''),
+            ),
+        )
+        .join('');
+    return (
+        `<figure><figcaption>${escapeHtml(s.nazov)}</figcaption><ul class="ns-ucenie-leg">${legenda}</ul>` +
+        `<svg viewBox="0 0 ${S.w} ${S.h}" role="img" aria-label="${escapeHtml(s.popis)}">${ciary}${krivky}${popisky(s.os, S.os)}</svg>` +
+        `<p class="ns-ucenie-veta">${escapeHtml(s.veta)}</p></figure>`
+    );
+}
+
+/**
  * Graf klímy (docs/navrhy/ucenie-klima.html, N2): bodky dní, čiara, s ktorou appka ráta, a značka s popiskou pri 0 °C.
  * @param {NonNullable<NonNullable<Model['ucenie']['grafy']>['klima']>} k @param {string} box
  */
@@ -709,17 +741,10 @@ function renderUcenie(u, dom) {
     if (g) {
         const G = UCENIE_GRAF;
         const box = `viewBox="0 0 ${G.w} ${G.h}"`;
-        const s = g.strecha;
         const d = g.dom;
-        const stlpce = s.stlpce
-            .map((c) => `<rect x="${c.x}" y="${c.y}" width="${c.w}" height="${c.h}" data-tone="${c.viac ? 'viac' : 'menej'}"></rect>`)
-            .join('');
         setHtml(
             dom.nsUcenieGrafy,
-            `<figure><figcaption>${escapeHtml(s.nazov)}</figcaption>` +
-                `<svg ${box} role="img" aria-label="${escapeHtml(s.popis)}"><line x1="0" y1="${G.stred}" x2="${G.w}" y2="${G.stred}"></line>${stlpce}` +
-                `${popisky(s.popisky, 0, 'hodn')}${popisky(s.os, G.os)}</svg>` +
-                `<p class="ns-ucenie-veta">${escapeHtml(s.veta)}</p></figure>` +
+            grafStrechyHtml(g.strecha) +
                 `<figure><figcaption>${escapeHtml(d.nazov)}</figcaption>` +
                 `<svg ${box} role="img" aria-label="${escapeHtml(d.popis)}">` +
                 `<line class="zaklad" x1="0" y1="${d.zakladY}" x2="${G.w}" y2="${d.zakladY}"></line>` +

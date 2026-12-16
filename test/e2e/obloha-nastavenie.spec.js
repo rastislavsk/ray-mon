@@ -1943,6 +1943,8 @@ test.describe('bojler na prebytky', () => {
             ],
         );
         const model = { ...naucene({ dni: [], snimky: [], behy: [], today: d, od: null }), dni: 12 };
+        // Zamračené naučené od 9:00 do 11:00, jasno a polojasno ešte nie.
+        model.oprava[2].splice(9, 3, 0.7, 0.9, 1.1);
         /** @type {any[]} */ const dopyty = [];
         await page.route(WORKER_UCENIE_URL, (route) => {
             const telo = JSON.parse(route.request().postData() ?? '{}');
@@ -1968,7 +1970,11 @@ test.describe('bojler na prebytky', () => {
         await expect(page.locator('#ns-ucenie-suhrn tbody th')).toHaveText(suhrn?.riadky.map((r) => r.nazov) ?? []);
         await expect(page.locator('#ns-ucenie-suhrn tbody td:last-child')).toHaveText(suhrn?.riadky.map((r) => r.naucene) ?? []);
         await expect(page.locator('#ns-ucenie-grafy .ns-ucenie-veta')).toHaveText([UCENIE_TEXTS.strechaVeta, UCENIE_TEXTS.domVeta]);
-        await expect(page.locator('#ns-ucenie-grafy svg').first().locator('text')).toContainText(['7', '12', '17 h']);
+        const strecha = page.locator('#ns-ucenie-grafy figure').first();
+        await expect(strecha.locator('text')).toHaveText(['+50 %', '0 %', '−50 %', '7', '12', '17 h']);
+        await expect(strecha.locator('li')).toHaveText(['Jasno – málo dní', 'Polojasno – málo dní', 'Zamračené']);
+        await expect(strecha.locator('polyline')).toHaveCount(1);
+        await expect(strecha.locator('circle[data-k="2"]')).toHaveCount(3);
         await expect(page.locator('#ns-ucenie-kroky li')).toHaveText(UCENIE_TEXTS.ako.kroky);
         await expect(page.locator('#ns-ucenie-kroky')).toBeHidden();
         await page.locator('#ns-ucenie-ako-h').click();
