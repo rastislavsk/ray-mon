@@ -466,8 +466,10 @@ M2 (14. 12.) narazil na vtedajší strop 6 kWh, hoci zásuvka merala okolo 8 kWh
 Hodina, v ktorej je medián domu nad `PLAN_ZIVE.domMax` (nabíjanie auta, niečo veľké), sa do profilu domu nezaráta
 (`hodinaDomu` v `shared/ucenie.js`, to isté pravidlo má `domDnes` večerného prepisu auta), 24. 11. 2026.
 „Začať odznova“ v Nastavení len posunie deň, od ktorého sa učí (`ucenie-od-v1`), a najprv sa pýta v okne `#ns-odznova-sheet`
-(`appSheet: 'odznova'`). Sekcia vysvetľuje, čo sa appka naučila (`docs/navrhy/nastavenie-ucenie-vysvetlenie.html`, P1 + V2 + D, 30. 11. 2026): grafy s osami, percentom najväčšej odchýlky a prerušovanou čiarou bez učenia, veta pod každým, zbalené „Ako sa
-appka učí“ (`UCENIE_TEXTS.ako`) a kým nemá `UCENIE.minDni` dní, dieliky dní a „3 z 5 dní“. Nad grafmi je súhrn
+(`appSheet: 'odznova'`). Sekcia vysvetľuje, čo sa appka naučila (`docs/navrhy/nastavenie-ucenie-vysvetlenie.html`, P1 + V2 + D, 30. 11. 2026): grafy s osami a prerušovanou čiarou bez učenia, veta pod každým, zbalené „Ako sa
+appka učí“ (`UCENIE_TEXTS.ako`) a kým nemá `UCENIE.minDni` dní, dieliky dní a „3 z 5 dní“. Strecha má krivku pre každú oblačnosť
+(jasno žltá, polojasno biela, zamračené svetlomodrá, `docs/navrhy/nastavenie-ucenie-tri-krivky.html`, 16. 12. 2026): bod je len pri naučenej
+hodine (násobok iný ako 1), trieda bez nej má v legende „málo dní“. Nad grafmi je súhrn
 (`docs/navrhy/nastavenie-ucenie-suhrn.html`, S2 + S3 + B1): veta a tabuľka „bez učenia → naučené“ - strecha po triedach
 oblačnosti za deň (oprava vážená typickým jasným dňom, `VAHA_HODINY`), dom za deň, bojler po pásmach priemernej teploty
 vonku. Bojler sa hreje do hranice Hriať do (`bojler.hranica`), bez nej „po termostat“; čiary oddeľujú súhrn, grafy a Ako. Ranné oznámenie (service worker)

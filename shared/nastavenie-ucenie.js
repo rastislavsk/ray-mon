@@ -1,6 +1,6 @@
 // Nastavenie › Učenie z histórie (docs/navrhy/plan-dna-ucenie.html, variant B; vysvetlenie a potvrdenie
 // docs/navrhy/nastavenie-ucenie-vysvetlenie.html, P1 + V2 + D, 30. 11. 2026): z koľkých dní sa appka učí, čo sa naučila -
-// strecha oproti predpovedi za jasna a spotreba domu v pracovný deň ako malé grafy s osami a porovnaním s tým, s čím appka
+// strecha oproti predpovedi, krivka pre každú oblačnosť (docs/navrhy/nastavenie-ucenie-tri-krivky.html, 16. 12. 2026), a spotreba domu v pracovný deň ako malé grafy s osami a porovnaním s tým, s čím appka
 // ráta bez učenia -, zbalené „Ako sa appka učí“ a „Začať odznova“ s potvrdením. Nad grafmi je súhrn
 // (docs/navrhy/nastavenie-ucenie-suhrn.html, S2 + S3 + B1, 30. 11. 2026): veta a tabuľka „bez učenia → naučené“ - strecha
 // po triedach oblačnosti, dom za deň, bojler po pásmach teploty vonku. Klimatizácia (docs/navrhy/ucenie-klima.html, N2,
@@ -31,9 +31,14 @@ export const UCENIE_TEXTS = {
     zDni: (/** @type {number} */ n) => `${n} z ${dni(UCENIE.minDni)}`,
     zostava: (/** @type {number} */ n) => `ešte ${dni(n)}`,
     zatial: `Appka si pamätá, ako dni naozaj dopadli. Od ${UCENIE.minDni} dní začne podľa toho opravovať predpoveď a plán.`,
-    strecha: 'Strecha oproti predpovedi, keď je jasno',
-    strechaPopis: 'Oprava predpovede za jasna po hodinách od 7:00 do 17:00: nad čiarou strecha dáva viac, pod ňou menej.',
-    strechaVeta: 'Čiara je predpoveď: nad ňou strecha dáva viac, ako sľúbila, pod ňou menej. O toľko appka predpoveď posunie.',
+    strecha: 'Strecha oproti predpovedi',
+    strechaPopis:
+        'Oprava predpovede po hodinách od 7:00 do 17:00 za jasna, polojasna a zamračena: nad čiarou strecha dáva viac, pod ňou menej.',
+    strechaVeta:
+        'Prerušovaná čiara je predpoveď: nad ňou strecha dáva viac, ako sľúbila, pod ňou menej. O toľko appka predpoveď posunie. ' +
+        `Hodina má bod, keď je na ňu aspoň ${dni(UCENIE.minDni)}.`,
+    triedy: ['Jasno', 'Polojasno', 'Zamračené'],
+    triedaMalo: (/** @type {string} */ t) => `${t} – málo dní`,
     dom: 'Spotreba domu samého · pracovný deň',
     domPopis: 'Spotreba domu bez spotrebičov po hodinách v pracovný deň.',
     domVeta:
@@ -115,8 +120,14 @@ const VAHA_HODINY = Array.from({ length: 24 }, (_, h) => Math.max(0, Math.sin((M
 /** Hodiny grafu strechy (od 7:00 do 17:00). */
 const HODINY = Array.from({ length: 11 }, (_, i) => 7 + i);
 /** Rozmery malých grafov vo viewBoxe: kresba po `spodok`, pod ňou hodiny na riadku `os`. */
-export const UCENIE_GRAF = { w: 260, h: 94, stred: 40, mierka: 70, hore: 18, spodok: 74, os: 91, kraj: 16 };
+export const UCENIE_GRAF = { w: 260, h: 94, hore: 18, spodok: 74, os: 91 };
 const G = UCENIE_GRAF;
+/**
+ * Graf strechy vo viewBoxe: čiara predpovede vo výške `stred`, násobok o 1 väčší je o `mierka` vyššie, popisky percent
+ * končia na `popis`, čiary idú od `od` po `po`, hodiny od `x0` po `x1` a ich popisky sú na riadku `os`.
+ */
+export const STRECHA_GRAF = { w: 260, h: 112, stred: 50, mierka: 76, popis: 34, od: 40, po: 256, x0: 44, x1: 248, os: 108 };
+const S = STRECHA_GRAF;
 
 /**
  * Sekcia Učenie z histórie (vlastná sekcia karty Nastavenie, docs/navrhy/nastavenie-co-mas-doma.html). Kým sa appka neučí
@@ -149,13 +160,13 @@ export function ucenieSekcia({ ucenie, doma, spolocne, hranica }) {
 const klimaModelu = (u) => u?.klima ?? null;
 
 /**
- * Grafy sekcie: strecha za jasna, dom v pracovný deň a klíma, keď je doma naučená.
+ * Grafy sekcie: strecha za každej oblačnosti, dom v pracovný deň a klíma, keď je doma naučená.
  * @param {Naucene} ucenie @param {import('./ucenie.js').NaucenaKlima | null} klima
  */
 function grafyUcenia(ucenie, klima) {
     const T = UCENIE_TEXTS;
     return {
-        strecha: { nazov: T.strecha, popis: T.strechaPopis, veta: T.strechaVeta, ...grafStrechy(ucenie.oprava[0]) },
+        strecha: { nazov: T.strecha, popis: T.strechaPopis, veta: T.strechaVeta, ...grafStrechy(ucenie.oprava) },
         dom: { nazov: T.dom, popis: T.domPopis, veta: T.domVeta, ...grafDomu(ucenie.dom.prac) },
         klima: klima
             ? {
@@ -168,36 +179,37 @@ function grafyUcenia(ucenie, klima) {
     };
 }
 
-/** Stred popisky v grafe tak, aby text nevyšiel z kresby. @param {number} x */
-const vKresbe = (x) => Math.round(Math.max(G.kraj, Math.min(G.w - G.kraj, x)));
+/** Na desatinu - súradnice v SVG. @param {number} x */
+const r1 = (x) => Math.round(x * 10) / 10;
 
 /**
- * Stĺpce opravy za jasna: od stredovej čiary (predpoveď) hore (strecha dáva viac, `viac`) či dole, výška podľa rozdielu
- * od 1. Najväčší stĺpec hore a dole má popisku s percentom, pod kresbou sú hodiny 7, 12 a 17.
- * @param {number[]} oprava násobky po hodinách
+ * Krivky opravy predpovede pre jasno, polojasno a zamračené (poradie tried modelu, `k` je trieda). Hodina s násobkom presne
+ * 1 nie je naučená - krivka sa tam preruší (`useky`), trieda bez jedinej naučenej hodiny má v legende „málo dní“ (`malo`),
+ * rovnako ako v tabuľke súhrnu. Čiary sú na krajoch opravy (UCENIE.oprava) a na predpovedi (`zaklad`).
+ * @param {number[][]} oprava násobky po triedach a hodinách
  */
 function grafStrechy(oprava) {
-    const sirka = G.w / HODINY.length;
-    const stlpce = HODINY.map((hod, i) => {
-        const d = Math.max(-0.5, Math.min(0.5, oprava[hod] - 1));
-        const h = Math.round(Math.abs(d) * G.mierka * 10) / 10;
-        return { x: Math.round(i * sirka + 2), w: Math.round(sirka - 4), y: d >= 0 ? G.stred - h : G.stred, h, viac: d >= 0, hod, d };
+    const T = UCENIE_TEXTS;
+    const y = (/** @type {number} */ v) => r1(S.stred - (v - 1) * S.mierka);
+    const x = (/** @type {number} */ i) => r1(S.x0 + (i / (HODINY.length - 1)) * (S.x1 - S.x0));
+    const krivky = oprava.map((o, k) => {
+        /** @type {Array<Array<{ x: number, y: number }>>} */ const useky = [];
+        HODINY.forEach((hod, i) => {
+            if (o[hod] === 1) return;
+            if (i === 0 || o[HODINY[i - 1]] === 1) useky.push([]);
+            useky[useky.length - 1].push({ x: x(i), y: y(o[hod]) });
+        });
+        const malo = o.every((v) => v === 1);
+        return { k, useky, malo, nazov: malo ? T.triedaMalo(T.triedy[k]) : T.triedy[k] };
     });
-    /** Popiska najväčšieho stĺpca jedným smerom, keď je rozdiel aspoň 1 %. @param {1 | -1} smer */
-    const popiska = (smer) => {
-        const c = stlpce.reduce((a, b) => (b.d * smer > a.d * smer ? b : a));
-        if (c.d * smer < 0.01) return null;
-        const y = smer > 0 ? Math.max(G.hore - 8, c.y - 4) : Math.min(G.spodok + 9, c.y + c.h + 11);
-        return { x: vKresbe(c.x + c.w / 2), y: Math.round(y), t: percento(c.d) };
-    };
-    const os = [0, 5, 10].map((i, k) => ({
-        x: vKresbe(stlpce[i].x + stlpce[i].w / 2),
-        t: k === 2 ? UCENIE_TEXTS.hodinyKoniec(HODINY[i]) : UCENIE_TEXTS.hodiny(HODINY[i]),
-    }));
     return {
-        stlpce: stlpce.map(({ d: _d, ...c }) => c),
-        popisky: [popiska(1), popiska(-1)].flatMap((p) => (p ? [p] : [])),
-        os,
+        krivky,
+        ciary: [UCENIE.oprava[1], 1, UCENIE.oprava[0]].map((v) => ({
+            y: y(v),
+            t: v === 1 ? T.suhrn.nula : percento(v - 1),
+            zaklad: v === 1,
+        })),
+        os: [0, 5, 10].map((i, n) => ({ x: x(i), t: n === 2 ? T.hodinyKoniec(HODINY[i]) : T.hodiny(HODINY[i]) })),
     };
 }
 

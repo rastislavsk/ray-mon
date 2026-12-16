@@ -714,19 +714,13 @@
     stroke: rgba(255, 255, 255, 0.4);
     stroke-dasharray: 3 3;
 }
-.ns-ucenie-grafy rect[data-tone='viac'] {
-    fill: var(--yes);
-}
-.ns-ucenie-grafy rect[data-tone='menej'] {
-    fill: var(--costly);
-}
 .ns-ucenie-grafy polyline {
     fill: none;
     stroke: #fff;
     stroke-width: 2.5;
     stroke-linejoin: round;
 }
-/* Prerušovaná čiara domu: s čím appka ráta bez učenia. */
+/* Prerušovaná čiara: s čím appka ráta bez učenia (pri streche predpoveď). */
 .ns-ucenie-grafy line.zaklad {
     stroke: rgba(255, 255, 255, 0.55);
     stroke-dasharray: 4 4;
@@ -746,6 +740,53 @@
     opacity: 1;
     stroke: rgba(8, 16, 40, 0.6);
     stroke-width: 2;
+}
+/* Strecha oproti predpovedi (docs/navrhy/nastavenie-ucenie-tri-krivky.html): farba triedy oblačnosti v legende aj krivke. */
+.ns-ucenie-grafy [data-k='0'] {
+    --k: var(--amber-text);
+}
+.ns-ucenie-grafy [data-k='1'] {
+    --k: #fff;
+}
+.ns-ucenie-grafy [data-k='2'] {
+    --k: #8ec5ff;
+}
+.ns-ucenie-grafy polyline[data-k] {
+    stroke: var(--k);
+    stroke-width: 2;
+    stroke-linecap: round;
+}
+.ns-ucenie-grafy circle[data-k] {
+    fill: var(--k);
+    opacity: 1;
+}
+.ns-ucenie-grafy line.mriezka {
+    stroke: rgba(255, 255, 255, 0.14);
+    stroke-dasharray: none;
+}
+.ns-ucenie-leg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 14px;
+    margin: 0;
+    padding: 0;
+    list-style: none;
+    font-size: 0.8125rem;
+    color: #fff;
+}
+.ns-ucenie-leg li {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+.ns-ucenie-leg li[data-malo] {
+    color: var(--dim);
+}
+.ns-ucenie-leg i {
+    width: 14px;
+    height: 4px;
+    border-radius: 2px;
+    background: var(--k);
 }
 .ns-ucenie-grafy text {
     fill: var(--dim);

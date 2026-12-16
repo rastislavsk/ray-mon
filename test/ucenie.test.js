@@ -293,7 +293,9 @@ test('Nastavenie: učenie z histórie - dni, súhrn, grafy a začať odznova', (
     );
     const oprava = [0, 1, 2].map(() => Array(24).fill(1));
     oprava[0][8] = 1.2;
+    oprava[0][9] = 1.1;
     oprava[0][15] = 0.7;
+    oprava[2][12] = 0.5;
     const n = /** @type {any} */ ({
         dni: 23,
         od: null,
@@ -306,17 +308,27 @@ test('Nastavenie: učenie z histórie - dni, súhrn, grafy a začať odznova', (
     assert.doesNotMatch(s.ako.pouzitie, /domácnosti/);
     assert.match(s.okno.text, /za 23 dní, a začne sa učiť od dneška\. Prvých/);
     const g = /** @type {NonNullable<typeof s.grafy>} */ (s.grafy);
-    const c8 = g.strecha.stlpce.find((c) => c.hod === 8);
-    const c15 = g.strecha.stlpce.find((c) => c.hod === 15);
-    assert.deepEqual([c8?.viac, c8?.h, c15?.viac, c15?.h], [true, 14, false, 21]);
-    assert.equal(g.strecha.stlpce.length, 11);
-    // Najväčší stĺpec hore a dole má percento nad a pod sebou, hodiny 7, 12 a 17 pod kresbou.
+    // Krivka pre každú oblačnosť (nastavenie-ucenie-tri-krivky.html): nenaučená hodina ju preruší, trieda bez hodín má málo dní.
     assert.deepEqual(
-        g.strecha.popisky.map((p) => p.t),
-        ['+20 %', '−30 %'],
+        g.strecha.krivky.map((c) => [c.nazov, c.malo, c.useky.map((u) => u.length)]),
+        [
+            ['Jasno', false, [2, 1]],
+            ['Polojasno – málo dní', true, []],
+            ['Zamračené', false, [1]],
+        ],
     );
-    const [hore, dole] = g.strecha.popisky;
-    assert.ok(hore.y < /** @type {any} */ (c8).y && dole.y > /** @type {any} */ (c15).y + /** @type {any} */ (c15).h);
+    const [hore, predpoved, dole] = g.strecha.ciary;
+    assert.deepEqual(
+        g.strecha.ciary.map((c) => [c.t, c.zaklad]),
+        [
+            ['+50 %', false],
+            ['0 %', true],
+            ['−50 %', false],
+        ],
+    );
+    const [[b8], [b15]] = g.strecha.krivky[0].useky;
+    assert.ok(hore.y < b8.y && b8.y < predpoved.y && predpoved.y < b15.y && b15.y < dole.y, 'viac nad čiarou, menej pod ňou');
+    assert.deepEqual(g.strecha.krivky[2].useky[0][0], { x: g.strecha.os[1].x, y: dole.y }, 'polovica o 12:00 leží na −50 %');
     assert.deepEqual(
         g.strecha.os.map((o) => o.t),
         ['7', '12', '17 h'],
@@ -327,7 +339,10 @@ test('Nastavenie: učenie z histórie - dni, súhrn, grafy a začať odznova', (
         spolocne: false,
         hranica: null,
     }).grafy;
-    assert.deepEqual(ploche?.strecha.popisky, [], 'bez opravy žiadne percentá');
+    assert.ok(
+        ploche?.strecha.krivky.every((c) => c.malo && !c.useky.length),
+        'bez opravy žiadna krivka',
+    );
     assert.equal(g.dom.max.t, '0,9 kW o 19:00');
     assert.equal(g.dom.body.split(' ').length, 24);
     assert.ok(g.dom.zakladY > g.dom.max.y, 'čiara bez učenia je pod špičkou');
