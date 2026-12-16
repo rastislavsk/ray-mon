@@ -1,0 +1,1235 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1" />
+        <title>7 dní – detail dňa v dizajne appky</title>
+        <style>
+            /* Návrh (16. 12. 2026): detail dňa na karte 7 dní. Telefón má 360 px ako S22, písmo, farby a rozmery sú z css/teraz.css
+               a css/dnes.css. Čísla sú z appky 16. 12. 2026 o 17:12 (predpoveď s učením, naučený dom, klíma, bojler). */
+            @font-face {
+                font-family: 'Archivo';
+                font-weight: 100 900;
+                font-stretch: 62% 125%;
+                src: url('../../fonts/archivo-obloha.woff2') format('woff2');
+            }
+            :root {
+                color-scheme: dark;
+                --dim: rgba(255, 255, 255, 0.82);
+                --line: rgba(255, 255, 255, 0.16);
+                --slnko: #ffd166;
+                --siet: #7cc4ff;
+                --vt: #ff7a66;
+                --yes: #b9f28c;
+                --glass: rgba(8, 16, 40, 0.3);
+                --sklo: rgba(255, 255, 255, 0.13);
+                --s1: #171926;
+                --s2: #2a2f3b;
+            }
+            html[data-obloha='den'] {
+                --s1: #4f555f;
+                --s2: #666c76;
+                --glass: rgba(8, 16, 40, 0.42);
+                --sklo: rgba(8, 16, 40, 0.3);
+            }
+            * {
+                box-sizing: border-box;
+                -webkit-tap-highlight-color: transparent;
+            }
+            body {
+                margin: 0;
+                background: #0b1226;
+                color: #fff;
+                font-family: 'Archivo', 'Segoe UI', Arial, sans-serif;
+                line-height: 1.45;
+            }
+            button {
+                font: inherit;
+                color: inherit;
+                cursor: pointer;
+            }
+            main {
+                max-width: 1240px;
+                margin: 0 auto;
+                padding: 32px 16px 80px;
+                display: grid;
+                gap: 40px;
+            }
+            section {
+                display: grid;
+                gap: 14px;
+                min-width: 0;
+            }
+            h1,
+            h2,
+            h3,
+            p,
+            ul {
+                margin: 0;
+            }
+            h1 {
+                font-size: clamp(26px, 6vw, 38px);
+                font-weight: 900;
+                line-height: 1.15;
+            }
+            h2 {
+                font-size: 22px;
+                font-weight: 800;
+            }
+            main > section > p,
+            main > section > ul,
+            .popis p,
+            .popis ul {
+                max-width: 76ch;
+                color: var(--dim);
+            }
+            main b {
+                color: #fff;
+            }
+            .volby {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 8px;
+            }
+            .volby button {
+                min-height: 44px;
+                padding: 0 16px;
+                border: 1px solid var(--line);
+                border-radius: 99px;
+                background: none;
+                font-weight: 700;
+            }
+            .volby button[aria-pressed='true'] {
+                background: #fff;
+                color: #0b1226;
+            }
+            .varianty {
+                display: grid;
+                grid-template-columns: repeat(auto-fit, minmax(min(100%, 360px), 1fr));
+                gap: 32px 24px;
+                align-items: start;
+            }
+            .variant {
+                display: grid;
+                gap: 12px;
+                justify-items: center;
+                min-width: 0;
+            }
+            .popis {
+                width: 100%;
+                max-width: 360px;
+                display: grid;
+                gap: 8px;
+                font-size: 15px;
+            }
+            .popis.siroky {
+                max-width: 76ch;
+            }
+            .hore {
+                min-height: 150px;
+                align-content: start;
+            }
+            .popis ul {
+                padding-left: 18px;
+            }
+            .znak {
+                justify-self: start;
+                padding: 1px 10px;
+                border-radius: 99px;
+                background: var(--yes);
+                color: #0b1226;
+                font-size: 12px;
+                font-weight: 800;
+            }
+            .plus::marker {
+                content: '+  ';
+                color: var(--yes);
+            }
+            .minus::marker {
+                content: '–  ';
+                color: #ff9b8a;
+            }
+            .tabulka {
+                overflow-x: auto;
+            }
+            table {
+                width: 100%;
+                min-width: 640px;
+                border-collapse: collapse;
+                font-size: 15px;
+            }
+            th,
+            td {
+                padding: 10px 12px 10px 0;
+                border-bottom: 1px solid var(--line);
+                text-align: left;
+                vertical-align: top;
+            }
+            th {
+                font-size: 13px;
+                color: var(--dim);
+            }
+            td:first-child {
+                font-weight: 700;
+            }
+            figure {
+                margin: 0;
+            }
+            figure img {
+                display: block;
+                width: min(360px, 100%);
+                border-radius: 24px;
+            }
+
+            /* ===== Telefón ===== */
+            .tel {
+                position: relative;
+                width: 360px;
+                margin-inline: -16px;
+                padding: 14px 0 24px;
+                border-radius: 28px;
+                background: linear-gradient(180deg, var(--s1), var(--s2));
+                overflow: hidden;
+                line-height: 1.3;
+            }
+            /* Koľko vidno na S22 bez posunutia: 780 px bez hlavičky (62) a navigácie (64). */
+            .zlom {
+                position: absolute;
+                z-index: 3;
+                left: 0;
+                right: 0;
+                top: 654px;
+                border-top: 1px dashed rgba(255, 255, 255, 0.5);
+                pointer-events: none;
+            }
+            svg.vi {
+                fill: none;
+                stroke: currentColor;
+                stroke-width: 1.7;
+                stroke-linecap: round;
+                stroke-linejoin: round;
+            }
+            .wi-sun {
+                fill: #ffe27a;
+            }
+            .wi-rays {
+                fill: none;
+                stroke: #ffe27a;
+                stroke-width: 2;
+                stroke-linecap: round;
+            }
+            .wi-cloud {
+                fill: #eef3fa;
+            }
+            .wi-cloud.wi-dark {
+                fill: #c9d2de;
+            }
+            .wi-moon {
+                fill: #dfe5f5;
+            }
+            .wi-drop {
+                stroke: #7cc4ff;
+                stroke-width: 2;
+                stroke-linecap: round;
+            }
+            /* Pás dní ako na karte Teraz (.hreben-dni), sedem na šírku. */
+            .dni {
+                display: grid;
+                grid-template-columns: repeat(7, minmax(0, 1fr));
+                gap: 4px;
+                padding: 0 8px;
+            }
+            .dni button {
+                display: grid;
+                justify-items: center;
+                gap: 3px;
+                height: 78px;
+                padding: 8px 0;
+                border: 0;
+                border-radius: 13px;
+                background: rgba(10, 20, 50, 0.38);
+            }
+            .dni b {
+                font-size: 12px;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+            }
+            .dni svg {
+                width: 24px;
+                height: 24px;
+            }
+            .dni small {
+                font-size: 14px;
+                font-weight: 800;
+                font-variant-numeric: tabular-nums;
+            }
+            .dni button[data-nad] small {
+                color: var(--slnko);
+            }
+            .dni button[aria-pressed='true'] {
+                background: linear-gradient(rgba(255, 255, 255, 0.14), rgba(255, 255, 255, 0.14)), rgba(10, 20, 50, 0.38);
+                box-shadow: inset 0 0 0 1.5px rgba(255, 255, 255, 0.55);
+            }
+            .hlava {
+                display: flex;
+                align-items: center;
+                gap: 10px;
+                padding: 14px 18px 0 12px;
+            }
+            .spat {
+                flex: none;
+                display: grid;
+                place-items: center;
+                width: 44px;
+                height: 44px;
+                border: 0;
+                border-radius: 50%;
+                background: var(--sklo);
+            }
+            .spat svg {
+                width: 20px;
+                height: 20px;
+                stroke-width: 2.2;
+            }
+            .hlava h3 {
+                font-size: 22px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1.15;
+            }
+            .hlava p {
+                font-size: 14px;
+            }
+            .velke {
+                padding: 12px 18px 0;
+                font-size: 44px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1.1;
+                font-variant-numeric: tabular-nums;
+            }
+            .velke small {
+                font-size: 24px;
+            }
+            .veta {
+                padding: 2px 18px 0;
+                font-size: 15px;
+                font-weight: 700;
+            }
+            .sk {
+                margin: 12px 14px 0;
+                padding: 14px;
+                border: 1px solid rgba(255, 255, 255, 0.12);
+                border-radius: 22px;
+                background: var(--glass);
+            }
+            .kap {
+                display: flex;
+                justify-content: space-between;
+                align-items: baseline;
+                font-size: 13px;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                color: var(--dim);
+            }
+            .kap b {
+                font-size: 16px;
+                letter-spacing: 0;
+            }
+            .graf svg {
+                display: block;
+                width: 100%;
+                height: auto;
+                overflow: visible;
+            }
+            .graf text {
+                fill: var(--dim);
+                font-size: 11px;
+                font-weight: 700;
+                font-variant-numeric: tabular-nums;
+            }
+            .odcitanie {
+                min-height: 40px;
+                font-size: 13px;
+                color: var(--dim);
+                font-variant-numeric: tabular-nums;
+            }
+            .odcitanie b {
+                font-size: 15px;
+            }
+            .leg {
+                display: flex;
+                flex-wrap: wrap;
+                gap: 4px 12px;
+                margin-top: 8px;
+                font-size: 12px;
+                color: var(--dim);
+            }
+            .leg i,
+            .zdroje i {
+                display: inline-block;
+                width: 9px;
+                height: 9px;
+                margin-right: 5px;
+                border-radius: 50%;
+            }
+            .leg i.obrys {
+                background: rgba(255, 209, 102, 0.25);
+                box-shadow: inset 0 0 0 1.5px var(--slnko);
+            }
+            .stoh {
+                display: flex;
+                gap: 2px;
+                height: 12px;
+                margin: 8px 0;
+                border-radius: 6px;
+                overflow: hidden;
+                background: rgba(255, 255, 255, 0.08);
+            }
+            .zdroje {
+                display: grid;
+                grid-template-columns: repeat(3, 1fr);
+                gap: 6px;
+            }
+            .zdroje b {
+                display: block;
+                font-size: 18px;
+                font-weight: 900;
+                white-space: nowrap;
+                font-variant-numeric: tabular-nums;
+            }
+            .zdroje small {
+                font-size: 12.5px;
+                color: var(--dim);
+                white-space: nowrap;
+            }
+            .pozn {
+                margin-top: 8px;
+                font-size: 13.5px;
+                color: var(--dim);
+            }
+            .kto {
+                display: grid;
+                grid-template-columns: 22px 82px 1fr 46px;
+                align-items: center;
+                gap: 8px;
+                height: 34px;
+                font-size: 14px;
+            }
+            .kto svg {
+                width: 20px;
+                height: 20px;
+            }
+            .kto .pruh {
+                height: 8px;
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.08);
+            }
+            .kto .pruh i {
+                display: block;
+                height: 100%;
+                border-radius: 4px;
+                background: rgba(255, 255, 255, 0.75);
+            }
+            .kto b {
+                text-align: right;
+                font-variant-numeric: tabular-nums;
+            }
+            .viac {
+                margin: 4px 18px 0;
+            }
+            details {
+                border-bottom: 1px solid var(--line);
+            }
+            summary {
+                display: flex;
+                align-items: center;
+                gap: 8px;
+                min-height: 48px;
+                font-size: 15px;
+                font-weight: 700;
+                cursor: pointer;
+                list-style: none;
+            }
+            summary::-webkit-details-marker {
+                display: none;
+            }
+            summary span {
+                margin-left: auto;
+                color: var(--dim);
+                font-weight: 600;
+            }
+            summary::after {
+                content: '';
+                width: 7px;
+                height: 7px;
+                margin: 0 4px 3px auto;
+                border-right: 2px solid var(--dim);
+                border-bottom: 2px solid var(--dim);
+                transform: rotate(45deg);
+            }
+            summary span + *,
+            summary:has(span)::after {
+                margin-left: 2px;
+            }
+            details[open] summary::after {
+                margin-bottom: -3px;
+                transform: rotate(-135deg);
+            }
+            .riadok {
+                display: flex;
+                justify-content: space-between;
+                gap: 10px;
+                padding: 8px 0;
+                border-top: 1px solid rgba(255, 255, 255, 0.1);
+                font-size: 14px;
+                font-variant-numeric: tabular-nums;
+            }
+            .riadok span:last-child {
+                text-align: right;
+                color: var(--dim);
+            }
+
+            /* ===== B: obloha dňa ===== */
+            .nebo {
+                position: relative;
+                height: 250px;
+                margin-top: 8px;
+            }
+            .nebo .obraz {
+                position: absolute;
+                inset: 0;
+                overflow: hidden;
+                -webkit-mask: linear-gradient(transparent, #000 12%, #000 80%, transparent);
+                mask: linear-gradient(transparent, #000 12%, #000 80%, transparent);
+            }
+            .nebo .slnko-k {
+                position: absolute;
+                width: 70px;
+                height: 70px;
+                margin: -35px;
+                border-radius: 50%;
+                background: #fff8dc;
+                box-shadow: 0 0 60px 26px rgba(255, 236, 170, 0.55);
+            }
+            .nebo .mrak {
+                position: absolute;
+                border-radius: 50%;
+                background: #e6ebf4;
+                filter: blur(22px);
+            }
+            .nebo .obsah {
+                position: relative;
+                padding: 14px 18px;
+                text-shadow: 0 1px 10px rgba(0, 0, 0, 0.5);
+            }
+            .nebo .num {
+                font-size: 62px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1;
+                font-variant-numeric: tabular-nums;
+            }
+            .nebo .num small {
+                font-size: 24px;
+            }
+            .nebo .pod {
+                margin-top: 6px;
+                font-weight: 800;
+            }
+            .os {
+                padding: 0 18px;
+            }
+            .os input {
+                width: 100%;
+                height: 44px;
+                margin: 0;
+                accent-color: #fff;
+                touch-action: pan-y;
+            }
+            .os div {
+                display: flex;
+                justify-content: space-between;
+                margin-top: -6px;
+                font-size: 12px;
+                font-weight: 700;
+            }
+            .pas {
+                display: grid;
+                grid-auto-flow: column;
+                grid-auto-columns: 146px;
+                gap: 10px;
+                padding: 14px 14px 0;
+                overflow-x: auto;
+                scrollbar-width: none;
+            }
+            .pas > div {
+                display: flex;
+                flex-direction: column;
+                gap: 4px;
+                height: 148px;
+                padding: 14px;
+                border: 1px solid rgba(255, 255, 255, 0.2);
+                border-radius: 22px;
+                background: var(--glass);
+            }
+            .pas h4 {
+                margin: 0;
+                font-size: 12px;
+                font-weight: 800;
+                letter-spacing: 0.06em;
+                text-transform: uppercase;
+                color: var(--dim);
+            }
+            .pas b {
+                margin-top: auto;
+                font-size: 22px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1.1;
+            }
+            .pas p {
+                font-size: 13px;
+            }
+            .pas .stoh {
+                flex: none;
+                margin: 4px 0;
+            }
+
+            /* ===== C: dlaždice ako na karte Teraz ===== */
+            .tok {
+                display: flex;
+                align-items: center;
+                gap: 6px;
+                height: 56px;
+                padding: 8px 18px 0;
+                white-space: nowrap;
+            }
+            .tok svg {
+                flex: none;
+                width: 22px;
+                height: 22px;
+            }
+            .tok b {
+                font-size: 17px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+            }
+            .tok small {
+                font-size: 12px;
+                font-weight: 800;
+            }
+            .tok i {
+                position: relative;
+                flex: 1;
+                height: 10px;
+                background: linear-gradient(rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.4)) center / 100% 1.5px no-repeat;
+            }
+            .tok i::after {
+                content: '';
+                position: absolute;
+                left: calc(50% - 4px);
+                border-block: 5px solid transparent;
+                border-left: 8px solid var(--slnko);
+            }
+            .tok i[data-dnu]::after {
+                border-left: 0;
+                border-right: 8px solid #a8dcff;
+            }
+            .mriezka {
+                display: grid;
+                grid-template-columns: 1fr 1fr;
+                gap: 10px;
+                padding: 8px 14px 0;
+            }
+            .dl {
+                display: flex;
+                flex-direction: column;
+                height: 168px;
+                padding: 14px;
+                border-radius: 24px;
+                background: var(--sklo);
+            }
+            .dl .kruh {
+                display: grid;
+                place-items: center;
+                width: 44px;
+                height: 44px;
+                border-radius: 50%;
+                background: rgba(255, 255, 255, 0.14);
+            }
+            .dl .kruh svg {
+                width: 24px;
+                height: 24px;
+            }
+            .dl .c {
+                margin-top: auto;
+                font-size: 27px;
+                font-weight: 900;
+                font-variation-settings: 'wdth' 112;
+                line-height: 1.1;
+                white-space: nowrap;
+            }
+            .dl .c small {
+                font-size: 15px;
+            }
+            .dl .m {
+                font-size: 18px;
+                font-weight: 800;
+                font-variation-settings: 'wdth' 108;
+            }
+            .dl .stoh {
+                flex: none;
+                height: 6px;
+                margin: 6px 0;
+            }
+            .dl p {
+                font-size: 13px;
+                font-weight: 700;
+                white-space: nowrap;
+            }
+        </style>
+    </head>
+    <body>
+        <main>
+            <section>
+                <h1>7 dní: detail dňa v dizajne appky</h1>
+                <p>
+                    Ťukni v telefóne na iný deň, zmenia sa všetky tri návrhy naraz. V návrhu A ťuknutie na stĺpec grafu ukáže tú hodinu.
+                    Predpoveď, spotreba domu, klíma a bojler sú čísla z tvojej appky zo 16. 12. 2026 o 17:12. Prerušovaná čiara označuje,
+                    kde na S22 končí prvá obrazovka.
+                </p>
+                <div class="volby" role="group" aria-label="Obloha pod náhľadmi">
+                    <button type="button" data-o="vecer" aria-pressed="true">Večerná obloha</button>
+                    <button type="button" data-o="den" aria-pressed="false">Denná sivá obloha</button>
+                </div>
+            </section>
+            <section>
+                <div class="varianty" id="varianty">
+                    <div class="variant">
+                        <div class="popis hore">
+                            <span class="znak">zvolené 16. 12. 2026</span>
+                            <h2>A · Z čoho dom v ten deň žije</h2>
+                            <p>
+                                Rovnaká stavba ako panely Bojler a Klíma: veľké číslo s vetou, graf 0 – 24 h, energia podľa zdroja, zvyšok
+                                zbalený.
+                            </p>
+                        </div>
+                        <div class="tel" id="A"></div>
+                        <div class="popis">
+                            <ul>
+                                <li class="plus">jeden graf odpovie, kedy stačí slnko, kedy ide sieť a kedy drahá sieť</li>
+                                <li class="plus">priebeh spotreby iného dňa appka nikde inde neukazuje</li>
+                                <li class="plus">ťah prstom na susedný deň ostáva</li>
+                                <li class="minus">stránka je dlhšia ako displej, spodok treba posunúť</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="variant">
+                        <div class="popis hore">
+                            <h2>B · Obloha toho dňa</h2>
+                            <p>Ako karta Dnes: nebo s počasím zvoleného dňa, posuvník hodín a pod ním pás dlaždíc.</p>
+                        </div>
+                        <div class="tel" id="B"></div>
+                        <div class="popis">
+                            <ul>
+                                <li class="plus">najkrajší a najbližšie ku karte Dnes</li>
+                                <li class="plus">takmer celý sa zmestí na jednu obrazovku</li>
+                                <li class="minus">celý deň nevidno naraz, treba posúvať prstom</li>
+                                <li class="minus">
+                                    deň, hodina aj dlaždice sa ťahajú do strán a bijú sa, listovanie dní ťahom by muselo preč
+                                </li>
+                                <li class="minus">najviac práce</li>
+                            </ul>
+                        </div>
+                    </div>
+                    <div class="variant">
+                        <div class="popis hore">
+                            <h2>C · Dlaždice</h2>
+                            <p>Ako karta Teraz: tok za celý deň a pod ním dlaždica na každú vec, ťuknutie otvorí podrobnosti.</p>
+                        </div>
+                        <div class="tel" id="C"></div>
+                        <div class="popis">
+                            <ul>
+                                <li class="plus">najjednoduchšie na čítanie, veľké čísla</li>
+                                <li class="plus">najmenej práce, dlaždice už existujú</li>
+                                <li class="minus">prvé štyri dni sú z veľkej časti to isté, čo ukáže Teraz po ťuknutí na deň</li>
+                                <li class="minus">priebeh dňa je až po ďalšom ťuknutí</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <h2>Čo je na dnešnom detaile zlé</h2>
+                <div class="varianty">
+                    <figure><img src="7dni-detail-dna/dnesny-stav.jpg" alt="Dnešný detail dňa, sobota 19. 12." /></figure>
+                    <div class="popis siroky">
+                        <ul>
+                            <li>
+                                <b>Protirečí si.</b> V sobotu je hore okno 10:00 – 12:45, dole text radí 11:00 – 13:00. Každé sa počíta
+                                inak.
+                            </li>
+                            <li>
+                                <b>Nevie o tvojom dome.</b> „Slnko stačí“ porovnáva výrobu s pevnou hranicou 2 kW. Že dom s klímou berú v
+                                sobotu celý deň okolo 1 kW, neráta.
+                            </li>
+                            <li><b>Graf je v zime placka.</b> Zvislá os má vždy 10 kW, hoci najlepšia hodina týždňa má okolo 4 kW.</li>
+                            <li><b>To isté viackrát.</b> Okno a špička sú v dlaždiciach, v grafe aj v texte. Legenda má šesť položiek.</li>
+                            <li><b>Iné farby.</b> Slnko je tu zelené, na karte Teraz žlté.</li>
+                            <li><b>Dážď chýba,</b> hoci ho appka už má po hodinách. Teplota je len od – do.</li>
+                        </ul>
+                    </div>
+                </div>
+            </section>
+            <section>
+                <h2>Údaje: čo ostane, pribudne a odíde</h2>
+                <div class="tabulka">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Údaj</th>
+                                <th>Dnes</th>
+                                <th>Návrh</th>
+                                <th>Odkiaľ</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <tr>
+                                <td>Výroba za deň</td>
+                                <td>dlaždica</td>
+                                <td>ostane ako veľké číslo a v páse dní</td>
+                                <td>predpoveď počasia opravená učením</td>
+                            </tr>
+                            <tr>
+                                <td>Spotreba domu po hodinách</td>
+                                <td>nie je</td>
+                                <td><b>pribudne</b> do grafu</td>
+                                <td>naučená z histórie, klíma podľa predpovedanej teploty</td>
+                            </tr>
+                            <tr>
+                                <td>Slnko, sieť, drahá sieť</td>
+                                <td>len farba pásu</td>
+                                <td><b>pribudne</b> v kWh</td>
+                                <td>výpočet z výroby, spotreby a tarify</td>
+                            </tr>
+                            <tr>
+                                <td>Kto koľko minie</td>
+                                <td>nie je</td>
+                                <td><b>pribudne</b>: klíma, bojler, dom, spotrebiče</td>
+                                <td>naučené, spotrebiče podľa typického programu</td>
+                            </tr>
+                            <tr>
+                                <td>Kedy čo zapnúť</td>
+                                <td>len okno</td>
+                                <td><b>pribudne</b> čas pre práčku, umývačku a sušičku</td>
+                                <td>Plán dňa ako na Teraz, nové pre 5. až 7. deň</td>
+                            </tr>
+                            <tr>
+                                <td>Dážď a sneh</td>
+                                <td>nie je</td>
+                                <td><b>pribudne</b> ikonou a v mm</td>
+                                <td>predpoveď, appka ju už sťahuje</td>
+                            </tr>
+                            <tr>
+                                <td>Teplota</td>
+                                <td>od – do</td>
+                                <td>ostane a pribudne po troch hodinách</td>
+                                <td>predpoveď</td>
+                            </tr>
+                            <tr>
+                                <td>Východ a západ slnka</td>
+                                <td>nie je</td>
+                                <td><b>pribudne</b> do podrobností</td>
+                                <td>výpočet</td>
+                            </tr>
+                            <tr>
+                                <td>Jasná obloha by dala…</td>
+                                <td>odsek textu</td>
+                                <td>tenká čiara v grafe a riadok v podrobnostiach</td>
+                                <td>výpočet</td>
+                            </tr>
+                            <tr>
+                                <td>Oblačnosť po hodinách</td>
+                                <td>sivý pás</td>
+                                <td>nahradia ju ikony, % dňa v podrobnostiach</td>
+                                <td>predpoveď</td>
+                            </tr>
+                            <tr>
+                                <td>Špička v kW</td>
+                                <td>dlaždica a text</td>
+                                <td>odíde, vidno ju v grafe</td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td>Okno a hranica 2 kW</td>
+                                <td>dlaždica, čiara, pás</td>
+                                <td>odíde z detailu, nahradí ho čas pre konkrétne spotrebiče</td>
+                                <td></td>
+                            </tr>
+                            <tr>
+                                <td>Text „Najsilnejšie slnko okolo…“</td>
+                                <td>odsek</td>
+                                <td>odíde</td>
+                                <td></td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+                <p>
+                    Zámerne chýba cena v eurách (pri spotrebičoch ju nechceš) a auto. To by v návrhu A pribudlo ako riadok s km len v deň,
+                    keď naň slnko vyjde. V tomto týždni nevyjde ani raz.
+                </p>
+            </section>
+            <section>
+                <h2>Čomu v náhľade neveriť na desatinu</h2>
+                <ul>
+                    <li>
+                        <b>Dnešok:</b> výroba do 17:12 je nameraná. Spotreba v hodinách, ktoré už prešli, je v náhľade naučená, nie
+                        nameraná. V appke by sa dala vziať skutočná z histórie vo Workeri.
+                    </li>
+                    <li>
+                        <b>Bojler zo siete:</b> koľko za deň potrebuje, je naučené zo zásuvky. Že sa dohreje popoludní pred 17:30, je môj
+                        odhad pre náhľad.
+                    </li>
+                    <li>
+                        <b>Spotreba po hodinách:</b> repozitár je verejný, preto je tu denný priemer, nie skutočný naučený priebeh domu.
+                    </li>
+                    <li>
+                        <b>Spotrebiče:</b> ráta sa s jedným praním, sušením a umývaním každý deň, tak ako to dnes robí Teraz pri inom dni.
+                    </li>
+                    <li>
+                        <b>Vzdialené dni:</b> o koľko sa predpoveď na piaty až siedmy deň mýli, appka nevie. Odkladá si len rannú predpoveď
+                        na ten istý deň.
+                    </li>
+                </ul>
+            </section>
+        </main>
+        <script>
+            /* kw: výroba po štvrťhodinách, sp: dom s klímou po hodinách, kl: klíma za deň, cl: jasná obloha 8. - 15. h, boj: bojler zo
+               slnka po hodinách, ob / te / mm: oblačnosť, teplota a zrážky po troch hodinách. */
+            const NOC = Array(28).fill(0);
+            // prettier-ignore
+            const DNI = [
+                { n: 'Dnes 16. 12.', k: 'St', c: 82, t: [2, 7], jas: 30.5, sv: ['7:33', '15:53'], vlh: 87, dnes: 1032,
+                  kw: [0,0,0,0.01,0.09,0.25,0.34,0.37,0.51,0.73,0.99,1.17,1.42,1.7,2.79,3.6,3.5,4.27,3.32,4.49,4.59,4.43,3.88,2.66,3.53,3.6,1.08,1,1.05,0.87,1.16,1.1,0.41,0.07],
+                  sp: Array(24).fill(1.316), kl: 22.97,
+                  cl: [1.58,3.87,5.05,5.42,5.13,4.26,3.31,1.84], boj: { 10: 0.33, 11: 2, 12: 1.67, 13: 1 },
+                  veci: [['pracka',645],['umyvacka',675],['susicka',765]], ob: [99,99,89,72,76,75,58,88], te: [2,2,2,4,6,5,4,4], mm: [0,0,0,0,0,0,0,0] },
+                { n: 'Zajtra 17. 12.', k: 'Št', c: 80, t: [1, 6], jas: 30.5, sv: ['7:34', '15:54'], vlh: 88,
+                  kw: [0.01,0.04,0.07,0.1,0.25,0.52,0.79,1.06,1.26,1.41,1.55,1.69,1.83,1.95,2.07,2.2,2.21,2.12,2.02,1.93,1.76,1.53,1.3,1.07,0.9,0.79,0.68,0.56,0.46,0.38,0.29,0.2,0.14,0.1,0.06,0.02],
+                  sp: Array(24).fill(1.238), kl: 21.1,
+                  cl: [1.55,3.86,5.05,5.43,5.15,4.28,3.32,1.85], boj: {},
+                  veci: [['umyvacka',600],['pracka',630],['susicka',750]], ob: [67,61,72,67,80,96,99,100], te: [3,2,2,3,5,5,4,4], mm: [0,0,0,0,0,0,0,0] },
+                { n: 'Piatok 18. 12.', k: 'Pi', c: 88, t: [4, 10], jas: 29.9, sv: ['7:35', '15:54'], vlh: 78,
+                  kw: [0.01,0.02,0.03,0.04,0.09,0.18,0.26,0.35,0.46,0.61,0.75,0.89,1.06,1.26,1.46,1.65,1.82,1.95,2.08,2.22,2.16,1.9,1.65,1.39,1.2,1.06,0.92,0.78,0.66,0.55,0.45,0.35,0.26,0.18,0.11,0.04],
+                  sp: Array(24).fill(1.030), kl: 16.09,
+                  cl: [1.48,3.76,4.93,5.34,5.07,4.21,3.27,1.83], boj: {},
+                  veci: [['umyvacka',600],['pracka',690],['susicka',810]], ob: [100,100,100,100,94,86,76,50], te: [4,6,6,8,9,9,9,9], mm: [0,0,0,0,0,0.2,0,0] },
+                { n: 'Sobota 19. 12.', k: 'So', c: 84, t: [8, 11], jas: 29.6, sv: ['7:36', '15:54'], vlh: 78,
+                  kw: [0.01,0.04,0.07,0.1,0.22,0.43,0.64,0.85,1.06,1.29,1.52,1.75,2.03,2.36,2.7,3.03,3.25,3.35,3.46,3.56,3.34,2.81,2.28,1.75,1.4,1.23,1.06,0.88,0.73,0.61,0.48,0.36,0.26,0.18,0.11,0.04],
+                  sp: Array(24).fill(0.981), kl: 13.51,
+                  cl: [1.44,3.72,4.89,5.29,5.03,4.19,3.26,1.83], boj: { 11: 1.83, 12: 0.67 },
+                  veci: [['umyvacka',615],['pracka',645],['susicka',765]], ob: [100,100,88,79,79,86,50,92], te: [9,9,8,9,11,10,10,9], mm: [0,0,0,0,0,0,0,0] },
+                { n: 'Nedeľa 20. 12.', k: 'Ne', c: 46, t: [8, 13], jas: 29.3, sv: ['7:36', '15:55'], vlh: 75,
+                  kw: [0,0,0,0,0.32,0.95,1.58,2.21,2.66,2.92,3.18,3.44,3.63,3.75,3.87,3.99,4.02,3.96,3.89,3.83,3.71,3.51,3.33,3.13,2.94,2.74,2.55,2.35,2.1,1.8,1.49,1.19,0.91,0.65,0.39,0.13],
+                  sp: Array(24).fill(0.891), kl: 11.33,
+                  cl: [1.4,3.67,4.84,5.23,4.98,4.15,3.23,1.82], boj: { 9: 0.33, 10: 2, 11: 2, 12: 2, 13: 1.17 },
+                  veci: [['umyvacka',540],['pracka',570],['susicka',690]], ob: [71,27,6,23,40,34,60,95], te: [8,8,9,12,13,12,12,12], mm: [0,0,0,0,0,0,0,0] },
+                { n: 'Pondelok 21. 12.', k: 'Po', c: 87, t: [8, 12], jas: 29.5, sv: ['7:37', '15:55'], vlh: 80,
+                  kw: [0,0,0,0,0.04,0.12,0.2,0.28,0.37,0.47,0.56,0.66,0.73,0.78,0.83,0.87,0.87,0.81,0.76,0.71,0.63,0.54,0.45,0.36,0.29,0.26,0.22,0.18,0.15,0.12,0.1,0.08,0.06,0.04,0.02,0.01],
+                  sp: Array(24).fill(0.823), kl: 11.14,
+                  cl: [1.36,3.65,4.84,5.26,5.02,4.2,3.28,1.85], boj: {},
+                  veci: [['pracka',540],['umyvacka',630],['susicka',660]], ob: [89,22,89,100,99,100,100,100], te: [12,11,11,11,11,10,9,8], mm: [0,0,0.2,0.6,1,0.8,0.9,3.2] },
+                { n: 'Utorok 22. 12.', k: 'Ut', c: 71, t: [4, 8], jas: 29.9, sv: ['7:37', '15:55'], vlh: 88,
+                  kw: [0,0,0,0,0.06,0.18,0.31,0.43,0.55,0.67,0.78,0.9,1,1.08,1.16,1.24,1.28,1.27,1.26,1.25,1.19,1.1,1,0.9,0.91,1.03,1.16,1.28,1.25,1.07,0.89,0.71,0.54,0.39,0.23,0.08],
+                  sp: Array(24).fill(0.973), kl: 14.73,
+                  cl: [1.36,3.7,4.91,5.34,5.09,4.26,3.32,1.88], boj: {},
+                  veci: [['umyvacka',555],['pracka',630],['susicka',750]], ob: [100,98,95,96,72,9,11,88], te: [8,7,7,7,8,7,4,4], mm: [3.7,2.4,0.6,0,0,0,0,0.2] },
+            ];
+            const BOJLER = 7.95;
+            /* Typický program: meno, minúty, kWh, príkon ohrevu a kedy ohrieva (MOZEM_ITEMS). */
+            const PROG = {
+                pracka: ['Práčka', 120, 1, 2, [[0, 20]]],
+                umyvacka: ['Umývačka', 150, 1.1, 1.5, [[0, 15], [120, 135]]], // prettier-ignore
+                susicka: ['Sušička', 90, 2.2, 1.5, [[0, 90]]],
+            };
+            const SPOTREBICE = 1 + 1.1 + 2.2;
+            const VT = [[450, 510], [570, 630], [1230, 1290], [1350, 1410]]; // prettier-ignore
+            const jeVt = (m) => VT.some(([a, b]) => m >= a && m < b);
+            const f1 = (v) => (Math.round(v * 10) / 10).toFixed(1).replace('.', ',');
+            const hm = (m) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
+            const suma = (a) => a.reduce((x, y) => x + y, 0);
+
+            /* Deň po minútach: slnko, spotreba a z čoho sa pokryje. */
+            function spocitaj(d) {
+                const kw = [...NOC, ...d.kw];
+                const sun = Array.from({ length: 1440 }, (_, m) => kw[Math.floor(m / 15)] ?? 0);
+                const dom = Array.from({ length: 1440 }, (_, m) => d.sp[Math.floor(m / 60)]);
+                for (const [h, kwh] of Object.entries(d.boj)) for (let m = 0; m < 60; m++) dom[h * 60 + m] += kwh;
+                const bp = suma(Object.values(d.boj));
+                // Zvyšok bojlera lacnou sieťou popoludní pred večerným odberom (odhad návrhu).
+                let zvysok = BOJLER - bp;
+                for (let m = 1049; m >= 0 && zvysok > 0.001; m--) {
+                    if (jeVt(m) || d.boj[Math.floor(m / 60)]) continue;
+                    const x = Math.min(2 / 60, zvysok);
+                    dom[m] += x * 60;
+                    zvysok -= x;
+                }
+                const veci = d.veci.map(([id, start]) => {
+                    const [meno, min, kwh, prikon, teplo] = PROG[id];
+                    const tazke = suma(teplo.map(([a, b]) => b - a));
+                    const lahke = min > tazke ? Math.max(0, kwh - (prikon * tazke) / 60) / ((min - tazke) / 60) : 0;
+                    for (let m = 0; m < min; m++) dom[start + m] += teplo.some(([a, b]) => m >= a && m < b) ? prikon : lahke;
+                    return { id, meno, start, kon: start + min };
+                });
+                const pol = Array.from({ length: 48 }, (_, i) => {
+                    const r = { m: i * 30, sun: 0, dom: 0, zo: 0, vt: jeVt(i * 30) };
+                    for (let m = i * 30; m < i * 30 + 30; m++) {
+                        r.sun += sun[m] / 30;
+                        r.dom += dom[m] / 30;
+                        r.zo += Math.min(sun[m], dom[m]) / 30;
+                    }
+                    return r;
+                });
+                const sucet = (g) => suma(pol.map(g)) / 2;
+                const e = {
+                    slnko: sucet((p) => p.zo),
+                    siet: sucet((p) => (p.vt ? 0 : p.dom - p.zo)),
+                    vt: sucet((p) => (p.vt ? p.dom - p.zo : 0)),
+                };
+                const kto = [
+                    ['klima', 'Klíma', d.kl],
+                    ['bojler', 'Bojler', BOJLER],
+                    ['dom', 'Dom', suma(d.sp) - d.kl],
+                    ['pracka', 'Spotrebiče', SPOTREBICE],
+                ].sort((a, b) => b[2] - a[2]);
+                const vyroba = sucet((p) => p.sun);
+                return { ...d, kw, pol, veci, e, bp, kto, vyroba, spolu: e.slnko + e.siet + e.vt, von: vyroba - e.slnko };
+            }
+            const M = DNI.map(spocitaj);
+            const MAX = 6;
+
+            const VI = {
+                pracka: '<rect x="4" y="3" width="16" height="18" rx="3"/><path d="M4 7.5h16M7.5 5.3h.01M10.5 5.3h.01"/><circle cx="12" cy="14" r="4"/>',
+                bojler: '<rect x="6" y="2.5" width="12" height="19" rx="6"/><path d="M12 8.5c-1.6 2-2.4 3.3-2.4 4.4a2.4 2.4 0 0 0 4.8 0c0-1.1-.8-2.4-2.4-4.4z"/>',
+                klima: '<rect x="2.5" y="4.5" width="19" height="8.5" rx="2"/><path d="M6 10h12"/><path d="M8 15.5c.7 1.1-.7 2.2 0 3.3M12 15.5c.7 1.1-.7 2.2 0 3.3M16 15.5c.7 1.1-.7 2.2 0 3.3"/>',
+                dom: '<path d="M3.5 11 12 4l8.5 7"/><path d="M6 9.5V20h12V9.5"/><path d="M10 20v-5h4v5"/>',
+                slnko: '<circle cx="12" cy="12" r="4"/><path d="M12 2.5v2M12 19.5v2M2.5 12h2M19.5 12h2M5.3 5.3l1.4 1.4M17.3 17.3l1.4 1.4M5.3 18.7l1.4-1.4M17.3 6.7l1.4-1.4"/>',
+                stlp: '<path d="M12 2.5 7.5 21.5M12 2.5l4.5 19"/><path d="M5 7h14M6.5 11.5h11M9 16.5h6"/><path d="M5 7v2M19 7v2"/>',
+                vonku: '<path d="M6 14.5V5a2 2 0 1 1 4 0v9.5a4 4 0 1 1-4 0z"/><path d="M8 11v6"/><circle cx="17.5" cy="7.5" r="2.3"/><path d="M17.5 2.6v1M17.5 11.4v1M12.9 7.5h.9M21.2 7.5h1"/>',
+            };
+            const vi = (k) => `<svg class="vi" viewBox="0 0 24 24" aria-hidden="true">${VI[k]}</svg>`;
+            const SUN =
+                '<circle cx="12" cy="12" r="4.5" class="wi-sun"/><path d="M12 2.5v2.2M12 19.3v2.2M2.5 12h2.2M19.3 12h2.2M5.3 5.3l1.5 1.5M17.2 17.2l1.5 1.5M5.3 18.7l1.5-1.5M17.2 6.8l1.5-1.5" class="wi-rays"/>';
+            const MOON = '<path class="wi-moon" d="M15.5 4.2A8 8 0 1 0 19.8 15 6.6 6.6 0 0 1 15.5 4.2z"/>';
+            const CLOUD = (c) => `<path d="M7 18h10a4 4 0 0 0 .4-8A5.5 5.5 0 0 0 7 11.2 3.4 3.4 0 0 0 7 18z" class="${c}"/>`;
+            const druh = (o) => (o < 25 ? 0 : o < 70 ? 1 : 2);
+            function ikona(o, noc, mm) {
+                const nebo = noc ? MOON : SUN;
+                if (mm >= 0.2)
+                    return `<g transform="translate(0 -4)">${CLOUD('wi-cloud wi-dark')}</g><path class="wi-drop" d="M9 18l-1 3M13 18l-1 3M17 18l-1 3"/>`;
+                if (druh(o) === 0) return nebo;
+                if (druh(o) === 2) return CLOUD('wi-cloud wi-dark');
+                return `<g transform="translate(-3 -3) scale(.85)">${nebo}</g><g transform="translate(3 3) scale(.85)">${CLOUD('wi-cloud')}</g>`;
+            }
+            const wi = (...a) => `<svg viewBox="0 0 24 24" aria-hidden="true">${ikona(...a)}</svg>`;
+            const dazd = (d) => suma(d.mm);
+            const podnadpis = (d) =>
+                `${['jasno', 'polojasno', 'zamračené'][druh(d.c)]} · ${d.t[0]}° až ${d.t[1]}°${dazd(d) >= 0.5 ? ` · dážď ${Math.round(dazd(d))} mm` : ''}`;
+
+            let den = 3;
+            let vyber = null;
+            let hod = 12;
+
+            const pasDni = () =>
+                `<div class="dni">${M.map(
+                    (d, i) =>
+                        `<button type="button" data-den="${i}" aria-pressed="${i === den}" aria-label="${d.n}, ${Math.round(d.vyroba)} kWh"${Math.max(...d.kw) >= 2 ? ' data-nad' : ''}>` +
+                        `<b>${d.k}</b>${wi(d.c, false, dazd(d) >= 3 ? 1 : 0)}<small>${Math.round(d.vyroba)}</small></button>`,
+                ).join('')}</div>`;
+            const hlava = (d) =>
+                `<div class="hlava"><button type="button" class="spat" aria-label="Späť na 7 dní"><svg class="vi" viewBox="0 0 24 24"><path d="M15 5l-7 7 7 7"/></svg></button><div><h3>${d.n}</h3><p>${podnadpis(d)}</p></div></div>`;
+            const FARBA = { slnko: 'var(--slnko)', siet: 'var(--siet)', vt: 'var(--vt)' };
+            const stoh = (e) =>
+                `<div class="stoh">${['slnko', 'siet', 'vt'].map((k) => (e[k] > 0.005 ? `<i style="flex:${e[k].toFixed(2)} 1 0;background:${FARBA[k]}"></i>` : '')).join('')}</div>`;
+            const zdroje = (e) =>
+                `<div class="zdroje">${Object.entries({ slnko: 'slnko', siet: 'sieť', vt: 'drahá sieť' })
+                    .map(([k, l]) => `<div><b>${f1(e[k])} kWh</b><small><i style="background:${FARBA[k]}"></i>${l}</small></div>`)
+                    .join('')}</div>`;
+            const zlom = '<div class="zlom"></div>';
+
+            function graf(d) {
+                const [W, P, H, T] = [304, 34, 130, 8];
+                const w = (W - P) / 48;
+                const y = (kw) => T + H - (Math.min(MAX, kw) / MAX) * H;
+                const stlpce = d.pol
+                    .map((p, i) => {
+                        const r = (a, b, fill, extra = '') =>
+                            b - a > 0.02
+                                ? `<rect x="${(i * w + 0.5).toFixed(1)}" y="${y(b).toFixed(1)}" width="${(w - 1).toFixed(1)}" height="${(y(a) - y(b)).toFixed(1)}" fill="${fill}"${extra}/>`
+                                : '';
+                        const o = vyber === null || vyber === Math.floor(i / 2) ? 1 : 0.35;
+                        const navyse = r(Math.max(p.zo, p.dom), p.sun, 'rgba(255,209,102,.22)', ' stroke="#ffd166" stroke-width=".8"');
+                        return `<g opacity="${o}">${r(0, p.zo, '#ffd166')}${r(p.zo, p.dom, p.vt ? '#ff7a66' : '#7cc4ff')}${navyse}</g>`;
+                    })
+                    .join('');
+                const jasna = d.cl.map((v, i) => `L${((8.5 + i) * 2 * w).toFixed(1)} ${y(v).toFixed(1)}`).join('');
+                const os = [2, 4, 6]
+                    .map(
+                        (k) =>
+                            `<path d="M0 ${y(k)}H${W - P}" stroke="rgba(255,255,255,.16)"/><text x="${W}" y="${y(k) + 4}" text-anchor="end">${k}${k === 6 ? ' kW' : ''}</text>`,
+                    )
+                    .join('');
+                const hodiny = [0, 6, 12, 18, 24]
+                    .map(
+                        (h) =>
+                            `<text x="${h * 2 * w}" y="${T + H + 15}" text-anchor="${h === 0 ? 'start' : h === 24 ? 'end' : 'middle'}">${h}</text>`,
+                    )
+                    .join('');
+                const pocasie = d.ob
+                    .map((o, i) => {
+                        const x = (i * 6 + 3) * w;
+                        return `<g transform="translate(${(x - 11).toFixed(1)} ${T + H + 24}) scale(.92)">${ikona(o, i < 2 || i > 5, d.mm[i])}</g><text x="${x.toFixed(1)}" y="${T + H + 60}" text-anchor="middle" style="fill:#fff;font-size:12px">${d.te[i]}°</text>`;
+                    })
+                    .join('');
+                const teraz = d.dnes ? `<path d="M${(d.dnes / 30) * w} 0V${T + H}" stroke="#fff" stroke-width="1.5"/>` : '';
+                const tuk = Array.from(
+                    { length: 24 },
+                    (_, h) => `<rect data-h="${h}" x="${h * 2 * w}" y="0" width="${2 * w}" height="${T + H + 64}" fill="transparent"/>`,
+                ).join('');
+                return `<svg viewBox="0 0 ${W} ${T + H + 64}" role="img" aria-label="Výroba a spotreba po hodinách">${os}${stlpce}<path d="M${16 * w} ${y(0)}${jasna}L${32 * w} ${y(0)}" fill="none" stroke="rgba(255,255,255,.55)" stroke-dasharray="2 3"/>${teraz}${hodiny}${pocasie}${tuk}</svg>`;
+            }
+            function odcitanie(d) {
+                if (vyber === null) return '<b>Z čoho dom žije</b><br>ťukni na hodinu';
+                const [a, b] = [d.pol[vyber * 2], d.pol[vyber * 2 + 1]];
+                const [slnko, dom, zo] = ['sun', 'dom', 'zo'].map((k) => (a[k] + b[k]) / 2);
+                const siet = slnko - zo > dom - zo ? `do siete ${f1(slnko - zo)}` : `zo siete ${f1(dom - zo)}`;
+                return `<b>${vyber}:00 – ${vyber + 1}:00</b><br>slnko ${f1(slnko)} · dom ${f1(dom)} · ${siet} kW`;
+            }
+            const podielDna = (d) => d.e.slnko / d.spolu;
+            function veta(d) {
+                return `Slnko pokryje ${Math.round(podielDna(d) * 100)} % dňa, asi ${Math.round(d.e.slnko)} z ${Math.round(d.spolu)} kWh.`;
+            }
+            function podielVeci(v, d) {
+                const p = d.pol.filter((x) => x.m + 30 > v.start && x.m < v.kon);
+                return suma(p.map((x) => x.zo)) / suma(p.map((x) => x.dom));
+            }
+            const akoIde = (v, d) => {
+                const p = podielVeci(v, d);
+                return p > 0.85 ? 'slnko' : p > 0.3 ? 'časť slnko' : 'lacná sieť';
+            };
+
+            function A(d) {
+                const max = Math.max(...d.kto.map((k) => k[2]));
+                return `${zlom}${pasDni()}${hlava(d)}
+                <p class="velke">${d.dnes ? f1(d.vyroba) : Math.round(d.vyroba)} <small>kWh</small></p>
+                <p class="veta">${d.dnes ? 'Už nabehlo, predpoveď bola 11,1. ' : ''}${veta(d)}</p>
+                <div class="sk graf"><div class="odcitanie">${odcitanie(d)}</div>${graf(d)}
+                <div class="leg"><span><i style="background:var(--slnko)"></i>slnko</span><span><i style="background:var(--siet)"></i>sieť</span><span><i style="background:var(--vt)"></i>drahá sieť</span><span><i class="obrys"></i>navyše</span><span>┄ jasná obloha</span></div></div>
+                <div class="sk"><div class="kap">SPOTREBA<b>${f1(d.spolu)} kWh</b></div>${stoh(d.e)}${zdroje(d.e)}<p class="pozn">${d.von >= 0.5 ? `Do siete pôjde asi ${f1(d.von)} kWh.` : 'Do siete nepôjde takmer nič.'}</p></div>
+                <div class="sk"><div class="kap">KTO KOĽKO MINIE</div>${d.kto
+                    .map(
+                        ([k, l, v]) =>
+                            `<div class="kto">${vi(k)}<span>${l}</span><span class="pruh"><i style="width:${(v / max) * 100}%"></i></span><b>${f1(v)}</b></div>`,
+                    )
+                    .join('')}</div>
+                <div class="viac">
+                <details><summary>Kedy čo zapnúť</summary>${[...d.veci]
+                    .sort((a, b) => a.start - b.start)
+                    .map(
+                        (v) =>
+                            `<div class="riadok"><span>${v.meno}</span><span>${hm(v.start)} – ${hm(v.kon)} · ${akoIde(v, d)}</span></div>`,
+                    )
+                    .join('')}</details>
+                <details><summary>Počasie podrobne</summary>
+                <div class="riadok"><span>Východ a západ</span><span>${d.sv.join(' – ')}</span></div>
+                <div class="riadok"><span>Oblačnosť</span><span>${d.c} %</span></div>
+                <div class="riadok"><span>Vlhkosť</span><span>${d.vlh} %</span></div>
+                <div class="riadok"><span>Zrážky</span><span>${f1(dazd(d))} mm</span></div>
+                <div class="riadok"><span>Jasná obloha by dala</span><span>${Math.round(d.jas)} kWh</span></div></details></div>`;
+            }
+            function B(d) {
+                const m = hod * 60;
+                const p = d.pol[hod * 2];
+                const i = Math.floor(hod / 3);
+                const [v, z] = [456, 955];
+                const svetlo = m > v - 30 && m < z + 30;
+                const f = (m - v) / (z - v);
+                const o = d.ob[i] / 100;
+                const farby = svetlo ? (o > 0.7 ? '#6b7482,#8a93a0' : '#3f7fc4,#9cc4e6') : 'var(--s1),var(--s2)';
+                const prve = d.veci.find((x) => x.id === 'pracka');
+                const mraky = [
+                    [58, 60, 190, 90],
+                    [5, 110, 170, 80],
+                    [66, 145, 150, 70],
+                ]
+                    .map(
+                        ([l, t, w, h]) =>
+                            `<i class="mrak" style="left:${l}%;top:${t}px;width:${w}px;height:${h}px;opacity:${(o * (svetlo ? 0.75 : 0.35)).toFixed(2)}"></i>`,
+                    )
+                    .join('');
+                const slnko =
+                    f > 0 && f < 1 && o < 0.7
+                        ? `<i class="slnko-k" style="left:${10 + f * 80}%;top:${190 - Math.sin(f * Math.PI) * 80}px;opacity:${(1 - o * 0.75).toFixed(2)}"></i>`
+                        : '';
+                return `${zlom}${pasDni()}${hlava(d)}<div class="nebo"><div class="obraz" style="background:linear-gradient(180deg,${farby})">${slnko}${mraky}</div>
+                <div class="obsah"><p class="num">${f1(p.sun)} <small>kW</small></p><p class="pod">${hod}:00 · ${d.te[i]}° · dom berie ${f1(p.dom)} kW</p></div></div>
+                <div class="os"><input type="range" min="0" max="23" value="${hod}" aria-label="Hodina dňa" /><div><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div></div>
+                <div class="pas"><div><h4>Zo strechy</h4><b>${Math.round(d.vyroba)} kWh</b><p>z ${Math.round(d.jas)} pri jasnej oblohe</p></div>
+                <div><h4>Slnko pokryje</h4><b>${Math.round(podielDna(d) * 100)} %</b>${stoh(d.e)}<p>z ${Math.round(d.spolu)} kWh</p></div>
+                <div><h4>Klíma</h4><b>${Math.round(d.kl)} kWh</b><p>pri ${d.t[0]}° až ${d.t[1]}°</p></div>
+                <div><h4>Práčka</h4><b>${hm(prve.start)}</b><p>${akoIde(prve, d)}</p></div>
+                <div><h4>Dážď</h4><b>${Math.round(dazd(d))} mm</b></div></div>`;
+            }
+            function C(d) {
+                const [s, c] = [Math.round(d.vyroba), Math.round(d.spolu)];
+                const dl = (ik, cislo, jed, meno, pas, male) =>
+                    `<div class="dl"><div class="kruh">${vi(ik)}</div><div class="c">${cislo}<small> ${jed}</small></div><div class="m">${meno}</div>${pas}<p>${male}</p></div>`;
+                const prve = d.veci.find((x) => x.id === 'pracka');
+                const pas = (x) => stoh({ slnko: x, siet: 1 - x, vt: 0 });
+                return `${zlom}${pasDni()}${hlava(d)}
+                <div class="tok">${vi('slnko')}<b>${s}</b><small>kWh</small><i></i>${vi('dom')}<b>${c}</b><small>kWh</small><i${c > s ? ' data-dnu' : ''}></i>${vi('stlp')}<b>${Math.abs(c - s)}</b><small>kWh</small></div>
+                <div class="mriezka">${dl('slnko', Math.round(podielDna(d) * 100), '%', 'Zo slnka', stoh(d.e), `${f1(d.e.vt)} kWh drahá sieť`)}
+                ${dl('vonku', `${d.t[1]}°`, '', 'Vonku', '', `v noci ${d.t[0]}° · ${Math.round(dazd(d))} mm`)}
+                ${dl('pracka', hm(prve.start), '', 'Práčka', pas(podielVeci(prve, d)), `do ${hm(prve.kon)}`)}
+                ${dl('klima', f1(d.kl), 'kWh', 'Klíma', '', 'podľa teploty')}
+                ${dl('bojler', f1(BOJLER), 'kWh', 'Bojler', pas(d.bp / BOJLER), `${f1(d.bp)} kWh zo slnka`)}
+                ${dl('dom', f1(suma(d.sp) - d.kl), 'kWh', 'Dom', '', 'bez klímy a bojlera')}</div>`;
+            }
+            function kresli() {
+                for (const [id, fn] of Object.entries({ A, B, C })) {
+                    const el = document.getElementById(id);
+                    const otvorene = [...el.querySelectorAll('details')].map((x) => x.open);
+                    const posun = el.querySelector('.pas')?.scrollLeft ?? 0;
+                    el.innerHTML = fn(M[den]);
+                    el.querySelectorAll('details').forEach((x, i) => (x.open = !!otvorene[i]));
+                    if (posun) el.querySelector('.pas').scrollLeft = posun;
+                }
+            }
+            document.addEventListener('click', (e) => {
+                const t = e.target.closest('[data-den],[data-h],[data-o]');
+                if (!t) return;
+                if (t.dataset.o) {
+                    document.documentElement.dataset.obloha = t.dataset.o;
+                    document.querySelectorAll('.volby button').forEach((b) => b.setAttribute('aria-pressed', String(b === t)));
+                    return;
+                }
+                if (t.dataset.den) {
+                    den = Number(t.dataset.den);
+                    vyber = null;
+                } else vyber = vyber === Number(t.dataset.h) ? null : Number(t.dataset.h);
+                kresli();
+            });
+            // Posuvník sa pri ťahaní nesmie prekresliť pod prstom - mení sa len obloha nad ním.
+            document.addEventListener('input', (e) => {
+                hod = Number(e.target.value);
+                const nove = document.createElement('div');
+                nove.innerHTML = B(M[den]);
+                document.querySelector('#B .nebo').replaceWith(nove.querySelector('.nebo'));
+            });
+            kresli();
+        </script>
+    </body>
+</html>
