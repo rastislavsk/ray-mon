@@ -4,7 +4,7 @@
 
 import { fmt1, fmtSum, kwpRoughText, minutesToTimeStr, weekDateLabel, weekDayLabel } from './format.js';
 import { DETAIL_DNA } from './config.js';
-import { endHm, MOZEM_SKY_TEXTS, polite, spanText, stupne, TERAZ_TEXTS } from './messages-core.js';
+import { endHm, MOZEM_SKY_TEXTS, polite, stupne, TERAZ_TEXTS } from './messages-core.js';
 
 /** @typedef {import('./messages-core.js').Voice} Voice */
 
@@ -57,10 +57,9 @@ export const SEDEM_TEXTS = {
     askText: 'Bez polohy neviem, kedy u teba bude svietiť. Zadaj ju v Nastavení a poviem ti, ktorý deň je na veľké pranie.',
     askBtn: 'Zadaj polohu',
     // Detail dňa (docs/navrhy/7dni-detail-dna.html, A).
-    detailGraf: 'Z čoho dom žije',
     detailTukni: 'ťukni na hodinu',
     detailSpotreba: 'Spotreba',
-    detailKto: 'Kto koľko minie',
+    detailKto: 'Čo koľko minie',
     detailKedy: 'Kedy čo zapnúť',
     detailPocasie: 'Počasie podrobne',
     detailVychod: 'Východ a západ',
@@ -172,14 +171,14 @@ export function detailVon(kwh, dnes) {
 }
 
 /**
- * Čísla zvolenej hodiny nad grafom: „12:00 – 13:00“ a pod tým slnko, spotreba domu a koľko ide do siete či zo siete.
+ * Čísla zvolenej hodiny nad grafom na jednom riadku: „12 – 13 h“, slnko, spotreba domu a koľko ide do siete či zo siete.
  * @param {{ hod: number, vyroba: number, spotreba: number, slnko: number }} d kW, priemer hodiny
  */
 export function detailOdcitanie({ hod, vyroba, spotreba, slnko }) {
     const von = vyroba - slnko;
     const dnu = spotreba - slnko;
     const siet = von > dnu ? `do siete ${fmt1(von)}` : `zo siete ${fmt1(dnu)}`;
-    return { nadpis: spanText({ from: hod * 60, to: hod * 60 + 60 }), text: `slnko ${fmt1(vyroba)} · dom ${fmt1(spotreba)} · ${siet} kW` };
+    return { nadpis: `${hod} – ${hod + 1} h`, text: `slnko ${fmt1(vyroba)} · dom ${fmt1(spotreba)} · ${siet} kW` };
 }
 
 /**

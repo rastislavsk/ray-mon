@@ -1,5 +1,5 @@
 {
-  "hash": "c816b131b28f4cde93a8351aca41d6ca31b9236d693fb78c59f5588385c72242",
+  "hash": "88cf652659b612675fa83ab0ef7fc96c17c4e3f2ff896ad09aed7635266c3694",
   "texts": [
     "(prázdne)",
     "0,0 kWh",
@@ -262,7 +262,6 @@
     "Keď ich zadáš, uvidíš",
     "Klíma",
     "Koľko dáva tvoja strecha?",
-    "Kto koľko minie",
     "Ktorý deň je najlepší, viem z počasia. Koľko kWh, záleží od tvojich panelov. Teraz ukazujem typickú strechu asi 5 kWp.",
     "Lacná elektrina",
     "Lacná nočná elektrina",
@@ -603,7 +602,6 @@
     "Výroba po dňoch: Dnes 61 kWh, Zajtra 49 kWh, Pondelok 27 kWh, Utorok 54 kWh, Streda 41 kWh, Štvrtok 63 kWh, Piatok 32 kWh. Najlepší deň: štvrtok.",
     "Všetky tvoje veľké veci dnes stihnú bežať zo strechy, aj keby prišiel mrak a strecha dala menej.",
     "Všetky tvoje veľké veci zajtra stihnú bežať zo strechy, aj keby prišiel mrak a strecha dala menej.",
-    "Z čoho dom žije",
     "Za 1 deň appka čísla nemá – vtedy ju nikto neotvoril. Hodnota je to, čo by si za túto elektrinu zaplatil zo siete podľa svojej tarify. Koľko z nej si spotreboval sám, appka nevie. CO2eq za celý životný cyklus: kWh zo siete SR 95 g (Ember 2025), zo slnka 30 g (IEA PVPS 2023, prepočítané na výrobu v SR). Trasy autom sú z mapy OpenStreetMap a jej prispievateľov.",
     "Za 1 deň appka čísla nemá – vtedy ju nikto neotvoril. Hodnota je to, čo by si za túto elektrinu zaplatil zo siete podľa svojej tarify. Koľko z nej si spotreboval sám, appka nevie. CO2eq za celý životný cyklus: kWh zo siete SR 95 g (Ember 2025), zo slnka 30 g (IEA PVPS 2023, prepočítané na výrobu v SR). Výroba týchto panelov aj s meničom stála asi 11,0 t CO2eq, rozpočítaná na 30 rokov prevádzky.",
     "Za 1 deň appka čísla nemá – vtedy ju nikto neotvoril. Hodnota je to, čo by si za túto elektrinu zaplatil zo siete podľa svojej tarify. Koľko z nej si spotreboval sám, appka nevie. CO2eq za celý životný cyklus: kWh zo siete SR 95 g (Ember 2025), zo slnka 30 g (IEA PVPS 2023, prepočítané na výrobu v SR). Výroba týchto panelov aj s meničom stála asi 11,0 t CO2eq, rozpočítaná na 30 rokov prevádzky. Trasy autom sú z mapy OpenStreetMap a jej prispievateľov.",
@@ -916,6 +914,7 @@
     "~6 140 km",
     "~6 140 km na e-bicykli",
     "ÚPLNE NAHOVNO",
+    "Čo koľko minie",
     "Čo môžem",
     "Čo môžem · odhad",
     "Čo robiť",

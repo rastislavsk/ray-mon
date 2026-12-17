@@ -190,7 +190,7 @@ function renderGraf(state, sd, d, index, dom) {
 }
 
 /**
- * Spotreba po zdrojoch, auto zo slnka, kto koľko minie, kedy čo zapnúť a počasie podrobne.
+ * Spotreba po zdrojoch, auto zo slnka, čo koľko minie, kedy čo zapnúť a počasie podrobne.
  * @param {ReturnType<typeof detailDna>} d @param {Texts['SEDEM_TEXTS']} SEDEM_TEXTS @param {Dom} dom
  */
 function renderSpotreba(d, SEDEM_TEXTS, dom) {

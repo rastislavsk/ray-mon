@@ -272,17 +272,21 @@
     color: #fff;
     white-space: nowrap;
 }
-/* Čísla ťuknutej hodiny nad grafom; bez nej nadpis a výzva. Výška stojí, aby graf neposkakoval. */
+/* Čísla ťuknutej hodiny nad grafom; bez nej výzva. Obe na jednom riadku, aby graf neposkakoval. */
 .dd-odc {
-    display: grid;
-    min-height: 40px;
-    font-size: 0.8125rem;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0 8px;
+    min-height: 20px;
+    font-size: 0.78rem;
     color: var(--dim);
     font-variant-numeric: tabular-nums;
 }
 .dd-odc b {
-    font-size: 0.9375rem;
     color: #fff;
+}
+.dd-odc b:empty {
+    display: none;
 }
 .dd-chart svg {
     display: block;

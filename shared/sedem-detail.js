@@ -1,6 +1,6 @@
 // Detail dňa na karte 7 dní (docs/navrhy/7dni-detail-dna.html, A „Z čoho dom v ten deň žije“, 16. 12. 2026): pás 7 dní,
 // výroba dňa s vetou, koľko z dňa pokryje slnko, graf 0 – 24 h po polhodinách (spotreba zo slnka, zo siete a z drahej
-// siete, výroba navyše, jasná obloha), spotreba po zdrojoch, kto koľko minie, kedy čo zapnúť a počasie podrobne.
+// siete, výroba navyše, jasná obloha), spotreba po zdrojoch, čo koľko minie, kedy čo zapnúť a počasie podrobne.
 //
 // Deň po minútach: výroba je plán dňa (pri dnešku nameraná krivka, potom predpoveď s učením), spotreba je dom
 // s klimatizáciou toho dňa (domSKlimou; dnešok v hodinách, ktoré prešli, z histórie Workera, ak ju appka má), spotrebiče
@@ -56,7 +56,7 @@ const POL = 30;
  * Rozmery grafu (viewBox, docs/navrhy/7dni-graf-dna.html): navrchu ikony a teploty, pod nimi plocha grafu `vyska` od `hore`
  * cez celú šírku `w` - čísla osi stoja v nej, `cisloNad` nad svojou čiarou - a pod ňou hodiny.
  */
-export const GRAF = { w: 304, hore: 62, vyska: 145, cisloNad: 3, hodinyY: 15, ikonyY: 5, teplotyY: 41, spodok: 18 };
+export const GRAF = { w: 304, hore: 62, vyska: 165, cisloNad: 3, hodinyY: 15, ikonyY: 5, teplotyY: 41, spodok: 18 };
 
 /** Súčet poľa. @param {number[]} a */
 const suma = (a) => a.reduce((x, y) => x + y, 0);
@@ -399,7 +399,7 @@ export function pasDni(sd, sel, odhad) {
 }
 
 /**
- * Model zobrazeného dňa: nadpis s počasím, veľké číslo výroby s vetou, graf, spotreba po zdrojoch, kto koľko minie,
+ * Model zobrazeného dňa: nadpis s počasím, veľké číslo výroby s vetou, graf, spotreba po zdrojoch, čo koľko minie,
  * kedy čo zapnúť a počasie podrobne. Texty v tóne `voice`.
  * @param {DetailInput} input @param {SedemDetail} sd @param {number} index @param {import('./messages.js').Voice} [voice]
  */
@@ -552,14 +552,14 @@ function grafModel(sd, d, slnko) {
 }
 
 /**
- * Čísla zvolenej hodiny pod nadpisom grafu: výroba, spotreba a koľko ide do siete či zo siete (kW, priemer hodiny).
+ * Čísla zvolenej hodiny nad grafom: výroba, spotreba a koľko ide do siete či zo siete (kW, priemer hodiny).
  * Bez zvolenej hodiny výzva ťuknúť. @param {SedemDetail} sd @param {number} index @param {number | null} hod
  * @param {import('./messages.js').Voice} [voice]
  */
 export function odcitanieHodiny(sd, index, hod, voice = 'drzy') {
     const T = voiceTexts(voice).SEDEM_TEXTS;
     const d = sd.dni[index];
-    if (hod === null || !d) return { nadpis: T.detailGraf, text: T.detailTukni };
+    if (hod === null || !d) return { nadpis: '', text: T.detailTukni };
     const [a, b] = [d.pol[hod * 2], d.pol[hod * 2 + 1]];
     const priemer = (/** @type {'vyroba' | 'spotreba' | 'slnko'} */ k) => (a[k] + b[k]) / 2;
     return detailOdcitanie({ hod, vyroba: priemer('vyroba'), spotreba: priemer('spotreba'), slnko: priemer('slnko') });

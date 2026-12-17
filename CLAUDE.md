@@ -369,7 +369,7 @@ na karte Dnes; pravidlá s „novou vecou“ z PR #525 boli zrušené už predt�
 Návrh a rozhodnutie: `docs/navrhy/7dni-detail-dna.html` (A „Z čoho dom v ten deň žije“, 16. 12. 2026). Hore pás 7 dní
 (skratka, ikona aj s dažďom a snehom, celé kWh, žlté nad hranicou veľkých spotrebičov), pod ním šípka späť s nadpisom, veľké
 číslo výroby s vetou, koľko z dňa pokryje slnko, graf 0 – 24 h po polhodinách (spotreba zo slnka, siete a drahej siete,
-výroba navyše obrysom, jasná obloha prerušovane), Spotreba po zdrojoch, Kto koľko minie
+výroba navyše obrysom, jasná obloha prerušovane), Spotreba po zdrojoch, Čo koľko minie
 a zbalené Kedy čo zapnúť a Počasie podrobne. Cena v eurách tam nie je, auto len riadok s km (`autoDna`). Model počíta
 `shared/sedem-detail.js` pre všetky dni naraz - os grafu je jedna pre týždeň (`DETAIL_DNA`) - a render ho drží
 (`detailTyzdna` vo `web/render/sedem.js`). Deň ide po minútach: výroba z plánu dňa, dom `domSKlimou`, spotrebiče v časoch
@@ -379,6 +379,7 @@ cene neskôr. Súčet iného dňa sa rovná toku dňa na Teraz (`spotrebaDna`). 
 Workera (`web/sedem-dom.js`, `domDnes` v stave, len Huawei Northbound). Ťuknutá hodina grafu je `weekHour` v stave.
 Graf (`docs/navrhy/7dni-graf-dna.html`, 17. 12. 2026, návrh 1 s vysvetlivkami dole): ikony a teploty po 3 h sú nad ním, čísla osi
 v ploche grafu nad svojou čiarou (bez stĺpca vpravo) a vysvetlivky pod ním na jednom riadku pri 360 px (`GRAF`).
+Názov nemá, nad ním je len riadok „ťukni na hodinu“ a po ťuknutí čísla hodiny („12 – 13 h“).
 
 ## Panely dlaždíc karty Teraz: jedna kostra
 
