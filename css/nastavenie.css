@@ -1,5 +1,12 @@
 /* Štýly karty Nastavenie. */
 /* ===== Karta Nastavenie ===== */
+/* Sklo tu pozadie nerozmazáva: za ním je len hladká obloha (počasie má Teraz a Dnes), takže to nevidno. S rozmazaním má
+   každá sekcia v Chrome vlastnú vrstvu a tá, ktorá sa zbalila mimo obrazovky, ostala po návrate bez textu až do ďalšieho
+   prekreslenia (hodiny appky, do 30 s; 17. 12. 2026). Stráži to e2e „sklo v Nastavení nerozmazáva pozadie“. */
+.nast .glass {
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+}
 .nast p,
 .nast h2,
 .nast h3,

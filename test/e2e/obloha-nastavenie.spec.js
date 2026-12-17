@@ -1281,6 +1281,18 @@ test.describe('bojler na prebytky', () => {
         expect(errors).toEqual([]);
     });
 
+    test('sklo v Nastavení nerozmazáva pozadie - sekcia zbalená mimo obrazovky by v Chrome ostala bez textu', async ({ page }) => {
+        const errors = await openObloha(page, { settings: OWNER });
+        await page.locator('#nav-nastavenie').click();
+        await expect(page.locator('#ns-fold-doma')).toBeVisible();
+        const rozmazane = await page
+            .locator('#panel-nastavenie .glass')
+            .evaluateAll((els) => els.filter((e) => getComputedStyle(e).backdropFilter !== 'none').map((e) => e.id || e.className));
+        expect(rozmazane).toEqual([]);
+        expect(await page.locator('#panel-nastavenie .fold.glass').count()).toBe(5);
+        expect(errors).toEqual([]);
+    });
+
     test('Čo máš doma: všetky sekcie rovnako vysoké, pripojenia až v okne veci (docs/navrhy/nastavenie-doma-cisto.html)', async ({
         page,
     }) => {
