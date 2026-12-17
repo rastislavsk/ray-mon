@@ -1,6 +1,6 @@
-// Spotreba domu dneška z histórie Workera pre detail dneška na karte 7 dní (docs/navrhy/7dni-detail-dna.html, A): hodiny,
-// ktoré už prešli, ukáže graf namerané, nie naučené. Len pri Huawei Northbound - iný zdroj merania históriu vo Workeri nemá.
-// Pýta sa, len keď je detail dneška otvorený, a najviac raz za DETAIL_DNA.domObnovaMin minút (aj keď sa nepodarí).
+// Spotreba domu dneška z histórie Workera pre kartu 7 dní (docs/navrhy/7dni-detail-dna.html, A): hodiny, ktoré už prešli,
+// ráta namerané, nie naučené - na karte, v týždni aj v detaile dneška, inak by sa percentá po otvorení detailu zmenili. Len pri Huawei Northbound - iný zdroj merania históriu vo Workeri nemá.
+// Pýta sa, len keď je karta 7 dní na obrazovke, a najviac raz za DETAIL_DNA.domObnovaMin minút (aj keď sa nepodarí).
 // Výsledok ide do stavu (`domDnes`), kreslí ho render karty.
 
 import { DETAIL_DNA } from '../shared/config.js';
@@ -12,7 +12,7 @@ import { shows } from './state.js';
 /** @typedef {import('./state.js').Store} Store */
 
 /**
- * Sleduje stav a pri otvorenom detaile dneška stiahne históriu Workera, keď je stará či z iného dňa.
+ * Sleduje stav a pri otvorenej karte 7 dní stiahne históriu Workera, keď je stará či z iného dňa.
  * @param {Store} store @param {typeof fetch} [fetchImpl]
  */
 export function sledujDomDnes(store, fetchImpl = fetch) {
@@ -31,12 +31,12 @@ export function sledujDomDnes(store, fetchImpl = fetch) {
 }
 
 /**
- * Dátum dneška, keď je otvorený detail dneška a história v stave nie je z dneška či je staršia než
+ * Dátum dneška, keď je karta 7 dní na obrazovke, dnešok v predpovedi a história v stave nie je z dneška či je staršia než
  * DETAIL_DNA.domObnovaMin; inak null. @param {import('./state.js').AppState} s @param {number} now
  */
 function naRade(s, now) {
-    if (!s.forecast || !shows(s, '7dni') || s.weekDetail !== 'day') return null;
+    if (!s.forecast || !shows(s, '7dni')) return null;
     const d = localDateKey(new Date(now), s.site.timezone);
-    if (s.forecast.days[Math.min(s.weekDay, s.forecast.days.length - 1)]?.date !== d) return null;
+    if (!s.forecast.days.some((x) => x.date === d)) return null;
     return s.domDnes?.d === d && now - s.domDnes.at < DETAIL_DNA.domObnovaMin * 60000 ? null : d;
 }

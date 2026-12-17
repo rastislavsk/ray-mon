@@ -375,6 +375,9 @@ export function sedemDetail(input, devices) {
 
 /** @typedef {ReturnType<typeof sedemDetail>} SedemDetail */
 
+/** Počasie ikony slovom pre čítačku, bez ikony ''. @param {ReturnType<typeof ikonaDna>} ikona */
+export const slovoIkony = (ikona) => (ikona === 'dazd' ? 'dážď' : ikona === 'sneh' ? 'sneh' : ikona ? SKY_WORDS[ikona] : '');
+
 /**
  * Pás 7 dní nad detailom: skratka, ikona počasia, celé kWh (ako riadky prehľadu), žlté, keď deň prekročí hranicu veľkých
  * spotrebičov, a znenie pre čítačku - začína tým, čo je vidno (WCAG 2.5.3).
@@ -385,7 +388,6 @@ export function pasDni(sd, sel, odhad) {
         const kratko = dayNameShort(d.day.date);
         const ikona = ikonaDna(d.day);
         const kwh = `${odhad ? '~' : ''}${Math.round(d.day.kwhTotal)}`;
-        const slovo = ikona === 'dazd' ? 'dážď' : ikona === 'sneh' ? 'sneh' : ikona ? SKY_WORDS[ikona] : '';
         return {
             index: d.index,
             kratko,
@@ -393,7 +395,7 @@ export function pasDni(sd, sel, odhad) {
             kwh,
             nad: d.nad,
             current: d.index === sel,
-            label: [`${kratko} ${kwh} kWh`, weekDayLong(d.day.date, d.index), slovo].filter(Boolean).join(', '),
+            label: [`${kratko} ${kwh} kWh`, weekDayLong(d.day.date, d.index), slovoIkony(ikona)].filter(Boolean).join(', '),
         };
     });
 }
@@ -425,7 +427,7 @@ export function detailDna(input, sd, index, voice = 'drzy') {
                 { k: /** @type {const} */ ('siet'), kwh: s.siet },
                 ...(input.tariff.bands.some((b) => b.level === 'draha') ? [{ k: /** @type {const} */ ('draha'), kwh: s.draha }] : []),
             ].map((x) => ({ ...x, text: `${fmt(x.kwh)} kWh`, podiel: s.spolu > 0 ? Math.round((x.kwh / s.spolu) * 1000) / 10 : 0 })),
-            von: detailVon(Math.max(0, d.vyroba - s.slnko), d.dnes),
+            von: detailVon(Math.max(0, d.vyroba - s.slnko), { dnes: d.dnes }),
             auto: d.auto,
         },
         kto: d.kto.map((k) => ({ ...k, text: fmt(k.kwh), sirka: Math.round((k.kwh / d.kto[0].kwh) * 1000) / 10 })),

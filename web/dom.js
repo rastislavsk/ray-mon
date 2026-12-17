@@ -311,13 +311,40 @@ function sedemDenDom() {
     };
 }
 
+/** Detail týždňa karty 7 dní (docs/navrhy/7dni-karta-tyzden.html). */
+function sedemTyzdenDom() {
+    return {
+        sdWeek: byId('sd-week'),
+        sdWeekBack: byId('sd-week-back'),
+        sdWeekBackText: byId('sd-week-back-text'),
+        sdWeekTitle: byId('sd-week-title'),
+        sdWeekRange: byId('sd-week-range'),
+        sdWeekVelke: byId('sd-week-velke'),
+        sdWeekKwh: byId('sd-week-kwh'),
+        sdWeekVeta: byId('sd-week-veta'),
+        sdWeekOdcN: byId('sd-week-odc-n'),
+        sdWeekOdcT: byId('sd-week-odc-t'),
+        sdWeekSkala: byId('sd-week-skala'),
+        sdWeekMap: byId('sd-week-map'),
+        sdWeekSpN: byId('sd-week-sp-n'),
+        sdWeekSp: byId('sd-week-sp'),
+        sdWeekStoh: byId('sd-week-stoh'),
+        sdWeekZdroje: byId('sd-week-zdroje'),
+        sdWeekVon: byId('sd-week-von'),
+        sdWeekKtoN: byId('sd-week-kto-n'),
+        sdWeekKto: byId('sd-week-kto'),
+    };
+}
+
 /** Karta 7 dní: prehľad dní, detail dňa a detail týždňa. */
 function sedemDom() {
     return {
         sdList: byId('sd-list'),
         sdTitle: byId('sd-title'),
         sdSum: byId('sd-sum'),
+        sdSumKwh: byId('sd-sum-kwh'),
         sdSumText: byId('sd-sum-text'),
+        sdSumStoh: byId('sd-sum-stoh'),
         sdSub: byId('sd-sub'),
         sdRetry: byId('sd-retry'),
         sdAsk: byId('sd-ask'),
@@ -329,21 +356,11 @@ function sedemDom() {
         sdGuessText: byId('sd-guess-text'),
         sdGuessBtn: byId('sd-guess-btn'),
         sdDays: byId('sd-days'),
-        sdHint: byId('sd-hint'),
+        sdDni: byId('sd-dni'),
+        sdHours: byId('sd-hours'),
+        sdLegend: byId('sd-legend'),
         ...sedemDenDom(),
-        sdWeek: byId('sd-week'),
-        sdWeekBack: byId('sd-week-back'),
-        sdWeekBackText: byId('sd-week-back-text'),
-        sdWeekTitle: byId('sd-week-title'),
-        sdWeekRange: byId('sd-week-range'),
-        sdWeekNums: byId('sd-week-nums'),
-        sdBarsTitle: byId('sd-bars-title'),
-        sdBars: byId('sd-bars'),
-        sdHeatTitle: byId('sd-heat-title'),
-        sdHeat: byId('sd-heat'),
-        sdHeatNote: byId('sd-heat-note'),
-        sdWeekMsgTitle: byId('sd-week-msg-title'),
-        sdWeekMsgBody: byId('sd-week-msg-body'),
+        ...sedemTyzdenDom(),
     };
 }
 

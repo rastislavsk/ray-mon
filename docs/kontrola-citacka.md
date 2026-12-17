@@ -65,11 +65,11 @@ vlastnej výroby sú na telefóne s čítačkou najčastejší problém). Pod gr
 posúvaj do strán“ so štyrmi kartičkami (Teraz, Spotrebiče, Dnešok, Kedy lepšie) – švihom
 doprava sa prejde cez všetky.
 
-**7 dní.** Nadpis „7 dní“, otázka s najlepším dňom (napr. „Veľké pranie? Štvrtok.“) a
-tlačidlo so súčtom týždňa. Potom sedem tlačidiel dní, každé povie celý riadok, napríklad
-„Dnes, jasno, 61 kWh, okno 09:00 až 17:30“. Dvojťuk na deň otvorí detail: prvé je tlačidlo
-„Späť na 7 dní“, potom nadpis dňa, tri čísla a graf, ktorý povie celý priebeh dňa slovami.
-Tlačidlo so súčtom otvorí detail týždňa s dvoma grafmi, oba majú popis slovami.
+**7 dní.** Nadpis „7 dní“, veta, z čoho dom v týždni žije (napr. „Slnko ťahá, sieť pomáha.“) a
+tlačidlo „Týždeň 327 kWh, slnko pokryje 63 %“. Potom sedem tlačidiel dní, každé povie celý riadok, napríklad
+„Dnes, 16° až 28°, 61 kWh, jasno, na veľké spotrebiče slnko stačí od 09:00 do 17:30“. Dvojťuk na deň otvorí detail:
+prvé sú tlačidlá dní a „Späť na 7 dní“, potom nadpis dňa, výroba, veta a graf, ktorý povie celý priebeh dňa slovami.
+Tlačidlo Týždeň otvorí detail týždňa s mapou hodín, ktorej popis povie najsilnejšiu hodinu a podiel slnka každého dňa.
 
 **Štatistika.** Nadpis „Štatistika“, štyri tlačidlá obdobia (Dnes, Mesiac, Rok, Spolu) –
 zvolené povie „vybraté“ alebo „stlačené“. Potom veľké číslo v kWh, porovnanie s počtom

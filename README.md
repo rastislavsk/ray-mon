@@ -41,10 +41,10 @@ v karte Nastavenie ostávajú zavreté – QR kód v Zdieľať appku kreslí kni
 - **Radar** – dážď a oblaky nad mapou. Časová os ukazuje posledné 2 hodiny merania a odhad na ďalšie 2 hodiny,
   prepnúť sa dá na predpoveď na dnes a zajtra. Pauza, ťah prstom po osi a rýchlosť 1×/2×/3×. Oblaky sa dajú vypnúť.
   Dáta: radarová sieť EUMETNET OPERA a model ICON-EU cez Open-Meteo, mapa OpenFreeMap a MapLibre.
-- **7 dní** – prehľad dní ako predpoveď počasia: nadpis s najlepším dňom, súčet týždňa a riadky
-  s počasím, zeleným pásom okna na veľké spotrebiče a kWh. Klik otvorí detail dňa s grafom z karty
-  Teraz alebo detail týždňa so stĺpcami a mapou výroby hodina × deň. Na širokej obrazovke sú karty
-  Dnes, Teraz a 7 dní vedľa seba v stĺpcoch.
+- **7 dní** – prehľad dní ako predpoveď počasia: nadpis podľa toho, či týždeň ťahá slnko alebo sieť, tlačidlo Týždeň
+  s výrobou a podielom slnka a riadky s počasím, teplotou, kopcom výroby (zelená časť stačí na veľké spotrebiče) a kWh.
+  Ťuknutie otvorí detail dňa, z čoho dom v ten deň žije, alebo detail týždňa s mapou výroby po hodinách a spotrebou. Na
+  širokej obrazovke sú karty Dnes, Teraz a 7 dní vedľa seba v stĺpcoch.
 - **Štatistika** – plagát obdobia: dnes, tento mesiac, tento rok alebo od spustenia na streche
   (prepínač obdobia na plagáte). Veľké číslo kWh, pod ním obrázok obdobia – dnešok voči predpovedi,
   mesiac ako mriežka dní, rok ako stĺpce mesiacov, celý čas ako splatený uhlík z výroby panelov – a

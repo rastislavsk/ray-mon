@@ -24,7 +24,7 @@ import {
     WORKER_TRASY_URL,
 } from '../../shared/config.js';
 import { parseDoma } from '../../shared/doma.js';
-import { DNES_BUBLINY, MOZEM_WORDS } from '../../shared/messages.js';
+import { DNES_BUBLINY, MOZEM_WORDS, sedemTitle } from '../../shared/messages.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
 import { dayPlan } from '../../shared/day-plan.js';
 import { heroModel, stavMerania } from '../../shared/hero-model.js';
@@ -38,7 +38,8 @@ import { pocasieTeraz, terazModel } from '../../shared/teraz.js';
 import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
 import { stlpceDlazdic } from '../../shared/teraz-stlpce.js';
 import { detailDna, odcitanieHodiny, sedemDetail } from '../../shared/sedem-detail.js';
-import { sedemModel, sedemWeekModel } from '../../shared/sedem-dni.js';
+import { sedemModel } from '../../shared/sedem-dni.js';
+import { odcitanieMapy, tyzdenModel } from '../../shared/sedem-tyzden.js';
 import { lookToStored, toUser, typicalSettings } from '../../shared/settings.js';
 import { skyNow } from '../../shared/sky.js';
 import { buildForecast } from '../../shared/solar.js';
@@ -2261,8 +2262,8 @@ for (const width of [390, 320]) {
 }
 
 // ---- Karta 7 dní (krok 4) ----------------------------------------------------------
-// Očakávané texty počíta tá istá funkcia ako appka (shared/sedem-dni.js nad weekStatsModel,
-// weekListModel a plánom dňa) z tých istých dát.
+// Očakávané texty počíta tá istá funkcia ako appka (shared/sedem-dni.js a shared/sedem-tyzden.js nad sedemDetail)
+// z tých istých dát.
 
 /**
  * Vstup karty 7 dní pre dáta z fixtures, tak ako ho skladá appka: Dvorany s kioskom, meranie
@@ -2298,30 +2299,47 @@ async function openSedem(page, opts = {}) {
     return errors;
 }
 
-/** Čo ukazuje prehľad: nadpis, súčet a riadky (meno, kWh, počasie, znenie pre čítačku, najlepší, pás). @param {import('@playwright/test').Page} page */
+/** Čo ukazuje prehľad: nadpis, tlačidlo Týždeň a riadky (meno, teplota, kWh, počasie, znenie pre čítačku, kopec). @param {import('@playwright/test').Page} page */
 const prehladVStranke = (page) =>
     page.evaluate(() => ({
         title: document.querySelector('#sd-title')?.textContent ?? '',
-        sum: document.querySelector('#sd-sum-text')?.textContent ?? '',
+        sum: `${document.querySelector('#sd-sum-kwh')?.textContent}${document.querySelector('#sd-sum-text')?.textContent}`,
+        hours: [...document.querySelectorAll('#sd-hours span')].map((h) => h.textContent),
         rows: [...document.querySelectorAll('#sd-days .day')].map((r) => ({
-            name: r.querySelector('.dn')?.textContent ?? '',
+            name: r.querySelector('.dn b')?.textContent ?? '',
+            temps: r.querySelector('.dn small')?.textContent ?? '',
             kwh: r.querySelector('em')?.textContent ?? '',
             weather: r.querySelector('svg.wi')?.getAttribute('data-w') ?? null,
             label: r.getAttribute('aria-label'),
-            best: r.classList.contains('best'),
-            band: [...r.querySelectorAll('.rng i')].map((i) => ({
-                left: parseFloat(/** @type {HTMLElement} */ (i).style.left),
-                width: parseFloat(/** @type {HTMLElement} */ (i).style.width),
-            })),
+            all: r.querySelector('.kp-vyroba')?.getAttribute('d'),
+            green: [...r.querySelectorAll('.kp-velke')].map((g) => g.getAttribute('d')),
         })),
     }));
 
 /** To isté z modelu. @param {ReturnType<typeof sedemModel>} m */
 const prehladZModelu = (m) => ({
     title: m.title,
-    sum: m.sum,
-    rows: m.rows.map((r) => ({ name: r.name, kwh: r.kwh, weather: r.weather, label: r.label, best: r.best, band: r.band })),
+    sum: `${m.week?.kwh}${m.week?.text}`,
+    hours: m.hours.map((h) => h.text),
+    rows: m.rows.map((r) => ({
+        name: r.name,
+        temps: r.temps,
+        kwh: `${r.kwh} kWh`,
+        weather: r.weather,
+        label: r.label,
+        all: r.hill.all,
+        green: r.hill.green,
+    })),
 });
+
+/** Spotrebiče doma po prvom štarte appky - s nimi ráta karta 7 dní v testoch. */
+const DOMA = parseDoma(null);
+
+/** Model prehľadu pre vstup appky. @param {import('../../shared/sedem-dni.js').SedemData} vstup */
+const prehladModel = (vstup) => {
+    const i = { ...vstup, doma: DOMA };
+    return sedemModel(i, sedemDetail(i, DOMA));
+};
 
 /** Čo ukazuje detail dňa: nadpis, podnadpis, veľké číslo s vetou, spotreba, čo koľko minie a popis grafu. @param {import('@playwright/test').Page} page */
 const denVStranke = (page) =>
@@ -2378,14 +2396,11 @@ test.describe('karta 7 dní', () => {
         test(`šírka ${width} px: nadpis, súčet a 7 riadkov ako model, riadky aspoň 44 px a nič sa neoreže`, async ({ page }) => {
             await page.setViewportSize({ width, height: 800 });
             const errors = await openSedem(page);
-            const m = sedemModel(vstupSedem());
+            const m = prehladModel(vstupSedem());
             await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(m));
-            expect(m.title).toBe('Veľké pranie? Štvrtok.');
+            expect(m.title).toBe('Slnko ťahá, sieť pomáha.');
             await expect(page.locator('#sd-days .day')).toHaveCount(7);
-            await expect(page.locator('#sd-days .day.best')).toHaveCount(1);
-            await expect(page.locator('#sd-hint')).toHaveText(
-                'Zelený pás ukazuje, odkedy dokedy slnko stačí na veľké spotrebiče, zelená linka pod číslom najlepší deň týždňa. Ťukni na deň.',
-            );
+            await expect(page.locator('#sd-legend span')).toHaveText(['výroba', 'stačí na veľké spotrebiče']);
             const riadky = await page.locator('#sd-days .day, #sd-sum').evaluateAll((els) =>
                 els.map((el) => {
                     const box = el.getBoundingClientRect();
@@ -2410,7 +2425,7 @@ test.describe('karta 7 dní', () => {
         });
     }
 
-    test('ikony počasia: každý z troch stavov má svoju ikonu, zamračené bez kvapiek', async ({ page }) => {
+    test('ikony počasia: tie isté ako v detaile dňa aj s dažďom, každá iná a len ozdoba', async ({ page }) => {
         const errors = await openSedem(page);
         const ikony = await page
             .locator('#sd-days svg.wi')
@@ -2418,19 +2433,19 @@ test.describe('karta 7 dní', () => {
                 svgs.map((s) => ({ w: s.getAttribute('data-w'), html: s.innerHTML, hidden: s.getAttribute('aria-hidden') })),
             );
         const podlaStavu = Object.fromEntries(ikony.map((i) => [i.w, i]));
-        expect(Object.keys(podlaStavu).sort()).toEqual(['jasno', 'polojasno', 'zamracene']);
-        expect(new Set(Object.values(podlaStavu).map((i) => i.html)).size, 'tri rôzne ikony').toBe(3);
+        expect(Object.keys(podlaStavu).sort()).toEqual(['dazd', 'jasno', 'polojasno', 'sneh']);
+        expect(new Set(Object.values(podlaStavu).map((i) => i.html)).size, 'štyri rôzne ikony').toBe(4);
         expect(
             ikony.every((i) => i.hidden === 'true'),
             'ikona je ozdoba',
         ).toBe(true);
-        // Zamračené je len oblak: jeden tvar, žiadne čiary kvapiek ani slnko.
-        const zamracene = page.locator('#sd-days svg.wi[data-w="zamracene"]').first();
-        expect(await zamracene.evaluate((s) => [...s.children].map((c) => `${c.tagName}.${c.getAttribute('class')}`))).toEqual([
-            'path.wi-cloud wi-dark',
-        ]);
         // Slovo počasia je v znení riadku pre čítačku.
-        await expect(page.locator('#sd-days .day').nth(2)).toHaveAttribute('aria-label', /, Pondelok, zamračené, /);
+        await expect(page.locator('#sd-days .day').nth(2)).toHaveAttribute('aria-label', /, Pondelok, dážď, /);
+        await page.locator('#sd-days [data-day="0"]').click();
+        await expect(page.locator('#sd-day')).toBeVisible();
+        expect(await page.locator('#sd-day-strip svg.wi').evaluateAll((x) => x.map((e) => e.getAttribute('data-w')))).toEqual(
+            ikony.map((i) => i.w),
+        );
         expect(errors).toEqual([]);
     });
 
@@ -2453,7 +2468,7 @@ test.describe('karta 7 dní', () => {
         await expect(page.locator('#sd-day-strip [aria-current="true"]')).toHaveAttribute('data-day', '0');
         await expect(page.locator('#sd-day-back')).toBeFocused();
         // Ťuknutie na hodinu ukáže jej čísla a ostatné stĺpce zoslabnú; druhé ťuknutie ich schová.
-        const sd = sedemDetail({ ...vstupSedem(), doma: parseDoma(null) }, parseDoma(null));
+        const sd = sedemDetail({ ...vstupSedem(), doma: DOMA }, DOMA);
         await expect(page.locator('#sd-day-odc-n')).toHaveText('');
         await page.locator('#sd-day-chart [data-h="12"]').dispatchEvent('click');
         const h = odcitanieHodiny(sd, 0, 12);
@@ -2463,6 +2478,12 @@ test.describe('karta 7 dní', () => {
         await page.locator('#sd-day-chart [data-h="12"]').dispatchEvent('click');
         await expect(page.locator('#sd-day-odc-t')).toHaveText('ťukni na hodinu');
         await expect(page.locator('#sd-day-chart .dd-tlm')).toHaveCount(0);
+        // Aj klik kdekoľvek mimo grafu.
+        await page.locator('#sd-day-chart [data-h="12"]').click();
+        await expect(page.locator('#sd-day-chart .dd-tlm')).toHaveCount(46);
+        await page.locator('#sd-day-veta').click();
+        await expect(page.locator('#sd-day-chart .dd-tlm')).toHaveCount(0);
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('');
 
         await page.locator('#sd-day-back').click();
         await page.locator('#sd-days [data-day="4"]').click();
@@ -2485,7 +2506,7 @@ test.describe('karta 7 dní', () => {
         expect(errors).toEqual([]);
     });
 
-    test('deň bez okna: prázdny pás v riadku a detail ako model', async ({ page }) => {
+    test('deň bez okna: kopec bez zelenej a detail ako model', async ({ page }) => {
         const errors = await pripravSiet(page);
         await page.unroute(/api\.open-meteo\.com/);
         await page.route(/api\.open-meteo\.com/, (route) => route.fulfill({ json: slabyTyzden }));
@@ -2494,35 +2515,91 @@ test.describe('karta 7 dní', () => {
         await appReady(page);
         await page.locator('#nav-7dni').click();
         const vstup = vstupSedem({ forecast: buildForecast(slabyTyzden, FIXED_NOW, SITE, PLANT) });
-        await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(sedemModel(vstup)));
-        await expect(page.locator('#sd-days [data-day="4"] .rng i')).toHaveCount(0);
-        await expect(page.locator('#sd-days [data-day="4"]')).toHaveAttribute('aria-label', /, bez okna$/);
+        await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(prehladModel(vstup)));
+        await expect(page.locator('#sd-days [data-day="4"] .kp-velke')).toHaveCount(0);
+        await expect(page.locator('#sd-days [data-day="4"]')).toHaveAttribute('aria-label', /, na veľké spotrebiče slnko nestačí$/);
         await page.locator('#sd-days [data-day="4"]').click();
         await expect.poll(() => denVStranke(page)).toEqual(denZModelu(await detailZModelu(page, vstup, 4)));
         await expect(page.locator('#sd-day-strip [data-day="4"]')).not.toHaveAttribute('data-nad');
         expect(errors).toEqual([]);
     });
 
-    test('detail týždňa: tri čísla, 7 stĺpcov, mapa 7 × hodiny a hláška z weekMessage', async ({ page }) => {
+    test('detail týždňa ako model: výroba s vetou, mapa hodín, spotreba, čo koľko minie; percentá sedia s kartou aj dňom', async ({
+        page,
+    }) => {
         const errors = await openSedem(page);
+        const karta = await page.locator('#sd-sum-text').textContent();
         await page.locator('#sd-sum').click();
         await expect(page.locator('#sd-week')).toBeVisible();
-        const w = sedemWeekModel(vstupSedem());
+        const i = { ...vstupSedem(), doma: DOMA };
+        const sd = sedemDetail(i, DOMA);
+        const w = tyzdenModel(i, sd);
         await expect(page.locator('#sd-week-title')).toHaveText('Týždeň');
-        await expect(page.locator('#sd-week-range')).toHaveText(w.range);
-        await expect(page.locator('#sd-week-nums > div')).toHaveText(w.nums.map((n) => `${n.value}${n.label}`));
-        await expect(page.locator('#sd-bars rect.wb')).toHaveCount(7);
-        await expect(page.locator('#sd-bars rect.wb.best')).toHaveCount(1);
-        await expect(page.locator('#sd-bars text.wb-v')).toHaveText(w.bars.map((b) => b.value));
-        await expect(page.locator('#sd-heat rect.hc')).toHaveCount(7 * 17);
-        await expect(page.locator('#sd-heat rect.hc.sun')).toHaveCount(w.heat.cells.filter((c) => c.sun).length);
-        await expect(page.locator('#sd-heat-note')).toHaveText('Zelené políčko = v tú hodinu slnko stačí na veľké spotrebiče.');
-        await expect(page.locator('#sd-bars')).toHaveAttribute('aria-label', w.barsText);
-        await expect(page.locator('#sd-heat')).toHaveAttribute('aria-label', w.heatText);
-        await expect(page.locator('#sd-week-msg-title')).toHaveText(w.message.title);
-        await expect(page.locator('#sd-week-msg-body')).toHaveText(w.message.body);
+        await expect(page.locator('#sd-week-range')).toHaveText(w.rozsah);
+        await expect(page.locator('#sd-week-kwh')).toHaveText(w.velke);
+        await expect(page.locator('#sd-week-veta')).toHaveText(w.veta);
+        expect(w.veta).toContain(/\d+\s%/.exec(karta ?? '')?.[0]);
+        await expect(page.locator('#sd-week-map [data-h]')).toHaveCount(w.mapa.policka.length);
+        await expect(page.locator('#sd-week-map .mh-den')).toHaveText(w.mapa.dni.map((d) => d.meno));
+        await expect(page.locator('#sd-week-map .dd-t')).toHaveText(w.mapa.dni.map((d) => d.pct));
+        await expect(page.locator('#sd-week-map')).toHaveAttribute('aria-label', w.mapa.popis);
+        await expect(page.locator('#sd-week-sp')).toHaveText(`${w.spotreba.spolu} kWh`);
+        await expect(page.locator('#sd-week-zdroje b')).toHaveText(w.spotreba.zdroje.map((z) => z.text));
+        await expect(page.locator('#sd-week-von')).toHaveText(w.spotreba.von);
+        await expect(page.locator('#sd-week-kto .dd-kto b')).toHaveText(w.kto.map((k) => `${k.text} kWh`));
+
+        // Ťuknutie na políčko ukáže jeho čísla s rámom, druhé ho zruší, aj klik mimo mapy. Nie je to krok navigácie.
+        const nadpis = page.locator('#sd-week-odc-n');
+        const ram = page.locator('#sd-week-map .mh-ram');
+        const policko = page.locator('#sd-week-map [data-d="5"][data-h="12"]');
+        await expect(page.locator('#sd-week-odc-t')).toHaveText('ťukni na hodinu');
+        const historia = await page.evaluate(() => history.length);
+        await policko.click();
+        const o = odcitanieMapy(sd, { d: 5, h: 12 });
+        await expect(nadpis).toHaveText(o.nadpis);
+        await expect(page.locator('#sd-week-odc-t')).toHaveText(o.text);
+        await expect(ram).toHaveCount(1);
+        await policko.click();
+        await expect(ram).toHaveCount(0);
+        await policko.click();
+        await page.locator('#sd-week-map [data-d="4"][data-h="10"]').click();
+        await expect(nadpis).toHaveText('Streda 10 – 11 h');
+        for (const mimo of ['#sd-week-veta', '#sd-week-map .mh-popis', '#sd-week-kto']) {
+            await policko.click();
+            await expect(ram).toHaveCount(1);
+            await page.locator(mimo).click();
+            await expect(ram, mimo).toHaveCount(0);
+        }
+        expect(await page.evaluate(() => history.length)).toBe(historia);
+        // Nové otvorenie týždňa začína bez výberu a Späť vráti kartu.
+        await policko.click();
+        await page.goBack();
+        await expect(page.locator('#sd-list')).toBeVisible();
+        await page.locator('#sd-sum').click();
+        await expect(ram).toHaveCount(0);
         expect(errors).toEqual([]);
     });
+
+    for (const ton of /** @type {const} */ (['drzy', 'slusny']))
+        test(`telefón 360 × 780, ${ton} tón: karta sa zmestí bez posúvania a hodiny osi sú pod kopcami`, async ({ page }) => {
+            await page.setViewportSize({ width: 360, height: 780 });
+            await page.addInitScript(
+                ([k, v]) => localStorage.setItem(k, v),
+                [LOOK_STORAGE_KEY, JSON.stringify(lookToStored({ voice: ton, liveSky: true }))],
+            );
+            await openSedem(page);
+            await expect(page.locator('#sd-days .day')).toHaveCount(7);
+            await expect(page.locator('#sd-title')).toHaveText(sedemTitle('slnko', ton));
+            expect(await page.evaluate(() => document.documentElement.scrollHeight - innerHeight)).toBeLessThanOrEqual(0);
+            // Popisok osi stojí pod čiarou mriežky kopca.
+            const posun = await page.evaluate(() => {
+                const stred = (/** @type {Element} */ e) => e.getBoundingClientRect().x + e.getBoundingClientRect().width / 2;
+                const ciary = [...document.querySelectorAll('#sd-days .day:first-child .kp-os')].map(stred);
+                return [...document.querySelectorAll('#sd-hours span')].map((h, i) => Math.abs(stred(h) - ciary[i]));
+            });
+            expect(posun.length).toBeGreaterThan(1);
+            for (const p of posun) expect(p).toBeLessThan(2);
+        });
 
     test('tlačidlo Späť, Escape aj „‹ 7 dní“ vrátia do prehľadu na to isté miesto a fokus na riadok', async ({ page }) => {
         await page.setViewportSize({ width: 390, height: 560 });
@@ -2679,6 +2756,45 @@ test.describe('karta 7 dní prstom', () => {
         expect(errors).toEqual([]);
     });
 
+    test('zvolenú hodinu zruší ťuknutie prstom mimo, posunutie stránky prstom ju nechá - v dni aj v týždni', async ({ page }) => {
+        await page.setViewportSize({ width: 360, height: 620 });
+        const errors = await openSedem(page);
+        const tuk = async (/** @type {string} */ sel) => {
+            const box = await page.locator(sel).boundingBox();
+            if (!box) throw new Error(`${sel} nie je vidno`);
+            await page.touchscreen.tap(box.x + box.width / 2, box.y + box.height / 2);
+        };
+        /** Posunie stránku prstom, ktorý začne na `sel`. @param {string} sel */
+        const posun = async (sel) => {
+            const box = await page.locator(sel).boundingBox();
+            if (!box) throw new Error(`${sel} nie je vidno`);
+            const y = await page.evaluate(() => window.scrollY);
+            await prst(page, { x: box.x + box.width / 2, y: box.y + box.height / 2, dy: -120 });
+            await expect.poll(() => page.evaluate(() => window.scrollY), 'stránka sa neposunula').toBeGreaterThan(y);
+            await page.waitForTimeout(300);
+            await page.evaluate(() => window.scrollTo(0, 0));
+        };
+        await page.locator('#sd-sum').click();
+        const ram = page.locator('#sd-week-map .mh-ram');
+        await tuk('#sd-week-map [data-d="3"][data-h="9"]');
+        await expect(ram).toHaveCount(1);
+        await posun('#sd-week-map [data-d="2"][data-h="11"]');
+        await posun('#sd-week-veta');
+        await expect(page.locator('#sd-week-odc-n')).toHaveText('Utorok 9 – 10 h');
+        await tuk('#sd-week-veta');
+        await expect(ram).toHaveCount(0);
+        await page.locator('#sd-week-back').click();
+
+        await page.locator('#sd-days [data-day="3"]').click();
+        await tuk('#sd-day-chart [data-h="12"]');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('12 – 13 h');
+        await posun('#sd-day-veta');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('12 – 13 h');
+        await tuk('#sd-day-veta');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('');
+        expect(errors).toEqual([]);
+    });
+
     test('ťuknutie prstom na riadok otvorí detail toho dňa', async ({ page }) => {
         await page.setViewportSize({ width: 375, height: 667 });
         const errors = await openSedem(page);
@@ -2702,7 +2818,7 @@ test.describe('karta 7 dní: stavy', () => {
         await page.goto('/');
         await appReady(page);
         await page.locator('#nav-7dni').click();
-        const bez = sedemModel(vstupSedem({ pv: null, forecast: null }));
+        const bez = sedemModel(vstupSedem({ pv: null, forecast: null }), null);
         await expect(page.locator('#sd-sub')).toHaveText(bez.sub);
         await expect(page.locator('#sd-sub')).toHaveText(/^Predpoveď počasia neprišla/);
         // Žiadne vymyslené čísla: ani súčet, ani riadky.
@@ -2712,7 +2828,7 @@ test.describe('karta 7 dní: stavy', () => {
         await expect(znova).toHaveText('Skúsiť znova');
         offline = false;
         await znova.click();
-        await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(sedemModel(vstupSedem())));
+        await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(prehladModel(vstupSedem())));
         await expect(znova).toBeHidden();
         expect(errors).toEqual([]);
     });
@@ -2789,7 +2905,7 @@ test.describe('karta 7 dní: stavy', () => {
         const errors = await openSedem(page, { settings: null, site: SITE });
         const typical = typicalSettings(SITE);
         const forecast = buildForecast(weather, FIXED_NOW, SITE, typical.plant);
-        const m = sedemModel(vstupSedem({ ...typical, known: 'poloha', pv: null, forecast }));
+        const m = prehladModel(vstupSedem({ ...typical, known: 'poloha', pv: null, forecast }));
         await expect.poll(() => prehladVStranke(page)).toEqual(prehladZModelu(m));
         await expect(page.locator('#sd-sum-text')).toHaveText(/ · typická strecha$/);
         await expect(page.locator('#sd-days')).toHaveClass(/\best\b/);

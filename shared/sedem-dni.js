@@ -1,41 +1,22 @@
-// Karta 7 dní. Počíta: súčty a najlepší deň z weekStatsModel, kWh v riadkoch z weekListModel,
-// okno na veľké veci z plánu dňa (dnešok presne dayPlan, ako na kartách Môžem? a Teraz), farby
-// hodín z dayHourTiers a hlášku z weekMessage. Tu sa to len skladá - prehľad dní ako predpoveď
-// počasia a detail týždňa; detail dňa je v shared/sedem-detail.js. Čisté funkcie, čas aj dáta
-// prichádzajú v parametroch. Texty sú v shared/messages.js.
+// Karta 7 dní (docs/navrhy/7dni-karta-tyzden.html, finálny návrh, 17. 12. 2026): nadpis podľa toho, koľko spotreby týždňa
+// pokryje slnko, tlačidlo Týždeň a riadky dní s počasím, kopcom výroby po hodinách a kWh. Výrobu, okná na veľké
+// spotrebiče aj zdroje berie z detailu dní (sedemDetail v shared/sedem-detail.js), súčty týždňa zo shared/sedem-tyzden.js -
+// karta, týždeň aj detail dňa tak ukazujú tie isté čísla. Čisté funkcie, čas aj dáta prichádzajú v parametroch.
 
-import { bestDayIndex, HOUR_RANGE, WEEK_HOURS, weekListModel, weekStatsModel } from './chart-model.js';
-import { installedKw } from './config.js';
-import { dayHourTiers, forecastDayPlan } from './day-plan.js';
-import { dateParts, dayNameShort, fmt1, fmtSum, weekDayName, weekDayShort } from './format.js';
-import {
-    sedemBarsText,
-    sedemGuessText,
-    sedemHeatText,
-    sedemRangeText,
-    sedemRowText,
-    sedemSumText,
-    sedemTitle,
-    SKY_WORDS,
-    voiceTexts,
-    weekMessage,
-} from './messages.js';
+import { installedKw, KOPEC, SEDEM_NADPIS } from './config.js';
+import { dateParts, dayNameShort, weekDayName, weekDayShort } from './format.js';
+import { sedemGuessText, sedemRowText, sedemTitle, sedemWeekText, teplotyText, voiceTexts } from './messages.js';
 import { sunWindows } from './mozem-jadro.js';
-
-export { sunWindows };
 import { offlineLead } from './mozem-sky.js';
-import { skyWeather } from './sky.js';
+import { ikonaDna, slovoIkony } from './sedem-detail.js';
+import { hodinyTyzdna, suctyTyzdna } from './sedem-tyzden.js';
 
 /**
  * @typedef {import('./day-plan.js').PlanInput & { zdroj: unknown, loading: boolean,
  *   known: import('./settings.js').Known }} SedemInput
  * @typedef {SedemInput & { forecast: import('./solar.js').Forecast }} SedemData vstup s predpoveďou
- * @typedef {import('./solar.js').ForecastDay} ForecastDay
- * @typedef {{ from: number, to: number }} Window úsek dňa v minútach
+ * @typedef {import('./sedem-detail.js').SedemDetail} SedemDetail
  */
-
-/** Úsek dňa, na ktorý sa kreslí pás okna v riadku: produkčné okno grafov (HOUR_RANGE). */
-const SPAN = { from: HOUR_RANGE.min * 60, to: HOUR_RANGE.max * 60 };
 
 /** Zaokrúhlenie na desatinu - kratší zápis, oko rozdiel nevidí. @param {number} v */
 const r1 = (v) => Math.round(v * 10) / 10;
@@ -49,192 +30,115 @@ export function rowName(date, index) {
 }
 
 /**
- * Počasie dňa pre ikonu a slovo: z priemernej oblačnosti dňa tou istou hranicou ako obloha
- * (skyWeather). Bez oblačnosti v dátach null - ikona ani slovo sa nevymýšľajú.
- * @param {{ cloudAvgPct: number | null }} day @returns {import('./sky.js').SkyWeather | null}
- */
-export function dayWeather(day) {
-    return day.cloudAvgPct === null ? null : skyWeather(day.cloudAvgPct);
-}
-
-/**
- * Zelené úseky pásu v riadku dňa: poloha a šírka v % pásu, ktorý ide cez produkčné okno
- * (HOUR_RANGE). Čo je mimo, sa oreže; deň bez okna má pás prázdny.
- * @param {Window[]} windows @returns {Array<{ left: number, width: number }>}
- */
-export function windowBand(windows) {
-    const pct = (/** @type {number} */ min) => ((Math.max(SPAN.from, Math.min(SPAN.to, min)) - SPAN.from) / (SPAN.to - SPAN.from)) * 100;
-    return windows.map((w) => ({ left: r1(pct(w.from)), width: r1(pct(w.to) - pct(w.from)) })).filter((b) => b.width > 0);
-}
-
-/**
  * Prehľad karty. `kind`: `ask` (appka nepozná polohu), `loading` (prvé načítanie), `offline`
  * (bez predpovede), `ok`. Pri známej polohe bez panelov (`known: 'poloha'`) karta počíta
  * s typickou strechou, ktorú má vo vstupe, a priznáva to (`estimate`). Bez internetu ukazuje
  * poslednú známu predpoveď, ak nejakú má (`lastKnown`).
- * @param {SedemInput} input @param {{ online?: boolean, voice?: import('./messages.js').Voice }} [opts] či má telefón
- *   internet a tón hlášok
+ * @param {SedemInput} input @param {SedemDetail | null} sd detail dní tej istej predpovede, bez nej null
+ * @param {{ online?: boolean, voice?: import('./messages.js').Voice }} [opts] či má telefón internet a tón hlášok
  */
-export function sedemModel(input, { online = true, voice = 'drzy' } = {}) {
+export function sedemModel(input, sd, { online = true, voice = 'drzy' } = {}) {
     const SEDEM_TEXTS = voiceTexts(voice).SEDEM_TEXTS;
     const estimate = input.known === 'poloha';
     const base = {
         kind: /** @type {'ask' | 'loading' | 'offline' | 'ok'} */ ('ok'),
         estimate,
-        title: SEDEM_TEXTS.question,
-        sum: '',
+        title: SEDEM_TEXTS.weekTitle,
+        week: /** @type {ReturnType<typeof tyzdenTlacidlo> | null} */ (null),
         sub: '',
         retry: false,
         ask: false,
         guess: /** @type {string | null} */ (null),
-        rows: /** @type {ReturnType<typeof rowsOf>} */ ([]),
+        rows: /** @type {ReturnType<typeof riadky>['rows']} */ ([]),
+        hours: /** @type {ReturnType<typeof riadky>['hours']} */ ([]),
     };
     if (input.known === 'nic') return { ...base, kind: /** @type {const} */ ('ask'), ask: true };
-    if (!input.forecast || !input.forecast.days.length) {
+    if (!sd || !sd.dni.length) {
         if (input.loading) return { ...base, kind: /** @type {const} */ ('loading'), sub: SEDEM_TEXTS.loading };
         return { ...base, kind: /** @type {const} */ ('offline'), sub: offlineLead(input, online, voice), retry: true };
     }
-    const data = /** @type {SedemData} */ (input);
-    const days = data.forecast.days;
-    const windows = days.map((_, i) => sunWindows(forecastDayPlan(data, i)));
-    const stats = weekStatsModel(days, data.pv, data.forecast.tomorrowSunny);
-    const best = bestDayIndex(days);
-    const list = weekListModel(days, -1);
+    const sucty = suctyTyzdna(sd);
     return {
         ...base,
-        title: sedemTitle(windows.some((w) => w.length) ? list[best].name : null),
-        sum: sedemSumText({ totalKwh: stats.totalKwh, lastKnown: !online, estimate }),
-        guess: estimate ? sedemGuessText(installedKw(data.plant), voice) : null,
-        rows: rowsOf(days, list, windows, best, estimate),
+        title: sedemTitle(prevahaTyzdna(sucty.pct), voice),
+        week: tyzdenTlacidlo(sucty, !online, estimate),
+        guess: estimate ? sedemGuessText(installedKw(input.plant), voice) : null,
+        ...riadky(sd, estimate),
     };
 }
 
-/**
- * Riadky dní: meno, počasie, zelený pás okna, kWh (tie isté celé kWh ako rebríček
- * appky, weekListModel) a celé znenie pre čítačku.
- * @param {ForecastDay[]} days @param {ReturnType<typeof weekListModel>} list @param {Window[][]} windows
- * @param {number} best najlepší deň @param {boolean} estimate
- */
-function rowsOf(days, list, windows, best, estimate) {
-    return days.map((d, i) => {
-        const weather = dayWeather(d);
-        const word = weather ? SKY_WORDS[weather] : null;
-        const shown = rowName(d.date, i);
-        return {
-            index: i,
-            name: shown,
-            weather,
-            kwh: `${estimate ? '~' : ''}${list[i].kwh} kWh`,
-            band: windowBand(windows[i]),
-            best: i === best,
-            label: sedemRowText({ shown, name: list[i].name, word, kwh: list[i].kwh, windows: windows[i], best: i === best, estimate }),
-        };
-    });
-}
-
-/** Rozmery stĺpcov týždňa (viewBox) podľa návrhu: stĺpce od `top` po `base`, pod nimi mená dní. */
-export const WEEK_BARS = { w: 320, h: 122, left: 10, right: 310, base: 100, height: 80, labelY: 116 };
-
-/** Rozmery mapy hodina × deň (viewBox): vľavo mená dní, hore hodiny, riadok na deň. */
-export const WEEK_HEAT = { w: 320, padL: 46, top: 18, rowH: 15, gap: 2 };
+/** Čo v týždni prevažuje podľa % spotreby zo slnka (SEDEM_NADPIS). @param {number} pct @returns {'siet' | 'napoly' | 'slnko'} */
+export const prevahaTyzdna = (pct) => (pct < SEDEM_NADPIS.napolyOd ? 'siet' : pct <= SEDEM_NADPIS.napolyDo ? 'napoly' : 'slnko');
 
 /**
- * Detail týždňa: rozsah dátumov, tri čísla (kWh spolu, na deň, najlepší deň - tie isté ako
- * súhrn karty 7 dní), stĺpce dní, mapa hodina × deň, popisy pre čítačku
- * a hláška o najsilnejšom dni (weekMessage).
- * @param {SedemData} input @param {import('./messages.js').Voice} [voice]
+ * Tlačidlo Týždeň: výroba, koľko pokryje slnko, poznámky a podiely pásu slnko / sieť / drahá sieť.
+ * @param {ReturnType<typeof suctyTyzdna>} s @param {boolean} lastKnown @param {boolean} estimate
  */
-export function sedemWeekModel(input, voice = 'drzy') {
-    const SEDEM_TEXTS = voiceTexts(voice).SEDEM_TEXTS;
-    const days = input.forecast.days;
-    const stats = weekStatsModel(days, input.pv, input.forecast.tomorrowSunny);
-    const best = bestDayIndex(days);
-    const list = weekListModel(days, -1);
-    const typical = input.known === 'poloha' ? ` · ${SEDEM_TEXTS.typical}` : '';
-    const heat = heatOf(input, days);
+function tyzdenTlacidlo({ kwh, spotreba, pct }, lastKnown, estimate) {
     return {
-        range: sedemRangeText(days[0].date, days[days.length - 1].date) + typical,
-        nums: [
-            { value: fmtSum(Math.round(stats.totalKwh), 0), label: SEDEM_TEXTS.kwhSum },
-            { value: fmt1(stats.avgKwh), label: SEDEM_TEXTS.kwhAvg },
-            { value: stats.best.label, label: SEDEM_TEXTS.best },
-        ],
-        bars: barsOf(days, list, best),
-        barsText: sedemBarsText(
-            list.map((r) => ({ name: r.name, kwh: r.kwh })),
-            list[best].name,
-        ),
-        heat: heat.model,
-        heatText: sedemHeatText(heat.green),
-        message: weekMessage(days),
+        ...sedemWeekText({ kwh, pct, lastKnown, estimate }),
+        zdroje: /** @type {const} */ (['slnko', 'siet', 'draha'])
+            .map((k) => ({ k, podiel: spotreba.spolu > 0 ? r1((spotreba[k] / spotreba.spolu) * 100) : 0 }))
+            .filter((z) => z.podiel > 0),
     };
 }
 
 /**
- * Stĺpce dní: výška podľa najlepšieho dňa, nad stĺpcom celé kWh, pod ním skratka dňa.
- * @param {ForecastDay[]} days @param {ReturnType<typeof weekListModel>} list @param {number} best
+ * Riadky dní: meno, teplota od až do, ikona počasia (tá istá ako v detaile dňa), kopec výroby, celé kWh a znenie pre
+ * čítačku; k nim hodiny osi spoločnej pre celý týždeň (poloha v % šírky kopca). Mierka výkonu je tiež jedna.
+ * @param {SedemDetail} sd @param {boolean} estimate
  */
-function barsOf(days, list, best) {
-    const B = WEEK_BARS;
-    const slot = (B.right - B.left) / days.length;
-    const w = r1(slot - 8);
-    const max = days[best].kwhTotal;
-    return days.map((d, i) => {
-        const h = r1(max > 0 ? (d.kwhTotal / max) * B.height : 0);
-        const x = r1(B.left + i * slot + 4);
-        return {
-            x,
-            y: r1(B.base - h),
-            w,
-            h,
-            cx: r1(x + w / 2),
-            best: i === best,
-            value: String(list[i].kwh),
-            name: weekDayShort(d.date, i),
-        };
-    });
-}
-
-/**
- * Mapa hodina × deň: políčko na hodinu produkčného okna (WEEK_HOURS). Zelené, keď v tú hodinu
- * slnko stačí na veľké spotrebiče (dayHourTiers, tá istá logika ako plán dňa), inak biele;
- * sýtosť podľa výkonu voči najsilnejšej hodine týždňa.
- * @param {SedemData} input @param {ForecastDay[]} days
- */
-function heatOf(input, days) {
-    const H = WEEK_HEAT;
-    const cw = (H.w - H.padL) / WEEK_HOURS.length;
-    const kwAt = days.map((d) => new Map(d.hourly.map((p) => [p.hour, p.kw])));
-    const max = Math.max(0.4, ...kwAt.flatMap((m) => WEEK_HOURS.map((h) => m.get(h) ?? 0)));
-    const tiers = days.map((d) => {
-        const t = dayHourTiers(d, input.tariff, input.plant);
-        return new Map(d.hourly.map((p, i) => [p.hour, t[i]]));
-    });
-    const green = days.map((d, r) => ({ name: weekDayName(d.date, r), hours: WEEK_HOURS.filter((h) => tiers[r].get(h) === 'green') }));
-    const cells = days.flatMap((_, r) =>
-        WEEK_HOURS.map((h, c) => {
-            const f = (kwAt[r].get(h) ?? 0) / max;
-            const sun = tiers[r].get(h) === 'green';
+function riadky(sd, estimate) {
+    const os = hodinyTyzdna(sd);
+    const maxKw = Math.max(KOPEC.minKw, ...sd.dni.flatMap((d) => d.pol.map((p) => p.vyroba)));
+    const podiel = (/** @type {number} */ h) => (h - os.od) / (os.po - os.od);
+    return {
+        hours: os.popisky.map((h) => ({ text: String(h), left: r1(podiel(h) * 100) })),
+        rows: sd.dni.map((d, i) => {
+            const { day } = d;
+            const windows = sunWindows(d.plan);
+            const weather = ikonaDna(day);
+            const shown = rowName(day.date, i);
+            const kwh = `${estimate ? '~' : ''}${Math.round(day.kwhTotal)}`;
+            const temps = teplotyText(day.tempMinC, day.tempMaxC);
             return {
-                x: r1(H.padL + c * cw),
-                y: H.top + r * (H.rowH + H.gap),
-                w: r1(cw - H.gap),
-                h: H.rowH,
-                sun,
-                opacity: Math.round((sun ? 0.45 + 0.55 * f : 0.06 + 0.45 * f) * 100) / 100,
+                index: i,
+                name: shown,
+                temps,
+                weather,
+                kwh,
+                hill: { ...kopec(d.pol, windows, os, maxKw), ticks: os.popisky.map((h) => r1(podiel(h) * KOPEC.w)) },
+                label: sedemRowText({ shown, temps, kwh, name: weekDayName(day.date, i), word: slovoIkony(weather), windows, estimate }),
             };
         }),
-    );
-    return {
-        green,
-        model: {
-            h: H.top + days.length * (H.rowH + H.gap),
-            cells,
-            hours: WEEK_HOURS.filter((h) => h % 3 === 0).map((h) => ({ x: r1(H.padL + (h - WEEK_HOURS[0]) * cw), label: String(h) })),
-            days: days.map((d, r) => ({ y: H.top + r * (H.rowH + H.gap) + 11, label: weekDayShort(d.date, r) })),
-        },
     };
+}
+
+/**
+ * Kopec výroby dňa ako cesty SVG (viewBox KOPEC): celý kopec a zelené časti - okná na veľké spotrebiče (sunWindows).
+ * Body sú stredy polhodín, kraje sa medzi nimi dopočítajú priamkou, takže zelená časť leží presne na obryse kopca.
+ * @param {ReadonlyArray<{ vyroba: number }>} pol @param {Array<{ from: number, to: number }>} windows okná v minútach dňa
+ * @param {{ od: number, po: number }} os hodiny osi @param {number} maxKw vrch mierky
+ */
+export function kopec(pol, windows, os, maxKw) {
+    const K = KOPEC;
+    const x = (/** @type {number} */ h) => r1(((h - os.od) / (os.po - os.od)) * K.w);
+    const y = (/** @type {number} */ kw) => r1(K.zaklad - (kw / maxKw) * K.vyska);
+    const stred = (/** @type {number} */ i) => (i + 0.5) / 2;
+    const hodnota = (/** @type {number} */ h) => {
+        const i = Math.max(0, Math.min(pol.length - 2, Math.floor(h * 2 - 0.5)));
+        const t = Math.max(0, Math.min(1, h * 2 - 0.5 - i));
+        return pol[i].vyroba + (pol[i + 1].vyroba - pol[i].vyroba) * t;
+    };
+    const cesta = (/** @type {number} */ od, /** @type {number} */ po) => {
+        const body = pol.flatMap((p, i) => (stred(i) > od && stred(i) < po ? [`L${x(stred(i))} ${y(p.vyroba)}`] : []));
+        return `M${x(od)} ${K.zaklad}V${y(hodnota(od))}${body.join('')}L${x(po)} ${y(hodnota(po))}V${K.zaklad}Z`;
+    };
+    const green = windows
+        .map((w) => ({ od: Math.max(os.od, w.from / 60), po: Math.min(os.po, w.to / 60) }))
+        .filter((w) => w.po > w.od)
+        .map((w) => cesta(w.od, w.po));
+    return { all: cesta(os.od, os.po), green };
 }
 
 /** @typedef {ReturnType<typeof sedemModel>} SedemModel */
-/** @typedef {ReturnType<typeof sedemWeekModel>} SedemWeekModel */

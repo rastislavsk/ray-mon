@@ -2,7 +2,6 @@
 // Kreslenie (SVG reťazce) je vo web/svg.js; tu nie je nič, čo by potrebovalo DOM.
 
 import { MINUTES_PER_DAY, PLAN_ZIVE } from './config.js';
-import { weekDateLabel, weekDayName, weekDayShort } from './format.js';
 
 /** @typedef {{ x: number, y: number }} Pt */
 /** @typedef {import('./solar.js').HourPoint} HourPoint */
@@ -13,7 +12,6 @@ import { weekDateLabel, weekDayName, weekDayShort } from './format.js';
 // neukazovala hodinu, ktorú graf pod ňou nemá. Od piatej, lebo v lete sa v Dvoranoch vyrába
 // už vtedy (východ slnka ~4:50).
 export const HOUR_RANGE = { min: 5, max: 21 };
-export const WEEK_HOURS = Array.from({ length: HOUR_RANGE.max - HOUR_RANGE.min + 1 }, (_, i) => HOUR_RANGE.min + i);
 
 /**
  * Lineárna interpolácia poľa bodov podľa poľa `xField` (predvolene hour).
@@ -156,33 +154,8 @@ export function dayKwAt(minutes, realCurve, hourlyToday, nowMinutes) {
 
 // ---- Karta 7 dní -----------------------------------------------------------------
 
-/** Farebné pásmo bunky heatmapy podľa podielu z maxima (0..1): nízky výkon = červená, vysoký = zelená. @param {number} frac */
-function heatBand(frac) {
-    if (frac < 1 / 3) return 'red';
-    if (frac < 2 / 3) return 'amber';
-    return 'green';
-}
-
 /**
- * Farebné pásmo celého dňa - tá istá logika ako v heatmape, len o úroveň vyššie: namiesto
- * podielu z najsilnejšej hodiny sa počíta podiel z najsilnejšieho dňa v týždni. Vďaka tomu
- * hovoria stĺpce, rebríček aj heatmapa na jednej obrazovke tou istou mierkou.
- *
- * Deň bez výroby (a týždeň bez jedinej kWh) nemá pásmo - `null` znamená "nefarbiť", rovnako
- * ako pri prázdnej bunke heatmapy. Inak by polárny týždeň vyšiel celý červený.
- * @param {ForecastDay[]} days @returns {('red' | 'amber' | 'green' | null)[]}
- */
-export function weekDayTiers(days) {
-    const max = Math.max(...days.map((d) => d.kwhTotal), 0);
-    return days.map((d) => {
-        const frac = max > 0 ? d.kwhTotal / max : 0;
-        return frac <= 0.02 ? null : heatBand(frac);
-    });
-}
-
-/**
- * Najlepší deň týždňa: najviac kWh, pri zhode skorší. Ten istý deň menuje súhrn karty 7 dní
- * weekStatsModel aj nadpis karty 7 dní (shared/sedem-dni.js).
+ * Najlepší deň týždňa: najviac kWh, pri zhode skorší.
  * @param {Array<{ kwhTotal: number }>} days
  */
 export function bestDayIndex(days) {
@@ -190,65 +163,13 @@ export function bestDayIndex(days) {
 }
 
 /**
- * Súhrnné čísla karty 7 dní (Dnes/Zajtra/spolu, trend, priebeh dnešnej výroby).
- * @param {ForecastDay[]} days @param {import('./kiosk.js').PvData | null | undefined} pv @param {boolean} tomorrowSunny
+ * Dnešná nabehnutá výroba proti predpovedi dneška (kWh a %). Kiosk, ktorý dennú výrobu neposlal, má null - Number(null)
+ * by z neho spravil nameraných 0 kWh.
+ * @param {ForecastDay} today @param {import('./kiosk.js').PvData | null | undefined} pv
  */
-export function weekStatsModel(days, pv, tomorrowSunny) {
-    const today = days[0];
-    const tomorrow = days[1] || null;
-    const total = days.reduce((s, d) => s + d.kwhTotal, 0);
-    const bestIndex = bestDayIndex(days);
-    const best = days[bestIndex];
-    // Dnešná nabehnutá výroba proti predpovedi. Iné dni namerané nie sú, takže progress
-    // patrí vždy k dnešku. Kiosk, ktorý dennú výrobu neposlal, má null - Number(null) by
-    // z neho spravil nameraných 0 kWh.
+export function dayProgress(today, pv) {
     const realKwh = pv && Number.isFinite(pv.dailyEnergyKwh) ? pv.dailyEnergyKwh : null;
-    const progress = realKwh !== null && today.kwhTotal > 0 ? { realKwh, pct: Math.round((100 * realKwh) / today.kwhTotal) } : null;
-    const trendPct = tomorrow && today.kwhTotal > 0 ? Math.round((100 * (tomorrow.kwhTotal - today.kwhTotal)) / today.kwhTotal) : null;
-    return {
-        today,
-        tomorrow,
-        tomorrowSunny,
-        totalKwh: total,
-        avgKwh: total / days.length,
-        best: {
-            label: weekDayShort(best.date, bestIndex),
-            fullLabel: `${weekDayShort(best.date, bestIndex)}${bestIndex > 1 ? ' ' + weekDateLabel(best.date) : ''}`,
-            kwh: best.kwhTotal,
-        },
-        trendPct,
-        progress,
-    };
-}
-
-/**
- * Rebríček dní: prehľad karty 7 dní na mobile. Jeden riadok na deň, v ňom meno, dátum,
- * obloha, výroba a dĺžka pásika.
- *
- * Pásik sa škáluje voči najsilnejšiemu dňu v týždni, nie voči stropu jasnej oblohy: otázka
- * prehľadu je "ktorý deň z týchto siedmich je dobrý", nie "koľko dnes ubrali mraky" - to
- * druhé hovorí využitie v detaile dňa. Znamená to, že aj v škaredom týždni má najsilnejší
- * deň plný pásik; číslo vedľa neho to opravuje.
- * @param {ForecastDay[]} days @param {number} selDay
- */
-export function weekListModel(days, selDay) {
-    // Týždeň bez jedinej kWh (polárna noc, pokazené dáta) by z delenia urobil NaN a pásiky
-    // by zmizli aj s rozložením mriežky - vtedy sú prázdne, čo je pravda o takom týždni.
-    const max = Math.max(...days.map((d) => d.kwhTotal), 0);
-    const tiers = weekDayTiers(days);
-    return days.map((d, i) => ({
-        dayIndex: i,
-        today: i === 0,
-        sel: i === selDay,
-        tier: tiers[i],
-        name: weekDayName(d.date, i),
-        dateLabel: weekDateLabel(d.date),
-        cloudAvgPct: d.cloudAvgPct,
-        // Celé kWh: pri predpovedi na týždeň je desatina falošná presnosť a v riadku
-        // zaberá miesto, ktoré patrí pásiku.
-        kwh: Math.round(d.kwhTotal),
-        barPct: max > 0 ? Math.round((100 * d.kwhTotal) / max) : 0,
-    }));
+    return realKwh !== null && today.kwhTotal > 0 ? { realKwh, pct: Math.round((100 * realKwh) / today.kwhTotal) } : null;
 }
 
 // ---- Sprievodca nastavením: kompas, sklon strechy, mriežka panelov -----------------

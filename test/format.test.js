@@ -1,17 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import {
-    escapeHtml,
-    fmt1,
-    fmt2,
-    fmtSum,
-    kwpText,
-    weekDayLabel,
-    weekDayLong,
-    weekDayPosition,
-    weekDayName,
-    weekDayShort,
-} from '../shared/format.js';
+import { escapeHtml, fmt1, fmt2, fmtSum, kwpText, weekDayLong, weekDayPosition, weekDayName, weekDayShort } from '../shared/format.js';
 
 test('čísla a popisky', () => {
     assert.equal(fmt1(3.14), '3,1');
@@ -28,7 +17,6 @@ test('čísla a popisky', () => {
     assert.equal(weekDayShort('2026-09-05', 0), 'Dnes');
     assert.equal(weekDayShort('2026-09-06', 1), 'Zajtra');
     assert.equal(weekDayShort('2026-09-07', 2), 'Po');
-    assert.equal(weekDayLabel('2026-09-09', 4), 'St 9.9.');
     assert.equal(weekDayLong('2026-09-10', 5), 'Štvrtok 10.9.');
     // Nadpis detailu nesie dátum pri každom dni vrátane dneška a zajtrajška.
     assert.equal(weekDayLong('2026-09-05', 0), 'Dnes 5.9.');

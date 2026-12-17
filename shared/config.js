@@ -1541,7 +1541,7 @@ export const TYZDEN = { dni: 4, minPodiel: 0.25 };
  * najvyššej polhodiny týždňa, nahor na najmenší krok z `krokyKw`, pri ktorom je čiar najviac `ciar`. Do siete pod
  * `vonMinKwh` je „takmer nič“. Spotrebič je „zo slnka“ od podielu `slnkoPodiel`, „časť zo slnka“ od TYZDEN.minPodiel.
  * Spotrebič, ktorému je čas jedno (bez slnka, sieť celý deň za rovnakú cenu), graf kreslí od `bezCasuMin` - odhad. Nameranú
- * spotrebu domu dneška z histórie Workera si otvorený detail dneška pýta najviac raz za `domObnovaMin` minút.
+ * spotrebu domu dneška z histórie Workera si otvorená karta pýta najviac raz za `domObnovaMin` minút.
  */
 export const DETAIL_DNA = {
     dazdIkonaMm: 3,
@@ -1553,6 +1553,48 @@ export const DETAIL_DNA = {
     slnkoPodiel: 0.85,
     bezCasuMin: 1080,
     domObnovaMin: 15,
+};
+
+/**
+ * Nadpis karty 7 dní podľa % spotreby týždňa, ktoré pokryje slnko (docs/navrhy/7dni-karta-tyzden.html, 17. 12. 2026): od
+ * `napolyOd` do `napolyDo` vrátane „Slnko a sieť napoly.“, pod tým ťahá sieť, nad tým slnko. Hranice sú odhad.
+ */
+export const SEDEM_NADPIS = { napolyOd: 40, napolyDo: 60 };
+
+/**
+ * Kopec výroby v riadku dňa (viewBox `w` × `h`): `zaklad` je spodok kopca, `vyska` výška najsilnejšej polhodiny týždňa.
+ * Vrch mierky je aspoň `minKw`, aby týždeň takmer bez slnka nevyzeral ako slnečný.
+ */
+export const KOPEC = { w: 142, h: 54, zaklad: 52, vyska: 46, minKw: 0.5 };
+
+/**
+ * Mapa hodín v detaile týždňa (ten istý návrh), jednotky viewBox: stĺpce dní `stlpec` od `x`, riadky hodín od `y`, spolu
+ * najviac `vyska`, riadok najviac `riadokMax`; od výšky `riadokPopisok` má popisok každá hodina. Hodina pod `minKwh` je
+ * bez výroby, týždeň bez výroby ukáže hodiny `bezVyroby`. Farby `stupne` idú od farby oblohy cez zlatú po žltú slnka,
+ * `skala` je počet políčok škály.
+ */
+export const MAPA_TYZDNA = {
+    w: 304,
+    x: 24,
+    y: 22,
+    stlpec: 40,
+    vyska: 344,
+    riadokMax: 30,
+    riadokPopisok: 22,
+    hodinaPred: 7,
+    menoY: 12,
+    pctPod: 18,
+    popisPod: 33,
+    spodok: 36,
+    minKwh: 0.05,
+    bezVyroby: [8, 16],
+    skala: 5,
+    prazdna: 'rgba(255,255,255,.08)',
+    stupne: [
+        [70, 98, 132],
+        [186, 150, 78],
+        [255, 209, 102],
+    ],
 };
 
 export const OZNAMENIA = {

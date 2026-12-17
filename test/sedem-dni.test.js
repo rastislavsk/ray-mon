@@ -1,29 +1,34 @@
-// Karta 7 dní (shared/sedem-dni.js)
-// (weekStatsModel, weekListModel, dayDetailMessage, weekMessage) a okno z plánu dňa.
+// Karta 7 dní (shared/sedem-dni.js) a detail týždňa (shared/sedem-tyzden.js) podľa docs/navrhy/7dni-karta-tyzden.html:
+// nadpis podľa podielu slnka, tlačidlo Týždeň, kopce výroby so zelenými oknami, mapa hodín. Čísla karty, týždňa a detailu
+// dňa musia sedieť.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { bestDayIndex, weekListModel, weekStatsModel } from '../shared/chart-model.js';
-import { installedKw, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
-import { dayHourTiers, dayPlan, forecastDayPlan } from '../shared/day-plan.js';
+import { bestDayIndex } from '../shared/chart-model.js';
+import { installedKw, KOPEC, MAPA_TYZDNA, PLANT, powerThresholds, SITE, TARIFF } from '../shared/config.js';
+import { dayPlan, forecastDayPlan } from '../shared/day-plan.js';
 import { kwpRoughText } from '../shared/format.js';
 import {
+    mapaOdcitanie,
+    mapaPopis,
     SEDEM_TEXTS,
-    sedemBarsText,
     sedemGuessText,
-    sedemHeatText,
     sedemRowText,
-    sedemSumText,
     sedemTitle,
+    sedemWeekText,
     sedemWindowsText,
-    weekMessage,
+    teplotyText,
+    tyzdenVeta,
 } from '../shared/messages.js';
-import { planWindows } from '../shared/mozem-jadro.js';
-import { dayWeather, rowName, sedemModel, sedemWeekModel, sunWindows, WEEK_HEAT, windowBand } from '../shared/sedem-dni.js';
+import { sunWindows } from '../shared/mozem-jadro.js';
+import { detailDna, ikonaDna, sedemDetail } from '../shared/sedem-detail.js';
+import { kopec, prevahaTyzdna, rowName, sedemModel } from '../shared/sedem-dni.js';
+import { celeCasti, farbaHodiny, hodinyTyzdna, odcitanieMapy, suctyTyzdna, tyzdenModel, vyrobaHodiny } from '../shared/sedem-tyzden.js';
 import { typicalSettings } from '../shared/settings.js';
 import { FIXED_NOW, fixtureData, pvAt } from './helpers.js';
 
+const VECI = ['pracka', 'umyvacka', 'susicka', 'bojler', 'auto'];
 const { forecast } = fixtureData();
-/** @type {import('../shared/sedem-dni.js').SedemData} */
+/** @type {import('../shared/sedem-detail.js').DetailInput} */
 const input = {
     now: FIXED_NOW,
     site: SITE,
@@ -34,37 +39,22 @@ const input = {
     known: 'elektraren',
     pv: pvAt(FIXED_NOW),
     forecast,
+    doma: VECI,
 };
+const sd = sedemDetail(input, VECI);
 const m = (/** @type {number} */ h, /** @type {number} */ min = 0) => h * 60 + min;
+const suma = (/** @type {number[]} */ a) => a.reduce((x, y) => x + y, 0);
+/** Predpoveď so slnkom stiahnutým na `k`. @param {number} k */
+const slabsia = (k) => ({
+    ...forecast,
+    hourlyToday: forecast.hourlyToday.map((p) => ({ ...p, kw: p.kw * k })),
+    days: forecast.days.map((d) => ({ ...d, kwhTotal: d.kwhTotal * k, hourly: d.hourly.map((p) => ({ ...p, kw: p.kw * k })) })),
+});
 
 test('rowName: Dnes, Zajtra, potom skratka dňa s dňom v mesiaci', () => {
     assert.deepEqual(
         forecast.days.map((d, i) => rowName(d.date, i)),
         ['Dnes', 'Zajtra', 'Po 7.', 'Ut 8.', 'St 9.', 'Št 10.', 'Pi 11.'],
-    );
-});
-
-test('dayWeather: stav z oblačnosti tou istou hranicou ako obloha, bez oblačnosti nič', () => {
-    assert.equal(dayWeather({ cloudAvgPct: 12 }), 'jasno');
-    assert.equal(dayWeather({ cloudAvgPct: 30 }), 'polojasno');
-    assert.equal(dayWeather({ cloudAvgPct: 69 }), 'polojasno');
-    assert.equal(dayWeather({ cloudAvgPct: 70 }), 'zamracene');
-    assert.equal(dayWeather({ cloudAvgPct: null }), null);
-    // Vo fixtures sú všetky tri stavy.
-    assert.deepEqual([...new Set(forecast.days.map(dayWeather))].sort(), ['jasno', 'polojasno', 'zamracene']);
-});
-
-test('windowBand: poloha okna v páse cez produkčné okno 5-21 h, orezanie, prázdny pás bez okna', () => {
-    assert.deepEqual(windowBand([{ from: m(9), to: m(17) }]), [{ left: 25, width: 50 }]);
-    assert.deepEqual(windowBand([{ from: m(4), to: m(6) }]), [{ left: 0, width: 6.3 }]);
-    assert.deepEqual(windowBand([{ from: m(22), to: m(23) }]), []);
-    assert.deepEqual(windowBand([]), []);
-    assert.equal(
-        windowBand([
-            { from: m(8), to: m(10) },
-            { from: m(11), to: m(15) },
-        ]).length,
-        2,
     );
 });
 
@@ -80,165 +70,224 @@ test('forecastDayPlan: dnešok je presne dayPlan, iný deň z predpovede toho d�
     assert.ok(plan.every((s) => (s.tier === 'green') === s.kw >= th.lowKw));
     assert.equal(plan[m(2) / 15].night, true);
     assert.equal(plan[m(13) / 15].night, false);
-    // Hodinová farba (dayHourTiers) sedí s plánom v celú hodinu.
-    const tiers = dayHourTiers(day, TARIFF, PLANT);
-    assert.equal(tiers[12] === 'green', plan[m(12) / 15].tier === 'green');
 });
 
 test('bestDayIndex: najviac kWh, pri zhode skorší', () => {
     assert.equal(bestDayIndex(forecast.days), 5);
     assert.equal(bestDayIndex([{ kwhTotal: 3 }, { kwhTotal: 5 }, { kwhTotal: 5 }]), 1);
-    assert.equal(weekStatsModel(forecast.days, null, false).best.kwh, forecast.days[5].kwhTotal);
 });
 
-test('sedemModel: nadpis s najlepším dňom, súčet, 7 riadkov s kWh a oknom z plánu', () => {
-    const s = sedemModel(input);
+test('nadpis: pod 40 % ťahá sieť, 40 až 60 % napoly, nad 60 % slnko, v oboch tónoch', () => {
+    assert.deepEqual([0, 39, 40, 60, 61, 100].map(prevahaTyzdna), ['siet', 'siet', 'napoly', 'napoly', 'slnko', 'slnko']);
+    assert.equal(sedemTitle('siet'), 'Sieť ťahá, slnko pomáha.');
+    assert.equal(sedemTitle('napoly'), 'Slnko a sieť napoly.');
+    assert.equal(sedemTitle('slnko'), 'Slnko ťahá, sieť pomáha.');
+    assert.equal(sedemTitle('siet', 'slusny'), 'Viac zo siete ako zo slnka.');
+    assert.equal(sedemTitle('napoly', 'slusny'), 'Slnko a sieť napoly.');
+    assert.equal(sedemTitle('slnko', 'slusny'), 'Viac zo slnka ako zo siete.');
+    // Ten istý týždeň so zlomkom slnka.
+    assert.equal(sedemModel(input, sd).title, 'Slnko ťahá, sieť pomáha.');
+    const zima = { ...input, pv: null, forecast: slabsia(0.1) };
+    assert.equal(sedemModel(zima, sedemDetail(zima, VECI)).title, 'Sieť ťahá, slnko pomáha.');
+});
+
+test('karta: súčet týždňa je súčet riadkov, percento a zdroje sú z detailu dní', () => {
+    const s = sedemModel(input, sd);
     assert.equal(s.kind, 'ok');
-    assert.equal(s.title, 'Veľké pranie? Štvrtok.');
-    const stats = weekStatsModel(forecast.days, input.pv, forecast.tomorrowSunny);
-    assert.equal(s.sum, `Spolu 7 dní asi ${Math.round(stats.totalKwh)} kWh`);
     assert.equal(s.guess, null);
-    const list = weekListModel(forecast.days, -1);
-    assert.deepEqual(
-        s.rows.map((r) => r.kwh),
-        list.map((r) => `${r.kwh} kWh`),
-    );
-    assert.deepEqual(
-        s.rows.map((r) => r.best),
-        [false, false, false, false, false, true, false],
-    );
-    // Okno v riadku Dnes je zelený úsek plánu dňa - ten istý ako na kartách Môžem? a Teraz.
-    const today = planWindows(dayPlan(input), (x) => x.tier === 'green');
-    assert.deepEqual(s.rows[0].band, windowBand(today));
-    assert.equal(
-        s.rows[5].label,
-        `${s.rows[5].name}, 63 kWh, Štvrtok, jasno, ${sedemWindowsText(sunWindows(forecastDayPlan(input, 5)))}, najlepší deň`,
-    );
-    assert.equal(s.rows[2].weather, 'zamracene');
+    assert.equal(s.rows.length, 7);
+    const spolu = suma(s.rows.map((r) => Number(r.kwh)));
+    assert.equal(s.week?.kwh, `Týždeň ${spolu} kWh`);
+    const pct = Math.round((suma(sd.dni.map((d) => d.spotreba.slnko)) / suma(sd.dni.map((d) => d.spotreba.spolu))) * 100);
+    assert.equal(s.week?.text, ` · slnko pokryje ${pct}\u00a0%`);
+    assert.ok(Math.abs(suma((s.week?.zdroje ?? []).map((z) => z.podiel)) - 100) < 0.3);
+    // Riadok má ikonu detailu dňa aj s dažďom a teplotu; čítačke začína tým, čo je vidno.
+    s.rows.forEach((r, i) => assert.equal(r.weather, ikonaDna(forecast.days[i])));
+    assert.equal(s.rows[2].weather, 'dazd');
+    assert.equal(s.rows[0].temps, teplotyText(forecast.days[0].tempMinC, forecast.days[0].tempMaxC));
+    const r = s.rows[5];
+    assert.equal(r.label, `${r.name}, ${r.temps}, 63 kWh, Štvrtok, jasno, ${sedemWindowsText(sunWindows(forecastDayPlan(input, 5)))}`);
 });
 
-test('sedemModel: najlepší je dnešok - „Dnes.“; bez okna celý týždeň nadpis to povie', () => {
-    const days = forecast.days.map((d, i) => (i === 0 ? { ...d, kwhTotal: 99 } : d));
-    assert.equal(sedemModel({ ...input, forecast: { ...forecast, days } }).title, 'Veľké pranie? Dnes.');
-    const cloudy = { ...forecast, hourlyToday: forecast.hourlyToday.map((p) => ({ ...p, kw: 0.5 })) };
-    cloudy.days = forecast.days.map((d) => ({ ...d, hourly: d.hourly.map((p) => ({ ...p, kw: Math.min(p.kw, 1) })) }));
-    const s = sedemModel({ ...input, pv: null, forecast: cloudy });
-    assert.equal(s.title, 'Veľké pranie? Tento týždeň slnko nestačí.');
-    assert.ok(s.rows.every((r) => r.band.length === 0 && r.label.includes('bez okna')));
+test('kopce: jedna mierka a os pre týždeň, zelená časť je okno na veľké spotrebiče, bez okna žiadna', () => {
+    const s = sedemModel(input, sd);
+    const os = hodinyTyzdna(sd);
+    assert.deepEqual(
+        s.hours.map((h) => h.text),
+        os.popisky.map(String),
+    );
+    assert.ok(s.hours.every((h) => h.left > 0 && h.left < 100));
+    /** Najvyšší bod kopca (najmenšie y). @param {string} d */
+    const vrch = (d) => Math.min(...[...d.matchAll(/L[\d.]+ ([\d.]+)/g)].map((x) => Number(x[1])));
+    const vrchy = s.rows.map((r) => vrch(r.hill.all));
+    assert.equal(Math.min(...vrchy), KOPEC.zaklad - KOPEC.vyska, 'najsilnejší deň siaha po vrch');
+    const maxima = sd.dni.map((d) => Math.max(...d.pol.map((p) => p.vyroba)));
+    assert.equal(vrchy.indexOf(Math.min(...vrchy)), maxima.indexOf(Math.max(...maxima)));
+    s.rows.forEach((r, i) => assert.equal(r.hill.green.length, sunWindows(forecastDayPlan(input, i)).length));
+
+    // Dve okná za deň, orezané na os; výška na kraji okna leží na obryse.
+    const pol = Array.from({ length: 48 }, (_, i) => ({ vyroba: i >= 16 && i < 32 ? 4 : 0 }));
+    const k = kopec(
+        pol,
+        [
+            { from: m(4), to: m(9) },
+            { from: m(12), to: m(13) },
+            { from: m(20), to: m(21) },
+        ],
+        { od: 6, po: 18 },
+        4,
+    );
+    assert.equal(k.green.length, 2);
+    assert.ok(k.green[0].startsWith(`M0 ${KOPEC.zaklad}V${KOPEC.zaklad}`));
+    assert.ok(k.green[1].startsWith(`M${KOPEC.w / 2} ${KOPEC.zaklad}V${KOPEC.zaklad - KOPEC.vyska}`));
+
+    const tma = { ...input, pv: null, forecast: slabsia(0.02) };
+    const t = sedemModel(tma, sedemDetail(tma, VECI));
+    assert.ok(t.rows.every((r) => r.hill.green.length === 0 && r.label.endsWith('na veľké spotrebiče slnko nestačí')));
 });
 
-test('sedemModel: bez polohy výzva, načítavanie pokojne, bez dát príčina a Skúsiť znova', () => {
-    const ask = sedemModel({ ...input, known: 'nic' });
+test('hodiny týždňa: od prvej po poslednú hodinu s výrobou, popisky po 3 či 4 hodinách, bez výroby náhradné', () => {
+    /** @param {number} od @param {number} po */
+    const tyzden = (od, po) =>
+        /** @type {import('../shared/sedem-detail.js').SedemDetail} */ (
+            /** @type {unknown} */ ({
+                dni: [{ pol: Array.from({ length: 48 }, (_, i) => ({ vyroba: i >= od * 2 && i < po * 2 ? 1 : 0 })) }],
+            })
+        );
+    assert.deepEqual(hodinyTyzdna(tyzden(7, 17)), { od: 7, po: 17, popisky: [9, 12, 15] });
+    assert.deepEqual(hodinyTyzdna(tyzden(5, 21)), { od: 5, po: 21, popisky: [8, 12, 16, 20] });
+    assert.deepEqual(hodinyTyzdna(tyzden(0, 0)), { od: 8, po: 16, popisky: [9, 12, 15] });
+});
+
+test('stavy karty: bez polohy výzva, načítavanie pokojne, bez dát príčina a Skúsiť znova', () => {
+    const ask = sedemModel({ ...input, known: 'nic' }, null);
     assert.equal(ask.kind, 'ask');
     assert.equal(ask.ask, true);
     assert.equal(ask.rows.length, 0);
-    const loading = sedemModel({ ...input, forecast: null, loading: true });
+    const loading = sedemModel({ ...input, forecast: null, loading: true }, null);
     assert.equal(loading.kind, 'loading');
+    assert.equal(loading.title, 'Týždeň');
     assert.equal(loading.sub, SEDEM_TEXTS.loading);
     assert.equal(loading.retry, false);
-    const offline = sedemModel({ ...input, forecast: null, pv: null }, { online: false });
+    const offline = sedemModel({ ...input, forecast: null, pv: null }, null, { online: false });
     assert.equal(offline.kind, 'offline');
     assert.equal(offline.retry, true);
     assert.match(offline.sub, /^Nie je internet/);
     assert.equal(offline.rows.length, 0, 'žiadne vymyslené čísla');
-    assert.equal(offline.sum, '');
+    assert.equal(offline.week, null);
 });
 
-test('sedemModel: bez internetu s predpoveďou je to posledná známa predpoveď', () => {
-    const s = sedemModel(input, { online: false });
+test('bez internetu s predpoveďou je to posledná známa predpoveď', () => {
+    const s = sedemModel(input, sd, { online: false });
     assert.equal(s.kind, 'ok');
-    assert.match(s.sum, / · posledná známa predpoveď$/);
+    assert.match(s.week?.text ?? '', / · posledná známa predpoveď$/);
 });
 
-test('sedemModel: poloha bez panelov - typická strecha, odhad v riadkoch a výzva', () => {
+test('poloha bez panelov: typická strecha, odhad v riadkoch, v týždni a výzva', () => {
     const typical = typicalSettings(SITE);
-    const f = fixtureData(FIXED_NOW).forecast;
-    const s = sedemModel({ ...input, ...typical, known: 'poloha', pv: null, forecast: f });
+    const i = { ...input, ...typical, known: /** @type {const} */ ('poloha'), pv: null };
+    const odhad = sedemDetail(i, VECI);
+    const s = sedemModel(i, odhad);
     assert.equal(s.estimate, true);
-    assert.match(s.sum, / · typická strecha$/);
+    assert.match(s.week?.text ?? '', / · typická strecha$/);
+    assert.match(s.week?.kwh ?? '', /^Týždeň ~\d+ kWh$/);
     assert.equal(s.guess, sedemGuessText(installedKw(typical.plant)));
-    assert.match(/** @type {string} */ (s.guess), /typickú strechu asi 5 kWp\.$/);
     assert.ok(s.rows.every((r) => r.kwh.startsWith('~') && r.label.endsWith('odhad pre typickú strechu')));
+    const w = tyzdenModel(i, odhad);
+    assert.equal(w.odhad, true);
+    assert.equal(w.rozsah, '5.9. – 11.9. · typická strecha');
 });
 
-test('sedemWeekModel: čísla zo súhrnu, 7 stĺpcov, mapa 7 × hodiny, hláška weekMessage', () => {
-    const w = sedemWeekModel(input);
-    const stats = weekStatsModel(forecast.days, input.pv, forecast.tomorrowSunny);
-    assert.equal(w.range, '5.9. – 11.9.');
-    assert.deepEqual(w.nums, [
-        { value: String(Math.round(stats.totalKwh)), label: 'kWh spolu' },
-        { value: '46,7', label: 'kWh na deň' },
-        { value: stats.best.label, label: 'najlepší deň' },
-    ]);
-    assert.equal(w.bars.length, 7);
+test('týždeň: výroba a percento ako na karte, zdroje aj Čo koľko minie dajú presne spotrebu', () => {
+    const w = tyzdenModel(input, sd);
+    const { kwh, pct } = suctyTyzdna(sd);
+    assert.equal(w.rozsah, '5.9. – 11.9.');
+    assert.equal(w.velke, String(kwh));
+    assert.ok(sedemModel(input, sd).week?.text.includes(`${pct}\u00a0%`));
+    const spolu = Number(w.spotreba.spolu);
+    assert.equal(spolu, Math.round(suma(sd.dni.map((d) => d.spotreba.spolu))));
+    assert.equal(suma(w.spotreba.zdroje.map((z) => z.kwh)), spolu);
+    assert.equal(suma(w.kto.map((k) => k.kwh)), spolu);
     assert.deepEqual(
-        w.bars.filter((b) => b.best).map((b) => b.name),
-        ['Št'],
+        w.kto.map((k) => k.kwh),
+        w.kto.map((k) => k.kwh).sort((a, b) => b - a),
     );
-    const top = w.bars.find((b) => b.best);
-    assert.ok(top && w.bars.every((b) => b.h <= top.h));
-    assert.equal(w.heat.cells.length, 7 * 17);
-    assert.equal(w.heat.h, WEEK_HEAT.top + 7 * (WEEK_HEAT.rowH + WEEK_HEAT.gap));
-    // Zelené políčko = hodina, keď slnko stačí (dayHourTiers).
-    const tiers = dayHourTiers(forecast.days[0], TARIFF, PLANT);
-    assert.equal(w.heat.cells[12 - 5].sun, tiers[12] === 'green');
-    assert.equal(w.heat.cells[0].sun, false);
-    assert.deepEqual(w.message, weekMessage(forecast.days));
-    assert.match(w.barsText, /^Výroba po dňoch: Dnes 61 kWh, .* Najlepší deň: štvrtok\.$/);
-    assert.match(w.heatText, /^Hodiny, keď slnko stačí na veľké spotrebiče: Dnes od 8 do 18 h, /);
-    assert.equal(sedemWeekModel({ ...input, known: 'poloha' }).range, '5.9. – 11.9. · typická strecha');
+    assert.equal(w.veta, tyzdenVeta({ pct, slnko: w.spotreba.zdroje[0].kwh, spolu }));
+    assert.match(w.spotreba.von, /^Do siete pôjde asi \d+ kWh\.$/);
+    // Tarifa bez drahého pásma ho neukáže.
+    const jedna = { ...input, tariff: { ...TARIFF, bands: TARIFF.bands.map((b) => ({ ...b, level: /** @type {const} */ ('bezna') })) } };
+    assert.deepEqual(
+        tyzdenModel(jedna, sedemDetail(jedna, VECI)).spotreba.zdroje.map((z) => z.k),
+        ['slnko', 'siet'],
+    );
 });
 
-test('texty karty 7 dní', () => {
-    assert.equal(sedemTitle('Sobota'), 'Veľké pranie? Sobota.');
-    assert.equal(sedemTitle(null), 'Veľké pranie? Tento týždeň slnko nestačí.');
-    assert.equal(
-        sedemSumText({ totalKwh: 1213.6, lastKnown: true, estimate: true }),
-        'Spolu 7 dní asi 1 214 kWh · posledná známa predpoveď · typická strecha',
+test('mapa hodín: stĺpec je deň, riadok hodina, farba výroba, pod dňom to isté % ako v detaile dňa', () => {
+    const { mapa } = tyzdenModel(input, sd);
+    const { od, po } = hodinyTyzdna(sd);
+    assert.equal(mapa.policka.length, 7 * (po - od));
+    assert.deepEqual(
+        mapa.dni.map((d) => d.meno),
+        ['So', 'Ne', 'Po', 'Ut', 'St', 'Št', 'Pi'],
     );
+    mapa.dni.forEach((d, i) => assert.ok(detailDna(input, sd, i).veta.includes(`Slnko pokryje ${d.pct} dňa`), d.pct));
+    const naj = mapa.policka.reduce((a, p) => (vyrobaHodiny(sd.dni[p.d], p.h) > vyrobaHodiny(sd.dni[a.d], a.h) ? p : a));
+    assert.equal(naj.farba, `rgb(${MAPA_TYZDNA.stupne[2].join(',')})`);
+    assert.equal(mapa.skala.farby.length, MAPA_TYZDNA.skala);
+    assert.equal(mapa.skala.farby[0], MAPA_TYZDNA.prazdna);
+    assert.ok(mapa.policka.every((p) => p.x >= 0 && p.x + p.w <= mapa.w && p.y + p.v <= mapa.h));
+    // Dlhý deň má nízke riadky a popisok len pri každej druhej hodine.
+    assert.ok(mapa.hodiny.length < po - od ? mapa.policka[0].v < MAPA_TYZDNA.riadokPopisok : true);
+    assert.match(mapa.popis, /^Výroba po hodinách\. Dnes najviac [\d,]+ kWh \d+ – \d+ h, dom zo slnka \d+ %\. Zajtra /);
+
+    assert.equal(farbaHodiny(0.01, 5), MAPA_TYZDNA.prazdna);
+    assert.equal(farbaHodiny(2.5, 5), `rgb(${MAPA_TYZDNA.stupne[1].join(',')})`);
+});
+
+test('čítanie mapy: bez políčka výzva v tóne, s políčkom deň, hodina a výroba', () => {
+    assert.deepEqual(odcitanieMapy(sd, null), { nadpis: '', text: 'ťukni na hodinu' });
+    assert.equal(odcitanieMapy(sd, null, 'slusny').text, 'ťuknite na hodinu');
+    assert.equal(odcitanieMapy(sd, { d: 9, h: 12 }).nadpis, '', 'deň, ktorý v predpovedi nie je');
+    const o = odcitanieMapy(sd, { d: 5, h: 12 });
+    assert.deepEqual(o, mapaOdcitanie({ meno: 'Štvrtok', hod: 12, kwh: vyrobaHodiny(sd.dni[5], 12) }));
+    assert.equal(mapaOdcitanie({ meno: 'Nedeľa', hod: 12, kwh: 2.51 }).nadpis, 'Nedeľa 12 – 13 h');
+    assert.equal(mapaOdcitanie({ meno: 'Nedeľa', hod: 12, kwh: 2.51 }).text, '· výroba 2,5 kWh');
+});
+
+test('celeCasti: súčet sedí, chýbajúce dostane najväčší zvyšok', () => {
+    assert.deepEqual(celeCasti([48.4, 176.4, 20.2], 245), [48, 177, 20]);
+    assert.deepEqual(celeCasti([0, 0], 0), [0, 0]);
+    assert.deepEqual(celeCasti([1, 1, 1], 10), [4, 3, 3]);
+});
+
+test('texty karty a týždňa', () => {
+    assert.deepEqual(sedemWeekText({ kwh: 1214, pct: 19, lastKnown: true, estimate: true }), {
+        kwh: 'Týždeň ~1\u00a0214 kWh',
+        text: ' · slnko pokryje 19\u00a0% · posledná známa predpoveď · typická strecha',
+    });
     assert.equal(
         sedemGuessText(4.8),
         `Ktorý deň je najlepší, viem z počasia. Koľko kWh, záleží od tvojich panelov. Teraz ukazujem typickú strechu ${kwpRoughText(4.8)}.`,
     );
-    assert.equal(sedemWindowsText([]), 'bez okna');
+    assert.equal(tyzdenVeta({ pct: 19, slnko: 48, spolu: 245 }), 'Slnko pokryje 19\u00a0% týždňa, asi 48 z 245\u00a0kWh.');
+    assert.equal(teplotyText(null, 5), '');
+    assert.equal(sedemWindowsText([]), 'na veľké spotrebiče slnko nestačí');
     assert.equal(
         sedemWindowsText([
             { from: m(10, 15), to: m(12) },
             { from: m(13), to: m(24) },
         ]),
-        'okno 10:15 až 12:00 a 13:00 až 24:00',
+        'na veľké spotrebiče slnko stačí od 10:15 do 12:00 a od 13:00 do 24:00',
     );
     assert.equal(
-        sedemRowText({
-            shown: 'So 5.',
-            name: 'Sobota',
-            word: 'polojasno',
-            kwh: 36,
-            windows: [{ from: m(10, 15), to: m(14, 30) }],
-            best: false,
-            estimate: false,
-        }),
-        'So 5., 36 kWh, Sobota, polojasno, okno 10:15 až 14:30',
+        sedemRowText({ shown: 'Dnes', temps: '', kwh: '~3', name: 'Dnes', word: '', windows: [], estimate: true }),
+        'Dnes, ~3 kWh, na veľké spotrebiče slnko nestačí, odhad pre typickú strechu',
     );
     assert.equal(
-        sedemRowText({ shown: 'Dnes', name: 'Dnes', word: null, kwh: 3, windows: [], best: true, estimate: true }),
-        'Dnes, 3 kWh, bez okna, najlepší deň, odhad pre typickú strechu',
-    );
-    assert.equal(
-        sedemBarsText(
-            [
-                { name: 'Dnes', kwh: 5 },
-                { name: 'Zajtra', kwh: 7 },
-            ],
-            'Zajtra',
-        ),
-        'Výroba po dňoch: Dnes 5 kWh, Zajtra 7 kWh. Najlepší deň: zajtra.',
-    );
-    assert.equal(
-        sedemHeatText([
-            { name: 'Dnes', hours: [9, 10, 11] },
-            { name: 'Zajtra', hours: [] },
+        mapaPopis([
+            { meno: 'Dnes', hod: 12, kwh: 2.5, pct: 21 },
+            { meno: 'Zajtra', hod: 8, kwh: 0, pct: 0 },
         ]),
-        'Hodiny, keď slnko stačí na veľké spotrebiče: Dnes od 9 do 12 h, Zajtra vôbec.',
+        'Výroba po hodinách. Dnes najviac 2,5 kWh 12 – 13 h, dom zo slnka 21 %. Zajtra takmer nič, dom zo slnka 0 %.',
     );
 });
