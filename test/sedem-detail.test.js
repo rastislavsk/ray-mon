@@ -188,7 +188,7 @@ test('detailDna: kedy čo zapnúť - dnes podľa Plánu dňa aj s tým, čo bež
     assert.deepEqual(detailDna(input, sedemDetail(input, []), 3).kedy, []);
 });
 
-test('detailDna: spotreba po zdrojoch, kto koľko minie, auto, počasie podrobne', () => {
+test('detailDna: spotreba po zdrojoch, čo koľko minie, auto, počasie podrobne', () => {
     const sd = sedemDetail(input, VECI);
     const d = detailDna(input, sd, 3);
     assert.deepEqual(
@@ -290,10 +290,10 @@ test('dohrevZoSiete: celá energia v najlacnejších štvrťhodinách mimo drahe
 
 test('odcitanieHodiny: bez hodiny výzva, s hodinou jej čísla v tóne', () => {
     const sd = sedemDetail(input, VECI);
-    assert.deepEqual(odcitanieHodiny(sd, 3, null), { nadpis: 'Z čoho dom žije', text: 'ťukni na hodinu' });
+    assert.deepEqual(odcitanieHodiny(sd, 3, null), { nadpis: '', text: 'ťukni na hodinu' });
     assert.equal(odcitanieHodiny(sd, 3, null, 'slusny').text, 'ťuknite na hodinu');
     const h = odcitanieHodiny(sd, 3, 12);
-    assert.equal(h.nadpis, '12:00 – 13:00');
+    assert.equal(h.nadpis, '12 – 13 h');
     assert.match(h.text, /^slnko \d+,\d · dom \d+,\d · do siete \d+,\d kW$/);
     assert.match(odcitanieHodiny(sd, 3, 2).text, /zo siete/);
 });
@@ -308,7 +308,7 @@ test('texty detailu dňa', () => {
     assert.equal(detailVon(1.7, true), 'Do siete dnes pôjde spolu asi 1,7 kWh.');
     assert.equal(detailVon(0.2, false), 'Do siete nepôjde takmer nič.');
     assert.deepEqual(detailOdcitanie({ hod: 9, vyroba: 0.4, spotreba: 1.2, slnko: 0.4 }), {
-        nadpis: '09:00 – 10:00',
+        nadpis: '9 – 10 h',
         text: 'slnko 0,4 · dom 1,2 · zo siete 0,8 kW',
     });
     /** @type {import('../shared/sedem-detail.js').KedyVec} */

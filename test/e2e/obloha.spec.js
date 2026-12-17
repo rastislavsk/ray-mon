@@ -2323,7 +2323,7 @@ const prehladZModelu = (m) => ({
     rows: m.rows.map((r) => ({ name: r.name, kwh: r.kwh, weather: r.weather, label: r.label, best: r.best, band: r.band })),
 });
 
-/** Čo ukazuje detail dňa: nadpis, podnadpis, veľké číslo s vetou, spotreba, kto koľko minie a popis grafu. @param {import('@playwright/test').Page} page */
+/** Čo ukazuje detail dňa: nadpis, podnadpis, veľké číslo s vetou, spotreba, čo koľko minie a popis grafu. @param {import('@playwright/test').Page} page */
 const denVStranke = (page) =>
     page.evaluate(() => {
         const text = (/** @type {string} */ sel) => document.querySelector(sel)?.textContent ?? '';
@@ -2434,7 +2434,7 @@ test.describe('karta 7 dní', () => {
         expect(errors).toEqual([]);
     });
 
-    test('detail dneška ako model: výroba s vetou, graf s „teraz“, spotreba, kto koľko minie; ťuknutie na hodinu', async ({ page }) => {
+    test('detail dneška ako model: výroba s vetou, graf s „teraz“, spotreba, čo koľko minie; ťuknutie na hodinu', async ({ page }) => {
         const errors = await openSedem(page);
         await page.locator('#sd-days [data-day="0"]').click();
         await expect(page.locator('#sd-day')).toBeVisible();
@@ -2454,7 +2454,7 @@ test.describe('karta 7 dní', () => {
         await expect(page.locator('#sd-day-back')).toBeFocused();
         // Ťuknutie na hodinu ukáže jej čísla a ostatné stĺpce zoslabnú; druhé ťuknutie ich schová.
         const sd = sedemDetail({ ...vstupSedem(), doma: parseDoma(null) }, parseDoma(null));
-        await expect(page.locator('#sd-day-odc-n')).toHaveText('Z čoho dom žije');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('');
         await page.locator('#sd-day-chart [data-h="12"]').dispatchEvent('click');
         const h = odcitanieHodiny(sd, 0, 12);
         await expect(page.locator('#sd-day-odc-n')).toHaveText(h.nadpis);
@@ -2631,12 +2631,12 @@ test.describe('karta 7 dní prstom', () => {
         const box = await page.locator('#sd-day-chart [data-h="12"]').boundingBox();
         if (!box) throw new Error('graf nie je vidno');
         await page.touchscreen.tap(box.x + box.width / 2, box.y + 40);
-        await expect(page.locator('#sd-day-odc-n')).toHaveText('12:00 – 13:00');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('12 – 13 h');
         await expect(page.locator('#sd-day-title')).toHaveText('Utorok 8.9.');
         // Iný deň začína bez zvolenej hodiny.
         await tahNad(page, '#sd-day-sub', -160);
         await expect(page.locator('#sd-day-title')).toHaveText('Streda 9.9.');
-        await expect(page.locator('#sd-day-odc-n')).toHaveText('Z čoho dom žije');
+        await expect(page.locator('#sd-day-odc-n')).toHaveText('');
         expect(errors).toEqual([]);
     });
 
