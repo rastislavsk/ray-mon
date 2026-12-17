@@ -71,7 +71,7 @@ export const SEDEM_TEXTS = {
     detailJasna: 'Jasná obloha by dala',
     detailAuto: 'Auto zo slnka',
     detailZdroje: { slnko: 'slnko', siet: 'sieť', draha: 'drahá sieť' },
-    detailLegenda: { navyse: 'navyše', jasna: 'jasná obloha' },
+    detailLegenda: { navyse: 'navyše', jasna: 'jasno' },
     detailVeci: { klima: 'Klíma', dom: 'Dom', bojler: 'Bojler', spotrebice: 'Spotrebiče' },
 };
 

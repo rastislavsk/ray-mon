@@ -81,17 +81,14 @@ const pasHtml = (dni) =>
         .join('');
 
 /**
- * Graf dňa ako SVG (model v shared/sedem-detail.js): čiary osi, stĺpce polhodín, jasná obloha, „teraz“, hodiny, ikony
- * a teploty po troch hodinách a plochy na ťuknutie. Zvolená hodina `hod` ostane sýta, ostatné stĺpce zoslabnú.
+ * Graf dňa ako SVG (model v shared/sedem-detail.js): ikony a teploty po troch hodinách, čiary a čísla osi, stĺpce
+ * polhodín, jasná obloha, „teraz“, hodiny a plochy na ťuknutie. Zvolená hodina `hod` ostane sýta, ostatné stĺpce zoslabnú.
  * @param {ReturnType<typeof detailDna>['graf']} g @param {number | null} hod
  */
 function grafSvg(g, hod) {
-    const ciary = g.ciary
-        .map(
-            (c) =>
-                `<path class="dd-mriezka" d="M0 ${c.y}H${GRAF.sirka}"/><text x="${g.w}" y="${c.y + 4}" text-anchor="end">${escapeHtml(c.text)}</text>`,
-        )
-        .join('');
+    const ciary = g.ciary.map((c) => `<path class="dd-mriezka" d="M0 ${c.y}H${g.w}"/>`).join('');
+    // Čísla osi až po stĺpcoch: stoja v ploche grafu a vysoký večerný stĺpec ich nesmie zakryť.
+    const cisla = g.ciary.map((c) => `<text x="${g.w}" y="${c.y - GRAF.cisloNad}" text-anchor="end">${escapeHtml(c.text)}</text>`).join('');
     const stlpce = g.stlpce
         .map(
             (s) =>
@@ -101,21 +98,21 @@ function grafSvg(g, hod) {
         )
         .join('');
     const jasna = g.jasna ? `<path class="dd-jasna" d="${g.jasna}"/>` : '';
-    const teraz = g.teraz === null ? '' : `<path class="dd-teraz" d="M${g.teraz} 0V${g.zaklad}"/>`;
+    const teraz = g.teraz === null ? '' : `<path class="dd-teraz" d="M${g.teraz} ${GRAF.hore}V${g.zaklad}"/>`;
     const hodiny = g.hodiny
         .map((h) => `<text x="${h.x}" y="${g.zaklad + GRAF.hodinyY}" text-anchor="${h.kotva}">${h.text}</text>`)
         .join('');
     const bloky = g.bloky
         .map(
             (b) =>
-                (b.ikona ? weatherIcon(b.ikona, `x="${b.ikonaX}" y="${g.zaklad + GRAF.ikonyY}" width="24" height="24"`) : '') +
+                (b.ikona ? weatherIcon(b.ikona, `x="${b.ikonaX}" y="${GRAF.ikonyY}" width="24" height="24"`) : '') +
                 (b.teplota === null
                     ? ''
-                    : `<text class="dd-t" x="${b.x}" y="${g.zaklad + GRAF.teplotyY}" text-anchor="middle">${escapeHtml(b.teplota)}</text>`),
+                    : `<text class="dd-t" x="${b.x}" y="${GRAF.teplotyY}" text-anchor="middle">${escapeHtml(b.teplota)}</text>`),
         )
         .join('');
     const tuk = g.tuk.map((t) => `<rect class="dd-tuk" data-h="${t.hod}" x="${t.x}" y="0" width="${t.w}" height="${g.h}"/>`).join('');
-    return `<svg viewBox="0 0 ${g.w} ${g.h}" aria-hidden="true">${ciary}${stlpce}${jasna}${teraz}${hodiny}${bloky}${tuk}</svg>`;
+    return `<svg viewBox="0 0 ${g.w} ${g.h}" aria-hidden="true">${ciary}${stlpce}${jasna}${teraz}${cisla}${hodiny}${bloky}${tuk}</svg>`;
 }
 
 /** Posledný výpočet detailu - nový len pri iných dátach či v inej minúte. */
