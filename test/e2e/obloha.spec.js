@@ -2443,7 +2443,13 @@ test.describe('karta 7 dní', () => {
         await expect.poll(() => denVStranke(page)).toEqual(denZModelu(d));
         expect(d.veta).toMatch(/^Už nabehlo 31,7 kWh/);
         await expect(page.locator('#sd-day-chart .dd-teraz')).toHaveCount(1);
-        await expect(page.locator('#sd-day-legend span')).toHaveText(['slnko', 'sieť', 'drahá sieť', 'navyše', 'jasná obloha']);
+        await expect(page.locator('#sd-day-legend span')).toHaveText(['slnko', 'sieť', 'drahá sieť', 'navyše', 'jasno']);
+        // Na telefóne sú vysvetlivky na jednom riadku (docs/navrhy/7dni-graf-dna.html).
+        await page.setViewportSize({ width: 360, height: 780 });
+        const riadky = await page
+            .locator('#sd-day-legend span')
+            .evaluateAll((s) => new Set(s.map((e) => Math.round(e.getBoundingClientRect().top))).size);
+        expect(riadky).toBe(1);
         await expect(page.locator('#sd-day-strip [aria-current="true"]')).toHaveAttribute('data-day', '0');
         await expect(page.locator('#sd-day-back')).toBeFocused();
         // Ťuknutie na hodinu ukáže jej čísla a ostatné stĺpce zoslabnú; druhé ťuknutie ich schová.

@@ -341,10 +341,14 @@
 .dd-leg {
     display: flex;
     flex-wrap: wrap;
-    gap: 4px 12px;
+    justify-content: space-between;
+    gap: 4px 6px;
     margin-top: 8px;
     font-size: 0.75rem;
     color: var(--dim);
+}
+.dd-leg span {
+    white-space: nowrap;
 }
 .dd-leg i,
 .dd-zdroje i {

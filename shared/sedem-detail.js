@@ -52,8 +52,11 @@ const DEN = MINUTES_PER_DAY;
 const STEP = TARIFF_LIMITS.stepMin;
 const POL = 30;
 
-/** Rozmery grafu (viewBox): plocha grafu `sirka` × `vyska` od `hore`, vpravo popisky osi (aj „10 kW“), pod ňou hodiny, ikony a teploty. */
-export const GRAF = { w: 304, sirka: 264, hore: 8, vyska: 130, hodinyY: 15, ikonyY: 24, teplotyY: 60, spodok: 66 };
+/**
+ * Rozmery grafu (viewBox, docs/navrhy/7dni-graf-dna.html): navrchu ikony a teploty, pod nimi plocha grafu `vyska` od `hore`
+ * cez celú šírku `w` - čísla osi stoja v nej, `cisloNad` nad svojou čiarou - a pod ňou hodiny.
+ */
+export const GRAF = { w: 304, hore: 62, vyska: 145, cisloNad: 3, hodinyY: 15, ikonyY: 5, teplotyY: 41, spodok: 18 };
 
 /** Súčet poľa. @param {number[]} a */
 const suma = (a) => a.reduce((x, y) => x + y, 0);
@@ -84,7 +87,7 @@ export function ikonaDna(day) {
 }
 
 /**
- * Ikona a teplota po troch hodinách pod osou grafu: sneh či dážď v ktorejkoľvek hodine, inak obloha z priemernej
+ * Ikona a teplota po troch hodinách nad grafom: sneh či dážď v ktorejkoľvek hodine, inak obloha z priemernej
  * oblačnosti (v noci mesiac), teplota je priemer hodín, ktoré ju majú (predpoveď z cache ju nemá - null).
  * @param {import('./solar.js').ForecastDay} day @param {{ rise: number | null, set: number | null }} slnko
  */
@@ -499,7 +502,7 @@ function grafPopis(d) {
  */
 function grafModel(sd, d, slnko) {
     const G = GRAF;
-    const w = G.sirka / (DEN / POL);
+    const w = G.w / (DEN / POL);
     const y = (/** @type {number} */ kw) => r1(G.hore + G.vyska - (Math.min(sd.maxKw, kw) / sd.maxKw) * G.vyska);
     const zaklad = G.hore + G.vyska;
     const stlpce = d.pol.map((p, i) => {
