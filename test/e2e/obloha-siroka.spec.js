@@ -3,7 +3,9 @@
 // počítajú tými istými modelmi ako na telefóne - stĺpce sú tie isté karty, len vedľa seba.
 import { expect, test } from '@playwright/test';
 import { PANELS, PLANT, SETTINGS_STORAGE_KEY, SITE, TARIFF, WORKER_PV_URL, WORKER_TRASY_URL } from '../../shared/config.js';
+import { parseDoma } from '../../shared/doma.js';
 import { mozemSkyModel } from '../../shared/mozem-sky.js';
+import { sedemDetail } from '../../shared/sedem-detail.js';
 import { sedemModel } from '../../shared/sedem-dni.js';
 import { toUser } from '../../shared/settings.js';
 import { buildForecast } from '../../shared/solar.js';
@@ -196,9 +198,9 @@ async function expectTextyKariet(page) {
     await expect
         .poll(() => page.locator('#tz-dlazdice').evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length))
         .toBe(2);
-    const sedem = sedemModel(v);
+    const sedem = sedemModel(v, sedemDetail({ ...v, doma: parseDoma(null) }, parseDoma(null)));
     await expect(page.locator('#sd-title')).toHaveText(sedem.title);
-    await expect(page.locator('#sd-days .day em')).toHaveText(sedem.rows.map((r) => r.kwh));
+    await expect(page.locator('#sd-days .day em')).toHaveText(sedem.rows.map((r) => `${r.kwh} kWh`));
     // Spoločný nadpis prehľadu pre čítačku, nadpisy stĺpcov o úroveň nižšie.
     await expect(page.locator('h1:not([aria-level]):visible')).toHaveCount(1);
     for (const p of ['mozem', 'terazky', '7dni']) await expect(page.locator(`#ttl-${p}`)).toHaveAttribute('aria-level', '2');
@@ -425,10 +427,10 @@ test.describe('klávesnica na počítači', () => {
 
 /**
  * Prvky detailu dňa, ktoré vytŕčajú zo svojho skla či z obrazovky (meno triedy a o koľko px).
- * @param {import('@playwright/test').Page} page
+ * @param {import('@playwright/test').Page} page @param {string} [sel]
  */
-const vytrca = (page) =>
-    page.locator('#sd-day').evaluate((den) => {
+const vytrca = (page, sel = '#sd-day') =>
+    page.locator(sel).evaluate((den) => {
         const box = den.getBoundingClientRect();
         /** @type {string[]} */ const zle = [];
         for (const el of den.querySelectorAll('.dd-sk, .dd-sk *, .dd-hlava *, .dd-velke, .dd-veta, .dd-viac summary')) {
@@ -454,6 +456,10 @@ test.describe('detail dňa na každej šírke', () => {
                 expect(await vytrca(page), `deň ${day}`).toEqual([]);
                 await page.locator('#sd-day-back').click();
             }
+            await page.locator('#sd-sum').click();
+            await expect(page.locator('#sd-week-map > svg')).toBeVisible();
+            expect(await vytrca(page, '#sd-week'), 'týždeň').toEqual([]);
+            await page.locator('#sd-week-back').click();
             expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), 'stránka ide do strán').toBe(true);
             expect(errors).toEqual([]);
         });

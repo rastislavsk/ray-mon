@@ -364,6 +364,21 @@ rozdiel zaokrúhlených čísel - netto za deň. Iný deň Plán dňa aj týžde
 (`shared/mozem-jadro.js`): plán, dom a klíma toho dňa, nie dneška (16. 12. 2026 sobotná práčka vyšla s dnešným domom o pol hodiny inak). Hláška triedy dňa (`DEN_WORDS.iny`) ostala len
 na karte Dnes; pravidlá s „novou vecou“ z PR #525 boli zrušené už predtým.
 
+## Karta 7 dní: hlavná karta a týždeň
+
+Návrh a rozhodnutia: `docs/navrhy/7dni-karta-tyzden.html` (finálny návrh, 6. kolo, schválený 17. 12. 2026). Pásy spotreby po
+dňoch na karte (kolá 2 až 5) Rasto zavrhol, nevracať. Karta, týždeň aj detail dňa berú čísla z toho istého `sedemDetail`
+(render ho drží v `detailTyzdna`), nič sa neráta druhýkrát. Nadpis je podľa % spotreby týždňa zo slnka (`SEDEM_NADPIS`,
+hranice 40 a 60 sú odhad). Riadok dňa má ikonu detailu dňa (`ikonaDna`), teplotu, kopec výroby po polhodinách (`kopec`
+v `shared/sedem-dni.js`; jedna mierka výkonu a os hodín pre týždeň) a kWh; zelená časť kopca sú okná `sunWindows`. kWh týždňa
+je súčet celých kWh riadkov. Pri 360 × 780 sa karta zmestí bez posúvania, stráži to e2e. Pri väčšom písme ide kopec pod texty
+(`@container`). Detail týždňa (`shared/sedem-tyzden.js`, `MAPA_TYZDNA`): mapa hodín, stĺpec deň, riadok hodina, farba len výroba,
+pod dňom % zo slnka; karty Spotreba a Čo koľko minie sú ako v detaile dňa v celých kWh, ktoré dajú presne súčet (`celeCasti`).
+„Kedy čo zapnúť“ v týždni nie je. Ťuknuté políčko je `weekCell` v stave (nie krok navigácie). Výber hodiny v týždni aj
+v grafe dňa zruší druhé ťuknutie aj ťuknutie mimo (`initVyber` vo `web/sedem-interactions.js`) - z pointer udalostí, lebo
+Safari na iPhone `click` mimo tlačidiel na document nehlási; posunutie stránky výber nechá. Nameraný dom dneška (`domDnes`) si
+appka pýta už pri otvorenej karte, inak by percento po otvorení detailu preskočilo.
+
 ## Karta 7 dní: detail dňa
 
 Návrh a rozhodnutie: `docs/navrhy/7dni-detail-dna.html` (A „Z čoho dom v ten deň žije“, 16. 12. 2026). Hore pás 7 dní

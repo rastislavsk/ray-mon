@@ -98,7 +98,8 @@ aktuálneho času. Všetko, čo potrebuje, dostane parametrom.
 | `setup-flow.js`                                                              | Sprievodca nastavením ako zmeny stavu: čo urobí každé tlačidlo a pole, kam ide „Ďalej“ a „Späť“. Pre obe appky.                        |
 | `setup-texts.js`                                                             | Texty a čísla sprievodcu: otázky, nápisy tlačidiel, hlásenia pod poľami, riadky zhrnutia. Pre obe appky.                               |
 | `nastavenie.js`                                                              | Karta Nastavenie novej appky: karta strechy, riadky ELEKTRÁREŇ, výzva dokončiť a záložky pri úprave.                                   |
-| `sedem-dni.js`                                                               | Karta 7 dní novej appky: riadky dní s oknom a počasím a detail týždňa z modelov karty 7 dní súčasnej appky.                            |
+| `sedem-dni.js`                                                               | Karta 7 dní: nadpis podľa podielu slnka, tlačidlo Týždeň, riadky dní s počasím a kopcom výroby so zelenými oknami.                     |
+| `sedem-tyzden.js`                                                            | Týždeň karty 7 dní: súčty výroby, spotreby a zdrojov z detailu dní a mapa hodín deň × hodina.                                          |
 
 **`boot.js` – vstup stránky.** `index.html` spúšťa len jeho; on načíta `app.js` dynamickým
 `import()` a keď sa graf modulov nezíde (stará verzia modulu z cache prehliadača po nasadení),
@@ -320,13 +321,12 @@ je výkon „teraz“ v žiadnej appke (`freshPowerKw` v `shared/hero-model.js`)
 karty Môžem? vtedy počítajú z krivky dňa a povedia, že je to odhad a odkedy meranie mlčí.
 Pás odporúčaní listuje prehliadač (`scroll-snap`), bodky ukazujú stránku zo stavu.
 
-Karta 7 dní ukazuje dni ako predpoveď počasia. `shared/sedem-dni.js` berie súčty a najlepší deň
-z `weekStatsModel` (deň vyberá `bestDayIndex`, ten istý v oboch appkách), celé kWh riadkov
-z `weekListModel`, hlášku z `weekMessage` – čísla sú tie isté ako na karte
-7 dní súčasnej appky. Zelený pás v riadku je okno na veľké veci: zelené úseky plánu dňa po
-štvrťhodinách (`forecastDayPlan` v `day-plan.js`; dnešok je presne `dayPlan`, takže okno sedí
-s kartami Môžem? a Teraz, iný deň počíta to isté z predpovede toho dňa). Ikona počasia je
-z priemernej oblačnosti dňa cez `skyWeather` (tá istá hranica ako obloha) a kreslí ju vlastná
+Karta 7 dní ukazuje dni ako predpoveď počasia (`docs/navrhy/7dni-karta-tyzden.html`). Všetko - výrobu po
+polhodinách, spotrebu aj zdroje každého dňa - počíta `sedemDetail` v `shared/sedem-detail.js` raz a render ho drží;
+`shared/sedem-dni.js` z neho skladá riadky s kopcami a `shared/sedem-tyzden.js` súčty týždňa a mapu hodín, takže karta,
+týždeň aj detail dňa ukazujú tie isté čísla. Zelená časť kopca je okno na veľké veci: zelené úseky plánu dňa po
+štvrťhodinách (`sunWindows` nad plánom dňa; dnešok je presne `dayPlan`, takže okno sedí s kartami Dnes a Teraz, iný deň
+počíta to isté z predpovede toho dňa). Ikona počasia je tá istá ako v detaile dňa (`ikonaDna`) a kreslí ju vlastná
 sada SVG v `web/render/icons.js` (v detaile dňa aj noc, dážď a sneh). Detail dňa „Z čoho dom v ten deň žije“
 (`docs/navrhy/7dni-detail-dna.html`, A) počíta `shared/sedem-detail.js` pre všetky dni naraz (os grafu je jedna pre
 týždeň) a render ho drží, kým sa nezmenia dáta. Detail je krok

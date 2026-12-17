@@ -304,9 +304,10 @@ test('texty detailu dňa', () => {
     assert.equal(detailPodnadpis({ word: 'jasno', tmin: null, tmax: null, mm: 0.3, sneh: false }), 'jasno');
     assert.equal(detailVeta({ slnko: 10.6, spolu: 35.8 }), 'Slnko pokryje 30 % dňa, asi 11 z 36 kWh.');
     assert.equal(detailVeta({ slnko: 0, spolu: 0 }), 'Slnko pokryje 0 % dňa, asi 0 z 0 kWh.');
-    assert.equal(detailVon(1.7, false), 'Do siete pôjde asi 1,7 kWh.');
-    assert.equal(detailVon(1.7, true), 'Do siete dnes pôjde spolu asi 1,7 kWh.');
-    assert.equal(detailVon(0.2, false), 'Do siete nepôjde takmer nič.');
+    assert.equal(detailVon(1.7), 'Do siete pôjde asi 1,7 kWh.');
+    assert.equal(detailVon(1.7, { dnes: true }), 'Do siete dnes pôjde spolu asi 1,7 kWh.');
+    assert.equal(detailVon(8.6, { cele: true }), 'Do siete pôjde asi 9 kWh.');
+    assert.equal(detailVon(0.2), 'Do siete nepôjde takmer nič.');
     assert.deepEqual(detailOdcitanie({ hod: 9, vyroba: 0.4, spotreba: 1.2, slnko: 0.4 }), {
         nadpis: '9 – 10 h',
         text: 'slnko 0,4 · dom 1,2 · zo siete 0,8 kW',

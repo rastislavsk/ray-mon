@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { PLANT, powerThresholds } from '../shared/config.js';
 import { PRICE_LEVELS } from '../shared/config.js';
-import { getSlotMessage, NIGHT_MESSAGES, PRICE_MESSAGES, SLOT_MESSAGES, weekMessage } from '../shared/messages.js';
+import { getSlotMessage, NIGHT_MESSAGES, PRICE_MESSAGES, SLOT_MESSAGES } from '../shared/messages.js';
 
 const th = powerThresholds(PLANT);
 
@@ -28,16 +28,4 @@ test('getSlotMessage: override pri silnejšom slnku, pri bežnej cene rozhodne z
     assert.match(getSlotMessage('bezna', 0.5, { tomorrowSunny: true }, th)?.body || '', /Zajtra bude slnečno/);
     assert.match(getSlotMessage('bezna', 0.5, { tomorrowSunny: false }, th)?.body || '', /slnečno nebude/);
     assert.equal(getSlotMessage('lacna', 6, null, th)?.headline, 'Najlepší čas dňa — zapni všetko');
-});
-
-test('weekMessage: najsilnejší a najslabší deň', () => {
-    const days = [
-        { date: '2026-09-05', kwhTotal: 30 },
-        { date: '2026-09-06', kwhTotal: 45 },
-        { date: '2026-09-07', kwhTotal: 12 },
-    ];
-    const msg = weekMessage(days);
-    assert.equal(msg.title, 'Najsilnejší deň: Zajtra');
-    assert.match(msg.body, /Najslabšie bude po 7\.9\./);
-    assert.doesNotMatch(weekMessage([days[0]]).body, /Najslabšie/);
 });

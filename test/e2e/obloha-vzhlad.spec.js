@@ -167,7 +167,8 @@ test.describe('tón hlášok', () => {
         await expect(page.locator('#tz-guess-title')).toHaveText(SLUSNY.TERAZ_TEXTS.guessTitle);
         await karta(page, '7dni');
         await expect(page.locator('#sd-guess-title')).toHaveText(SLUSNY.SEDEM_TEXTS.guessTitle);
-        await expect(page.locator('#sd-hint')).toHaveText(SLUSNY.SEDEM_TEXTS.hint);
+        await page.locator('#sd-sum').click();
+        await expect(page.locator('#sd-week-odc-t')).toHaveText(SLUSNY.SEDEM_TEXTS.detailTukni);
         await karta(page, 'statistika');
         await expect(page.locator('#st-setup-title')).toHaveText('Štatistika potrebuje vaše panely');
         expect(errors).toEqual([]);

@@ -90,12 +90,6 @@ export function weekDateLabel(dateStr) {
     return `${day}.${month}.`;
 }
 
-/** "Dnes", "Zajtra", inak "St 8.9.". @param {string} dateStr @param {number} index */
-export function weekDayLabel(dateStr, index) {
-    if (index < 2) return weekDayShort(dateStr, index);
-    return `${weekDayShort(dateStr, index)} ${weekDateLabel(dateStr)}`;
-}
-
 /** "Dnes", "Zajtra", inak celé meno dňa ("Štvrtok") - bez dátumu. V rebríčku dní stojí
  * dátum pod menom vo vlastnom riadku, takže ho meno nesmie niesť v sebe.
  * @param {string} dateStr @param {number} index */

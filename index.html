@@ -339,8 +339,9 @@
                 <div id="sd-list">
                     <h2 id="sd-title" class="ttl"></h2>
                     <button type="button" id="sd-sum" class="sumbtn">
-                        <span id="sd-sum-text"></span>
+                        <span><b id="sd-sum-kwh"></b> <span id="sd-sum-text"></span></span>
                         <span aria-hidden="true">›</span>
+                        <span id="sd-sum-stoh" class="dd-stoh" aria-hidden="true"></span>
                     </button>
                     <p id="sd-sub" class="sub"></p>
                     <button type="button" id="sd-retry" class="pbtn retry"></button>
@@ -354,8 +355,11 @@
                         <p id="sd-guess-text"></p>
                         <button type="button" id="sd-guess-btn" class="pbtn"></button>
                     </div>
-                    <div id="sd-days" class="days"></div>
-                    <p id="sd-hint" class="sub note"></p>
+                    <div id="sd-dni" class="dni7">
+                        <div id="sd-days" class="days"></div>
+                        <p id="sd-hours" class="dni7-os" aria-hidden="true"></p>
+                        <p id="sd-legend" class="dni7-leg"></p>
+                    </div>
                 </div>
                 <div id="sd-day" class="hidden">
                     <!-- Detail dňa (docs/navrhy/7dni-detail-dna.html, A). Pás 7 dní hore a šípka späť stoja; pás #sd-day-track
@@ -407,24 +411,33 @@
                     <p id="sd-day-live" class="sr" aria-live="polite"></p>
                 </div>
                 <div id="sd-week" class="hidden">
-                    <button type="button" id="sd-week-back" class="back">
-                        <span aria-hidden="true">‹</span><span class="sr">Späť na </span><span id="sd-week-back-text"></span>
-                    </button>
-                    <h2 id="sd-week-title" class="ttl"></h2>
-                    <p id="sd-week-range" class="sub"></p>
-                    <div id="sd-week-nums" class="nums"></div>
-                    <section class="glass" aria-labelledby="sd-bars-title">
-                        <h3 id="sd-bars-title" class="glass-ttl"></h3>
-                        <div id="sd-bars" class="chartbox" role="img"></div>
-                    </section>
-                    <section class="glass" aria-labelledby="sd-heat-title">
-                        <h3 id="sd-heat-title" class="glass-ttl"></h3>
-                        <div id="sd-heat" class="chartbox" role="img"></div>
-                        <p id="sd-heat-note" class="note"></p>
-                    </section>
-                    <div class="glass msg">
-                        <h3 id="sd-week-msg-title"></h3>
-                        <p id="sd-week-msg-body"></p>
+                    <!-- Detail týždňa (docs/navrhy/7dni-karta-tyzden.html): mapa hodín, pod ňou tie isté karty ako v detaile dňa. -->
+                    <div class="dd-obal">
+                        <button type="button" id="sd-week-back" class="dd-spat">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg
+                            ><span class="sr">Späť na <span id="sd-week-back-text"></span></span>
+                        </button>
+                        <div class="dd-hlava">
+                            <h2 id="sd-week-title" class="dd-ttl"></h2>
+                            <p id="sd-week-range" class="dd-sub"></p>
+                        </div>
+                        <p id="sd-week-velke" class="dd-velke"><span id="sd-week-kwh"></span> <small>kWh</small></p>
+                        <p id="sd-week-veta" class="dd-veta"></p>
+                        <div class="dd-sk">
+                            <p class="dd-odc mh-odc" aria-live="polite"><b id="sd-week-odc-n"></b><span id="sd-week-odc-t"></span></p>
+                            <p id="sd-week-skala" class="mh-skala" aria-hidden="true"></p>
+                            <div id="sd-week-map" class="dd-chart mh-mapa" role="img"></div>
+                        </div>
+                        <section class="dd-sk" aria-labelledby="sd-week-sp-n">
+                            <h3 class="dd-kap"><span id="sd-week-sp-n"></span><b id="sd-week-sp"></b></h3>
+                            <p id="sd-week-stoh" class="dd-stoh" aria-hidden="true"></p>
+                            <div id="sd-week-zdroje" class="dd-zdroje"></div>
+                            <p id="sd-week-von" class="dd-pozn"></p>
+                        </section>
+                        <section class="dd-sk" aria-labelledby="sd-week-kto-n">
+                            <h3 id="sd-week-kto-n" class="dd-kap"></h3>
+                            <div id="sd-week-kto"></div>
+                        </section>
                     </div>
                 </div>
             </section>

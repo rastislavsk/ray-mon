@@ -5,64 +5,76 @@
 .sedem h3 {
     margin: 0;
 }
-.sedem .note {
-    font-size: 0.8438rem;
-    color: #fff;
-}
-.sub.note {
-    padding: 12px 20px 16px;
-}
-/* Súčet týždňa je odkaz na detail týždňa: podčiarknutý text, nie tlačidlo na pozadí. */
+/* Tlačidlo Týždeň (docs/navrhy/7dni-karta-tyzden.html): výroba, koľko pokryje slnko a tenký pás zdrojov. */
 .sumbtn {
-    display: inline-flex;
-    gap: 6px;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 6px 10px;
     align-items: center;
-    min-height: 44px;
-    margin: 2px 14px 0;
-    padding: 6px;
-    border: 0;
-    background: transparent;
+    width: calc(100% - 28px);
+    min-height: 52px;
+    margin: 10px 14px 0;
+    padding: 8px 12px;
+    border: 1px solid rgba(255, 255, 255, 0.12);
+    border-radius: 16px;
+    background: var(--glass);
     font-size: 0.875rem;
-    font-weight: 600;
     text-align: left;
-    text-decoration: underline;
-    text-underline-offset: 3px;
-    text-shadow: 0 1px 10px rgba(0, 0, 0, 0.25);
     cursor: pointer;
 }
-/* Riadky dní ako predpoveď počasia: deň, ikona, pás okna, kWh. */
+.sumbtn b {
+    font-weight: 800;
+}
+.sumbtn .dd-stoh {
+    grid-column: 1 / -1;
+    height: 6px;
+    margin: 0;
+}
+/* Riadky dní ako predpoveď počasia: deň s teplotou, ikona, kopec výroby, kWh. Pod nimi hodiny osi: okraje sú tie isté
+   ako okraje kopca v riadku (--kp-l, --kp-r), preto majú stĺpce vedľa neho pevnú šírku. */
+.dni7 {
+    --dn: 3.9rem;
+    --kwh: 3.7rem;
+    --kp-l: calc(13px + var(--dn) + 7px + 24px + 7px);
+    --kp-r: calc(13px + var(--kwh) + 7px);
+    container-type: inline-size;
+    margin: 8px 14px 0;
+}
 .days {
     display: grid;
     gap: 8px;
-    padding: 10px 14px 0;
 }
 .day {
     display: grid;
-    grid-template-columns: 3.6em 24px minmax(0, 1fr) auto;
-    gap: 8px;
+    grid-template-columns: var(--dn) 24px minmax(0, 1fr) var(--kwh);
+    gap: 0 7px;
     align-items: center;
     width: 100%;
-    min-height: 48px;
-    padding: 10px 12px;
+    min-height: 56px;
+    padding: 0 12px;
     border: 1px solid rgba(255, 255, 255, 0.2);
     border-radius: 16px;
     background: var(--glass);
     font-size: 0.9063rem;
-    font-weight: 500;
     text-align: left;
     cursor: pointer;
-}
-/* Najlepší deň: výkon podčiarknutý zelenou linkou. Rám nie - zvýraznený rám vyzerá ako
-   vybraná položka. Linku vysvetľuje text pod zoznamom (SEDEM_TEXTS.hint). */
-.day.best em {
-    padding-bottom: 3px;
-    border-bottom: 2px solid var(--yes);
 }
 .dn {
     white-space: nowrap;
 }
+.dn b {
+    display: block;
+    font-weight: 700;
+    line-height: 1.3;
+}
+.day small {
+    font-size: 0.75rem;
+    font-variant-numeric: tabular-nums;
+}
+.dn small {
+    color: var(--dim);
+}
 .day em {
-    min-width: 4.4em;
     font-style: normal;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
@@ -70,23 +82,71 @@
     white-space: nowrap;
 }
 /* Kilowatthodiny typickej strechy sú odhad - priznáva to aj písmo. */
-.days.est .day em,
-.nums.est b {
+.days.est .day em {
     font-style: italic;
 }
-.rng {
-    position: relative;
-    height: 8px;
-    border-radius: 999px;
-    background: rgba(255, 255, 255, 0.16);
-    overflow: hidden;
+.kopec {
+    display: block;
+    width: 100%;
+    height: 54px;
 }
-.rng i {
+.kp-os,
+.kp-dno {
+    stroke: rgba(255, 255, 255, 0.12);
+    vector-effect: non-scaling-stroke;
+}
+.kp-dno {
+    stroke: rgba(255, 255, 255, 0.28);
+}
+.kp-vyroba {
+    fill: #ffd166;
+}
+.kp-velke {
+    fill: var(--yes);
+}
+.sedem .dni7-os {
+    position: relative;
+    height: 1.2em;
+    margin: 2px var(--kp-r) 0 var(--kp-l);
+    font-size: 0.75rem;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+}
+.dni7-os span {
     position: absolute;
-    top: 0;
-    bottom: 0;
-    border-radius: 999px;
+    transform: translateX(-50%);
+}
+.sedem .dni7-leg {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 12px;
+    margin: 6px 6px 2px;
+    font-size: 0.7813rem;
+}
+.dni7-leg i {
+    display: inline-block;
+    width: 9px;
+    height: 9px;
+    margin-right: 5px;
+    border-radius: 50%;
+    background: #ffd166;
+}
+.dni7-leg i[data-t='velke'] {
     background: var(--yes);
+}
+/* Väčšie písmo v systéme: na kopec vedľa textov neostane miesto, ide pod ne cez celú šírku riadku. */
+@container (max-width: 17rem) {
+    .day {
+        grid-template-columns: minmax(0, 1fr) 24px auto;
+        padding-block: 6px;
+    }
+    .kopec {
+        grid-area: 2 / 1 / auto / -1;
+    }
+    .sedem .dni7-os {
+        margin-inline: 13px;
+    }
 }
 /* Ikony počasia (web/render/icons.js): obloha, v noci mesiac, dážď a sneh. */
 .wi {
@@ -126,20 +186,6 @@
     stroke-width: 2.6;
 }
 
-/* Detail dňa a týždňa. */
-.back {
-    display: inline-flex;
-    gap: 4px;
-    align-items: center;
-    min-height: 44px;
-    margin: 4px 8px 0;
-    padding: 8px 12px;
-    border: 0;
-    background: transparent;
-    font-size: 0.9375rem;
-    font-weight: 700;
-    cursor: pointer;
-}
 /* Detail dňa (docs/navrhy/7dni-detail-dna.html, A): pás 7 dní ako na karte Teraz (.hreben-dni) - dieliky 3 px od seba
    ako jeden pás -, pod ním šípka späť
    a deň, ktorý pri listovaní ide za prstom (web/day-pager.js). Šípka stojí nad pásom dňa, nadpis jej necháva miesto.
@@ -362,13 +408,16 @@
     margin-right: 5px;
     border-radius: 50%;
 }
-.dd-sk i[data-t='slnko'] {
+.dd-sk i[data-t='slnko'],
+.sumbtn i[data-t='slnko'] {
     background: #ffd166;
 }
-.dd-sk i[data-t='siet'] {
+.dd-sk i[data-t='siet'],
+.sumbtn i[data-t='siet'] {
     background: var(--cheap);
 }
-.dd-sk i[data-t='draha'] {
+.dd-sk i[data-t='draha'],
+.sumbtn i[data-t='draha'] {
     background: var(--costly);
 }
 .dd-leg [data-t='navyse'] {
@@ -511,79 +560,43 @@
     top: 0;
     width: 100%;
 }
-/* Tri čísla vedľa seba; pri väčšom písme v systéme pod seba, aby sa číslo neorezalo. */
-.nums {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.5rem), 1fr));
+/* Detail týždňa: škála farieb nad mapou hodín a texty mapy (ostatné má spoločné s detailom dňa). */
+.sedem .mh-skala {
+    display: flex;
     gap: 8px;
-    padding: 12px 14px 0;
-}
-.nums div {
-    padding: 10px;
-    border-radius: 14px;
-    background: var(--glass);
+    align-items: center;
+    margin: 6px 0 12px;
     font-size: 0.75rem;
-    line-height: 1.3;
-}
-.nums b {
-    display: block;
-    font-size: 1.25rem;
-    font-variation-settings: 'wdth' 108;
+    color: var(--dim);
     font-variant-numeric: tabular-nums;
+}
+.mh-odc {
+    column-gap: 4px;
+}
+/* Na tablete sa mapa neroztiahne na celú šírku - políčka by boli obrovské. */
+.mh-mapa {
+    max-width: 26rem;
+    margin-inline: auto;
+}
+.mh-skala span {
     white-space: nowrap;
 }
-.chartbox svg {
-    display: block;
-    width: 100%;
-    height: auto;
+.mh-skala i {
+    flex: 1;
+    height: 8px;
+    border-radius: 2px;
 }
-.msg p {
-    font-size: 0.9375rem;
-    line-height: 1.35;
-}
-.msg h3 {
-    font-size: 1.0625rem;
-    font-weight: 800;
-    line-height: 1.25;
-}
-/* Stĺpce dní: najlepší zelený, ostatné biele priesvitné. */
-.wb {
-    fill: rgba(255, 255, 255, 0.45);
-}
-.wb.best {
-    fill: var(--yes);
-}
-.wb-v {
+.dd-chart .mh-den {
     fill: #fff;
     font-size: 15px;
-    font-weight: 700;
-    text-anchor: middle;
 }
-.wb-n {
-    fill: var(--dim);
-    font-size: 13px;
-    text-anchor: middle;
+.dd-chart .mh-popis {
+    font-weight: 500;
 }
-/* Mapa hodina × deň: zelené políčko slnko stačí, inak biele; sýtosť nesie fill-opacity z modelu. */
-.hm-t {
-    fill: var(--dim);
-    font-size: 13px;
-}
-.hm-d {
-    fill: #fff;
-    font-size: 13px;
-}
-/* Mená dní a hodiny užším rezom, aby sa pri čitateľnej veľkosti zmestili vedľa seba. */
-.wb-n,
-.hm-t,
-.hm-d {
-    font-variation-settings: 'wdth' 80;
-}
-.hc {
-    fill: #fff;
-}
-.hc.sun {
-    fill: var(--yes);
+.mh-ram {
+    fill: none;
+    stroke: #fff;
+    stroke-width: 2.5;
 }
 
 /* Odkaz na plagát na karte Môžem?: nenápadný podčiarknutý text pod dlaždicami, nie tlačidlo. */

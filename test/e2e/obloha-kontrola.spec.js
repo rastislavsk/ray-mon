@@ -507,8 +507,7 @@ test.describe('čítačka obrazovky', () => {
         await expect(page.locator('#sd-day-chart')).toHaveAttribute('aria-label', /.+/);
         await page.locator('#sd-day-back').click();
         await page.locator('#sd-sum').click();
-        await expect(page.locator('#sd-bars')).toHaveAttribute('aria-label', /.+/);
-        await expect(page.locator('#sd-heat')).toHaveAttribute('aria-label', /.+/);
+        await expect(page.locator('#sd-week-map')).toHaveAttribute('aria-label', /.+/);
     });
 });
 

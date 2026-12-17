@@ -11,7 +11,8 @@ import * as M from '../shared/messages.js';
 import { mozemModel } from '../shared/mozem.js';
 import { mozemSkyModel } from '../shared/mozem-sky.js';
 import { detailDna, odcitanieHodiny, sedemDetail } from '../shared/sedem-detail.js';
-import { sedemModel, sedemWeekModel } from '../shared/sedem-dni.js';
+import { sedemModel } from '../shared/sedem-dni.js';
+import { odcitanieMapy, tyzdenModel } from '../shared/sedem-tyzden.js';
 import { typicalSettings } from '../shared/settings.js';
 import { statistikaModel } from '../shared/statistika.js';
 import { STATS_PERIODS } from '../shared/stats.js';
@@ -26,10 +27,10 @@ const TIMES = ['05:30', '08:00', '10:00', '13:00', '16:30', '19:00', '22:30'];
 const PRICED = { ...TARIFF, bands: TARIFF.bands.map((b) => ({ ...b, price: b.id === 'nt' ? 0.14 : 0.19 })) };
 const LOG = { '2026-08-20': 40, '2026-09-01': 20, '2026-09-03': 35.5, '2026-09-04': 12 };
 
-/** Len texty z modelu: reťazce s písmenom, bez geometrie grafov (cesty SVG). @param {unknown} v @param {string} path @param {Record<string, string>} out */
+/** Len texty z modelu: reťazce s písmenom, bez geometrie a farieb grafov. @param {unknown} v @param {string} path @param {Record<string, string>} out */
 function strings(v, path, out) {
     if (typeof v === 'string') {
-        if (/\p{L}/u.test(v) && !/^[MLC]\s?-?\d/.test(v)) out[path] = v;
+        if (/\p{L}/u.test(v) && !/^([MLC]\s?-?\d|rgba?\()/.test(v)) out[path] = v;
     } else if (Array.isArray(v)) v.forEach((x, i) => strings(x, `${path}[${i}]`, out));
     else if (v && typeof v === 'object') for (const [k, x] of Object.entries(v)) strings(x, path ? `${path}.${k}` : k, out);
     return out;
@@ -69,6 +70,9 @@ function inputs(now) {
     };
 }
 
+/** Detail dní karty 7 dní, bez predpovede null. @param {any} i */
+const detailDni = (i) => (i.forecast ? sedemDetail(i, ['pracka', 'umyvacka', 'susicka', 'bojler', 'auto']) : null);
+
 /**
  * Všetky texty v danom tóne. Bez `voice` volá funkcie bez neho.
  * @param {import('../shared/messages.js').Voice} [voice]
@@ -92,22 +96,23 @@ export function sampleTexts(voice) {
                     strings(denVysvetlenie(i, kedy, { voice: v }), `${p}.trieda.${kedy}`, out);
             // Len práčka: popoludní ide ešte dnes (so sušičkou by čakala na zajtra).
             strings(mozemModel(i, { voice: v, devices: ['pracka'] }), `${p}.mozemPracka`, out);
+            const sd = detailDni(i);
             for (const online of [true, false]) {
                 const o = `${p}.${online ? 'online' : 'offline'}`;
                 strings(mozemSkyModel(i, { online, voice: v }), `${o}.mozemSky`, out);
                 strings(terazModel(i, { online, voice: v }), `${o}.teraz`, out);
-                strings(sedemModel(i, { online, voice: v }), `${o}.sedem`, out);
+                strings(sedemModel(i, sd, { online, voice: v }), `${o}.sedem`, out);
                 for (const period of STATS_PERIODS) strings(statistikaModel(i, period, { online, voice: v }), `${o}.stats.${period}`, out);
             }
-            if (i.forecast) {
+            if (sd) {
                 strings(heroModel(i, v), `${p}.hero`, out);
                 strings(heroModel({ ...i, previewMinutes: 600 }, v), `${p}.heroPreview`, out);
-                const sd = sedemDetail(i, ['pracka', 'umyvacka', 'susicka', 'bojler', 'auto']);
                 i.forecast.days.forEach((/** @type {unknown} */ _, /** @type {number} */ d) => {
                     strings(detailDna(i, sd, d, v), `${p}.day${d}`, out);
                     strings(odcitanieHodiny(sd, d, d % 2 ? 12 : null, v), `${p}.day${d}.hodina`, out);
                 });
-                strings(sedemWeekModel(i, v), `${p}.week`, out);
+                strings(tyzdenModel(i, sd, v), `${p}.week`, out);
+                strings(odcitanieMapy(sd, { d: 3, h: 12 }, v), `${p}.week.hodina`, out);
             }
             for (const period of STATS_PERIODS) strings(summaryModel(i, period, v), `${p}.summary.${period}`, out);
         }

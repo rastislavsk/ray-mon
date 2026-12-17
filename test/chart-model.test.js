@@ -7,6 +7,7 @@ import {
     compassModel,
     compassPoint,
     dayKwAt,
+    dayProgress,
     dayRingModel,
     interpolate,
     minutesFromAngle,
@@ -14,9 +15,6 @@ import {
     RING,
     ringPoint,
     tiltModel,
-    weekDayTiers,
-    weekListModel,
-    weekStatsModel,
 } from '../shared/chart-model.js';
 import { FIXED_NOW, fixtureData } from './helpers.js';
 
@@ -65,62 +63,14 @@ test('kruh dňa: poludnie hore, pásma obídu celý deň, uhol a minúta sú nav
     assert.ok(dayKwAt(600, pv.realCurveToday, forecast.hourlyToday, nowMinutes) > 0);
 });
 
-test('weekListModel: pásik podľa najsilnejšieho dňa, výroba v celých kWh', () => {
-    const rows = weekListModel(forecast.days, 3);
-    assert.equal(rows.length, 7);
-    assert.ok(rows[0].today && rows[3].sel, 'dnešok a vybraný deň sú označené');
-    assert.equal(rows[0].name, 'Dnes');
-    assert.equal(rows[1].name, 'Zajtra');
-    // Najsilnejší deň má plný pásik, žiadny iný ho nepresiahne.
-    const najsilnejsi = Math.max(...forecast.days.map((d) => d.kwhTotal));
-    assert.equal(rows[forecast.days.findIndex((d) => d.kwhTotal === najsilnejsi)].barPct, 100);
-    assert.ok(
-        rows.every((r) => r.barPct >= 0 && r.barPct <= 100),
-        'pásik ostáva v rozsahu 0-100 %',
-    );
-    assert.ok(
-        rows.every((r) => Number.isInteger(r.kwh)),
-        'výroba je v celých kWh',
-    );
-});
-
-test('weekDayTiers: pásmo dňa podľa podielu z najsilnejšieho dňa, tie isté hranice ako heatmapa', () => {
-    const den = (/** @type {number} */ kwhTotal) => ({ ...forecast.days[0], kwhTotal });
-    // 60 je najsilnejší deň: 60/60 = 1 zelená, 35/60 = 0,58 jantárová, 15/60 = 0,25 červená.
-    const tiers = weekDayTiers([den(60), den(35), den(15), den(0)]);
-    assert.deepEqual(tiers, ['green', 'amber', 'red', null]);
-    // Hranice sú presne v tretinách, rovnako ako pásma buniek heatmapy.
-    assert.deepEqual(weekDayTiers([den(90), den(30), den(29.9), den(60), den(59.9)]), ['green', 'amber', 'red', 'green', 'amber']);
-});
-
-test('weekDayTiers: týždeň bez jedinej kWh nemá byť celý červený', () => {
-    const tiers = weekDayTiers(forecast.days.map((d) => ({ ...d, kwhTotal: 0 })));
-    assert.ok(
-        tiers.every((t) => t === null),
-        'deň bez výroby nemá pásmo - null znamená nefarbiť',
-    );
-});
-
-test('weekListModel: týždeň bez výroby má prázdne pásiky, nie NaN', () => {
-    const rows = weekListModel(
-        forecast.days.map((d) => ({ ...d, kwhTotal: 0 })),
-        0,
-    );
-    assert.ok(
-        rows.every((r) => r.barPct === 0 && r.kwh === 0),
-        'delenie nulou nesmie pásiky rozhodiť',
-    );
-});
-
-test('weekStatsModel', () => {
-    const s = weekStatsModel(forecast.days, pv, forecast.tomorrowSunny);
-    assert.ok(s.progress && s.progress.realKwh === 31.7);
-    assert.ok(Math.abs(s.totalKwh - forecast.days.reduce((a, d) => a + d.kwhTotal, 0)) < 1e-9);
-    assert.ok(s.best.kwh >= s.avgKwh);
-    assert.equal(weekStatsModel(forecast.days, null, false).progress, null);
-    // Kiosk dennú výrobu neposlal (null) - to nie je nameraná nula, takže ani progress.
-    assert.equal(weekStatsModel(forecast.days, { ...pv, dailyEnergyKwh: null }, false).progress, null);
-    assert.equal(typeof s.trendPct, 'number');
+test('dayProgress: nabehnuté proti predpovedi dneška, bez merania či dennej výroby nič', () => {
+    const p = dayProgress(forecast.days[0], pv);
+    assert.equal(p?.realKwh, 31.7);
+    assert.equal(p?.pct, Math.round((100 * 31.7) / forecast.days[0].kwhTotal));
+    assert.equal(dayProgress(forecast.days[0], null), null);
+    // Kiosk dennú výrobu neposlal (null) - to nie je nameraná nula.
+    assert.equal(dayProgress(forecast.days[0], { ...pv, dailyEnergyKwh: null }), null);
+    assert.equal(dayProgress({ ...forecast.days[0], kwhTotal: 0 }, pv), null);
 });
 
 test('kompas: osem výsekov, zvolený svieti, slnko na poludnie na juhu (na južnej pologuli na severe)', () => {

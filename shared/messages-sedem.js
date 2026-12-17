@@ -1,8 +1,8 @@
-// Texty karty 7 dní a denné a týždenné hlášky (detail dňa a týždňa).
+// Texty karty 7 dní (prehľad, detail dňa a týždňa).
 // Appka ich sťahuje až s kartou 7 dní (web/parts.js); spoločný vstup do všetkých
 // textov je messages.js. Čisté funkcie bez DOM.
 
-import { fmt1, fmtSum, kwpRoughText, minutesToTimeStr, weekDateLabel, weekDayLabel } from './format.js';
+import { fmt1, fmtSum, kwpRoughText, minutesToTimeStr, weekDateLabel } from './format.js';
 import { DETAIL_DNA } from './config.js';
 import { endHm, MOZEM_SKY_TEXTS, polite, stupne, TERAZ_TEXTS } from './messages-core.js';
 
@@ -10,43 +10,16 @@ import { endHm, MOZEM_SKY_TEXTS, polite, stupne, TERAZ_TEXTS } from './messages-
 
 const hm = minutesToTimeStr;
 
-/**
- * Správa pod týždenným prehľadom: najsilnejší a najslabší deň.
- * @param {Array<{date: string, kwhTotal: number}>} days
- * @returns {{ title: string, body: string }}
- */
-export function weekMessage(days) {
-    let best = days[0];
-    let worst = days[0];
-    days.forEach((d) => {
-        if (d.kwhTotal > best.kwhTotal) best = d;
-        if (d.kwhTotal < worst.kwhTotal) worst = d;
-    });
-    const bestLabel = weekDayLabel(best.date, days.indexOf(best));
-    let body = `${bestLabel} má vyjsť najlepšie (${fmt1(best.kwhTotal)} kWh).`;
-    if (worst !== best) {
-        body += ` Najslabšie bude ${weekDayLabel(worst.date, days.indexOf(worst)).toLowerCase()} (${fmt1(worst.kwhTotal)} kWh).`;
-    }
-    return { title: `Najsilnejší deň: ${bestLabel}`, body };
-}
-
 // ---- Karta 7 dní -----------------------------------------------------
-// Predpoveď, okno na veľké veci aj najlepší deň počíta jadro
-// (weekStatsModel, weekListModel, plán dňa); tu sú len texty nového vzhľadu (shared/sedem-dni.js).
+// Čísla počíta shared/sedem-dni.js a shared/sedem-tyzden.js, tu sú len texty (docs/navrhy/7dni-karta-tyzden.html).
 
 /** Pevné texty karty: nadpisy, popisky čísel, tlačidlá a výzvy. */
 export const SEDEM_TEXTS = {
-    question: 'Veľké pranie?',
-    hint: 'Zelený pás ukazuje, odkedy dokedy slnko stačí na veľké spotrebiče, zelená linka pod číslom najlepší deň týždňa. Ťukni na deň.',
     back: '7 dní',
     weekTitle: 'Týždeň',
-    bars: 'Výroba po dňoch · kWh',
-    heat: 'Hodina × deň',
-    heatNote: 'Zelené políčko = v tú hodinu slnko stačí na veľké spotrebiče.',
-    noWindow: 'bez okna',
-    kwhSum: 'kWh spolu',
-    kwhAvg: 'kWh na deň',
-    best: 'najlepší deň',
+    legenda: { vyroba: 'výroba', velke: 'stačí na veľké spotrebiče' },
+    mapaZaHodinu: 'za hodinu',
+    mapaPodiel: 'dom zo slnka',
     typical: 'typická strecha',
     lastKnown: 'posledná známa predpoveď',
     loading: TERAZ_TEXTS.loading,
@@ -77,7 +50,6 @@ export const SEDEM_TEXTS = {
 /** @type {typeof SEDEM_TEXTS} */
 const SEDEM_TEXTS_SLUSNE = {
     ...SEDEM_TEXTS,
-    hint: 'Zelený pás ukazuje, odkedy dokedy slnko stačí na veľké spotrebiče, zelená linka pod číslom najlepší deň týždňa. Ťuknite na deň.',
     guessTitle: 'Najlepší deň platí, kWh sú len odhad',
     guessBtn: 'Zadajte panely',
     askTitle: 'Kde máte strechu?',
@@ -86,24 +58,28 @@ const SEDEM_TEXTS_SLUSNE = {
     detailTukni: 'ťuknite na hodinu',
 };
 
-/**
- * Nadpis karty: najlepší deň na veľké pranie (deň s najväčšou výrobou). Keď slnko na veľké
- * spotrebiče nestačí ani v jeden deň týždňa, nadpis to povie namiesto mena dňa.
- * @param {string | null} name „Dnes“, „Zajtra“, „Štvrtok“; null = okno nemá žiadny deň
- */
-export function sedemTitle(name) {
-    return `${SEDEM_TEXTS.question} ${name === null ? 'Tento týždeň slnko nestačí.' : `${name}.`}`;
-}
+/** Nadpis karty podľa toho, z čoho dom v týždni žije. */
+const NADPISY = { siet: 'Sieť ťahá, slnko pomáha.', napoly: 'Slnko a sieť napoly.', slnko: 'Slnko ťahá, sieť pomáha.' };
+const NADPISY_SLUSNE = { siet: 'Viac zo siete ako zo slnka.', napoly: 'Slnko a sieť napoly.', slnko: 'Viac zo slnka ako zo siete.' };
+
+/** Nadpis karty. @param {keyof typeof NADPISY} prevaha @param {Voice} [voice] */
+export const sedemTitle = (prevaha, voice = 'drzy') => (polite(voice) ? NADPISY_SLUSNE : NADPISY)[prevaha];
 
 /**
- * Tlačidlo so súčtom týždňa (otvára detail týždňa). Bez internetu ukazuje poslednú známu
+ * Tlačidlo Týždeň (otvára detail týždňa): „Týždeň 57 kWh“ a „· slnko pokryje 19 %“. Bez internetu ukazuje poslednú známu
  * predpoveď a povie to, pri typickej streche tiež.
- * @param {{ totalKwh: number, lastKnown: boolean, estimate: boolean }} d
+ * @param {{ kwh: number, pct: number, lastKnown: boolean, estimate: boolean }} d
  */
-export function sedemSumText({ totalKwh, lastKnown, estimate }) {
+export function sedemWeekText({ kwh, pct, lastKnown, estimate }) {
     const notes = [lastKnown ? SEDEM_TEXTS.lastKnown : '', estimate ? SEDEM_TEXTS.typical : ''].filter(Boolean);
-    return [`Spolu 7 dní asi ${fmtSum(Math.round(totalKwh), 0)} kWh`, ...notes].join(' · ');
+    return {
+        kwh: `${SEDEM_TEXTS.weekTitle} ${estimate ? '~' : ''}${fmtSum(kwh, 0)} kWh`,
+        text: ['', `slnko pokryje ${pct}\u00a0%`, ...notes].join(' · '),
+    };
 }
+
+/** Teplota dňa „0° až 5°“, bez teploty v dátach ''. @param {number | null} tmin @param {number | null} tmax */
+export const teplotyText = (tmin, tmax) => (tmin === null || tmax === null ? '' : `${stupne(tmin)} až ${stupne(tmax)}`);
 
 /** Výzva pri typickej streche: deň platí, kWh nie. Výkon zhruba ako na karte Môžem?. @param {number} kwp @param {Voice} [voice] */
 export function sedemGuessText(kwp, voice = 'drzy') {
@@ -112,26 +88,26 @@ export function sedemGuessText(kwp, voice = 'drzy') {
     return `Ktorý deň je najlepší, viem z počasia. Koľko kWh, záleží od tvojich panelov. Teraz ukazujem typickú strechu ${kwpRoughText(kwp)}.`;
 }
 
-/** Okná dňa slovom: „10:15 až 14:30“, viac okien spojí „a“, bez okna „bez okna“. @param {Array<{ from: number, to: number }>} windows */
+/** Okná na veľké spotrebiče slovom pre čítačku. @param {Array<{ from: number, to: number }>} windows */
 export function sedemWindowsText(windows) {
-    if (!windows.length) return SEDEM_TEXTS.noWindow;
-    return `okno ${windows.map((w) => `${hm(w.from)} až ${endHm(w.to)}`).join(' a ')}`;
+    if (!windows.length) return 'na veľké spotrebiče slnko nestačí';
+    return `na veľké spotrebiče slnko stačí od ${windows.map((w) => `${hm(w.from)} do ${endHm(w.to)}`).join(' a od ')}`;
 }
 
 /**
- * Celé znenie riadku dňa pre čítačku obrazovky. Začína tým, čo je v riadku napísané (`shown` a kWh,
- * v tomto poradí a bez ničoho medzi tým): kto ovláda telefón hlasom, povie to, čo vidí (WCAG 2.5.3).
- * Až potom celé meno dňa, ak je iné, počasie, okno - a či je to najlepší deň a odhad pre typickú strechu.
- * @param {{ shown: string, name: string, word: string | null, kwh: number, windows: Array<{ from: number, to: number }>, best: boolean, estimate: boolean }} d
+ * Celé znenie riadku dňa pre čítačku obrazovky. Začína tým, čo je v riadku napísané (meno, teplota a kWh, v tomto poradí
+ * a bez ničoho medzi tým): kto ovláda telefón hlasom, povie to, čo vidí (WCAG 2.5.3). Až potom celé meno dňa, ak je iné,
+ * počasie, okno na veľké spotrebiče a odhad pre typickú strechu.
+ * @param {{ shown: string, temps: string, kwh: string, name: string, word: string, windows: Array<{ from: number, to: number }>, estimate: boolean }} d
  */
-export function sedemRowText({ shown, name, word, kwh, windows, best, estimate }) {
+export function sedemRowText({ shown, temps, kwh, name, word, windows, estimate }) {
     const parts = [
         shown,
+        temps,
         `${kwh} kWh`,
         name === shown ? '' : name,
         word,
         sedemWindowsText(windows),
-        best ? SEDEM_TEXTS.best : '',
         estimate ? 'odhad pre typickú strechu' : '',
     ];
     return parts.filter(Boolean).join(', ');
@@ -148,9 +124,8 @@ const ZDROJ_VECI = { slnko: 'zo slnka', cast: 'časť zo slnka', lacna: 'lacná 
  * @param {{ word: string | null, tmin: number | null, tmax: number | null, mm: number, sneh: boolean }} d
  */
 export function detailPodnadpis({ word, tmin, tmax, mm, sneh }) {
-    const teplota = tmin === null || tmax === null ? '' : `${stupne(tmin)} až ${stupne(tmax)}`;
     const zrazky = sneh ? 'sneh' : mm >= DETAIL_DNA.dazdTextMm ? `dážď ${Math.max(1, Math.round(mm))} mm` : '';
-    return [word ?? '', teplota, zrazky].filter(Boolean).join(' · ');
+    return [word ?? '', teplotyText(tmin, tmax), zrazky].filter(Boolean).join(' · ');
 }
 
 /** Veta pod veľkým číslom: koľko z dňa pokryje slnko. @param {{ slnko: number, spolu: number }} d */
@@ -164,10 +139,10 @@ export function detailNabehlo(done, predpoved) {
     return `Už nabehlo ${fmt1(done)} kWh, predpoveď na celý deň je ${fmt1(predpoved)}.`;
 }
 
-/** Koľko pôjde do siete za deň. @param {number} kwh @param {boolean} dnes */
-export function detailVon(kwh, dnes) {
+/** Koľko pôjde do siete za deň, za týždeň v celých kWh (`cele`). @param {number} kwh @param {{ dnes?: boolean, cele?: boolean }} [opts] */
+export function detailVon(kwh, { dnes = false, cele = false } = {}) {
     if (kwh < DETAIL_DNA.vonMinKwh) return 'Do siete nepôjde takmer nič.';
-    return `Do siete ${dnes ? 'dnes pôjde spolu' : 'pôjde'} asi ${fmt1(kwh)} kWh.`;
+    return `Do siete ${dnes ? 'dnes pôjde spolu' : 'pôjde'} asi ${cele ? fmtSum(Math.round(kwh), 0) : fmt1(kwh)} kWh.`;
 }
 
 /**
@@ -215,22 +190,21 @@ export function sedemRangeText(first, last) {
     return `${weekDateLabel(first)} – ${weekDateLabel(last)}`;
 }
 
-/**
- * Popis stĺpcov týždňa pre čítačku: výroba každého dňa a najlepší deň.
- * @param {Array<{ name: string, kwh: number }>} days @param {string} bestName
- */
-export function sedemBarsText(days, bestName) {
-    return `Výroba po dňoch: ${days.map((d) => `${d.name} ${d.kwh} kWh`).join(', ')}. Najlepší deň: ${bestName.toLowerCase()}.`;
-}
+/** Veta pod veľkým číslom týždňa. @param {{ pct: number, slnko: number, spolu: number }} d celé čísla */
+export const tyzdenVeta = ({ pct, slnko, spolu }) =>
+    `Slnko pokryje ${pct}\u00a0% týždňa, asi ${fmtSum(slnko, 0)} z ${fmtSum(spolu, 0)}\u00a0kWh.`;
+
+/** Zvolené políčko mapy: „Nedeľa 12 – 13 h“ a „· výroba 2,5 kWh“. @param {{ meno: string, hod: number, kwh: number }} d */
+export const mapaOdcitanie = ({ meno, hod, kwh }) => ({ nadpis: `${meno} ${hod} – ${hod + 1} h`, text: `· výroba ${fmt1(kwh)} kWh` });
 
 /**
- * Popis mapy hodina × deň pre čítačku: v ktorých hodinách slnko stačí na veľké spotrebiče.
- * @param {Array<{ name: string, hours: number[] }>} days zelené hodiny každého dňa
+ * Popis mapy hodín pre čítačku: najsilnejšia hodina každého dňa a koľko z jeho spotreby pokryje slnko.
+ * @param {Array<{ meno: string, hod: number, kwh: number, pct: number }>} dni
  */
-export function sedemHeatText(days) {
-    const day = (/** @type {{ name: string, hours: number[] }} */ d) =>
-        d.hours.length ? `${d.name} od ${Math.min(...d.hours)} do ${Math.max(...d.hours) + 1} h` : `${d.name} vôbec`;
-    return `Hodiny, keď slnko stačí na veľké spotrebiče: ${days.map(day).join(', ')}.`;
+export function mapaPopis(dni) {
+    const den = (/** @type {typeof dni[number]} */ d) =>
+        `${d.meno} ${d.kwh >= 0.05 ? `najviac ${fmt1(d.kwh)} kWh ${d.hod} – ${d.hod + 1} h` : 'takmer nič'}, dom zo slnka ${d.pct} %`;
+    return `Výroba po hodinách. ${dni.map(den).join('. ')}.`;
 }
 
 /** Pevné texty karty v danom tóne. @param {Voice} [voice] */
