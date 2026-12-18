@@ -217,7 +217,6 @@ test('detailDna: okrajové stavy - typická strecha, tarifa bez drahej siete, pr
     const t = detailDna(typ, sedemDetail(typ, VECI), 2);
     assert.match(t.sub, / · typická strecha$/);
     assert.equal(t.odhad, true);
-    assert.ok(pasDni(sedemDetail(typ, VECI), 2, true).every((p) => p.kwh.startsWith('~')));
     const bezVt = { ...input, tariff: jedna };
     const v = detailDna(bezVt, sedemDetail(bezVt, VECI), 3);
     assert.deepEqual(
@@ -241,19 +240,23 @@ test('detailDna: okrajové stavy - typická strecha, tarifa bez drahej siete, pr
         ['Východ a západ', 'Oblačnosť', 'Jasná obloha by dala'],
     );
     assert.equal(o.sub, 'zamračené');
+    assert.equal(pasDni(sedemDetail(s, VECI), 2)[2].teploty, null);
+    assert.match(pasDni(sedemDetail(s, VECI), 2)[2].label, /^Po, Pondelok 7\.9\./);
     // Bez učenia dom ide z HOUSE_BASE_KW, bojler z predvolenej potreby - detail aj tak počíta.
     const bez = { ...input, ucenie: null };
     assert.ok(detailDna(bez, sedemDetail(bez, VECI), 3).kto.length >= 2);
 });
 
-test('pasDni: skratka, ikona, celé kWh, žlté nad hranicou a znenie pre čítačku od toho, čo je vidno', () => {
-    const p = pasDni(sedemDetail(input, VECI), 2, false);
+test('pasDni: skratka, ikona, najvyššia a najnižšia teplota a znenie pre čítačku od toho, čo je vidno', () => {
+    const p = pasDni(sedemDetail(input, VECI), 2);
     assert.equal(p.length, 7);
     assert.equal(p[2].current, true);
     assert.equal(p[2].ikona, 'dazd');
-    assert.equal(p[2].label, `Po ${p[2].kwh} kWh, Pondelok 7.9., dážď`);
-    assert.equal(p[0].kwh, String(Math.round(forecast.days[0].kwhTotal)));
-    assert.ok(p.some((d) => d.nad));
+    assert.equal(p[2].label, `Po ${p[2].teploty?.max} ${p[2].teploty?.min}, Pondelok 7.9., dážď`);
+    assert.deepEqual(p[0].teploty, {
+        max: `${Math.round(Number(forecast.days[0].tempMaxC))}°`,
+        min: `${Math.round(Number(forecast.days[0].tempMinC))}°`,
+    });
 });
 
 test('zrážky a ikony: dážď v mm, sneh v hodinách, ikona dňa od prahu, bez oblačnosti nič', () => {

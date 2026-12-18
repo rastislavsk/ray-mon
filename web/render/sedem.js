@@ -79,7 +79,7 @@ function renderList(m, dom, SEDEM_TEXTS) {
 }
 
 /**
- * Pás 7 dní nad detailom (pasDni): skratka, ikona počasia, celé kWh - žlté, keď deň prekročí hranicu veľkých spotrebičov.
+ * Pás 7 dní nad detailom (pasDni): skratka, ikona počasia, najvyššia a pod ňou najnižšia teplota dňa.
  * Deň prepne poslucháč v sedem-interactions.js.
  * @param {ReturnType<typeof pasDni>} dni
  */
@@ -87,9 +87,10 @@ const pasHtml = (dni) =>
     dni
         .map(
             (d) =>
-                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}"${d.current ? ' aria-current="true"' : ''}${d.nad ? ' data-nad' : ''}>` +
-                // Medzera za skratkou: bez nej by text tlačidla bol „So61“ a nesedel by so začiatkom jeho mena.
-                `<b>${escapeHtml(d.kratko)}</b> ${d.ikona ? weatherIcon(d.ikona) : '<span class="wi"></span>'}<small>${escapeHtml(d.kwh)}</small></button>`,
+                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}"${d.current ? ' aria-current="true"' : ''}>` +
+                // Medzera za skratkou: bez nej by text tlačidla bol „So9°“ a nesedel by so začiatkom jeho mena.
+                `<b>${escapeHtml(d.kratko)}</b> ${d.ikona ? weatherIcon(d.ikona) : '<span class="wi"></span>'}` +
+                `${d.teploty ? `<span class="dd-max">${escapeHtml(d.teploty.max)}</span> <small>${escapeHtml(d.teploty.min)}</small>` : ''}</button>`,
         )
         .join('');
 
@@ -165,7 +166,7 @@ function renderDay(state, index, dom) {
     const days = state.forecast.days;
     setText(dom.sdDayBackText, SEDEM_TEXTS.back);
     // Na úzkom telefóne sa pás dní posúva do strán - nový deň sa postaví do stredu pásu.
-    if (setHtml(dom.sdDayStrip, pasHtml(pasDni(sd, index, d.odhad)))) {
+    if (setHtml(dom.sdDayStrip, pasHtml(pasDni(sd, index)))) {
         const chip = dom.sdDayStrip.querySelector('[aria-current]');
         if (chip instanceof HTMLElement) dom.sdDayStrip.scrollLeft = chip.offsetLeft - (dom.sdDayStrip.clientWidth - chip.offsetWidth) / 2;
     }
