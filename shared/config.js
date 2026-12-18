@@ -1379,6 +1379,8 @@ export const RADAR = {
     pokusov: 5,
     // Staršie snímky sa sťahujú po štyroch naraz, aby sa nečakalo jedna na druhú.
     subezne: 4,
+    // Koľko snímok sa naraz rozbaľuje a čistí, každá vo vlastnom vlákne prehliadača. Tretie už nepomohlo (zmerané 18. 12. 2026).
+    vlakien: 2,
     // Ďalšia snímka sa čaká krok + zverejnenie po najnovšej; potom sa appka pýta najviac raz za `obnovaPokusMs`,
     // kým je karta na obrazovke (pri prepnutí karty, návrate do appky a každú minútu).
     zverejnenieMin: 5,

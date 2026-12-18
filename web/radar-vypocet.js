@@ -20,8 +20,6 @@ import {
 
 /** @type {Oblast} */ let oblast;
 /** @type {Int32Array} */ let mapa;
-/** @type {Map<number, Uint8Array>} snímky podľa indexu krokov, kvôli pohybu */
-const snimky = new Map();
 
 /** @param {Uint8Array} data */
 async function rozbal(data) {
@@ -37,19 +35,6 @@ async function snimka(buf) {
     const plocha = new Uint8Array(oblast.pw * oblast.ph);
     for (const b of telaBlokov(buf)) vlozBlok(await rozbal(b.data), b.row, b.col, plocha, oblast);
     return ocisti(vyrez(plocha, mapa, oblast), oblast.w, oblast.h);
-}
-
-/** Snímky v odstupe 20 minút, ako v spätnom teste (docs/navrhy/radar.html). @param {number[]} indexy indexy od najnovšej */
-function pohybZ(indexy) {
-    const krokov = 20 / RADAR.krokMin;
-    /** @type {Array<[Uint8Array, Uint8Array]>} */
-    const dvojice = [];
-    for (const i of indexy) {
-        const a = snimky.get(i - krokov);
-        const b = snimky.get(i);
-        if (a && b) dvojice.push([a, b]);
-    }
-    return dvojice.length ? pohyb(dvojice, oblast.w, oblast.h, krokov) : null;
 }
 
 /**
@@ -91,17 +76,13 @@ async function spracuj(m) {
         if (m.druh === 'oblast') {
             oblast = m.oblast;
             mapa = mapaBodov(oblast);
-            snimky.clear();
         } else if (m.druh === 'snimka') {
             const f = await snimka(m.buf);
-            snimky.set(m.index, f);
-            postMessage({ druh: 'snimka', index: m.index, f: f.slice() });
+            postMessage({ druh: 'snimka', index: m.index, f }, { transfer: [f.buffer] });
         } else if (m.druh === 'pohyb') {
-            // Odpovie vždy, aj bez pohybu: prehrávač podľa toho vie, že sú spracované všetky snímky pred ním.
-            const p = pohybZ(m.indexy);
+            // Odpovie vždy, aj bez pohybu: prehrávač na odpoveď čaká.
+            const p = m.dvojice.length ? pohyb(m.dvojice, oblast.w, oblast.h, m.krokov) : null;
             postMessage(p ? { druh: 'pohyb', gx: p.gx, gy: p.gy, g: p.g, bajty: pohybBajty(p) } : { druh: 'pohyb', bajty: null });
-        } else if (m.druh === 'zabudni') {
-            for (const k of snimky.keys()) if (k < m.pod) snimky.delete(k);
         } else if (m.druh === 'model') {
             postMessage({ druh: 'model', model: model(m.model) });
         }
