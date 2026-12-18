@@ -984,7 +984,9 @@ export const BEZI_STORAGE_KEY = 'bezi-v1';
  * behov aspoň `najkratsiOdMin` minút, od `typMinBehov` takých behov, dovtedy `runMin` z MOZEM_ITEMS), alebo vždy po
  * `dlhaPauzaMin` minútach pod prahom; koniec je prvá chvíľa pod prahom. Príkon pod `koniecW` spotrebiča (vypnutý,
  * len pohotovosť) beh skončí hneď (možnosti 2a + 4 z priebehov `zp:`, 10. 12. 2026: práčka má v pauze
- * programu 8,3 - 9,9 W, po konci do 1,7 W; umývačka po konci drží 5 W, preto prah nemá). Typická dĺžka na odhad konca
+ * programu 8,3 - 9,9 W, po konci do 1,7 W; umývačka po konci drží 5 W, preto prah nemá). Spotrebič v `poVypnuti` krátka
+ * pauza neskončí vôbec, len vypnutie alebo `dlhaPauzaMin` (18. 12. 2026: práčka mala 7. 12. uprostred programu pauzu
+ * 17 min pri 8,3 W a pranie by sa rozdelilo; všetkých 15 praní 10. - 16. 12. skončilo vypnutím do 4 min). Typická dĺžka na odhad konca
  * je medián posledných `typBehov` behov, od `typMinBehov` behov, dovtedy `runMin` z MOZEM_ITEMS. Počas pauzy beh drží až `drzanie` hlásení nad prahom za sebou -
  * jedno samé (krátky skok čerpadla) pauzu nepreruší. Beh sa appke ukáže, až keď od začiatku zmeria aspoň `minPodielWh`
  * energie programu (`runKwh` z MOZEM_ITEMS); beh kratší než `minBehMin` alebo s menšou energiou sa zahodí (falošný beh
@@ -1003,6 +1005,7 @@ export const ZASUVKA = {
     podielNajkratsi: 0.7,
     najkratsiOdMin: 15,
     koniecW: { pracka: 3, susicka: 3 },
+    poVypnuti: ['pracka'],
     typBehov: 10,
     typMinBehov: 3,
     minBehMin: 5,

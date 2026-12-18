@@ -132,8 +132,8 @@ function uzavri(vec, s, beh, koniec, e) {
  * Jedno hlásenie zásuvky spotrebiča `vec` (K2). Bez behu: príkon aspoň ZASUVKA.zapW v ZASUVKA.potvrdenie hláseniach za
  * sebou začne beh od prvého z nich. Počas behu: príkon pod prahom aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval
  * aspoň ZASUVKA.podielNajkratsi najkratšieho behu (inak je to pauza programu), po ZASUVKA.dlhaPauzaMin minútach vždy,
- * pod ZASUVKA.koniecW hneď; koniec je
- * prvá chvíľa pod prahom. Pauzu preruší až ZASUVKA.drzanie hlásení nad prahom za sebou. Medzera v hláseniach nad
+ * pod ZASUVKA.koniecW hneď; spotrebič v ZASUVKA.poVypnuti (práčka) krátka pauza neskončí nikdy. Koniec je prvá chvíľa
+ * pod prahom. Pauzu preruší až ZASUVKA.drzanie hlásení nad prahom za sebou. Medzera v hláseniach nad
  * ZASUVKA.tichoMin beh uzavrie poslednou chvíľou s príkonom. Bežiaci beh sa zapisuje, až keď nameral `minEnergia`,
  * s koncom podľa typickej dĺžky, najskôr o minútu po teraz. Energia behu ide po štvrťhodinách, zo slnka najviac diel
  * spotrebiča `slnkoKw` (slnkoPre), bez neho všetko zo siete.
@@ -205,8 +205,8 @@ function bezBehu(vec, s, stary, h, { tz, slnkoKw }) {
 /**
  * Krok počas behu (K2): príkon nad prahom beh drží, počas pauzy až ZASUVKA.drzanie hlásení za sebou (jeden skok čerpadla
  * pauzu nepreruší); pod ním aspoň ZASUVKA.pauzaMin minút ho skončí, keď trval aspoň ZASUVKA.podielNajkratsi najkratšieho
- * behu (2a), po ZASUVKA.dlhaPauzaMin minútach vždy a pod ZASUVKA.koniecW spotrebiča hneď (4) - koniec je prvá chvíľa
- * pod prahom.
+ * behu (2a, nie pri ZASUVKA.poVypnuti), po ZASUVKA.dlhaPauzaMin minútach vždy a pod ZASUVKA.koniecW spotrebiča hneď (4) -
+ * koniec je prvá chvíľa pod prahom.
  * @param {string} vec @param {StavZasuvky} s @param {BehZasuvky} beh0 @param {Hlasenie} h
  * @returns {{ stav: StavZasuvky, beh: BehZasuvky | null, vysledok?: Partial<KrokZasuvky> }}
  */
@@ -219,7 +219,7 @@ function vBehu(vec, s, beh0, h) {
     }
     const pod = beh.pod ?? h.at;
     const ticho = minut(pod, h.at);
-    const dlhy = minut(beh.at, pod) >= ZASUVKA.podielNajkratsi * najkratsiBeh(vec, s.behy);
+    const dlhy = !ZASUVKA.poVypnuti.includes(vec) && minut(beh.at, pod) >= ZASUVKA.podielNajkratsi * najkratsiBeh(vec, s.behy);
     if (ticho >= ZASUVKA.dlhaPauzaMin || (ticho >= ZASUVKA.pauzaMin && dlhy) || vypnuty(vec, h.w)) {
         const { behy, ...vysledok } = uzavri(vec, s, beh, pod, h.e);
         return { stav: { ...s, beh: null, behy }, beh: null, vysledok };
