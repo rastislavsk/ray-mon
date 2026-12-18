@@ -12,8 +12,11 @@ const KROK_MS = RADAR.krokMin * 60000;
 export const indexKroku = (ms) => Math.round(ms / KROK_MS);
 
 export class RadarData {
-    /** @type {Set<number>} */ hotove = new Set();
+    /** @type {Map<number, Uint8Array>} spracované snímky, pohyb sa ráta z nich */ hotove = new Map();
     /** @type {Set<number>} */ bezia = new Set();
+    /** @type {Map<number, { slub: Promise<void>, hotovo: () => void }>} snímky, ktoré sú vo vláknach */ cakaju = new Map();
+    /** Vlákno, ktoré dostane ďalšiu snímku. */
+    dalsie = 0;
     modelAt = 0;
     /** @type {Promise<void> | null} práve bežiace sťahovanie modelu */ modelBeh = null;
     /** @type {(() => void) | null} */ pohybHotovy = null;
@@ -31,7 +34,6 @@ export class RadarData {
         this.oblast = oblast;
         this.stred = stred;
         this.param = blokyParam(bloky);
-        this.worker = new Worker(new URL('./radar-vypocet.js', import.meta.url), { type: 'module' });
         // Model má vlastné vlákno: v rade za snímkami a pohybom by oblaky čakali aj pol minúty.
         this.modelWorker = new Worker(new URL('./radar-vypocet.js', import.meta.url), { type: 'module' });
         this.modelWorker.onmessage = ({ data: m }) => {
@@ -48,20 +50,34 @@ export class RadarData {
             this.modelHotovy?.();
             this.modelHotovy = null;
         };
-        this.worker.postMessage({ druh: 'oblast', oblast });
-        this.worker.onmessage = ({ data: m }) => {
+        /** @param {MessageEvent} e */
+        const sprava = ({ data: m }) => {
             if (m.druh === 'snimka') {
-                this.hotove.add(m.index);
-                this.bezia.delete(m.index);
+                this.hotove.set(m.index, m.f);
+                this.spracovana(m.index);
                 naSnimku(m.index, m.f);
             } else if (m.druh === 'pohyb') {
                 if (m.bajty) naPohyb(m);
                 this.hotovyPohyb();
             } else if (m.druh === 'chyba') {
-                this.bezia.delete(m.index);
                 if (m.zdroj === 'pohyb') this.hotovyPohyb();
+                else this.spracovana(m.index);
             }
         };
+        // Snímky sa spracúvajú vo viacerých vláknach naraz, jedno vlákno ich nestíhalo tak rýchlo, ako sa stiahli.
+        this.vlakna = Array.from({ length: RADAR.vlakien }, () => {
+            const w = new Worker(new URL('./radar-vypocet.js', import.meta.url), { type: 'module' });
+            w.onmessage = sprava;
+            w.postMessage({ druh: 'oblast', oblast });
+            return w;
+        });
+    }
+
+    /** Vlákno so snímkou skončilo, aj keď sa nepodarila. @param {number} index */
+    spracovana(index) {
+        this.bezia.delete(index);
+        this.cakaju.get(index)?.hotovo();
+        this.cakaju.delete(index);
     }
 
     hotovyPohyb() {
@@ -77,9 +93,15 @@ export class RadarData {
         return r.arrayBuffer();
     }
 
-    /** @param {number} ms @param {ArrayBuffer} buf */
+    /** Snímka do ďalšieho vlákna v poradí. @param {number} ms @param {ArrayBuffer} buf */
     posli(ms, buf) {
-        this.worker.postMessage({ druh: 'snimka', index: indexKroku(ms), buf }, [buf]);
+        const index = indexKroku(ms);
+        this.bezia.add(index);
+        this.vlakna[this.dalsie].postMessage({ druh: 'snimka', index, buf }, [buf]);
+        this.dalsie = (this.dalsie + 1) % this.vlakna.length;
+        let hotovo = () => {};
+        /** @type {Promise<void>} */ const slub = new Promise((res) => (hotovo = res));
+        this.cakaju.set(index, { slub, hotovo });
     }
 
     /**
@@ -90,7 +112,6 @@ export class RadarData {
         if (this.hotove.has(indexKroku(t))) return true;
         const buf = await this.stiahni(t);
         if (!buf) return false;
-        this.bezia.add(indexKroku(t));
         this.posli(t, buf);
         return true;
     }
@@ -117,8 +138,8 @@ export class RadarData {
     }
 
     /**
-     * Staršie snímky do poslednej, potom pohyb. Skončí, keď vlákno odpovie na pohyb – správy idú v ňom po jednej,
-     * takže sú vtedy spracované aj všetky snímky. @param {number} najnovsia
+     * Staršie snímky do poslednej, potom pohyb. Pohyb čaká na všetky snímky, lebo sa ráta z nich.
+     * @param {number} najnovsia
      */
     async dopln(najnovsia) {
         const rad = Array.from({ length: krokovMinulost }, (_, i) => najnovsia - (i + 1) * KROK_MS).filter(
@@ -135,11 +156,15 @@ export class RadarData {
         };
         await Promise.all(Array.from({ length: RADAR.subezne }, stahuj));
         const n = indexKroku(najnovsia);
-        this.worker.postMessage({ druh: 'zabudni', pod: n - krokovMinulost - 1 });
+        await Promise.all([...this.cakaju.values()].map((c) => c.slub));
+        for (const k of this.hotove.keys()) if (k < n - krokovMinulost - 1) this.hotove.delete(k);
+        // Snímky v odstupe 20 minút, ako v spätnom teste (docs/navrhy/radar.html), od najnovšej.
+        const krokov = 20 / RADAR.krokMin;
+        const dvojice = [n, n - 2, n - 4].map((i) => [this.hotove.get(i - krokov), this.hotove.get(i)]).filter(([a, b]) => a && b);
         await new Promise((res) => {
             this.hotovyPohyb();
             this.pohybHotovy = () => res(undefined);
-            this.worker.postMessage({ druh: 'pohyb', indexy: [n, n - 2, n - 4] });
+            this.vlakna[0].postMessage({ druh: 'pohyb', dvojice, krokov });
         });
     }
 

@@ -31,6 +31,11 @@ Neskôr sa to má prerobiť na širší výrez alebo dáta idúce za mapou (mož
 
 Model má vlastný Web Worker a v prehliadači sa drží 3 hodiny (`radar-model-v1`): v jednom rade so snímkami čakali oblaky na S22 20–30 s.
 
+Snímky rozbaľujú a čistia dve vlákna naraz (`RADAR.vlakien`, 18. 12. 2026): prvé načítanie na notebooku 7,3 → 5,1 s, tretie
+vlákno nepridalo nič. Pohyb sa ráta zo snímok v `RadarData.hotove`, až keď sú spracované všetky. Načítať model pre Dnes a Zajtra
+až po ťuknutí nepomôže (zmerané, rozdiel v šume) - je to jeden malý dopyt a berie z neho aj rozsah 2 h. Rýchlosť karty meraj
+v Playwrighte s `--use-angle=d3d11 --enable-gpu --ignore-gpu-blocklist`, bez nich kreslí mapu procesor a čísla sú dvojnásobné.
+
 Pri načítaní je najnovšia snímka hneď na mape, no kým neprídu všetky snímky, pohyb, model a dlaždice mapy (najviac
 `RADAR.cakanieMs`), v strede obiehajú slnko a mesiac (`#rd-svitanie`) a Play, os aj rozsahy čakajú (`radarHotovo`):
 prehrávanie potom nič nedoťahuje. Obnova sa spustí, keď už mala vyjsť ďalšia snímka (`obnovitRadar` v `shared/radar.js`:
