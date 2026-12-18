@@ -204,14 +204,16 @@
 .dd-den {
     display: grid;
     justify-items: center;
-    gap: 3px;
+    gap: 2px;
     min-height: 78px;
-    padding: 8px 0;
+    padding: 6.5px 0;
     border: 0;
     border-radius: 13px;
     background: rgba(10, 20, 50, 0.38);
     scroll-snap-align: center;
     cursor: pointer;
+    /* Dve teploty v políčku, kde predtým stálo jedno číslo: riadky sú tesnejšie, výška ostala 84 px. */
+    line-height: 1.1;
 }
 .dd-den b {
     font-size: 0.75rem;
@@ -219,13 +221,16 @@
     letter-spacing: 0.06em;
     text-transform: uppercase;
 }
-.dd-den small {
+.dd-max {
     font-size: 0.875rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;
 }
-.dd-den[data-nad] small {
-    color: #ffd166;
+.dd-den small {
+    font-size: 0.6875rem;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: rgba(255, 255, 255, 0.82);
 }
 /* Biela vrstva ide na tmavé sklo, nie priamo na oblohu - inak by biely text nemal dosť kontrastu. */
 .dd-den[aria-current='true'] {

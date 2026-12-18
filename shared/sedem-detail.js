@@ -339,7 +339,6 @@ function denDetail(input, index, dnesCtx, devices) {
         spotreba: { spolu: kwh('spotreba'), slnko: kwh('slnko'), siet: kwh('siet'), draha: kwh('draha') },
         kto: ktoMinie.sort((a, b) => b.kwh - a.kwh),
         kedy: sp.kedy,
-        nad: ctx.plan.some((s) => !s.night && s.kw >= ctx.th.lowKw),
         auto: (input.doma ?? devices).includes('auto') ? autoKm(input, index, dnes, ctx.dom) : null,
     };
 }
@@ -379,23 +378,25 @@ export function sedemDetail(input, devices) {
 export const slovoIkony = (ikona) => (ikona === 'dazd' ? 'dážď' : ikona === 'sneh' ? 'sneh' : ikona ? SKY_WORDS[ikona] : '');
 
 /**
- * Pás 7 dní nad detailom: skratka, ikona počasia, celé kWh (ako riadky prehľadu), žlté, keď deň prekročí hranicu veľkých
- * spotrebičov, a znenie pre čítačku - začína tým, čo je vidno (WCAG 2.5.3).
- * @param {SedemDetail} sd @param {number} sel @param {boolean} odhad typická strecha
+ * Pás 7 dní nad detailom: skratka, ikona počasia, najvyššia a pod ňou najnižšia teplota dňa (kWh tu pod ikonou počasia
+ * vyzerali ako teplota, 18. 12. 2026), bez teplôt v dátach null, a znenie pre čítačku - začína tým, čo je vidno (WCAG 2.5.3).
+ * @param {SedemDetail} sd @param {number} sel
  */
-export function pasDni(sd, sel, odhad) {
+export function pasDni(sd, sel) {
     return sd.dni.map((d) => {
         const kratko = dayNameShort(d.day.date);
         const ikona = ikonaDna(d.day);
-        const kwh = `${odhad ? '~' : ''}${Math.round(d.day.kwhTotal)}`;
+        const { tempMinC, tempMaxC } = d.day;
+        const teploty = tempMinC === null || tempMaxC === null ? null : { max: stupne(tempMaxC), min: stupne(tempMinC) };
         return {
             index: d.index,
             kratko,
             ikona,
-            kwh,
-            nad: d.nad,
+            teploty,
             current: d.index === sel,
-            label: [`${kratko} ${kwh} kWh`, weekDayLong(d.day.date, d.index), slovoIkony(ikona)].filter(Boolean).join(', '),
+            label: [teploty ? `${kratko} ${teploty.max} ${teploty.min}` : kratko, weekDayLong(d.day.date, d.index), slovoIkony(ikona)]
+                .filter(Boolean)
+                .join(', '),
         };
     });
 }

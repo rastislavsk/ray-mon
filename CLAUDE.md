@@ -382,7 +382,7 @@ appka pýta už pri otvorenej karte, inak by percento po otvorení detailu presk
 ## Karta 7 dní: detail dňa
 
 Návrh a rozhodnutie: `docs/navrhy/7dni-detail-dna.html` (A „Z čoho dom v ten deň žije“, 16. 12. 2026). Hore pás 7 dní
-(skratka, ikona aj s dažďom a snehom, celé kWh, žlté nad hranicou veľkých spotrebičov), pod ním šípka späť s nadpisom, veľké
+(skratka, ikona aj s dažďom a snehom, najvyššia a pod ňou menšia najnižšia teplota; kWh tam pod ikonou počasia vyzerali ako teplota, 18. 12. 2026), pod ním šípka späť s nadpisom, veľké
 číslo výroby s vetou, koľko z dňa pokryje slnko, graf 0 – 24 h po polhodinách (spotreba zo slnka, siete a drahej siete,
 výroba navyše obrysom, jasná obloha prerušovane), Spotreba po zdrojoch, Čo koľko minie
 a zbalené Kedy čo zapnúť a Počasie podrobne. Cena v eurách tam nie je, auto len riadok s km (`autoDna`). Model počíta
