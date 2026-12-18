@@ -1822,10 +1822,7 @@ test('vlastné zásuvky: appka pridá, premenuje a odstráni, skript hlási ener
 });
 
 test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri konci push tomu, kto chce', async () => {
-    // Dočasný zber priebehu príkonu (priebehZasuvky): skončený beh ide do KV pod zp:.
-    /** @type {Map<string, string>} */ const kv = new Map();
-    const ODBERY = { put: async (/** @type {string} */ k, /** @type {string} */ v) => void kv.set(k, v) };
-    const { s, env, telefon, zasuvka } = await sBojlerom({ pushStatus: () => 201 }, { VAPID_JWK: await vapidTest(), ODBERY });
+    const { s, env, telefon, zasuvka } = await sBojlerom({ pushStatus: () => 201 }, { VAPID_JWK: await vapidTest() });
     const { ua, keys } = await odberTelefonu();
     const FCM = 'https://fcm.googleapis.com/fcm/send/pracka1';
     const oznam = (/** @type {object} */ o) =>
@@ -1871,12 +1868,11 @@ test('spotrebič na zásuvke: beh z hlásení ide do spoločných behov, pri kon
     for (let m = 5; m <= 90; m++) await hlas(m, 500);
     assert.equal(s.pushe.length, 0);
     for (let m = 91; m <= 96; m++) await hlas(m, 8);
-    // Skončila o 14:31 (prvá chvíľa pod prahom; elektronika 8 W, preto po ZASUVKA.pauzaMin), push s textom konca programu.
-    assert.deepEqual((await bezi(97)).bezi, [{ id: 'pracka', d: '2026-09-05', m: 781, k: 871 }]);
+    assert.equal(s.pushe.length, 0, 'elektronika 8 W: práčka ešte nie je vypnutá');
+    await hlas(97, 1.6);
+    // Skončila o 14:31 (prvá chvíľa pod prahom), appka to vie po vypnutí (ZASUVKA.koniecW), push s textom konca programu.
+    assert.deepEqual((await bezi(98)).bezi, [{ id: 'pracka', d: '2026-09-05', m: 781, k: 871 }]);
     assert.equal(s.pushe.length, 1);
-    const priebeh = JSON.parse(kv.get(`zp:pracka:${po(1).toISOString()}`) ?? 'null');
-    assert.deepEqual([priebeh.b.length, ...priebeh.b.slice(1, 3).flat()], [96, 1, 2000, 2, 2000]);
-    assert.deepEqual(priebeh.skoncil.min, 90);
     const push = JSON.parse(await rozsifruj(s.pushe[0].init.body, ua, keys.auth));
     assert.match(push.body, /^Pranie je hotové\.\n13:01 – 14:31 · 0,9 kWh$/);
     assert.deepEqual({ ...push, body: '' }, { title: 'Práčka dobehla', body: '', tag: 'koniec-pracka' });

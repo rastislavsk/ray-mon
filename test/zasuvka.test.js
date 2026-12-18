@@ -105,12 +105,12 @@ test('krokZasuvky (K2): krátka pauza na začiatku programu beh neskončí, krá
     const pauza = pust([...Array(20).fill(500), ...Array(10).fill(3), ...Array(5).fill(500)]);
     assert.ok(pauza.stav?.beh, 'beh trvá');
     assert.equal(pauza.kroky.filter((k) => k.skoncil).length, 0);
-    // Program 90 min (aspoň 0,7 × 120), potom ticho s elektronikou (8 W): skončí po ZASUVKA.pauzaMin minútach, koniec je
+    // Sušička 90 min (aspoň 0,7 programu), potom ticho s elektronikou (8 W): skončí po ZASUVKA.pauzaMin minútach, koniec je
     // prvá chvíľa pod prahom.
-    const hotovo = pust([...Array(90).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)]);
+    const hotovo = pust([...Array(90).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)], null, 'susicka');
     const k = hotovo.kroky.findIndex((x) => x.skoncil);
     assert.equal(k, 90 + ZASUVKA.pauzaMin);
-    assert.deepEqual(hotovo.kroky[k].zapis, { id: 'pracka', d: '2026-11-26', m: 600, k: 690 });
+    assert.deepEqual(hotovo.kroky[k].zapis, { id: 'susicka', d: '2026-11-26', m: 600, k: 690 });
     assert.equal(hotovo.kroky[k].skoncil?.min, 90);
     assert.ok(Math.abs((hotovo.kroky[k].skoncil?.wh ?? 0) - 750) <= 9, 'energia behu z počítadla');
     assert.deepEqual(hotovo.stav?.behy, [hotovo.kroky[k].skoncil]);
@@ -180,7 +180,7 @@ test('krokZasuvky: bežiaci beh dlhší než typický sa predlžuje, typická d�
     // Začal o 10:00, typicky 50 min - po 69 minútach koniec o minútu po teraz.
     assert.deepEqual(r.posledny.zapis, { id: 'pracka', d: '2026-11-26', m: 600, k: 670 });
     // Po 0,7 najkratšieho behu (0,7 × 40 = 28 min) stačí krátka pauza.
-    const k = pust([...Array(40).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)], zac);
+    const k = pust([...Array(40).fill(500), ...Array(ZASUVKA.pauzaMin + 1).fill(8)], zac, 'susicka');
     assert.equal(k.kroky.find((x) => x.skoncil)?.skoncil?.min, 40);
 });
 
@@ -207,6 +207,23 @@ test('krokZasuvky (2a + 4): krátke pranie zo 6. 12. 2026 skončí hneď po vypn
     assert.equal(
         u.kroky.findIndex((x) => x.skoncil),
         47 + ZASUVKA.pauzaMin,
+    );
+});
+
+test('krokZasuvky: práčku krátka pauza neskončí (ZASUVKA.poVypnuti), až vypnutie alebo dlhá pauza', () => {
+    // Pranie zo 7. 12. 2026 13:10 (zjednodušené): 32 min ohrev, 17 min pauza 8,4 W, pranie do 60. minúty, ďalších 7 min 8,2 W
+    // s jedným skokom, pranie do 77. minúty a vypnutie. Najkratší beh 25 min by ho skončil už v 37. minúte.
+    const behy = [94, 25, 31].map((min) => ({ min, wh: 600 }));
+    const zac = { id: ID, at: T0 - MIN, w: 0, e: 1000, nad: 0, od: null, e0: 1000, beh: null, behy };
+    const pranie = [...Array(32).fill(2090), ...Array(17).fill(8.4), ...Array(11).fill(40)];
+    const r = pust([...pranie, 8.2, 8.2, 8.2, 8.2, 8.2, 28.5, 7.9, ...Array(10).fill(68), 7.9, 7.1, 1.3, 1.4], zac);
+    const konce = r.kroky.flatMap((x, i) => (x.skoncil ? [{ i, min: x.skoncil.min }] : []));
+    assert.deepEqual(konce, [{ i: 79, min: 77 }], 'jeden beh');
+    // Práčka, ktorá po konci ostane zapnutá, skončí po ZASUVKA.dlhaPauzaMin.
+    const zapnuta = pust([...Array(40).fill(500), ...Array(ZASUVKA.dlhaPauzaMin + 1).fill(8)], zac);
+    assert.equal(
+        zapnuta.kroky.findIndex((x) => x.skoncil),
+        40 + ZASUVKA.dlhaPauzaMin,
     );
 });
 
