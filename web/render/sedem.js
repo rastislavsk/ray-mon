@@ -131,19 +131,27 @@ function detailTyzdna(state) {
     return  (pamat.sd);
 }
 
+export function renderHlavaDna(state, index, dom) {
+    if (!state.forecast?.days.length) return;
+    const data =  (state);
+    const sd = detailTyzdna(data);
+    const d = detailDna(data, sd, index, state.voice);
+    if (setHtml(dom.sdDayStrip, menaHtml(menaDni(sd, index)))) {
+        const chip = dom.sdDayStrip.querySelector('[aria-current]');
+        if (chip instanceof HTMLElement) dom.sdDayStrip.scrollLeft = chip.offsetLeft - (dom.sdDayStrip.clientWidth - chip.offsetWidth) / 2;
+    }
+    setText(dom.sdDayTitle, d.title);
+    show(dom.sdDaySub, d.sub !== '');
+    setText(dom.sdDaySub, d.sub);
+}
+
 function renderDay(state, index, dom) {
     const SEDEM_TEXTS = voiceTexts(state.voice).SEDEM_TEXTS;
     const sd = detailTyzdna(state);
     const d = detailDna(state, sd, index, state.voice);
     const days = state.forecast.days;
-    if (setHtml(dom.sdDayStrip, menaHtml(menaDni(sd, index)))) {
-        const chip = dom.sdDayStrip.querySelector('[aria-current]');
-        if (chip instanceof HTMLElement) dom.sdDayStrip.scrollLeft = chip.offsetLeft - (dom.sdDayStrip.clientWidth - chip.offsetWidth) / 2;
-    }
+    renderHlavaDna(state, index, dom);
     setText(dom.sdDayLive, weekDayPosition(days[index].date, index, days.length));
-    setText(dom.sdDayTitle, d.title);
-    show(dom.sdDaySub, d.sub !== '');
-    setText(dom.sdDaySub, d.sub);
     dom.sdDayVelke.classList.toggle('est', d.odhad);
     setText(dom.sdDayKwh, d.velke);
     setText(dom.sdDayVeta, d.veta);

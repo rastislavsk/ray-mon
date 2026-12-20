@@ -1,11 +1,11 @@
 import { PANELS } from '../../shared/config.js';
 import { skyNow } from '../../shared/sky.js';
 import { pocasieTeraz } from '../../shared/teraz.js';
-import { naucenaPredpoved } from '../../shared/ucenie.js';
 import { loaded } from '../parts.js';
 import { dashboard, isColumn, PARTS, partOf, ready, shows } from '../state.js';
 import { renderHeader } from './header.js';
 import { renderMozem } from './mozem.js';
+import { sNaucenim } from './naucene.js';
 import { renderTeraz } from './teraz.js';
 import { show } from './write.js';
 
@@ -54,19 +54,6 @@ function renderWait(state, dom) {
     show(dom.waitAgain, st === 'chyba');
     show(dom.waitRetry, st === 'chyba');
     show(dom.waitLater, st === 'koniec');
-}
-
-let pamat = {
-    forecast:  (undefined),
-    ucenie:  (undefined),
-    naucena:  (null),
-};
-
-function sNaucenim(state) {
-    if (pamat.forecast !== state.forecast || pamat.ucenie !== state.ucenie) {
-        pamat = { forecast: state.forecast, ucenie: state.ucenie, naucena: naucenaPredpoved(state.forecast, state.ucenie) };
-    }
-    return pamat.naucena === state.forecast ? state : { ...state, forecast: pamat.naucena };
 }
 
 export function render(raw, dom) {

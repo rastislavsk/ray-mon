@@ -1,6 +1,7 @@
 import { initDayPager } from './day-pager.js';
 import { closeDetail } from './nav-back.js';
-import { renderSedem } from './render/sedem.js';
+import { sNaucenim } from './render/naucene.js';
+import { renderHlavaDna, renderSedem } from './render/sedem.js';
 import { sledujDomDnes } from './sedem-dom.js';
 import { shows } from './state.js';
 
@@ -16,7 +17,7 @@ function initDays(store, dom) {
             return { index: Math.min(s.weekDay, count - 1), count };
         },
         snapshot: (days) => {
-            const s = store.get();
+            const s = sNaucenim(store.get());
             const out = days.map((weekDay) => {
                 renderSedem({ ...s, weekDay, weekHour: null }, dom);
                 return  (dom.sdDayTrack.cloneNode(true));
@@ -24,6 +25,7 @@ function initDays(store, dom) {
             renderSedem(s, dom);
             return out;
         },
+        hlava: (index) => renderHlavaDna(sNaucenim(store.get()), index, dom),
         commit: (weekDay) => store.setState({ weekDay, weekHour: null }),
     });
     dom.sdDayStrip.addEventListener('click', (e) => {

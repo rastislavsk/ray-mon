@@ -5,7 +5,7 @@ const EASE = 'cubic-bezier(0.2, 0, 0, 1)';
 
 const reducedMotion = () => window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-function createBand({ track, commit }) {
+function createBand({ track, hlava, commit }) {
     let anim = null;
     let shown = 0;
 
@@ -41,6 +41,7 @@ function createBand({ track, commit }) {
             };
             const ms = reducedMotion() ? 0 : pagerSettleMs(x - shown, width);
             if (!ms) return done();
+            if (to !== from) hlava(to);
             track.style.transition = `transform ${ms}ms ${EASE}`;
             move(x);
             anim = { timer: window.setTimeout(done, ms + 30), done };
@@ -129,8 +130,8 @@ function bindTouch(area, track, band, day, snapshot) {
     );
 }
 
-export function initDayPager({ area, keys, track, day, snapshot, commit }) {
-    const band = createBand({ track, commit });
+export function initDayPager({ area, keys, track, day, snapshot, hlava, commit }) {
+    const band = createBand({ track, hlava, commit });
     bindTouch(area, track, band, day, snapshot);
 
     function goTo(to) {
