@@ -1,0 +1,416 @@
+.radar {
+    position: fixed;
+    inset: 0;
+    z-index: 2;
+    background:
+        linear-gradient(rgba(9, 14, 27, 0.5), rgba(9, 14, 27, 0.5)), linear-gradient(180deg, transparent, var(--s3)),
+        linear-gradient(180deg, var(--s1), var(--s2));
+    color: #fff;
+}
+body:has(.radar:not(.hidden)) .st {
+    visibility: hidden;
+}
+.rd-mapa {
+    width: 100%;
+    height: 100%;
+    touch-action: none;
+}
+.rd-doma {
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow:
+        0 0 0 3px rgba(255, 255, 255, 0.28),
+        0 1px 5px #000;
+}
+.rd-hore {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 8px;
+    padding: calc(env(safe-area-inset-top) + 10px) 10px 44px;
+    background: linear-gradient(to bottom, rgba(9, 14, 27, 0.9), rgba(9, 14, 27, 0));
+    text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6);
+    pointer-events: none;
+}
+.rd-stlpec {
+    display: grid;
+    justify-items: start;
+    gap: 6px;
+    min-width: 0;
+}
+.rd-stlpec.vpravo {
+    flex: none;
+    justify-items: end;
+}
+.rd-hlaska {
+    background: rgba(9, 14, 27, 0.82);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+}
+.rd-chvila {
+    display: grid;
+    justify-items: start;
+    min-height: 44px;
+    padding: 0 4px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-align: left;
+    text-shadow: inherit;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.rd-riadok-casu {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+.rd-obnova {
+    width: 16px;
+    height: 16px;
+    border: 2px solid rgba(255, 255, 255, 0.35);
+    border-top-color: #fff;
+    border-radius: 50%;
+    animation: rd-toc 0.9s linear infinite;
+}
+@keyframes rd-toc {
+    to {
+        transform: rotate(360deg);
+    }
+}
+.rd-cas {
+    display: block;
+    font-size: 1.75rem;
+    line-height: 28px;
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+}
+.rd-druh {
+    display: block;
+    white-space: nowrap;
+    min-height: 16px;
+    font-size: 0.8125rem;
+    line-height: 16px;
+    font-weight: 600;
+    color: #dfe6f1;
+}
+.rd-druh.predpoved {
+    color: var(--amber-text);
+}
+.rd-druh.meska {
+    color: #ff9b85;
+}
+.rd-prepinac {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    padding: 0 4px 0 12px;
+    border: 0;
+    border-radius: 22px;
+    background: none;
+    color: #fff;
+    text-shadow: inherit;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    cursor: pointer;
+    pointer-events: auto;
+}
+.rd-prepinac i {
+    position: relative;
+    width: 32px;
+    height: 18px;
+    border-radius: 9px;
+    background: #5a6880;
+}
+.rd-prepinac i::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 2px;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+}
+.rd-prepinac[aria-pressed='true'] i {
+    background: #3f7fe0;
+}
+.rd-prepinac[aria-pressed='true'] i::after {
+    transform: translateX(14px);
+}
+.rd-svitanie {
+    z-index: 1;
+}
+.rd-dok.caka .rd-riadok,
+.rd-seg button:disabled {
+    opacity: 0.45;
+}
+.rd-kruh:disabled {
+    cursor: default;
+}
+.rd-dok.caka .rd-os {
+    pointer-events: none;
+}
+.rd-poznamka {
+    max-width: 150px;
+    margin: 0;
+    font-size: 0.75rem;
+    line-height: 1.3;
+    text-align: right;
+    color: #dfe6f1;
+}
+.rd-hlaska {
+    position: absolute;
+    top: 38%;
+    left: 24px;
+    right: 24px;
+    max-width: 340px;
+    margin: 0 auto;
+    padding: 14px 16px;
+    border-radius: 16px;
+    text-align: center;
+}
+.rd-hlaska p {
+    margin: 0;
+}
+.rd-hlaska .pbtn {
+    margin-top: 10px;
+}
+.rd-dok {
+    position: absolute;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    padding: 22px 18px calc(78px + env(safe-area-inset-bottom));
+    background: linear-gradient(to top, rgba(9, 14, 27, 0.9) 60%, rgba(9, 14, 27, 0));
+    pointer-events: none;
+}
+.rd-riadok {
+    max-width: 624px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    min-width: 0;
+    pointer-events: auto;
+}
+.rd-seg {
+    display: flex;
+    border-radius: 22px;
+    background: rgba(255, 255, 255, 0.12);
+    pointer-events: auto;
+}
+.rd-seg button {
+    min-width: 52px;
+    min-height: 44px;
+    padding: 0 11px;
+    border: 0;
+    border-radius: 22px;
+    background: transparent;
+    color: #dfe6f1;
+    font: inherit;
+    font-size: 0.875rem;
+    font-weight: 600;
+    text-shadow: inherit;
+    cursor: pointer;
+}
+.rd-seg button[aria-pressed='true'] {
+    background: #fff;
+    color: var(--ink);
+    text-shadow: none;
+}
+.rd-legenda {
+    width: 130px;
+    min-height: 44px;
+    padding: 0 4px;
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    align-content: center;
+    align-items: center;
+    gap: 5px 6px;
+}
+.rd-legenda svg {
+    justify-self: center;
+    height: 12px;
+    width: auto;
+    fill: #dfe6f1;
+}
+.rd-legenda .vlocka {
+    fill: none;
+    stroke: #dfe6f1;
+    stroke-width: 1.5;
+    stroke-linecap: round;
+}
+.rd-legenda b {
+    height: 6px;
+    border-radius: 3px;
+}
+.rd-kruh {
+    flex: none;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    display: grid;
+    place-items: center;
+    border: 0;
+    border-radius: 50%;
+    background: none;
+    color: #fff;
+    font: inherit;
+    cursor: pointer;
+    filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
+}
+.rd-kruh svg {
+    width: 22px;
+    height: 22px;
+    fill: currentColor;
+}
+.rd-kruh:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
+}
+.rd-rychlost {
+    font-size: 0.9375rem;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+.rd-os {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 52px;
+    margin-inline: 10px;
+    touch-action: none;
+    cursor: pointer;
+}
+.rd-os svg {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+}
+.rd-os-min {
+    stroke: rgba(255, 255, 255, 0.75);
+}
+.rd-os-bud {
+    stroke: rgba(255, 255, 255, 0.6);
+    stroke-dasharray: 3 3;
+}
+.rd-os-teraz {
+    stroke: #fff;
+}
+.rd-os-text {
+    fill: #dfe6f1;
+    font-size: 12px;
+    font-weight: 600;
+}
+.rd-os-text.hlavna {
+    fill: #fff;
+    font-weight: 700;
+}
+.rd-jazdec {
+    position: absolute;
+    top: 2px;
+    bottom: 16px;
+    left: 0;
+    width: 0;
+    will-change: transform;
+    pointer-events: none;
+}
+.rd-jazdec::before {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 -1px;
+    width: 2px;
+    border-radius: 1px;
+    background: #fff;
+}
+.rd-jazdec::after {
+    content: '';
+    position: absolute;
+    bottom: -5px;
+    left: -6px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 1px 4px rgba(0, 0, 0, 0.5);
+}
+.rd-bublina {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    bottom: calc(156px + env(safe-area-inset-bottom));
+    z-index: 2;
+    max-width: 480px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 8px 8px 8px 12px;
+    border-radius: 18px;
+    background: rgba(10, 16, 38, 0.94);
+    box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
+    color: #fff;
+    font-size: 0.9rem;
+    font-weight: 700;
+    line-height: 1.35;
+    animation: pripojene-in 0.3s ease-out;
+}
+.rd-vykricnik {
+    flex: none;
+    width: 24px;
+    height: 24px;
+    display: grid;
+    place-items: center;
+    border-radius: 50%;
+    background: #ff9b85;
+    color: var(--ink);
+    font-weight: 900;
+}
+.rd-bublina span {
+    flex: 1;
+    min-width: 0;
+}
+.rd-bublina-ok {
+    flex: none;
+    min-height: 40px;
+    padding: 0 12px;
+    border: 0;
+    border-radius: 12px;
+    background: none;
+    color: #ff9b85;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+.rd-bublina-ok:focus-visible {
+    outline: 3px solid #fff;
+    outline-offset: -4px;
+}
+.radar .maplibregl-ctrl-bottom-right {
+    bottom: calc(156px + env(safe-area-inset-bottom));
+}
+:root:is([data-layout='medium'], [data-layout='wide']) .rd-hore {
+    padding-top: calc(5rem + 10px);
+}
+:root:is([data-layout='medium'], [data-layout='wide']) .rd-dok {
+    padding-bottom: calc(16px + env(safe-area-inset-bottom));
+}
+:root:is([data-layout='medium'], [data-layout='wide']) .rd-bublina {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+}
+:root:is([data-layout='medium'], [data-layout='wide']) .radar .maplibregl-ctrl-bottom-right {
+    bottom: calc(100px + env(safe-area-inset-bottom));
+}

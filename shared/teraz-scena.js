@@ -1,0 +1,78 @@
+import { TERAZ_OKNA_SPANOK } from './config.js';
+import { fmt1 } from './format.js';
+import { localMinutes } from './solar.js';
+import { tokSiete } from './teraz-bojler.js';
+
+export const TERAZ_SCENA_TEXTS = {
+    zoSlnka: 'Zo slnka',
+    odhad: 'odhad',
+    dom: 'dom berie',
+    von: 'do siete ide',
+    dnu: 'zo siete ide',
+    nic: 'Panely teraz nevyrábajú',
+    den: {
+        zoSlnka: 'Za deň zo slnka asi',
+        dom: 'dom spotrebuje',
+        von: 'do siete pôjde',
+        dnu: 'zo siete treba',
+        nula: 'so sieťou vyjde na nulu',
+    },
+};
+
+const LUCE_MAX = 7;
+const BODY_MAX = 3;
+
+const medzi = (n, od, po) => Math.max(od, Math.min(po, n));
+
+export function scenaModel({ vyrobaKw, odhad, sietKw }) {
+    const kw = Math.max(0, Number.isFinite(vyrobaKw) ?  (vyrobaKw) : 0);
+    const svieti = kw >= 0.05;
+    const vyroba = svieti ? `${odhad ? '~' : ''}${fmt1(kw)}` : null;
+    const dom = sietKw === null ? null : fmt1(Math.max(0, kw - sietKw));
+    const tok = tokSiete(sietKw);
+    const siet = tok && sietKw !== null ? { smer: tok.smer, kw: fmt1(Math.abs(sietKw)) } : null;
+    return {
+        vyroba,
+        dom,
+        siet,
+        cisla: cislaOf(vyrobaKw, odhad, vyroba, dom, siet),
+        luce: svieti ? medzi(Math.round(kw * 1.15), 1, LUCE_MAX) : 0,
+        jas: svieti ? Math.round(Math.min(1, 0.35 + kw / 7) * 100) / 100 : 0,
+        body: siet && sietKw !== null ? medzi(Math.ceil(Math.abs(sietKw) / 1.6), 1, BODY_MAX) : 0,
+        popis: popisOf(vyroba, odhad, dom, siet),
+    };
+}
+
+function cislaOf(vyrobaKw, odhad, vyroba, dom, siet) {
+    const nula = fmt1(0);
+    const slnko = Number.isFinite(vyrobaKw) ? (vyroba ?? `${odhad ? '~' : ''}${nula}`) : null;
+    const sietCislo = dom === null ? null : siet ? { k: siet.smer, kw: siet.kw } : { k: 'nula', kw: nula };
+    return { slnko, dom, siet: sietCislo };
+}
+
+function popisOf(vyroba, odhad, dom, siet) {
+    const T = TERAZ_SCENA_TEXTS;
+    const casti = [vyroba ? `${T.zoSlnka} ${vyroba} kW${odhad ? ` (${T.odhad})` : ''}` : T.nic];
+    if (dom) casti.push(`${T.dom} ${dom} kW`);
+    if (siet) casti.push(`${T[siet.smer]} ${siet.kw} kW`);
+    return casti.join(', ');
+}
+
+export function tokDnaModel(slnkoKwh, domKwh) {
+    const T = TERAZ_SCENA_TEXTS.den;
+    const slnko = Math.max(0, Math.round(slnkoKwh));
+    const dom = Math.max(0, Math.round(domKwh));
+    const rozdiel = slnko - dom;
+    const k =  (rozdiel > 0 ? 'von' : rozdiel < 0 ? 'dnu' : 'nula');
+    const siet = String(Math.abs(rozdiel));
+    return {
+        cisla: { slnko: String(slnko), dom: String(dom), siet: { k, kw: siet } },
+        luce: slnko > 0 ? 1 : 0,
+        popis: `${T.zoSlnka} ${slnko} kWh, ${T.dom} ${dom} kWh, ${k === 'nula' ? T.nula : `${T[k]} ${siet} kWh`}`,
+    };
+}
+
+export function oknaSvietia(noc, now, tz) {
+    const min = localMinutes(now, tz);
+    return noc && !(min >= TERAZ_OKNA_SPANOK.od && min < TERAZ_OKNA_SPANOK.do);
+}

@@ -1,0 +1,552 @@
+.wx {
+    --wx-sx: calc(100% + 14px);
+    --wx-sy: -20px;
+    --wx-core: 255, 252, 240;
+    --wx-warm: 255, 226, 160;
+    --wx-ray: 255, 240, 205;
+    --wx-cl: 226, 228, 232;
+    --wx-cl-dark: 120, 128, 140;
+    --wx-drop: 190, 210, 240;
+    --wx-flake: 255, 255, 255;
+    --wx-obzor: 220px;
+    --wx-prec-h: 190px;
+    position: fixed;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    width: 100%;
+    height: 660px;
+    overflow: hidden;
+    pointer-events: none;
+    -webkit-mask-image: linear-gradient(180deg, #000 50%, transparent 100%);
+    mask-image: linear-gradient(180deg, #000 50%, transparent 100%);
+}
+.wx > *,
+.wx > .wx-prec > *,
+.wx-dazd > * {
+    position: absolute;
+    display: none;
+}
+
+.wx-halo {
+    inset: 0;
+    background: radial-gradient(
+        circle at var(--wx-sx) var(--wx-sy),
+        rgba(var(--wx-core), 0.95) 0 20px,
+        rgba(var(--wx-core), 0.8) 28px,
+        rgba(var(--wx-warm), 0.42) 50px,
+        rgba(var(--wx-warm), 0.18) 100px,
+        rgba(var(--wx-warm), 0.08) 190px,
+        rgba(var(--wx-warm), 0.04) 320px,
+        transparent 520px
+    );
+}
+.wx-rays {
+    width: 1040px;
+    height: 1040px;
+    left: calc(var(--wx-sx) - 520px);
+    top: calc(var(--wx-sy) - 520px);
+    -webkit-mask-image: radial-gradient(
+        circle,
+        #000 0,
+        rgba(0, 0, 0, 0.75) 40px,
+        rgba(0, 0, 0, 0.35) 140px,
+        rgba(0, 0, 0, 0.12) 270px,
+        rgba(0, 0, 0, 0.04) 400px,
+        transparent 520px
+    );
+    mask-image: radial-gradient(
+        circle,
+        #000 0,
+        rgba(0, 0, 0, 0.75) 40px,
+        rgba(0, 0, 0, 0.35) 140px,
+        rgba(0, 0, 0, 0.12) 270px,
+        rgba(0, 0, 0, 0.04) 400px,
+        transparent 520px
+    );
+}
+.wx-rays {
+    background: var(--luce);
+}
+.wx-r1 {
+    animation: wx-spin 300s steps(4500) infinite;
+}
+.wx-r2 {
+    animation: wx-spin 420s steps(6300) infinite reverse;
+}
+.wx-flare {
+    width: 46px;
+    height: 46px;
+    left: calc(var(--wx-sx) + var(--wx-flare-dx, -150px));
+    top: 130px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(var(--wx-ray), 0.16), rgba(var(--wx-ray), 0.05) 60%, transparent 70%);
+}
+
+.wx-diffuse {
+    inset: 0;
+    background: radial-gradient(
+        ellipse 70% 55% at var(--wx-diff-x, 85%) 0%,
+        rgba(var(--wx-core), 0.3),
+        rgba(var(--wx-core), 0.1) 45%,
+        transparent 75%
+    );
+}
+
+.wx-cloud {
+    filter: blur(10px);
+    animation: wx-drift 56s ease-in-out infinite alternate;
+}
+.wx-cloud::before,
+.wx-cloud::after {
+    content: '';
+    position: absolute;
+    border-radius: 50%;
+    background: inherit;
+}
+.wx-c1 {
+    left: 52%;
+    top: 70px;
+    width: 220px;
+    height: 70px;
+    border-radius: 40px;
+    background: rgba(var(--wx-cl), 0.55);
+}
+.wx-c1::before {
+    width: 110px;
+    height: 100px;
+    left: 30px;
+    top: -50px;
+}
+.wx-c1::after {
+    width: 90px;
+    height: 80px;
+    left: 110px;
+    top: -34px;
+}
+.wx-c2 {
+    left: 18%;
+    top: 150px;
+    width: 200px;
+    height: 56px;
+    border-radius: 30px;
+    background: rgba(var(--wx-cl), 0.32);
+    animation-duration: 76s;
+    animation-direction: alternate-reverse;
+}
+.wx-c2::before {
+    width: 90px;
+    height: 80px;
+    left: 40px;
+    top: -40px;
+}
+.wx-c2::after {
+    width: 70px;
+    height: 60px;
+    left: 110px;
+    top: -26px;
+}
+.wx-c3 {
+    left: 62%;
+    top: 200px;
+    width: 180px;
+    height: 50px;
+    border-radius: 30px;
+    background: rgba(var(--wx-cl), 0.28);
+    animation-duration: 64s;
+}
+.wx-c3::before {
+    width: 80px;
+    height: 70px;
+    left: 30px;
+    top: -34px;
+}
+.wx-c3::after {
+    width: 60px;
+    height: 50px;
+    left: 96px;
+    top: -22px;
+}
+.wx-deck {
+    --s: 1;
+    left: -80px;
+    top: -40px;
+    width: calc(2 * (100% + 160px));
+    height: 420px;
+    filter: blur(18px);
+    animation: wx-pas 45s linear infinite;
+    background-size: 50% 100%;
+    background-image:
+        radial-gradient(ellipse 34% 26% at 15% 30%, rgba(var(--wx-cl), calc(0.3 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 34% 26% at 115% 30%, rgba(var(--wx-cl), calc(0.3 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 30% 24% at 45% 18%, rgba(var(--wx-cl), calc(0.34 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 36% 28% at 78% 26%, rgba(var(--wx-cl), calc(0.36 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 36% 28% at -22% 26%, rgba(var(--wx-cl), calc(0.36 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 30% 22% at 30% 55%, rgba(var(--wx-cl), calc(0.2 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 34% 24% at 70% 58%, rgba(var(--wx-cl), calc(0.22 * var(--s))), transparent 70%),
+        linear-gradient(180deg, rgba(var(--wx-cl-dark), calc(0.35 * var(--s))), transparent 85%),
+        linear-gradient(180deg, rgba(var(--wx-sivo, 0, 0, 0), var(--wx-sivo-a, 0)), transparent 70%);
+}
+.wx[data-wx='zamracene'] .wx-deck {
+    --wx-cl: 235, 236, 237;
+    --wx-cl-dark: 89, 90, 90;
+    --s: 1.2;
+    --wx-sivo-a: var(--wx-sivo-sila, 0);
+}
+.wx[data-wx='dazd'] .wx-deck {
+    --s: var(--dz-deck);
+    background-image:
+        radial-gradient(ellipse 34% 26% at 15% 30%, rgba(var(--wx-cl-dark), calc(0.55 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 34% 26% at 115% 30%, rgba(var(--wx-cl-dark), calc(0.55 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 30% 24% at 45% 18%, rgba(var(--wx-cl-dark), calc(0.6 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 36% 28% at 78% 26%, rgba(var(--wx-cl-dark), calc(0.6 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 36% 28% at -22% 26%, rgba(var(--wx-cl-dark), calc(0.6 * var(--s))), transparent 70%),
+        radial-gradient(ellipse 30% 22% at 30% 55%, rgba(var(--wx-cl), 0.12), transparent 70%),
+        radial-gradient(ellipse 34% 24% at 70% 58%, rgba(var(--wx-cl), 0.14), transparent 70%),
+        linear-gradient(180deg, rgba(var(--wx-cl-dark), calc(0.5 * var(--s))), transparent 85%),
+        linear-gradient(180deg, rgba(var(--wx-sivo, 0, 0, 0), calc(var(--wx-sivo-sila, 0) * var(--dz-sivo))), transparent 70%);
+}
+
+.wx > .wx-prec {
+    display: block;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: var(--wx-prec-h);
+    overflow: hidden;
+    -webkit-mask-image: linear-gradient(180deg, #000 calc(100% - var(--wx-prec-zmiz, 40%)), transparent 100%);
+    mask-image: linear-gradient(180deg, #000 calc(100% - var(--wx-prec-zmiz, 40%)), transparent 100%);
+}
+.wx {
+    --dz-uhol: -12deg;
+    --dz-t0: 0.526s;
+    --dz-t1: 0.406s;
+    --dz-t2: 0.347s;
+    --dz-deck: 1;
+    --dz-sero: 0.25;
+    --dz-sivo: 0.7;
+    --dz-zavoj: 0.35;
+}
+.wx[data-dazd='mrholenie'] {
+    --dz-uhol: -4deg;
+    --dz-t0: 1.818s;
+    --dz-t1: 1.529s;
+    --dz-deck: 0.55;
+    --dz-sero: 0.08;
+    --dz-sivo: 0.95;
+    --dz-zavoj: 0.8;
+}
+.wx[data-dazd='slaby'] {
+    --dz-uhol: -8deg;
+    --dz-t0: 0.667s;
+    --dz-t1: 0.52s;
+    --dz-t2: 0.447s;
+    --dz-deck: 0.8;
+    --dz-sero: 0.15;
+    --dz-sivo: 0.85;
+    --dz-zavoj: 0.25;
+}
+.wx[data-dazd='silny'] {
+    --dz-uhol: -17deg;
+    --dz-t0: 0.444s;
+    --dz-t1: 0.333s;
+    --dz-t2: 0.283s;
+    --dz-deck: 1.3;
+    --dz-sero: 0.42;
+    --dz-sivo: 0.55;
+    --dz-zavoj: 0.75;
+}
+.wx-dazd {
+    --kv0: var(--kv0-dazd);
+    --kv1: var(--kv1-dazd);
+    --kv2: var(--kv2-dazd);
+}
+.wx[data-dazd='mrholenie'] .wx-dazd {
+    --kv0: var(--kv0-mrholenie);
+    --kv1: var(--kv1-mrholenie);
+}
+.wx[data-dazd='slaby'] .wx-dazd {
+    --kv0: var(--kv0-slaby);
+    --kv1: var(--kv1-slaby);
+    --kv2: var(--kv2-slaby);
+}
+.wx[data-dazd='silny'] .wx-dazd {
+    --kv0: var(--kv0-silny);
+    --kv1: var(--kv1-silny);
+    --kv2: var(--kv2-silny);
+}
+.wx-prec > .wx-dazd {
+    inset: 0;
+    transform: rotate(var(--dz-uhol));
+}
+.wx-kv {
+    left: -140px;
+    right: -140px;
+    background: rgb(var(--wx-drop));
+    -webkit-mask-repeat: repeat;
+    mask-repeat: repeat;
+    animation: wx-kv0 var(--dz-t0) linear infinite;
+}
+.wx-kv0 {
+    top: -400px;
+    height: calc(100% + 600px);
+    -webkit-mask-image: var(--kv0);
+    mask-image: var(--kv0);
+    -webkit-mask-size: 160px 200px;
+    mask-size: 160px 200px;
+}
+.wx-kv1 {
+    top: -520px;
+    height: calc(100% + 780px);
+    -webkit-mask-image: var(--kv1);
+    mask-image: var(--kv1);
+    -webkit-mask-size: 220px 260px;
+    mask-size: 220px 260px;
+    animation-name: wx-kv1;
+    animation-duration: var(--dz-t1);
+}
+.wx-kv2 {
+    top: -680px;
+    height: calc(100% + 1020px);
+    -webkit-mask-image: var(--kv2);
+    mask-image: var(--kv2);
+    -webkit-mask-size: 300px 340px;
+    mask-size: 300px 340px;
+    animation-name: wx-kv2;
+    animation-duration: var(--dz-t2);
+}
+.wx-sero {
+    inset: 0;
+    background: linear-gradient(180deg, rgba(8, 10, 16, var(--dz-sero)), rgba(8, 10, 16, calc(0.5 * var(--dz-sero))) 60%, transparent);
+}
+.wx-prec > .wx-zavoj {
+    left: -60px;
+    top: 0;
+    width: calc(2 * (100% + 120px));
+    height: 100%;
+    opacity: var(--dz-zavoj);
+    animation: wx-pas 28s linear infinite;
+    background-size: 50% 100%;
+    background-image:
+        radial-gradient(ellipse 30% 60% at 20% 70%, rgba(var(--wx-cl), 0.32), transparent 70%),
+        radial-gradient(ellipse 30% 60% at 120% 70%, rgba(var(--wx-cl), 0.32), transparent 70%),
+        radial-gradient(ellipse 26% 70% at 58% 60%, rgba(var(--wx-cl), 0.26), transparent 70%),
+        radial-gradient(ellipse 22% 50% at 86% 85%, rgba(var(--wx-cl), 0.22), transparent 70%),
+        radial-gradient(ellipse 22% 50% at -14% 85%, rgba(var(--wx-cl), 0.22), transparent 70%),
+        linear-gradient(180deg, transparent 20%, rgba(var(--wx-cl), 0.16) 70%, rgba(var(--wx-cl), 0.1));
+}
+.wx[data-noc] .wx-dazd {
+    opacity: 0.7;
+}
+.wx[data-noc] .wx-zavoj {
+    opacity: calc(0.6 * var(--dz-zavoj));
+}
+.wx-prec > .wx-sneh {
+    inset: 0;
+}
+.wx-vs {
+    position: absolute;
+    display: block;
+    left: -60px;
+    right: -60px;
+    top: 0;
+    bottom: 0;
+    animation: wx-kyv var(--kyv-t) ease-in-out infinite alternate;
+}
+.wx-vs > i {
+    position: absolute;
+    display: block;
+    left: 0;
+    right: 0;
+    top: calc(-2 * var(--vs-h));
+    height: calc(100% + 3 * var(--vs-h));
+    background: rgb(var(--wx-flake));
+    -webkit-mask-image: var(--vs);
+    mask-image: var(--vs);
+    -webkit-mask-size: var(--vs-w) var(--vs-h);
+    mask-size: var(--vs-w) var(--vs-h);
+    animation: wx-pad var(--pad-t) linear infinite;
+}
+.wx-vs0 {
+    --vs: var(--vs0);
+    --vs-w: 300px;
+    --vs-h: 300px;
+    --pad-t: 17s;
+    --kyv: 10px;
+    --kyv-t: 3.7s;
+}
+.wx-vs1 {
+    --vs: var(--vs1);
+    --vs-w: 340px;
+    --vs-h: 340px;
+    --pad-t: 11s;
+    --kyv: 16px;
+    --kyv-t: 5.3s;
+}
+.wx-vs2 {
+    --vs: var(--vs2);
+    --vs-w: 420px;
+    --vs-h: 420px;
+    --pad-t: 6.5s;
+    --kyv: 22px;
+    --kyv-t: 4.1s;
+}
+
+.wx-moonglow,
+.wx-moon {
+    inset: 0;
+}
+.wx-moon svg {
+    filter: drop-shadow(0 0 14px rgba(230, 232, 255, 0.35));
+}
+.wx[data-mesiac-stlmeny] .wx-moon {
+    filter: opacity(0.35);
+}
+.wx-moon-dark {
+    fill: rgba(200, 205, 230, 0.1);
+}
+.wx-moon-lit {
+    fill: #ecebe2;
+}
+.wx-stars,
+.wx-stars2 {
+    inset: 0;
+}
+.wx-stars {
+    background:
+        radial-gradient(circle at 12% 18%, #fff 0 1px, transparent 1.6px),
+        radial-gradient(circle at 34% 8%, #fff 0 0.8px, transparent 1.4px),
+        radial-gradient(circle at 56% 22%, #fff 0 1.2px, transparent 1.8px),
+        radial-gradient(circle at 70% 40%, #fff 0 0.8px, transparent 1.4px),
+        radial-gradient(circle at 92% 30%, #fff 0 1px, transparent 1.6px),
+        radial-gradient(circle at 46% 46%, #fff 0 0.7px, transparent 1.3px),
+        radial-gradient(circle at 80% 58%, #fff 0 0.9px, transparent 1.5px),
+        radial-gradient(circle at 24% 52%, #fff 0 0.8px, transparent 1.4px),
+        radial-gradient(circle at 64% 6%, #fff 0 0.9px, transparent 1.5px);
+    animation: wx-twinkle 4s ease-in-out infinite alternate;
+}
+.wx-stars2 {
+    background:
+        radial-gradient(circle at 6% 36%, #fff 0 0.8px, transparent 1.4px),
+        radial-gradient(circle at 40% 30%, #fff 0 1px, transparent 1.6px),
+        radial-gradient(circle at 86% 12%, #fff 0 0.8px, transparent 1.4px),
+        radial-gradient(circle at 58% 60%, #fff 0 0.7px, transparent 1.3px);
+    animation: wx-twinkle 3s ease-in-out -1.5s infinite alternate-reverse;
+}
+.wx[data-hviezdy] :is(.wx-stars, .wx-stars2) {
+    background: none;
+}
+.wx-stars svg,
+.wx-stars2 svg,
+.wx-moonglow svg,
+.wx-moon svg {
+    position: absolute;
+    top: calc(var(--wx-obzor) - 200px);
+    left: 50%;
+    width: min(100%, 600px);
+    height: 200px;
+    overflow: visible;
+    transform: translateX(-50%);
+}
+.wx-stars svg,
+.wx-stars2 svg {
+    fill: #fff;
+}
+
+.wx[data-wx='jasno']:not([data-noc]) :is(.wx-halo, .wx-r1, .wx-r2, .wx-flare),
+.wx[data-wx='polojasno']:not([data-noc]) :is(.wx-halo, .wx-r1, .wx-r2, .wx-c1, .wx-c2, .wx-c3),
+.wx[data-wx='zamracene']:not([data-noc]) :is(.wx-diffuse, .wx-deck),
+.wx[data-wx='dazd'] :is(.wx-deck, .wx-sero, .wx-zavoj, .wx-dazd, .wx-kv0, .wx-kv1),
+.wx[data-wx='dazd']:not([data-dazd='mrholenie']) .wx-kv2,
+.wx[data-wx='sneh'] :is(.wx-deck, .wx-sneh),
+.wx[data-noc][data-wx='jasno'] :is(.wx-moonglow, .wx-moon, .wx-stars, .wx-stars2),
+.wx[data-noc][data-wx='polojasno'] :is(.wx-moonglow, .wx-moon, .wx-stars, .wx-stars2, .wx-c1, .wx-c2, .wx-c3),
+.wx[data-noc][data-wx='zamracene'] :is(.wx-deck, .wx-moonglow) {
+    display: block;
+}
+.wx[data-wx='polojasno']:not([data-noc]) .wx-halo {
+    filter: opacity(0.45);
+}
+.wx[data-wx='polojasno']:not([data-noc]) .wx-r2 {
+    filter: opacity(0.3);
+}
+.wx[data-wx='polojasno']:not([data-noc]) .wx-r1 {
+    filter: opacity(0.15);
+}
+.wx[data-wx='zamracene']:not([data-noc]) .wx-diffuse {
+    filter: opacity(0.3);
+}
+.wx[data-noc] {
+    --wx-cl: 150, 158, 185;
+    --wx-cl-dark: 20, 24, 40;
+}
+.wx[data-noc][data-wx='polojasno'] .wx-moonglow {
+    filter: opacity(0.6);
+}
+.wx[data-noc][data-wx='polojasno'] :is(.wx-stars, .wx-stars2) {
+    filter: opacity(0.45);
+}
+.wx[data-noc][data-wx='polojasno'] .wx-cloud {
+    filter: blur(12px);
+}
+.wx[data-noc][data-wx='zamracene'] .wx-moonglow {
+    filter: opacity(0.2);
+}
+
+@keyframes wx-spin {
+    to {
+        transform: rotate(360deg);
+    }
+}
+@keyframes wx-twinkle {
+    from {
+        opacity: 0.45;
+    }
+    to {
+        opacity: 1;
+    }
+}
+@keyframes wx-drift {
+    from {
+        transform: translateX(-40px);
+    }
+    to {
+        transform: translateX(40px);
+    }
+}
+@keyframes wx-pas {
+    from {
+        transform: translateX(-50%);
+    }
+    to {
+        transform: translateX(0);
+    }
+}
+@keyframes wx-kv0 {
+    to {
+        transform: translateY(200px);
+    }
+}
+@keyframes wx-kv1 {
+    to {
+        transform: translateY(260px);
+    }
+}
+@keyframes wx-kv2 {
+    to {
+        transform: translateY(340px);
+    }
+}
+@keyframes wx-pad {
+    to {
+        transform: translateY(var(--vs-h));
+    }
+}
+@keyframes wx-kyv {
+    from {
+        transform: translateX(var(--kyv));
+    }
+    to {
+        transform: translateX(calc(-1 * var(--kyv)));
+    }
+}

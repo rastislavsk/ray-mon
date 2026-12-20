@@ -1,0 +1,1533 @@
+<!doctype html>
+<html lang="sk">
+    <head>
+        <meta charset="utf-8" />
+        <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+        <meta
+            http-equiv="Content-Security-Policy"
+            content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' https://cdnjs.cloudflare.com; style-src-attr 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self'; connect-src 'self' https://api.open-meteo.com https://geocoding-api.open-meteo.com https://ray-mon.rastislav-racek.workers.dev https://tiles.openfreemap.org https://view.eumetsat.int; worker-src 'self' blob:; child-src blob:; manifest-src 'self'; object-src 'none'; base-uri 'none'; form-action 'self'"
+        />
+        <meta name="theme-color" content="#4f555f" />
+        <meta name="description" content="Kedy zapínať spotrebiče: živý výkon fotovoltiky, predpoveď výroby a odporúčania podľa tarify." />
+        <title>RAY-MON</title>
+        <link rel="icon" type="image/svg+xml" href="icon.svg" />
+        <link rel="apple-touch-icon" href="apple-touch-icon.png" />
+        <link rel="manifest" href="manifest.webmanifest" />
+        <meta name="mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-capable" content="yes" />
+        <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+        <meta name="apple-mobile-web-app-title" content="RAY-MON" />
+        <link rel="preload" href="fonts/archivo-obloha.woff2" as="font" type="font/woff2" crossorigin />
+        <link rel="stylesheet" href="css/pocasie.css" />
+        <link rel="stylesheet" href="css/zaklad.css" />
+        <link rel="stylesheet" href="css/dnes.css" />
+        <link rel="stylesheet" href="css/teraz.css" />
+        <link rel="stylesheet" href="css/sedem.css" />
+        <link rel="stylesheet" href="css/statistika.css" />
+        <link rel="stylesheet" href="css/nastavenie.css" />
+        <link rel="stylesheet" href="css/sprievodca.css" />
+        <link rel="stylesheet" href="css/radar.css" />
+        <link rel="stylesheet" href="css/rozlozenie.css" />
+        <script type="module" src="boot.js"></script>
+        <script
+            src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"
+            integrity="sha512-CNgIRecGo7nphbeZ04Sc13ka07paqdeTu0WR1IM4kNcpmBAUSHSQX0FslNhTDadL4O5SAGapGt4FodqL8My0mA=="
+            crossorigin="anonymous"
+            referrerpolicy="no-referrer"
+            defer
+        ></script>
+    </head>
+    <body>
+        <div id="wx" class="wx hidden" aria-hidden="true"></div>
+        <div id="hdr-tip-bg" class="tip-bg hidden"></div>
+        <header class="st">
+            <span class="name">RAY-MON</span>
+            <div class="miesto">
+                <span id="hdr-place" class="place"></span>
+                <div id="tz-stav" class="stav hidden">
+                    <button type="button" id="hdr-live" class="live" data-tone="off" aria-expanded="false" aria-controls="hdr-tip" disabled>
+                        <i aria-hidden="true"></i>
+                        <span id="hdr-status"></span>
+                        <span id="hdr-tone" class="sr"></span>
+                    </button>
+                </div>
+            </div>
+            <button type="button" id="hdr-setup" class="need hidden"></button>
+            <div id="hdr-tip" class="tip hidden" role="region" aria-labelledby="hdr-tip-title">
+                <b id="hdr-tip-title"></b>
+                <p id="hdr-tip-text"></p>
+                <button type="button" id="hdr-tip-btn" class="tip-btn hidden"></button>
+            </div>
+        </header>
+
+        <main id="page" class="page">
+            <h1 id="ttl-prehlad" class="sr hidden">RAY-MON</h1>
+            <section id="panel-mozem" class="panel mozem hidden" aria-labelledby="ttl-mozem">
+                <h1 id="ttl-mozem" class="sr">Dnes</h1>
+                <div id="mz-nebo" class="mz-nebo">
+                    <p id="mz-kw" class="mz-kw"></p>
+                    <p id="mz-stav" class="mz-stav"></p>
+                </div>
+                <div id="mz-os-obal" class="mz-os-obal">
+                    <button type="button" id="mz-hraj" class="mz-hraj">
+                        <svg id="mz-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                        <svg id="mz-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
+                            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
+                        </svg>
+                    </button>
+                    <div id="mz-os" class="mz-os" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1435">
+                        <i class="mz-os-ciara"></i>
+                        <i id="mz-os-den" class="mz-os-den"></i>
+                        <span id="mz-os-vychod" class="mz-os-cas vychod" aria-hidden="true"></span>
+                        <span id="mz-os-zapad" class="mz-os-cas zapad" aria-hidden="true"></span>
+                        <i id="mz-bezec" class="mz-bezec"></i>
+                    </div>
+                    <button type="button" id="mz-odtlacok" class="mz-odtlacok hidden"></button>
+                    <button type="button" id="mz-rychlost" class="mz-rychlost"></button>
+                </div>
+                <div id="mz-karty" class="karty" tabindex="0" role="group"></div>
+                <div id="mz-pas-ovladanie" class="pas-ovladanie">
+                    <button type="button" id="mz-pas-spat" class="pas-sipka" data-smer="-1" tabindex="-1">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M12.5 4.5 7 10l5.5 5.5" /></svg>
+                    </button>
+                    <div id="mz-bodky" class="bodky" aria-hidden="true"></div>
+                    <button type="button" id="mz-pas-dalej" class="pas-sipka" data-smer="1" tabindex="-1">
+                        <svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7.5 4.5 13 10l-5.5 5.5" /></svg>
+                    </button>
+                </div>
+                <p id="mz-live" class="sr" role="status"></p>
+                <button type="button" id="mz-retry" class="pbtn retry"></button>
+                <div id="mz-guess" class="cta">
+                    <b id="mz-guess-title"></b>
+                    <p id="mz-guess-text"></p>
+                    <button type="button" id="mz-guess-btn" class="pbtn"></button>
+                </div>
+                <div id="mz-ask" class="cta">
+                    <b id="mz-ask-title"></b>
+                    <p id="mz-ask-text"></p>
+                    <button type="button" id="mz-ask-btn" class="pbtn"></button>
+                </div>
+            </section>
+            <section id="panel-terazky" class="panel teraz" aria-labelledby="ttl-terazky">
+                <h1 id="ttl-terazky" class="sr">Teraz</h1>
+                <div id="tz-scena-obal" class="scena-obal hidden">
+                    <button type="button" id="tz-scena" class="scena hidden">
+                        <span id="tz-scena-kresba"></span>
+                    </button>
+                    <button type="button" id="tz-elektraren" class="scena-elektraren hidden"></button>
+                    <button type="button" id="tz-dom" class="scena-dom hidden"></button>
+                </div>
+                <div id="tz-svitanie" class="svitanie" aria-hidden="true">
+                    <svg viewBox="-50 -50 100 100" width="76" height="76">
+                        <defs>
+                            <mask id="svitanie-noc" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+                                <rect x="-60" y="-60" width="120" height="60" fill="#fff" />
+                                <rect x="-60" y="0" width="120" height="60" fill="#5a5a5a" />
+                            </mask>
+                            <mask id="svitanie-kosak" maskUnits="userSpaceOnUse" x="-12" y="22" width="24" height="24">
+                                <rect x="-12" y="22" width="24" height="24" fill="#fff" />
+                                <circle cx="5" cy="30" r="8" fill="#000" />
+                            </mask>
+                        </defs>
+                        <circle class="svitanie-draha" r="34" />
+                        <g mask="url(#svitanie-noc)">
+                            <g class="svitanie-obeh">
+                                <circle class="svitanie-slnko" cy="-34" r="10" />
+                                <circle class="svitanie-mesiac" cy="34" r="9" mask="url(#svitanie-kosak)" />
+                            </g>
+                        </g>
+                        <line class="svitanie-obzor" x1="-46" y1="0" x2="46" y2="0" />
+                    </svg>
+                </div>
+                <p id="tz-sub" class="sub"></p>
+                <div id="tz-note" class="cta note hidden">
+                    <svg class="note-ico" viewBox="0 0 24 24" aria-hidden="true">
+                        <circle cx="9" cy="8" r="3" />
+                        <path d="M9 2.5v1M3.5 8h1M5.1 4.1l.7.7M12.9 4.1l-.7.7" />
+                        <path class="fill" d="M7.5 19.5h10a3.5 3.5 0 0 0 .3-7 5 5 0 0 0-9.5 1.2A2.9 2.9 0 0 0 7.5 19.5z" />
+                    </svg>
+                    <b id="tz-note-title"></b>
+                    <p id="tz-note-text"></p>
+                    <button type="button" id="tz-note-btn" class="pbtn"></button>
+                </div>
+                <button type="button" id="tz-retry" class="pbtn retry"></button>
+                <div id="tz-guess" class="cta">
+                    <b id="tz-guess-title"></b>
+                    <p id="tz-guess-text"></p>
+                    <button type="button" id="tz-guess-btn" class="pbtn"></button>
+                </div>
+                <div id="tz-ask" class="cta">
+                    <b id="tz-ask-title"></b>
+                    <p id="tz-ask-text"></p>
+                    <button type="button" id="tz-ask-btn" class="pbtn"></button>
+                </div>
+                <div id="tz-co" class="co hidden">
+                    <div id="tz-hreben" class="hreben hidden">
+                        <div id="tz-hreben-dni" class="hreben-dni" role="group"></div>
+                    </div>
+                    <button type="button" id="tz-tok" class="tok-pole hidden"></button>
+                    <div id="tz-dlazdice" class="mriezka"></div>
+                </div>
+            </section>
+            <section id="panel-radar" class="panel radar hidden" aria-labelledby="ttl-radar">
+                <h1 id="ttl-radar" class="sr">Radar</h1>
+                <div id="rd-mapa" class="rd-mapa"></div>
+                <div class="rd-hore">
+                    <div class="rd-stlpec">
+                        <button type="button" id="rd-chvila" class="rd-chvila">
+                            <span class="rd-riadok-casu"
+                                ><span id="rd-cas" class="rd-cas">--:--</span><i id="rd-obnova" class="rd-obnova hidden"></i
+                            ></span>
+                            <span id="rd-druh" class="rd-druh"></span><span class="sr">, obnoviť</span>
+                        </button>
+                        <div id="rd-rozsahy" class="rd-seg" role="group" aria-label="Rozsah">
+                            <button type="button" data-rozsah="2h" aria-pressed="true">2 h</button>
+                            <button type="button" data-rozsah="dnes" aria-pressed="false">Dnes</button>
+                            <button type="button" data-rozsah="zajtra" aria-pressed="false">Zajtra</button>
+                        </div>
+                    </div>
+                    <div class="rd-stlpec vpravo">
+                        <button type="button" id="rd-oblaky" class="rd-prepinac" aria-pressed="true"><span>Oblaky</span><i></i></button>
+                        <div id="rd-intenzita" class="rd-legenda" role="img" aria-label="Dážď, dážď so snehom a sneh, od slabých po silné">
+                            <svg viewBox="0 0 12 14" aria-hidden="true">
+                                <path d="M6 1C6 1 1.5 6.5 1.5 9.2A4.5 4.5 0 0 0 10.5 9.2C10.5 6.5 6 1 6 1Z" />
+                            </svg>
+                            <b data-typ="0"></b>
+                            <svg viewBox="0 0 18 14" aria-hidden="true">
+                                <path d="M5 2C5 2 1.5 6.3 1.5 8.6A3.5 3.5 0 0 0 8.5 8.6C8.5 6.3 5 2 5 2Z" />
+                                <path class="vlocka" d="M13.5 3V13M9.7 5.5L17.3 10.5M9.7 10.5L17.3 5.5" />
+                            </svg>
+                            <b data-typ="1"></b>
+                            <svg viewBox="0 0 14 14" aria-hidden="true">
+                                <path class="vlocka" d="M7 1V13M1.8 4L12.2 10M1.8 10L12.2 4" />
+                            </svg>
+                            <b data-typ="2"></b>
+                        </div>
+                        <p id="rd-bez-modelu" class="rd-poznamka hidden">Oblaky a predpoveď na Dnes a Zajtra sa nenačítali.</p>
+                    </div>
+                </div>
+                <div id="rd-svitanie" class="svitanie rd-svitanie hidden" aria-hidden="true">
+                    <svg viewBox="-50 -50 100 100" width="76" height="76">
+                        <defs>
+                            <mask id="rd-svitanie-noc" maskUnits="userSpaceOnUse" x="-60" y="-60" width="120" height="120">
+                                <rect x="-60" y="-60" width="120" height="60" fill="#fff" />
+                                <rect x="-60" y="0" width="120" height="60" fill="#5a5a5a" />
+                            </mask>
+                            <mask id="rd-svitanie-kosak" maskUnits="userSpaceOnUse" x="-12" y="22" width="24" height="24">
+                                <rect x="-12" y="22" width="24" height="24" fill="#fff" />
+                                <circle cx="5" cy="30" r="8" fill="#000" />
+                            </mask>
+                        </defs>
+                        <circle class="svitanie-draha" r="34" />
+                        <g mask="url(#rd-svitanie-noc)">
+                            <g class="svitanie-obeh">
+                                <circle class="svitanie-slnko" cy="-34" r="10" />
+                                <circle class="svitanie-mesiac" cy="34" r="9" mask="url(#rd-svitanie-kosak)" />
+                            </g>
+                        </g>
+                        <line class="svitanie-obzor" x1="-46" y1="0" x2="46" y2="0" />
+                    </svg>
+                </div>
+                <div id="rd-hlaska" class="rd-hlaska hidden" aria-live="polite">
+                    <p id="rd-hlaska-text"></p>
+                    <button type="button" id="rd-znova" class="pbtn hidden">Skúsiť znova</button>
+                </div>
+                <div id="rd-bublina" class="rd-bublina hidden" role="status">
+                    <b class="rd-vykricnik" aria-hidden="true">!</b>
+                    <span id="rd-bublina-text"></span>
+                    <button type="button" id="rd-bublina-ok" class="rd-bublina-ok">OK</button>
+                </div>
+                <div id="rd-dok" class="rd-dok caka">
+                    <div class="rd-riadok">
+                        <button type="button" id="rd-hraj" class="rd-kruh" aria-label="Pustiť" disabled>
+                            <svg id="rd-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                            <svg id="rd-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
+                                <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
+                            </svg>
+                        </button>
+                        <div
+                            id="rd-os"
+                            class="rd-os"
+                            role="slider"
+                            tabindex="0"
+                            aria-label="Čas"
+                            aria-valuemin="0"
+                            aria-valuemax="48"
+                            aria-valuenow="24"
+                        >
+                            <svg id="rd-os-svg" aria-hidden="true"></svg>
+                            <div id="rd-jazdec" class="rd-jazdec"></div>
+                        </div>
+                        <button type="button" id="rd-rychlost" class="rd-kruh rd-rychlost" aria-label="Rýchlosť 1×">1×</button>
+                    </div>
+                </div>
+            </section>
+
+            <section id="panel-7dni" class="panel sedem hidden" aria-labelledby="ttl-7dni">
+                <h1 id="ttl-7dni" class="sr">7 dní</h1>
+                <div id="sd-list">
+                    <h2 id="sd-title" class="ttl"></h2>
+                    <button type="button" id="sd-sum" class="sumbtn">
+                        <span><b id="sd-sum-kwh"></b> <span id="sd-sum-text"></span></span>
+                        <span aria-hidden="true">›</span>
+                        <span id="sd-sum-stoh" class="dd-stoh" aria-hidden="true"></span>
+                    </button>
+                    <p id="sd-sub" class="sub"></p>
+                    <button type="button" id="sd-retry" class="pbtn retry"></button>
+                    <div id="sd-ask" class="cta">
+                        <b id="sd-ask-title"></b>
+                        <p id="sd-ask-text"></p>
+                        <button type="button" id="sd-ask-btn" class="pbtn"></button>
+                    </div>
+                    <div id="sd-guess" class="cta">
+                        <b id="sd-guess-title"></b>
+                        <p id="sd-guess-text"></p>
+                        <button type="button" id="sd-guess-btn" class="pbtn"></button>
+                    </div>
+                    <div id="sd-dni" class="dni7">
+                        <div id="sd-days" class="days"></div>
+                        <p id="sd-hours" class="dni7-os" aria-hidden="true"></p>
+                        <p id="sd-legend" class="dni7-leg"></p>
+                    </div>
+                </div>
+                <div id="sd-day" class="hidden">
+                    <div id="sd-day-strip" class="dd-dni"></div>
+                    <div class="dd-obal">
+                        <button type="button" id="sd-day-back" class="dd-spat">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg
+                            ><span class="sr">Späť na <span id="sd-day-back-text"></span></span>
+                        </button>
+                        <div id="sd-day-pager" class="day-pager">
+                            <div id="sd-day-track" class="day-track">
+                                <div class="dd-hlava">
+                                    <h2 id="sd-day-title" class="dd-ttl"></h2>
+                                    <p id="sd-day-sub" class="dd-sub"></p>
+                                </div>
+                                <p id="sd-day-velke" class="dd-velke"><span id="sd-day-kwh"></span> <small>kWh</small></p>
+                                <p id="sd-day-veta" class="dd-veta"></p>
+                                <div class="dd-sk dd-graf">
+                                    <p class="dd-odc" aria-live="polite"><b id="sd-day-odc-n"></b><span id="sd-day-odc-t"></span></p>
+                                    <div id="sd-day-chart" class="dd-chart" role="img"></div>
+                                    <p id="sd-day-legend" class="dd-leg"></p>
+                                </div>
+                                <section class="dd-sk" aria-labelledby="sd-day-sp-n">
+                                    <h3 class="dd-kap"><span id="sd-day-sp-n"></span><b id="sd-day-sp"></b></h3>
+                                    <p id="sd-day-stoh" class="dd-stoh" aria-hidden="true"></p>
+                                    <div id="sd-day-zdroje" class="dd-zdroje"></div>
+                                    <p id="sd-day-von" class="dd-pozn"></p>
+                                    <p id="sd-day-auto" class="dd-riadok"></p>
+                                </section>
+                                <section class="dd-sk" aria-labelledby="sd-day-kto-n">
+                                    <h3 id="sd-day-kto-n" class="dd-kap"></h3>
+                                    <div id="sd-day-kto"></div>
+                                </section>
+                                <div class="dd-viac">
+                                    <details id="sd-day-kedy-d">
+                                        <summary id="sd-day-kedy-n"></summary>
+                                        <div id="sd-day-kedy"></div>
+                                    </details>
+                                    <details>
+                                        <summary id="sd-day-poc-n"></summary>
+                                        <div id="sd-day-poc"></div>
+                                    </details>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <p id="sd-day-live" class="sr" aria-live="polite"></p>
+                </div>
+                <div id="sd-week" class="hidden">
+                    <div class="dd-obal">
+                        <button type="button" id="sd-week-back" class="dd-spat">
+                            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M15 5l-7 7 7 7" /></svg
+                            ><span class="sr">Späť na <span id="sd-week-back-text"></span></span>
+                        </button>
+                        <div class="dd-hlava">
+                            <h2 id="sd-week-title" class="dd-ttl"></h2>
+                            <p id="sd-week-range" class="dd-sub"></p>
+                        </div>
+                        <p id="sd-week-velke" class="dd-velke"><span id="sd-week-kwh"></span> <small>kWh</small></p>
+                        <p id="sd-week-veta" class="dd-veta"></p>
+                        <div class="dd-sk">
+                            <p class="dd-odc mh-odc" aria-live="polite"><b id="sd-week-odc-n"></b><span id="sd-week-odc-t"></span></p>
+                            <p id="sd-week-skala" class="mh-skala" aria-hidden="true"></p>
+                            <div id="sd-week-map" class="dd-chart mh-mapa" role="img"></div>
+                        </div>
+                        <section class="dd-sk" aria-labelledby="sd-week-sp-n">
+                            <h3 class="dd-kap"><span id="sd-week-sp-n"></span><b id="sd-week-sp"></b></h3>
+                            <p id="sd-week-stoh" class="dd-stoh" aria-hidden="true"></p>
+                            <div id="sd-week-zdroje" class="dd-zdroje"></div>
+                            <p id="sd-week-von" class="dd-pozn"></p>
+                        </section>
+                        <section class="dd-sk" aria-labelledby="sd-week-kto-n">
+                            <h3 id="sd-week-kto-n" class="dd-kap"></h3>
+                            <div id="sd-week-kto"></div>
+                        </section>
+                    </div>
+                </div>
+            </section>
+            <section id="panel-statistika" class="panel stat hidden" aria-labelledby="ttl-statistika">
+                <h1 id="ttl-statistika" class="ttl">Štatistika</h1>
+                <p id="st-sub" class="sub"></p>
+                <button type="button" id="st-retry" class="pbtn retry"></button>
+                <div id="st-ask" class="cta">
+                    <b id="st-ask-title"></b>
+                    <p id="st-ask-text"></p>
+                    <button type="button" id="st-ask-btn" class="pbtn"></button>
+                </div>
+                <div id="st-setup">
+                    <div class="cta">
+                        <b id="st-setup-title"></b>
+                        <p id="st-setup-text"></p>
+                        <button type="button" id="st-setup-btn" class="pbtn pulse"></button>
+                    </div>
+                    <section class="glass est" aria-labelledby="st-later-title">
+                        <h2 id="st-later-title" class="glass-ttl"></h2>
+                        <p id="st-later-text"></p>
+                    </section>
+                </div>
+                <div id="st-body">
+                    <section id="st-poster" class="pc"></section>
+                    <p id="st-measure-off" class="sub note"></p>
+                    <div id="st-measure" class="cta">
+                        <b id="st-measure-title"></b>
+                        <p id="st-measure-text"></p>
+                        <button type="button" id="st-measure-btn" class="pbtn"></button>
+                    </div>
+                    <div id="st-prices" class="cta">
+                        <b id="st-prices-title"></b>
+                        <p id="st-prices-text"></p>
+                        <button type="button" id="st-prices-btn" class="pbtn"></button>
+                    </div>
+                </div>
+            </section>
+            <section id="panel-nastavenie" class="panel nast hidden" aria-labelledby="ttl-nastavenie">
+                <h1 id="ttl-nastavenie" class="sr">Nastavenie</h1>
+                <div id="setup">
+                    <div id="ns-home">
+                        <h2 id="ns-title" class="ttl"></h2>
+                        <div id="ns-cta" class="cta pulse-card">
+                            <b id="ns-cta-title"></b>
+                            <div id="ns-cta-steps" class="steps" role="img"></div>
+                            <p id="ns-cta-text"></p>
+                            <button type="button" id="ns-cta-btn" class="pbtn" data-setup-go="start"></button>
+                            <button type="button" id="ns-cta-link" class="lnk" data-setup-go="odkaz"></button>
+                        </div>
+                        <div id="ns-pristup" class="glass pristup hidden" role="status"></div>
+                        <div id="ns-hero" class="glass plant"></div>
+                        <p id="ns-note" class="sub note" role="status"></p>
+                        <section class="glass set fold" aria-labelledby="ns-rows-title">
+                            <h3 class="fold-h">
+                                <button
+                                    type="button"
+                                    id="ns-fold-elektraren"
+                                    class="fold-head"
+                                    data-ns-fold="elektraren"
+                                    aria-expanded="false"
+                                    aria-controls="ns-body-elektraren"
+                                >
+                                    <span class="fold-t"
+                                        ><span id="ns-rows-title" class="glass-ttl"></span
+                                        ><small id="ns-rows-hint" class="fold-hint"></small></span
+                                    ><span class="chev" aria-hidden="true"></span>
+                                </button>
+                            </h3>
+                            <div id="ns-body-elektraren" class="ns-body hidden">
+                                <div id="ns-rows"></div>
+                                <div id="ns-warn" class="wz-stack"></div>
+                                <div id="ns-actions"></div>
+                            </div>
+                        </section>
+                        <section class="glass set fold" aria-labelledby="ns-doma-title">
+                            <h3 class="fold-h">
+                                <button
+                                    type="button"
+                                    id="ns-fold-doma"
+                                    class="fold-head"
+                                    data-ns-fold="doma"
+                                    aria-expanded="false"
+                                    aria-controls="ns-body-doma"
+                                >
+                                    <span class="fold-t"
+                                        ><span id="ns-doma-title" class="glass-ttl"></span
+                                        ><small id="ns-doma-hint" class="fold-hint"></small></span
+                                    ><span class="chev" aria-hidden="true"></span>
+                                </button>
+                            </h3>
+                            <div id="ns-body-doma" class="ns-body hidden">
+                                <div id="ns-doma" class="ns-doma" role="group" aria-labelledby="ns-doma-title"></div>
+                                <p id="ns-doma-note" class="oznam-note"></p>
+                            </div>
+                        </section>
+                        <section class="glass set fold" aria-labelledby="ns-ucenie-title">
+                            <h3 class="fold-h">
+                                <button
+                                    type="button"
+                                    id="ns-fold-ucenie"
+                                    class="fold-head"
+                                    data-ns-fold="ucenie"
+                                    aria-expanded="false"
+                                    aria-controls="ns-body-ucenie"
+                                >
+                                    <span class="fold-t"
+                                        ><span id="ns-ucenie-title" class="glass-ttl"></span
+                                        ><small id="ns-ucenie-dni" class="fold-hint"></small></span
+                                    ><span class="chev" aria-hidden="true"></span>
+                                </button>
+                            </h3>
+                            <div id="ns-body-ucenie" class="ns-body hidden">
+                                <div id="ns-ucenie-postup" class="ns-ucenie-postup hidden"></div>
+                                <p id="ns-ucenie-zatial" class="oznam-note hidden"></p>
+                                <div id="ns-ucenie-suhrn" class="ns-ucenie-suhrn hidden"></div>
+                                <div id="ns-ucenie-grafy" class="ns-ucenie-grafy"></div>
+                                <details id="ns-ucenie-ako" class="ns-ucenie-ako">
+                                    <summary id="ns-ucenie-ako-h"></summary>
+                                    <ol id="ns-ucenie-kroky"></ol>
+                                    <p id="ns-ucenie-pouzitie" class="oznam-note"></p>
+                                    <p id="ns-ucenie-kedy" class="oznam-note"></p>
+                                </details>
+                                <div class="btns ns-ucenie-btns">
+                                    <button type="button" id="ns-ucenie-odznova" class="pbtn" aria-haspopup="dialog"></button>
+                                </div>
+                            </div>
+                        </section>
+                        <section class="glass set fold" aria-labelledby="ns-oznam-title">
+                            <h3 class="fold-h">
+                                <button
+                                    type="button"
+                                    id="ns-fold-oznamenia"
+                                    class="fold-head"
+                                    data-ns-fold="oznamenia"
+                                    aria-expanded="false"
+                                    aria-controls="ns-body-oznamenia"
+                                >
+                                    <span class="fold-t"
+                                        ><span id="ns-oznam-title" class="glass-ttl"></span
+                                        ><small id="ns-oznam-hint" class="fold-hint"></small></span
+                                    ><span class="chev" aria-hidden="true"></span>
+                                </button>
+                            </h3>
+                            <div id="ns-body-oznamenia" class="ns-body hidden">
+                                <button type="button" id="ns-oznam" class="it" role="switch" aria-checked="false">
+                                    <span><b id="ns-oznam-label"></b><small id="ns-oznam-small"></small></span>
+                                    <i class="tg" aria-hidden="true"></i>
+                                </button>
+                                <p id="ns-oznam-stav" class="oznam-stav hidden" role="status"></p>
+                                <div class="it pick">
+                                    <span><b id="ns-oznam-hour-label"></b><small id="ns-oznam-hour-small"></small></span>
+                                    <span id="ns-oznam-hour" class="minis" role="group" aria-labelledby="ns-oznam-hour-label"></span>
+                                </div>
+                                <p id="ns-oznam-uses" class="oznam-note"></p>
+                                <p id="ns-oznam-note" class="oznam-note"></p>
+                            </div>
+                        </section>
+                        <section class="glass set fold" aria-labelledby="ns-look-title">
+                            <h3 class="fold-h">
+                                <button
+                                    type="button"
+                                    id="ns-fold-vzhlad"
+                                    class="fold-head"
+                                    data-ns-fold="vzhlad"
+                                    aria-expanded="false"
+                                    aria-controls="ns-body-vzhlad"
+                                >
+                                    <span class="fold-t"
+                                        ><span id="ns-look-title" class="glass-ttl"></span
+                                        ><small id="ns-look-hint" class="fold-hint"></small></span
+                                    ><span class="chev" aria-hidden="true"></span>
+                                </button>
+                            </h3>
+                            <div id="ns-body-vzhlad" class="ns-body hidden">
+                                <div class="it pick">
+                                    <span><b id="ns-voice-label"></b><small id="ns-voice-small"></small></span>
+                                    <span id="ns-voice" class="minis" role="group" aria-labelledby="ns-voice-label"></span>
+                                </div>
+                                <button type="button" id="ns-live-sky" class="it" role="switch" aria-checked="true">
+                                    <span><b>Živá obloha</b><small>vypni pre pokojnú tmavú</small></span>
+                                    <i class="tg" aria-hidden="true"></i>
+                                </button>
+                            </div>
+                        </section>
+                        <section class="app-items" aria-labelledby="ns-app-title">
+                            <h3 id="ns-app-title" class="glass-ttl group-lbl"></h3>
+                            <div class="glass set">
+                                <button type="button" id="ns-share" class="it" aria-haspopup="dialog">
+                                    <span><b id="ns-share-row-title"></b><small id="ns-share-row-small"></small></span>
+                                    <span aria-hidden="true">›</span>
+                                </button>
+                            </div>
+                            <div class="glass set">
+                                <button type="button" id="ns-reset" class="it" aria-haspopup="dialog">
+                                    <span><b id="ns-reset-row-title"></b><small id="ns-reset-row-small"></small></span>
+                                    <span aria-hidden="true">›</span>
+                                </button>
+                            </div>
+                        </section>
+                        <p id="ns-credit-1" class="credit"></p>
+                        <p id="ns-credit-2" class="credit"></p>
+                    </div>
+
+                    <div id="wizard" class="wz hidden">
+                        <div class="wz-head">
+                            <span id="wz-step" class="wz-step"></span>
+                            <button type="button" id="wz-close" class="x" aria-label="Zavrieť sprievodcu">
+                                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" /></svg>
+                            </button>
+                        </div>
+                        <div id="wz-prog" class="wz-prog" aria-hidden="true"></div>
+                        <p id="wz-sub" class="wz-sub"></p>
+                        <h2 id="wz-title" class="wz-title"></h2>
+                        <p id="wz-lead" class="wz-lead"></p>
+                        <div id="wz-group-tabs" class="seg hidden" role="group" aria-label="Čo na paneloch upraviť"></div>
+                        <div id="wz-roof-tabs" class="seg hidden" role="group" aria-label="Čo na ploche upraviť">
+                            <button type="button" data-setup-tab="smer">Smer</button>
+                            <button type="button" data-setup-tab="sklon">Sklon</button>
+                            <button type="button" data-setup-tab="pocet">Panely</button>
+                        </div>
+                        <div id="wz-tariff-tabs" class="seg hidden" role="group" aria-label="Čo na tarife upraviť"></div>
+
+                        <section id="wz-start" class="wz-screen hidden" aria-label="Úvod">
+                            <ul class="glass checklist">
+                                <li>kde elektráreň stojí</li>
+                                <li>ktorým smerom sú otočené panely a koľko ich je</li>
+                                <li>výkon panelu a meniča (štítok alebo zmluva)</li>
+                            </ul>
+                            <button type="button" class="opt" data-setup-go="odkaz">
+                                <b>Mám odkaz s nastavením</b>
+                                <span>Poslal ti ho niekto, kto už appku má? Vlož ho a nemusíš nič vypĺňať.</span>
+                            </button>
+                        </section>
+
+                        <section id="wz-odkaz" class="wz-screen hidden" aria-label="Nastavenie z odkazu">
+                            <label class="flbl" for="wz-link">Odkaz s nastavením</label>
+                            <input
+                                id="wz-link"
+                                class="fld"
+                                type="url"
+                                inputmode="url"
+                                autocomplete="off"
+                                placeholder="Vlož odkaz, ktorý ti niekto poslal"
+                            />
+                            <p id="wz-link-note" class="wz-msg err hidden">
+                                Tento odkaz neobsahuje nastavenie elektrárne. Skontroluj, či si skopíroval celý.
+                            </p>
+                            <div id="wz-link-preview" class="glass place hidden"></div>
+                        </section>
+
+                        <section id="wz-lokalita" class="wz-screen hidden" aria-label="Poloha">
+                            <label class="sr" for="wz-place">Obec alebo mesto</label>
+                            <input id="wz-place" class="fld" type="search" autocomplete="off" placeholder="Obec alebo mesto" />
+                            <div id="wz-geo" class="geo" aria-live="polite"></div>
+                            <div id="wz-place-card"></div>
+                            <details class="more">
+                                <summary>Zadať súradnice ručne</summary>
+                                <div class="two">
+                                    <label class="unit">
+                                        <span class="sr">Zemepisná šírka</span>
+                                        <input id="wz-lat" class="fld" inputmode="decimal" autocomplete="off" />
+                                        <span aria-hidden="true">° š.</span>
+                                    </label>
+                                    <label class="unit">
+                                        <span class="sr">Zemepisná dĺžka</span>
+                                        <input id="wz-lon" class="fld" inputmode="decimal" autocomplete="off" />
+                                        <span aria-hidden="true">° d.</span>
+                                    </label>
+                                </div>
+                            </details>
+                            <div id="wz-welcome" class="wz-stack hidden">
+                                <button type="button" id="wz-later" class="opt" data-setup-later>
+                                    <b>Teraz nie, ukáž predpoveď</b>
+                                    <span>Panely nastavíš kedykoľvek v karte Nastavenie.</span>
+                                </button>
+                                <button type="button" class="opt" data-setup-go="odkaz">
+                                    <b>Mám odkaz s nastavením</b>
+                                    <span>Poslal ti ho niekto, kto už appku má? Vlož ho a nemusíš nič vypĺňať.</span>
+                                </button>
+                            </div>
+                        </section>
+
+                        <section id="wz-panel" class="wz-screen hidden" aria-label="Výkon panelov">
+                            <div class="seg" role="group" aria-label="Čo o výkone vieš">
+                                <button type="button" id="wz-wpmode-panel" data-setup-wpmode="panel">Výkon panelu</button>
+                                <button type="button" id="wz-wpmode-kwp" data-setup-wpmode="kwp">Celkový výkon</button>
+                            </div>
+                            <div id="wz-wp-panel" class="wz-stack">
+                                <div id="wz-wp-label" class="art label-art"></div>
+                                <div id="wz-wp-chips" class="pills" role="group" aria-label="Výkon panelu"></div>
+                                <div id="wz-wp-other" class="hidden">
+                                    <label class="flbl" for="wz-wp">Výkon panelu</label>
+                                    <div class="unit">
+                                        <input id="wz-wp" class="fld" inputmode="numeric" autocomplete="off" />
+                                        <span aria-hidden="true">Wp</span>
+                                    </div>
+                                </div>
+                                <p id="wz-wp-guess" class="wz-msg hidden"></p>
+                            </div>
+                            <div id="wz-wp-total">
+                                <label class="flbl" for="wz-kwp">Celkový výkon panelov</label>
+                                <div class="unit">
+                                    <input id="wz-kwp" class="fld" inputmode="decimal" autocomplete="off" />
+                                    <span aria-hidden="true">kWp</span>
+                                </div>
+                            </div>
+                        </section>
+
+                        <section id="wz-smer" class="wz-screen hidden" aria-label="Smer plochy">
+                            <div id="wz-compass" class="glass dial-box"></div>
+                            <p class="readout"><b id="wz-dir-name"></b><span id="wz-dir-deg"></span></p>
+                            <div id="wz-dir-quality"></div>
+                            <details class="more">
+                                <summary>Ako zistím, kam smerujú?</summary>
+                                <p>Nájdi dom na satelitnej mape, sever je hore. Panely smerujú tam, kam strecha klesá, teda k odkvapu.</p>
+                            </details>
+                        </section>
+
+                        <section id="wz-sklon" class="wz-screen hidden" aria-label="Sklon plochy">
+                            <div id="wz-tilt-art" class="glass art"></div>
+                            <div id="wz-tilt-presets" class="presets" role="group" aria-label="Typ strechy"></div>
+                            <label class="flbl" for="wz-tilt">Presný sklon</label>
+                            <div class="range">
+                                <input type="range" id="wz-tilt" min="0" max="90" step="5" />
+                                <output id="wz-tilt-out" for="wz-tilt"></output>
+                            </div>
+                            <div id="wz-tilt-quality"></div>
+                        </section>
+
+                        <section id="wz-pocet" class="wz-screen hidden" aria-label="Počet panelov">
+                            <div class="stepper">
+                                <button type="button" data-setup-step="-1" aria-label="O panel menej">−</button>
+                                <label class="sr" for="wz-panels">Počet panelov</label>
+                                <input id="wz-panels" class="fld" inputmode="numeric" autocomplete="off" />
+                                <button type="button" data-setup-step="1" aria-label="O panel viac">+</button>
+                            </div>
+                            <div id="wz-panel-grid" class="glass art"></div>
+                            <p id="wz-panels-kwp" class="wz-line"></p>
+                        </section>
+
+                        <section id="wz-dalsia" class="wz-screen hidden" aria-label="Plochy panelov">
+                            <div id="wz-roofs" class="glass wz-rows"></div>
+                            <div id="wz-derived"></div>
+                            <button type="button" id="wz-roof-add" class="opt">
+                                <b>Áno, pridať ďalšiu plochu</b>
+                                <span>Opýtam sa na smer, sklon a počet panelov.</span>
+                            </button>
+                        </section>
+
+                        <section id="wz-menic" class="wz-screen hidden" aria-label="Menič">
+                            <div id="wz-ac-bars" class="glass bars"></div>
+                            <div id="wz-ac-chips" class="pills" role="group" aria-label="Výkon meniča"></div>
+                            <div id="wz-ac-other" class="hidden">
+                                <label class="flbl" for="wz-ac">Výkon meniča</label>
+                                <div class="unit">
+                                    <input id="wz-ac" class="fld" inputmode="decimal" autocomplete="off" />
+                                    <span aria-hidden="true">kW</span>
+                                </div>
+                            </div>
+                            <p id="wz-ac-guess" class="wz-msg hidden"></p>
+                        </section>
+
+                        <section id="wz-meranie" class="wz-screen hidden" aria-label="Živé meranie">
+                            <button type="button" id="wz-live-yes" class="opt" data-setup-live="yes">
+                                <b>Áno, pripojím menič</b>
+                                <span id="wz-live-yes-sub">Vyberieš značku a spôsob pripojenia.</span>
+                            </button>
+                            <button type="button" id="wz-live-no" class="opt" data-setup-live="no">
+                                <b>Nie, stačí mi odhad</b>
+                                <span id="wz-live-no-sub">Meranie sa dá pridať neskôr.</span>
+                            </button>
+                            <button type="button" id="wz-live-zmen" class="lnk hidden" data-setup-zmen>Pripojiť inak</button>
+                        </section>
+
+                        <section id="wz-znacka" class="wz-screen hidden" aria-label="Značka meniča">
+                            <div id="wz-znacky" class="wz-stack" role="group" aria-label="Značka meniča"></div>
+                            <p id="wz-beta" class="wz-msg">
+                                Beta: pripojenie podľa dokumentácie výrobcu, na skutočnom meniči ešte neoverené. Keď čísla nesedia s appkou
+                                výrobcu, daj vedieť.
+                            </p>
+                            <p class="wz-msg">Svoju značku tu nevidíš? Kým ju nedoplníme, appka ukazuje odhad z predpovede počasia.</p>
+                        </section>
+
+                        <section id="wz-sposob" class="wz-screen hidden" aria-label="Spôsob pripojenia">
+                            <div id="wz-sposoby" class="wz-stack" role="group" aria-label="Spôsob pripojenia"></div>
+                            <div id="wz-nie" class="wz-stack hidden">
+                                <p class="glass wz-note">
+                                    Appka bude ukazovať odhad z predpovede počasia. Plán dňa, tarifa aj štatistika fungujú rovnako.
+                                </p>
+                                <button type="button" class="pbtn" data-setup-odhad>Stačí mi odhad</button>
+                            </div>
+                        </section>
+
+                        <section id="wz-pripoj" class="wz-screen hidden" aria-label="Pripojenie merania">
+                            <ol id="wz-kroky" class="glass howto"></ol>
+                            <div id="wz-sprava" class="glass hidden">
+                                <span class="glass-ttl">Správa na skopírovanie</span>
+                                <p id="wz-sprava-text" class="wz-letter"></p>
+                                <button type="button" id="wz-sprava-copy" class="pbtn" data-setup-copy="">Skopírovať správu</button>
+                                <p id="wz-sprava-note" class="wz-msg"></p>
+                            </div>
+                            <div id="wz-pola" class="wz-stack"></div>
+                            <button type="button" id="wz-pripojit" class="pbtn">Pripojiť</button>
+                            <p id="wz-pripoj-note" class="wz-msg hidden" role="status"></p>
+                            <div id="wz-stanice" class="wz-stack hidden"></div>
+                            <p id="wz-pecat-note" class="wz-msg"></p>
+                        </section>
+
+                        <section id="wz-tarifa" class="wz-screen hidden" aria-label="Typ sadzby">
+                            <div id="wz-tariff-kinds" class="wz-stack" role="group" aria-label="Typ sadzby"></div>
+                            <button type="button" class="pbtn ghost" data-setup-kind="dunno">Neviem</button>
+                            <p id="wz-tariff-dunno" class="wz-msg hidden"></p>
+                        </section>
+
+                        <section id="wz-pasma" class="wz-screen hidden" aria-label="Pásma tarify">
+                            <div id="wz-bands" class="wz-stack"></div>
+                            <button type="button" id="wz-band-add" class="opt">
+                                <b>Pridať pásmo</b>
+                                <span>Najviac štyri</span>
+                            </button>
+                        </section>
+
+                        <section id="wz-rozvrh" class="wz-screen hidden" aria-label="Rozvrh dňa">
+                            <div id="wz-sched-tabs" class="seg hidden" role="group" aria-label="Rozvrh"></div>
+                            <div id="wz-brushes" class="pills" role="radiogroup" aria-label="Pásmo, ktorým maľuješ"></div>
+                            <div class="glass ring-box">
+                                <svg id="wz-tariff-ring" class="tariff-ring" viewBox="-12 -12 264 264" aria-hidden="true">
+                                    <g id="wz-tariff-ring-g"></g>
+                                </svg>
+                                <p id="wz-ring-sum" class="wz-line"></p>
+                            </div>
+                            <div id="wz-sched-tpls" class="pills" role="group" aria-label="Šablóny tvaru dňa"></div>
+                            <h3 class="flbl">Úseky</h3>
+                            <ul id="wz-ivals" class="glass ivals"></ul>
+                            <div class="ival-form">
+                                <label
+                                    >Od
+                                    <select id="wz-ival-from" class="fld"></select
+                                ></label>
+                                <label
+                                    >do
+                                    <select id="wz-ival-to" class="fld"></select
+                                ></label>
+                                <label
+                                    >pásmo
+                                    <select id="wz-ival-band" class="fld"></select
+                                ></label>
+                                <button type="button" id="wz-ival-set" class="pbtn">Nastaviť</button>
+                            </div>
+                            <details class="more">
+                                <summary>Kde nájdem časy?</summary>
+                                <p>
+                                    Na faktúre alebo na stránke distribučky pri časoch prepínania (HDO). Aj v rámci jednej distribučky sa
+                                    líšia podľa odberného miesta, preto šablóna dá len tvar dňa.
+                                </p>
+                            </details>
+                        </section>
+
+                        <section id="wz-vynimky" class="wz-screen hidden" aria-label="Výnimky v rozvrhu">
+                            <div id="wz-exc" class="wz-stack"></div>
+                        </section>
+
+                        <section id="wz-ceny" class="wz-screen hidden" aria-label="Ceny">
+                            <h3 class="flbl">Mena</h3>
+                            <div id="wz-currency" class="pills" role="group" aria-label="Mena"></div>
+                            <h3 class="flbl">Elektrina od dodávateľa za kWh</h3>
+                            <div id="wz-prices" class="glass prices"></div>
+                            <div id="wz-zlozky" class="wz-stack"></div>
+                            <div id="wz-price-check" class="wz-stack"></div>
+                        </section>
+
+                        <div id="wz-tariff-msgs" class="wz-stack hidden"></div>
+
+                        <section id="wz-suhrn" class="wz-screen hidden" aria-label="Zhrnutie">
+                            <div id="wz-summary" class="wz-stack"></div>
+                        </section>
+
+                        <div class="wz-foot">
+                            <button type="button" id="wz-back" class="pbtn ghost">Späť</button>
+                            <button type="button" id="wz-next" class="pbtn">Ďalej</button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+            <section id="cakam" class="cakam hidden" aria-live="polite">
+                <p id="ck-loading" class="sub">načítavam…</p>
+                <div id="ck-fail" class="cta">
+                    <b>Táto časť appky sa nenačítala.</b>
+                    <p id="ck-again">Stiahnem ju znova a obnovím stránku.</p>
+                    <p id="ck-later">Skús to o chvíľu.</p>
+                    <button type="button" id="ck-retry" class="pbtn">Načítať znova</button>
+                </div>
+            </section>
+        </main>
+
+        <div id="pripojene" class="pripojene hidden" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M7 12.4l3.2 3.1L17 8.8" />
+            </svg>
+            <span class="pripojene-txt"><b id="pripojene-title"></b><span id="pripojene-text"></span></span>
+        </div>
+
+        <p id="spat-bublina" class="spat-bublina hidden" role="status"></p>
+
+        <div id="vec-bublina" class="vec-bublina hidden" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M7 12.4l3.2 3.1L17 8.8" />
+            </svg>
+            <span id="vec-bublina-text"></span>
+            <button type="button" id="vec-bublina-vrat" class="vec-bublina-vrat"></button>
+        </div>
+
+        <div id="ceny-bublina" class="vec-bublina ceny-bublina hidden" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M12 6v8M12 17.5v.5" />
+            </svg>
+            <span id="ceny-bublina-text"></span>
+            <div class="ceny-bublina-btns">
+                <button type="button" id="ceny-bublina-uprav" class="vec-bublina-vrat">Upraviť</button>
+                <button type="button" id="ceny-bublina-ok" class="vec-bublina-vrat">Je to aktuálne</button>
+            </div>
+        </div>
+
+        <section id="import-offer" class="cta offer hidden" aria-live="polite" aria-labelledby="import-offer-title">
+            <b id="import-offer-title">Prevziať nastavenie?</b>
+            <p id="import-offer-text"></p>
+            <div class="offer-act">
+                <button type="button" id="import-accept" class="pbtn">Prevziať</button>
+                <button type="button" id="import-decline" class="pbtn ghost">Nie, ďakujem</button>
+            </div>
+        </section>
+
+        <nav class="tabs" aria-label="Karty appky">
+            <button type="button" id="nav-terazky" data-panel="terazky">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M13 2L4 14h7l-1 8 9-12h-7z" /></svg>
+                <span>Teraz</span>
+            </button>
+            <button type="button" id="nav-mozem" data-panel="mozem">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <circle cx="12" cy="12" r="4" />
+                    <path
+                        d="M12 2.5v2.5M12 19v2.5M2.5 12H5M19 12h2.5M5.3 5.3l1.8 1.8M16.9 16.9l1.8 1.8M5.3 18.7l1.8-1.8M16.9 7.1l1.8-1.8"
+                    />
+                </svg>
+                <span>Dnes</span>
+            </button>
+            <button type="button" id="nav-radar" data-panel="radar">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path d="M12 12L19 5" />
+                    <path d="M19.8 9.5A8.5 8.5 0 1 1 14.5 4" />
+                    <path d="M15.6 11A3.8 3.8 0 1 1 13 8.4" />
+                </svg>
+                <span>Radar</span>
+            </button>
+            <button type="button" id="nav-7dni" data-panel="7dni">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <rect x="3" y="5" width="18" height="16" rx="3" />
+                    <path d="M3 10h18M8 3v4M16 3v4" />
+                </svg>
+                <span>7 dní</span>
+            </button>
+            <button type="button" id="nav-statistika" data-panel="statistika">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 20V12M12 20V5M19 20v-9" /></svg>
+                <span>Štatistika</span>
+            </button>
+            <button type="button" id="nav-nastavenie" data-panel="nastavenie">
+                <svg viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                        d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"
+                    />
+                    <circle cx="12" cy="12" r="3" />
+                </svg>
+                <span>Nastavenie</span>
+            </button>
+        </nav>
+
+        <dialog id="ns-share-sheet" class="sheet" aria-labelledby="ns-share-title" aria-describedby="ns-share-text">
+            <div class="sheet-in">
+                <h2 id="ns-share-title"></h2>
+                <p id="ns-share-text"></p>
+                <div id="ns-share-opts" class="chks">
+                    <label class="chk">
+                        <input type="checkbox" id="ns-share-settings" />
+                        <span id="ns-share-settings-label"></span>
+                    </label>
+                    <label class="chk" id="ns-share-kiosk-row">
+                        <input type="checkbox" id="ns-share-kiosk" />
+                        <span id="ns-share-kiosk-label"></span>
+                    </label>
+                </div>
+                <div id="ns-qr" class="qr hidden" role="img" aria-label="QR kód s odkazom na appku"></div>
+                <a id="ns-share-link" class="share-link" href="./"></a>
+                <a id="ns-share-wa" class="pbtn" href="#" target="_blank" rel="noopener"></a>
+            </div>
+        </dialog>
+
+        <dialog id="mz-trieda-sheet" class="sheet trieda-sheet" aria-labelledby="mz-trieda-title" aria-describedby="mz-trieda-text">
+            <div class="sheet-in">
+                <span id="mz-trieda-chip" class="chip"></span>
+                <h2 id="mz-trieda-title"></h2>
+                <p id="mz-trieda-text"></p>
+                <ul id="mz-trieda-veci" class="veci"></ul>
+                <p id="mz-trieda-q" class="q"></p>
+                <ol id="mz-trieda-stupnica" class="stupnica"></ol>
+                <p id="mz-trieda-note" class="dim"></p>
+            </div>
+        </dialog>
+
+        <dialog id="mz-bublina-sheet" class="sheet bublina-sheet" aria-labelledby="mz-bublina-title">
+            <div class="sheet-in">
+                <p id="mz-bublina-q" class="q"></p>
+                <h2 id="mz-bublina-title"></h2>
+                <div id="mz-bublina-obsah" class="bublina-obsah"></div>
+            </div>
+        </dialog>
+
+        <dialog id="tz-vec-sheet" class="sheet vec-sheet" aria-labelledby="tz-vec-name" aria-describedby="tz-vec-veta">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-vec-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-vec-name"></h2>
+                        <p id="tz-vec-kedy" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div class="pn-velke">
+                    <p id="tz-vec-cas" class="vec-cas"></p>
+                    <p id="tz-vec-veta" class="vec-veta"></p>
+                </div>
+                <div id="tz-vec-pas" class="bj-graf" aria-hidden="true"></div>
+                <div id="tz-vec-zapis" class="vec-zapis hidden">
+                    <button type="button" id="tz-vec-zapol" class="pbtn"></button>
+                    <div id="tz-vec-nastav" class="vec-nastav">
+                        <span id="tz-vec-ttl" class="vec-zost-ttl"></span>
+                        <div id="tz-vec-kolesa" class="vec-kolesa">
+                            <div id="tz-vec-kh" class="koleso" role="spinbutton" tabindex="0" aria-valuemin="0"></div>
+                            <span id="tz-vec-jh" class="koleso-j" aria-hidden="true"></span>
+                            <div id="tz-vec-km" class="koleso" role="spinbutton" tabindex="0" aria-valuemin="0" aria-valuemax="59"></div>
+                            <span id="tz-vec-jm" class="koleso-j" aria-hidden="true"></span>
+                        </div>
+                        <input type="time" id="tz-vec-od" class="vec-od" min="00:00" required aria-labelledby="tz-vec-ttl" />
+                        <span id="tz-vec-konci" class="vec-konci" aria-live="polite"></span>
+                    </div>
+                    <button type="button" id="tz-vec-ok" class="pbtn"></button>
+                    <button type="button" id="tz-vec-zrus" class="pbtn ghost"></button>
+                </div>
+                <div id="tz-vec-energia" class="bj-energia"></div>
+                <details id="tz-vec-behy-d" class="bj-behy-d">
+                    <summary><span id="tz-vec-behy-n"></span><span id="tz-vec-behy-pocet" class="bj-behy-pocet"></span></summary>
+                    <ul id="tz-vec-hotove" class="vec-hotove"></ul>
+                </details>
+                <details id="tz-vec-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-vec-dni-n"></span></summary>
+                    <div id="tz-vec-dni" class="pn-dni"></div>
+                </details>
+                <details id="tz-vec-nast-d" class="bj-behy-d">
+                    <summary><span id="tz-vec-nast-n"></span><span id="tz-vec-nast-v" class="bj-behy-pocet"></span></summary>
+                    <button type="button" id="tz-vec-oznam" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-vec-oznam-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <p id="tz-vec-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                </details>
+                <details id="tz-vec-preco-d" class="bj-behy-d">
+                    <summary><span id="tz-vec-preco-n"></span></summary>
+                    <div class="pn-preco">
+                        <p id="tz-vec-why"></p>
+                        <p id="tz-vec-note" class="dim"></p>
+                    </div>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="tz-bojler-sheet" class="sheet vec-sheet bojler-sheet" aria-labelledby="tz-bojler-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-bojler-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-bojler-ttl"></h2>
+                        <p id="tz-bojler-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-bojler-var" class="pn-var hidden" role="status">
+                    <span class="pn-var-i" aria-hidden="true">!</span>
+                    <p id="tz-bojler-var-n" class="pn-var-n"></p>
+                    <p id="tz-bojler-var-t" class="pn-var-t"></p>
+                    <button type="button" id="tz-bojler-var-btn" class="pbtn"></button>
+                </div>
+                <div id="tz-bojler-velke-b" class="pn-velke">
+                    <p id="tz-bojler-velke" class="vec-cas"></p>
+                    <p id="tz-bojler-veta" class="vec-veta"></p>
+                </div>
+                <div class="bj-graf">
+                    <div id="tz-bojler-voda" class="bj-voda hidden" role="img"></div>
+                    <div id="tz-bojler-pas" aria-hidden="true"></div>
+                </div>
+                <div id="tz-bojler-energia" class="bj-energia"></div>
+                <details id="tz-bojler-behy-d" class="bj-behy-d">
+                    <summary>
+                        <span id="tz-bojler-behy-n"></span>
+                        <span id="tz-bojler-behy-pocet" class="bj-behy-pocet"></span>
+                    </summary>
+                    <div id="tz-bojler-behy" class="bj-behy"></div>
+                </details>
+                <details id="tz-bojler-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-bojler-dni-n"></span></summary>
+                    <div id="tz-bojler-dni" class="pn-dni"></div>
+                </details>
+                <details id="tz-bojler-nast-d" class="bj-behy-d">
+                    <summary><span id="tz-bojler-nast-n"></span><span id="tz-bojler-nast-v" class="bj-behy-pocet"></span></summary>
+                    <div class="bj-nast">
+                        <p id="tz-bojler-rezim-n" class="bj-nast-n"></p>
+                        <div id="tz-bojler-rezim" class="bj-rezim" role="group" aria-labelledby="tz-bojler-rezim-n">
+                            <button type="button" data-bojler-rezim="rucne" aria-pressed="false"></button>
+                            <button type="button" data-bojler-rezim="appka" aria-pressed="true"></button>
+                        </div>
+                        <p id="tz-bojler-rezim-t" class="bj-rezim-t"></p>
+                        <p id="tz-bojler-rezim-ok" class="bj-rezim-t bj-rezim-ok hidden" role="status">
+                            <svg viewBox="0 0 24 24" aria-hidden="true">
+                                <circle cx="12" cy="12" r="11" />
+                                <path d="M7 12.4l3.2 3.1L17 8.8" />
+                            </svg>
+                            <span id="tz-bojler-rezim-ok-t"></span>
+                        </p>
+                        <p id="tz-bojler-rezim-chyba" class="wz-msg hidden" role="status"></p>
+                    </div>
+                    <button type="button" id="tz-bojler-oznam" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-bojler-oznam-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <p id="tz-bojler-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                    <button type="button" id="tz-bojler-termin-oznam" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-bojler-termin-oznam-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <p id="tz-bojler-termin-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                </details>
+                <details id="tz-bojler-preco-d" class="bj-behy-d hidden">
+                    <summary><span id="tz-bojler-preco-n"></span><span id="tz-bojler-preco-v" class="bj-behy-pocet"></span></summary>
+                    <div id="tz-bojler-preco" class="bj-preco"></div>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="tz-auto-sheet" class="sheet vec-sheet bojler-sheet auto-sheet" aria-labelledby="tz-auto-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-auto-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-auto-ttl"></h2>
+                        <p id="tz-auto-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-auto-velke-b" class="pn-velke">
+                    <p id="tz-auto-velke" class="vec-cas"></p>
+                    <p id="tz-auto-veta" class="vec-veta"></p>
+                </div>
+                <div class="bj-graf">
+                    <div id="tz-auto-os" role="img"></div>
+                </div>
+                <div id="tz-auto-energia" class="bj-energia"></div>
+                <div id="tz-auto-sucty" class="au-sucty"></div>
+                <details id="tz-auto-behy-d" class="bj-behy-d">
+                    <summary><span id="tz-auto-behy-n"></span><span id="tz-auto-behy-pocet" class="bj-behy-pocet"></span></summary>
+                    <div id="tz-auto-behy" class="bj-behy"></div>
+                </details>
+                <details id="tz-auto-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-auto-dni-n"></span></summary>
+                    <div id="tz-auto-dni" class="pn-dni"></div>
+                </details>
+                <details id="tz-auto-nast-d" class="bj-behy-d">
+                    <summary><span id="tz-auto-nast-n"></span><span id="tz-auto-nast-v" class="bj-behy-pocet"></span></summary>
+                    <button type="button" id="tz-auto-oznam-z" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-auto-oznam-z-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <button type="button" id="tz-auto-oznam-k" class="bj-oznam" role="switch" aria-checked="false">
+                        <span id="tz-auto-oznam-k-t"></span>
+                        <i class="tg" aria-hidden="true"></i>
+                    </button>
+                    <p id="tz-auto-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                </details>
+                <details id="tz-auto-podr-d" class="bj-behy-d">
+                    <summary><span id="tz-auto-podr-n"></span></summary>
+                    <div id="tz-auto-podr" class="bj-behy kl-podr"></div>
+                    <p id="tz-auto-pozn" class="pn-preco"></p>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="tz-klima-sheet" class="sheet vec-sheet bojler-sheet klima-sheet" aria-labelledby="tz-klima-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-klima-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-klima-ttl"></h2>
+                        <p id="tz-klima-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-klima-velke-b" class="pn-velke">
+                    <p id="tz-klima-velke" class="vec-cas"></p>
+                    <p id="tz-klima-veta" class="vec-veta"></p>
+                </div>
+                <div id="tz-klima-graf" class="bj-graf kl-graf" role="img"></div>
+                <div id="tz-klima-energia" class="bj-energia"></div>
+                <details id="tz-klima-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-klima-dni-n"></span></summary>
+                    <div id="tz-klima-dni" class="kl-blok"></div>
+                </details>
+                <details id="tz-klima-rok-d" class="bj-behy-d">
+                    <summary><span id="tz-klima-rok-n"></span></summary>
+                    <div id="tz-klima-rok" class="kl-blok"></div>
+                </details>
+                <details id="tz-klima-podr-d" class="bj-behy-d">
+                    <summary><span id="tz-klima-podr-n"></span></summary>
+                    <div id="tz-klima-podr" class="bj-behy kl-podr"></div>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="tz-zasuvky-sheet" class="sheet vec-sheet bojler-sheet" aria-labelledby="tz-zasuvky-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-zasuvky-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-zasuvky-ttl"></h2>
+                        <p id="tz-zasuvky-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div class="pn-velke">
+                    <p id="tz-zasuvky-velke" class="vec-cas"></p>
+                    <p id="tz-zasuvky-veta" class="vec-veta"></p>
+                </div>
+                <div id="tz-zasuvky-graf" class="bj-graf" aria-hidden="true"></div>
+                <div id="tz-zasuvky-zoznam" class="zv-zoznam"></div>
+                <div id="tz-zasuvky-energia" class="bj-energia"></div>
+                <details id="tz-zasuvky-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-zasuvky-dni-n"></span></summary>
+                    <div id="tz-zasuvky-dni" class="pn-dni"></div>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="tz-tok-sheet" class="sheet vec-sheet tok-sheet" aria-labelledby="tz-tok-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-tok-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-tok-ttl"></h2>
+                        <p id="tz-tok-pod" class="vec-kedy"></p>
+                    </div>
+                </div>
+                <div id="tz-tok-graf" class="tok-graf"></div>
+            </div>
+        </dialog>
+
+        <dialog id="tz-svetlo-sheet" class="sheet vec-sheet svetlo-sheet" aria-labelledby="tz-svetlo-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-svetlo-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-svetlo-ttl"></h2>
+                        <p id="tz-svetlo-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-izba" class="iz hidden">
+                    <div class="iz-velke">
+                        <p><b id="tz-izba-t"></b><span id="tz-izba-dnes"></span></p>
+                        <p><b id="tz-izba-rh"></b><span id="tz-izba-stav"></span></p>
+                    </div>
+                    <div id="tz-izba-mapa" class="iz-mapa" role="img"></div>
+                    <div id="tz-izba-leg" class="iz-leg" aria-hidden="true"></div>
+                    <details class="bj-behy-d">
+                        <summary><span id="tz-izba-podr-n"></span></summary>
+                        <div id="tz-izba-podr" class="bj-behy kl-podr"></div>
+                    </details>
+                </div>
+                <div id="tz-svetlo-cast" class="sv-cast">
+                    <div id="tz-svetlo-hl" class="sv-hl hidden">
+                        <span class="sv-farba" aria-hidden="true"></span>
+                        <div>
+                            <h3 id="tz-svetlo-hl-n"></h3>
+                            <p id="tz-svetlo-hl-pod" class="bj-pod"></p>
+                        </div>
+                    </div>
+                    <details id="tz-svetlo-viac" class="sv-viac" open>
+                        <summary id="tz-svetlo-viac-n"></summary>
+                        <div id="tz-svetlo-rezim" class="sv-rezim" role="group">
+                            <button type="button" data-svetlo-rezim="rgb"></button>
+                            <button type="button" data-svetlo-rezim="cct"></button>
+                        </div>
+                        <div id="tz-svetlo-kruh" class="sv-kruh" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="359">
+                            <span id="tz-svetlo-bezec" class="sv-bezec"></span>
+                        </div>
+                        <label id="tz-svetlo-ct-r" class="sv-riadok">
+                            <span class="sv-pop"><span id="tz-svetlo-ct-l"></span><b id="tz-svetlo-ct-txt"></b></span>
+                            <input type="range" id="tz-svetlo-ct" class="sv-ct" step="100" />
+                        </label>
+                    </details>
+                    <label class="sv-riadok">
+                        <span class="sv-pop"><span id="tz-svetlo-jas-l"></span><b id="tz-svetlo-jas-txt"></b></span>
+                        <input type="range" id="tz-svetlo-jas" class="sv-jas" max="100" />
+                    </label>
+                    <p id="tz-svetlo-msg" class="sv-msg" role="status"></p>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog id="tz-vonku-sheet" class="sheet vec-sheet vonku-sheet" aria-labelledby="tz-vonku-ttl">
+            <div class="sheet-in">
+                <div class="vec-top">
+                    <span id="tz-vonku-ico" class="vec-ico" aria-hidden="true"></span>
+                    <div>
+                        <h2 id="tz-vonku-ttl"></h2>
+                        <p id="tz-vonku-pod" class="bj-pod"></p>
+                    </div>
+                </div>
+                <div id="tz-vonku" class="iz">
+                    <div class="iz-velke">
+                        <p><b id="tz-vonku-t"></b><span id="tz-vonku-dnes"></span></p>
+                        <p><b id="tz-vonku-rh"></b><span id="tz-vonku-rh-l"></span></p>
+                    </div>
+                </div>
+                <div id="tz-vonku-graf" class="bj-graf" role="img"></div>
+                <div id="tz-vonku-leg" class="iz-leg vo-leg" aria-hidden="true"></div>
+                <details id="tz-vonku-dni-d" class="bj-behy-d">
+                    <summary><span id="tz-vonku-dni-n"></span></summary>
+                    <div id="tz-vonku-dni" class="pn-dni"></div>
+                </details>
+                <details class="bj-behy-d">
+                    <summary><span id="tz-vonku-podr-n"></span></summary>
+                    <div id="tz-vonku-podr" class="bj-behy kl-podr"></div>
+                </details>
+            </div>
+        </dialog>
+
+        <dialog id="ns-okno" class="sheet ns-okno" aria-labelledby="ns-okno-title">
+            <div class="sheet-in">
+                <h2 id="ns-okno-title"></h2>
+                <div class="set">
+                    <h3 id="ns-okno-oznam-h" class="ns-okno-h"></h3>
+                    <div id="ns-okno-oznam"></div>
+                    <p id="ns-okno-oznam-chyba" class="wz-msg err hidden" role="status"></p>
+                    <div id="ns-bojler" class="ns-okno-cast hidden">
+                        <div id="ns-bojler-riadenie" class="ns-okno-cast">
+                            <h3 id="ns-bojler-riadenie-h" class="ns-okno-h"></h3>
+                            <p id="ns-bojler-intro" class="oznam-note"></p>
+                            <div id="ns-hranica" class="it pick hidden">
+                                <span><b id="ns-hranica-l"></b><small id="ns-hranica-small"></small></span>
+                                <span class="minis prah">
+                                    <button type="button" class="mini" id="ns-hranica-menej" data-hranica="-1">-</button>
+                                    <b id="ns-hranica-v" class="prah-v"></b>
+                                    <button type="button" class="mini" id="ns-hranica-viac" data-hranica="1">+</button>
+                                </span>
+                            </div>
+                            <p id="ns-hranica-chyba" class="wz-msg err hidden" role="status"></p>
+                            <div id="ns-termin"></div>
+                            <p id="ns-termin-chyba" class="wz-msg err hidden" role="status"></p>
+                            <div class="it">
+                                <span><b id="ns-bojler-zasuvka"></b><small id="ns-bojler-stav"></small></span>
+                            </div>
+                            <div id="ns-bojler-ucenie" class="it hidden">
+                                <span><b id="ns-bojler-ucenie-l"></b><small id="ns-bojler-ucenie-s"></small></span>
+                            </div>
+                        </div>
+                        <div id="ns-bojler-tepl" class="ns-okno-cast">
+                            <h3 id="ns-bojler-tepl-h" class="ns-okno-h"></h3>
+                            <button type="button" id="ns-teplomer" class="it" role="switch" aria-checked="false">
+                                <span><b id="ns-teplomer-label"></b><small id="ns-teplomer-small"></small></span>
+                                <i class="tg" aria-hidden="true"></i>
+                            </button>
+                            <div id="ns-teplomer-polia" class="ns-teplomer hidden">
+                                <label class="ns-pole">
+                                    <span id="ns-teplomer-ip-l"></span>
+                                    <input id="ns-teplomer-ip" class="fld" inputmode="decimal" autocomplete="off" spellcheck="false" />
+                                </label>
+                                <div class="ns-pole">
+                                    <label id="ns-teplomer-heslo-l" for="ns-teplomer-heslo"></label>
+                                    <span class="heslo"
+                                        ><input id="ns-teplomer-heslo" class="fld" type="password" autocomplete="off" /><button
+                                            type="button"
+                                            data-oko
+                                            aria-controls="ns-teplomer-heslo"
+                                        ></button
+                                    ></span>
+                                </div>
+                                <p id="ns-teplomer-pozn" class="oznam-note"></p>
+                            </div>
+                        </div>
+                        <p id="ns-bojler-bez" class="ns-bojler-bez hidden" role="status"></p>
+                        <div class="btns"><button type="button" id="ns-bojler-skript" class="pbtn"></button></div>
+                        <p id="ns-bojler-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-bojler-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-bojler-sprava"
+                        ></textarea>
+                        <ol id="ns-bojler-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <div id="ns-klima" class="ns-okno-cast hidden">
+                        <h3 id="ns-klima-h" class="ns-okno-h"></h3>
+                        <p id="ns-klima-intro" class="oznam-note"></p>
+                        <div class="ns-teplomer">
+                            <label class="ns-pole">
+                                <span id="ns-klima-ip-l"></span>
+                                <input id="ns-klima-ip" class="fld" inputmode="decimal" autocomplete="off" spellcheck="false" />
+                            </label>
+                        </div>
+                        <div class="it">
+                            <span><b id="ns-klima-stav-l"></b><small id="ns-klima-stav"></small></span>
+                        </div>
+                        <div class="btns"><button type="button" id="ns-klima-skript" class="pbtn"></button></div>
+                        <p id="ns-klima-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-klima-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-klima-sprava"
+                        ></textarea>
+                        <ol id="ns-klima-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <div id="ns-svetlo" class="ns-okno-cast hidden">
+                        <h3 id="ns-svetlo-h" class="ns-okno-h"></h3>
+                        <p id="ns-svetlo-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-svetlo-stav-l"></b><small id="ns-svetlo-stav"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-svetlo-adresa-l"></span>
+                            <textarea id="ns-svetlo-adresa" class="ns-bojler-text" readonly rows="3"></textarea>
+                        </label>
+                        <div class="btns"><button type="button" id="ns-svetlo-kopia" class="pbtn"></button></div>
+                        <p id="ns-svetlo-sprava" class="wz-msg hidden" role="status"></p>
+                        <ol id="ns-svetlo-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <div id="ns-izba" class="ns-okno-cast hidden">
+                        <h3 id="ns-izba-h" class="ns-okno-h"></h3>
+                        <p id="ns-izba-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-izba-stav-l"></b><small id="ns-izba-stav"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-izba-adresa-l"></span>
+                            <textarea id="ns-izba-adresa" class="ns-bojler-text" readonly rows="3"></textarea>
+                        </label>
+                        <div class="btns"><button type="button" id="ns-izba-kopia" class="pbtn"></button></div>
+                        <p id="ns-izba-sprava" class="wz-msg hidden" role="status"></p>
+                        <ol id="ns-izba-kroky" class="ns-kroky"></ol>
+                        <h3 id="ns-izba-pohodlie-h" class="ns-okno-h"></h3>
+                        <p id="ns-izba-pohodlie-note" class="oznam-note"></p>
+                        <div id="ns-izba-pohodlie"></div>
+                    </div>
+                    <div id="ns-vonku" class="ns-okno-cast hidden">
+                        <h3 id="ns-vonku-h" class="ns-okno-h"></h3>
+                        <p id="ns-vonku-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-vonku-stav-l"></b><small id="ns-vonku-stav" role="status"></small></span>
+                        </div>
+                        <div class="btns"><button type="button" id="ns-vonku-skript" class="pbtn"></button></div>
+                        <p id="ns-vonku-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-vonku-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-vonku-sprava"
+                        ></textarea>
+                        <ol id="ns-vonku-kroky" class="ns-kroky"></ol>
+                        <h3 id="ns-vonku-brany-h" class="ns-okno-h"></h3>
+                        <div id="ns-vonku-brany"></div>
+                    </div>
+                    <div id="ns-zasuvka" class="ns-okno-cast hidden">
+                        <h3 id="ns-zasuvka-h" class="ns-okno-h"></h3>
+                        <p id="ns-zasuvka-intro" class="oznam-note"></p>
+                        <div class="it">
+                            <span><b id="ns-zasuvka-stav-l"></b><small id="ns-zasuvka-stav"></small></span>
+                        </div>
+                        <div class="btns"><button type="button" id="ns-zasuvka-skript" class="pbtn"></button></div>
+                        <p id="ns-zasuvka-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-zasuvka-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-zasuvka-sprava"
+                        ></textarea>
+                        <ol id="ns-zasuvka-kroky" class="ns-kroky"></ol>
+                    </div>
+                    <div id="ns-zasuvky" class="ns-okno-cast hidden">
+                        <p id="ns-zasuvky-intro" class="oznam-note"></p>
+                        <div id="ns-zasuvky-zoznam"></div>
+                        <p id="ns-zasuvky-ziadna" class="oznam-note hidden"></p>
+                        <div id="ns-zasuvky-nova" class="ns-okno-cast">
+                            <h3 id="ns-zasuvky-nova-h" class="ns-okno-h"></h3>
+                            <label class="ns-pole">
+                                <span id="ns-zasuvky-meno-l"></span>
+                                <input id="ns-zasuvky-meno" class="fld" autocomplete="off" enterkeyhint="done" />
+                            </label>
+                            <p id="ns-zasuvky-pozn" class="oznam-note"></p>
+                            <div class="btns"><button type="button" id="ns-zasuvky-pridat" class="pbtn"></button></div>
+                        </div>
+                        <p id="ns-zasuvky-plny" class="oznam-note hidden"></p>
+                        <p id="ns-zasuvky-sprava" class="wz-msg hidden" role="status"></p>
+                    </div>
+                    <div id="ns-vlastna" class="ns-okno-cast hidden">
+                        <div class="it">
+                            <span><b id="ns-vlastna-stav-l"></b><small id="ns-vlastna-stav"></small></span>
+                        </div>
+                        <div class="it">
+                            <span><b id="ns-vlastna-ucenie-l"></b><small id="ns-vlastna-ucenie"></small></span>
+                        </div>
+                        <label class="ns-pole">
+                            <span id="ns-vlastna-meno-l"></span>
+                            <input id="ns-vlastna-meno" class="fld" autocomplete="off" enterkeyhint="done" />
+                        </label>
+                        <div class="btns"><button type="button" id="ns-vlastna-premenovat" class="pbtn ghost"></button></div>
+                        <h3 id="ns-vlastna-skript-h" class="ns-okno-h"></h3>
+                        <div class="btns"><button type="button" id="ns-vlastna-skript" class="pbtn"></button></div>
+                        <p id="ns-vlastna-skript-sprava" class="wz-msg hidden" role="status"></p>
+                        <textarea
+                            id="ns-vlastna-text"
+                            class="ns-bojler-text hidden"
+                            readonly
+                            rows="6"
+                            aria-labelledby="ns-vlastna-skript-sprava"
+                        ></textarea>
+                        <ol id="ns-vlastna-kroky" class="ns-kroky"></ol>
+                        <div class="btns"><button type="button" id="ns-vlastna-zmaz" class="pbtn ghost"></button></div>
+                        <div id="ns-vlastna-naozaj" class="hidden">
+                            <p id="ns-vlastna-naozaj-t" class="oznam-note"></p>
+                            <div class="btns">
+                                <button type="button" id="ns-vlastna-ano" class="pbtn"></button>
+                                <button type="button" id="ns-vlastna-nie" class="pbtn ghost"></button>
+                            </div>
+                        </div>
+                        <p id="ns-vlastna-sprava" class="wz-msg hidden" role="status"></p>
+                    </div>
+                </div>
+            </div>
+        </dialog>
+
+        <dialog id="ns-reset-sheet" class="sheet" aria-labelledby="ns-reset-title" aria-describedby="ns-reset-text">
+            <div class="sheet-in">
+                <h2 id="ns-reset-title"></h2>
+                <p id="ns-reset-text"></p>
+                <button type="button" id="ns-reset-ok" class="pbtn"></button>
+                <button type="button" id="ns-reset-cancel" class="pbtn ghost"></button>
+            </div>
+        </dialog>
+        <dialog id="ns-odznova-sheet" class="sheet" aria-labelledby="ns-odznova-title" aria-describedby="ns-odznova-text">
+            <div class="sheet-in">
+                <h2 id="ns-odznova-title"></h2>
+                <p id="ns-odznova-text"></p>
+                <button type="button" id="ns-odznova-ok" class="pbtn"></button>
+                <button type="button" id="ns-odznova-cancel" class="pbtn ghost"></button>
+            </div>
+        </dialog>
+    </body>
+</html>

@@ -1,0 +1,608 @@
+import { installedKw, SETTINGS_LIMITS, SETUP } from './config.js';
+import { fmt2, hoursText, kwpText, minutesToTimeStr } from './format.js';
+import { checkSettings, sameSettings, settingsHint, siteMetaText, totalPanels } from './settings.js';
+import { SETUP_SECTIONS, setupSection } from './setup.js';
+import { isWelcome, savedSettings, schedIndex, znovaModel } from './setup-flow.js';
+import { localDateKey, sunTimes } from './solar.js';
+import { autoLevels, isSeasonSchedule, isWeekendSchedule, scheduleRuns, tariffHint, tariffPricesText } from './tariff.js';
+import { nbServer } from './huawei-nb.js';
+import { kioskApiUrl } from './kiosk.js';
+import { menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
+import { datumText, pripomienkaCien, textTerminu } from './tarifa-pripomienka.js';
+import { cenyRiadenia, ODBER_FAKTURA, odberRoka, poZlozkach } from './tarifa-ceny.js';
+
+export const DIRS = [
+    { az: 0, short: 'S', name: 'Sever' },
+    { az: 45, short: 'SV', name: 'Severovýchod' },
+    { az: 90, short: 'V', name: 'Východ' },
+    { az: 135, short: 'JV', name: 'Juhovýchod' },
+    { az: 180, short: 'J', name: 'Juh' },
+    { az: 225, short: 'JZ', name: 'Juhozápad' },
+    { az: 270, short: 'Z', name: 'Západ' },
+    { az: 315, short: 'SZ', name: 'Severozápad' },
+];
+
+export const TILT_PRESETS = [
+    { deg: 10, name: 'Plochá', sub: 'na stojanoch, ~10°' },
+    { deg: 20, name: 'Mierna', sub: '~20°' },
+    { deg: 35, name: 'Bežná šikmá', sub: '~35°' },
+    { deg: 45, name: 'Strmá', sub: '~45°' },
+    { deg: 90, name: 'Na stene', sub: 'fasáda, 90°' },
+];
+
+const WELCOME = {
+    title: 'Kde máš elektráreň?',
+    lead: 'Podľa polohy appka stiahne predpoveď počasia a vie, kedy u teba svieti slnko. Panely a tarifu doplníš hneď potom, alebo kedykoľvek neskôr.',
+};
+
+const TEXTS = {
+    start: {
+        title: 'Nastavme tvoju elektráreň',
+        lead: 'Sedem krátkych otázok. Na čo nevieš odpoveď, preskočíš tlačidlom „Neviem“ a všetko sa dá neskôr zmeniť.',
+    },
+    odkaz: {
+        title: 'Vlož odkaz s nastavením',
+        lead: 'Odkaz ti mohol poslať niekto, kto appku už používa. Pred uložením uvidíš, čo obsahuje.',
+    },
+    lokalita: {
+        title: 'Kde je tvoja elektráreň?',
+        lead: 'Podľa polohy appka vie, kde je na oblohe slnko a ktorá hodina je tam miestna.',
+    },
+    panel: {
+        title: 'Aký výkon má jeden panel?',
+        lead: 'Nájdeš ho na štítku na zadnej strane panelu pri „Pmax“, alebo v zmluve, napríklad „24 × 435 Wp“.',
+    },
+    smer: {
+        title: 'Kam smerujú panely?',
+        lead: 'Ťukni na stranu, na ktorú je strecha s panelmi otočená. Oranžový oblúk je dráha slnka cez deň.',
+    },
+    sklon: { title: 'Aká strmá je strecha?', lead: 'Vyber typ strechy. Kto pozná presné stupne, doladí ich posúvačom.' },
+    pocet: { title: 'Koľko panelov je na tejto ploche?', lead: '' },
+    dalsia: {
+        title: 'Máš panely aj na inej strane strechy?',
+        lead: 'Napríklad časť na juh a časť na východ. Každá strana je samostatná plocha, najviac tri.',
+    },
+    menic: { title: 'Aký veľký je menič?', lead: '' },
+    meranie: {
+        title: 'Chceš vidieť skutočný výkon?',
+        lead: 'Bez merania appka ukazuje odhad z predpovede počasia. S meraním vidíš aj to, čo panely naozaj vyrábajú.',
+    },
+    znacka: { title: 'Akú značku má tvoj menič?', lead: 'Nájdeš ju na meniči alebo v appke, v ktorej sleduješ výrobu.' },
+    sposob: { title: 'Ako pripojíš menič?', lead: 'Spôsoby ukážu to isté. Líšia sa tým, kto ich urobí a kto okrem teba uvidí výrobu.' },
+    pripoj: { title: 'Pripoj menič', lead: '' },
+    tarifa: {
+        title: 'Ako platíš za elektrinu?',
+        lead: 'Podľa toho appka zafarbí pás plánu dňa a poradí, kedy zapínať spotrebiče. Nájdeš to na faktúre alebo v zmluve.',
+    },
+    pasma: { title: 'Aké pásma máš?', lead: 'Pomenuj ich ako na faktúre. Úroveň hovorí appke, akou farbou ich kresliť.' },
+    rozvrh: { title: 'Kedy platí ktoré pásmo?', lead: 'Vyber pásmo a prejdi prstom po kruhu. Krok je 15 minút.' },
+    vynimky: { title: 'Platí to každý deň rovnako?', lead: 'Niektoré tarify majú iný rozvrh cez víkend alebo v časti roka.' },
+    ceny: {
+        title: 'Koľko stojí kilowatthodina?',
+        lead: 'Nepovinné, stačí približne. S cenami appka sama určí, ktoré pásmo je lacné a ktoré drahé.',
+    },
+    suhrn: { title: 'Skontroluj a ulož', lead: 'Ťuknutím na riadok ho opravíš a vrátiš sa sem.' },
+};
+
+export const TARIFF_KINDS =  ([
+    { kind: 'jedna', title: 'Jedna cena celý deň', sub: 'jednotarif' },
+    { kind: 'dvoj', title: 'Lacnejšie a drahšie hodiny', sub: 'dvojtarif · VT a NT · nočná elektrina' },
+    { kind: 'viac', title: 'Tri a viac pásiem', sub: 'špička · bežné · mimo špičky' },
+    { kind: 'spot', title: 'Cena sa mení každú hodinu', sub: 'spot · dynamická cena · pripravujeme' },
+]);
+
+export const TARIFF_DUNNO =
+    'Appka bude počítať s jednou cenou a pás plánu dňa zafarbí len podľa slnka. Tarifu nájdeš na faktúre alebo v zmluve a doplníš ju kedykoľvek v Nastavení.';
+
+export const LEVELS = {
+    lacna: { name: 'Lacné', label: 'lacné' },
+    bezna: { name: 'Bežné', label: 'bežné' },
+    draha: { name: 'Drahé', label: 'drahé' },
+};
+
+export const TARIFF_TABS = { tarifa: 'Typ', pasma: 'Pásma', rozvrh: 'Rozvrh', vynimky: 'Výnimky', ceny: 'Ceny' };
+
+export const MONTH_NAMES = [
+    'január',
+    'február',
+    'marec',
+    'apríl',
+    'máj',
+    'jún',
+    'júl',
+    'august',
+    'september',
+    'október',
+    'november',
+    'december',
+];
+export const MONTH_SHORT = ['jan', 'feb', 'mar', 'apr', 'máj', 'jún', 'júl', 'aug', 'sep', 'okt', 'nov', 'dec'];
+const DAY_SHORT = ['Po', 'Ut', 'St', 'Št', 'Pi', 'So', 'Ne'];
+
+export const fieldText = (n) => (n !== null && Number.isFinite(n) ? String(n).replace('.', ',') : '');
+
+export const dirName = (az) => (DIRS.find((d) => d.az === az) || { name: `${az}°` }).name;
+
+export const dirShort = (az) => DIRS[Math.round((((az % 360) + 360) % 360) / 45) % 8].short;
+
+export const kwText = (kw) => `${fieldText(Math.round(kw * 10) / 10)} kW`;
+
+export const hasSite = (s) => !!s.site.name && Number.isFinite(s.site.lat) && Number.isFinite(s.site.lon) && !!s.site.timezone;
+
+export function effectivePick(pick, value, choices) {
+    return pick === 'chip' && Number.isFinite(value) && !choices.includes(value) ? 'other' : pick;
+}
+
+const roofKwp = (s, x) => (Number.isFinite(s.plant.panelWp) ? kwpText(installedKw({ ...s.plant, strings: [x] })) : null);
+
+export function textsFor(state, draft, step) {
+    if (isWelcome(state, step)) return WELCOME;
+    if (step === 'panel' && state.setupKwp !== null)
+        return {
+            title: 'Aký výkon má celá elektráreň?',
+            lead: 'Nájdeš ho v zmluve alebo na faktúre, napríklad „10,44 kWp“. Výkon jedného panelu dopočítam, keď spočítame panely na strechách.',
+        };
+    if (step === 'dalsia' && draft.plant.strings.length >= SETTINGS_LIMITS.maxStrings)
+        return { title: 'Tri plochy sú maximum', lead: 'Viac plôch appka nepočíta.' };
+    if (step === 'menic') {
+        const kwp = Number.isFinite(draft.plant.panelWp) ? `Panely majú spolu ${kwpText(installedKw(draft.plant))}. ` : '';
+        return { title: TEXTS.menic.title, lead: `${kwp}Výkon meniča je na jeho štítku alebo v zmluve, napríklad SUN2000-10KTL je 10 kW.` };
+    }
+    const zdroj = ZDROJ_TEXTS[step];
+    return zdroj ? zdroj(state) : TEXTS[step];
+}
+
+const ZDROJ_TEXTS = {
+    sposob: (state) => {
+        const z = znackaOf(state.setupZnacka);
+        if (!z) return TEXTS.sposob;
+        return 'nie' in z
+            ? { title: `${z.meno} zatiaľ pripojiť nevieme`, lead: `${z.nie} Pre domácnosť cesta zatiaľ nie je.` }
+            : { title: `Ako pripojíš ${z.meno}?`, lead: TEXTS.sposob.lead };
+    },
+    pripoj: (state) => {
+        const znova = znovaModel(state);
+        if (znova) return { title: znova.sprievodca.nadpis, lead: znova.sprievodca.uvod };
+        const sposob = sposobOf(state.setupSposob);
+        return sposob ? { title: sposob.nazov, lead: sposob.pod } : TEXTS.pripoj;
+    },
+};
+
+export function stepLabel(state, step) {
+    if (isWelcome(state, step)) return 'Vitaj';
+    const section = setupSection(step);
+    const name = section >= 0 ? SETUP_SECTIONS[section].name : '';
+    if (state.setupReturn !== null) return `Úprava · ${name}`;
+    if (section >= 0) return `Krok ${section + 1} z ${SETUP_SECTIONS.length} · ${name}`;
+    return step === 'odkaz' ? 'Nastavenie z odkazu' : 'Moja elektráreň';
+}
+
+export function progressSection(state, step) {
+    return state.setupReturn !== null || isWelcome(state, step) ? -1 : setupSection(step);
+}
+
+const toZnacka = (state, draft, step) => step === 'meranie' && state.setupLive && !draft.zdroj;
+
+function nextLabel(state, draft, step) {
+    if (toZnacka(state, draft, step)) return 'Ďalej';
+    if (state.setupReturn === 'suhrn') return 'Späť na zhrnutie';
+    if (state.setupReturn === 'prehlad') return 'Uložiť zmenu';
+    const labels = {
+        start: 'Začať',
+        odkaz: 'Pozrieť a prevziať',
+        lokalita: state.known === 'nic' ? 'Nastaviť panely' : 'Ďalej',
+        dalsia: draft.plant.strings.length >= SETTINGS_LIMITS.maxStrings ? 'Ďalej' : 'Nie, to je všetko',
+        meranie: state.setupLive ? 'Ďalej' : 'Preskočiť',
+        pripoj: 'Ďalej',
+        suhrn: 'Uložiť a prepočítať',
+    };
+    return labels[step] || 'Ďalej';
+}
+
+export function footModel(state, draft, step, ready) {
+    const ret = state.setupReturn;
+    const sub = step === 'znacka' || step === 'sposob' || step === 'pripoj';
+    return {
+        next: nextLabel(state, draft, step),
+        nextOff: !ready || (ret === 'prehlad' && !toZnacka(state, draft, step) && sameSettings(draft, savedSettings(state))),
+        back: ret === 'prehlad' && !sub ? 'Zrušiť' : step === 'start' ? 'Neskôr' : 'Späť',
+        backShown: sub || (ret !== 'suhrn' && !isWelcome(state, step)),
+        close: ret !== null ? 'Zrušiť úpravu' : 'Zavrieť sprievodcu',
+        closeShown: !isWelcome(state, step),
+    };
+}
+
+export function subText(state, draft, step, roof) {
+    const n = draft.plant.strings.length;
+    const t = draft.tariff;
+    if (step === 'smer' || step === 'sklon' || step === 'pocet') return `Plocha ${roof + 1}${n > 1 ? ` z ${n}` : ''}`;
+    if (step === 'rozvrh' && t.schedules.length > 1) return `Rozvrh · ${schedLabel(t, schedIndex(state, t))}`;
+    return '';
+}
+
+export function geoNote(geo) {
+    if (geo.status === 'loading') return 'Hľadám…';
+    if (geo.status === 'error') return 'Vyhľadávanie teraz nefunguje. Skús to znova alebo zadaj súradnice.';
+    if (geo.status === 'done' && !geo.results.length) return 'Nič som nenašiel. Skús väčšie mesto v okolí alebo súradnice.';
+    return null;
+}
+
+export function placeCard(s, now) {
+    if (!hasSite(s)) return null;
+    const today = localDateKey(now, s.site.timezone);
+    const sun = sunTimes(s.site, today);
+    const time = ( m) => (m === null ? '–' : minutesToTimeStr(m));
+    const [, month, day] = today.split('-').map(Number);
+    return { name: s.site.name, date: `dnes, ${day}. ${month}.`, rise: time(sun.rise), set: time(sun.set), meta: siteMetaText(s.site) };
+}
+
+export const WP_GUESS = `Počítam s bežnými ${SETUP.guessPanelWp} Wp. V zhrnutí to bude označené ako odhad, kedykoľvek to opravíš.`;
+
+export const AC_GUESS = 'Počítam s meničom rovnako veľkým ako panely. V zhrnutí to bude označené ako odhad.';
+
+export function quality(share) {
+    const pct = Math.round(share * 100);
+    const [label, tier] =
+        share >= 0.95 ? ['Výborné', 'green'] : share >= 0.85 ? ['Dobré', 'green'] : share >= 0.7 ? ['Slušné', 'amber'] : ['Slabšie', 'red'];
+    return { label, tier, pct };
+}
+
+export function panelsLine(state, draft, roof) {
+    const x = draft.plant.strings[roof];
+    const n = Number.isFinite(x.panels) ? x.panels : 0;
+    if (state.setupKwp !== null)
+        return { text: `${n} panelov · výkon panelu dopočítam z ${kwpText(state.setupKwp)}, keď budú spočítané všetky plochy`, strong: '' };
+    if (!Number.isFinite(draft.plant.panelWp)) return { text: '', strong: '' };
+    return { text: `${n} × ${fieldText(draft.plant.panelWp)} Wp = `, strong:  (roofKwp(draft, x)) };
+}
+
+export function roofRows(draft) {
+    return draft.plant.strings.map((x, i) => {
+        const kwp = roofKwp(draft, x);
+        return {
+            az: x.azimuthDeg,
+            title: `Plocha ${i + 1} · ${dirName(x.azimuthDeg)}`,
+            sub: `${x.tiltDeg}° · ${x.panels} panelov${kwp ? ` · ${kwp}` : ''}`,
+        };
+    });
+}
+
+export function derivedNote(state, draft) {
+    if (state.setupKwp === null) return null;
+    const n = totalPanels(draft);
+    const wp = draft.plant.panelWp;
+    const L = SETTINGS_LIMITS.panelWp;
+    if (Number.isFinite(wp) && wp >= L.min && wp <= L.max)
+        return { text: `Spolu ${n} panelov a ${kwpText(state.setupKwp)}, teda ${Math.round(wp)} Wp na panel.`, err: false };
+    return {
+        text: `Z ${kwpText(state.setupKwp)} a ${n} panelov vychádza ${Number.isFinite(wp) ? Math.round(wp) : '–'} Wp na panel, to nie je možné (${L.min} až ${L.max} Wp). Skontroluj počty panelov alebo celkový výkon.`,
+        err: true,
+    };
+}
+
+export function menicModel(draft, ac) {
+    const kwp = Number.isFinite(draft.plant.panelWp) ? installedKw(draft.plant) : 0;
+    const top = Math.max(kwp, Number.isFinite(ac) ? ac : 0) * 1.05 || 1;
+    const ratio = kwp / ac;
+    const note = !Number.isFinite(ratio)
+        ? null
+        : ratio > SETTINGS_LIMITS.dcAcWarnRatio
+          ? { text: `Panely majú viac, než menič zvládne. Za jasných dní bude menič orezávať špičky na ${kwText(ac)}.`, ok: false }
+          : ratio > 1
+            ? { text: 'Menič je o trochu menší než panely. To je bežné a skoro nič to nestojí.', ok: true }
+            : { text: 'Menič zvládne plný výkon panelov.', ok: true };
+    return {
+        pv: { share: kwp / top, text: kwpText(kwp) },
+        ac: { share: (Number.isFinite(ac) ? ac : 0) / top, text: Number.isFinite(ac) ? kwText(ac) : '–' },
+        note,
+    };
+}
+
+export function kioskNote(kiosk, ok) {
+    if (!kiosk) return null;
+    return ok
+        ? { text: 'Vyzerá to ako kiosk FusionSolar.', err: false }
+        : { text: 'Toto nie je odkaz na kiosk FusionSolar. Skopíruj ho v appke FusionSolar pri zdieľaní elektrárne cez kiosk.', err: true };
+}
+
+export function udajeNote(sposob, udaje) {
+    if (sposob === 'huawei-northbound' && udaje.server && !nbServer(udaje.server))
+        return { text: 'Toto nie je server FusionSolar. Adresu ti povie inštalatér, napríklad eu5.fusionsolar.huawei.com.', err: true };
+    return sposob === 'huawei-kiosk' && udaje.odkaz ? kioskNote(udaje.odkaz, !!kioskApiUrl(udaje.odkaz)) : null;
+}
+
+export const HESLO_OKO = { ukaz: 'Ukázať heslo', skry: 'Skryť heslo' };
+
+export const PECAT_NOTE = 'Údaje sa uložia v tomto telefóne zapečatené – prečítať ich vie len server appky, a ten si ich nikam neukladá.';
+
+export const SPRAVA_NOTE = 'Nastavenie si zapamätám. Keď údaje dostaneš, otvor Nastavenie → Živé meranie.';
+
+export function pripojNote(p, sposob) {
+    const meno = menoZnacky(sposob);
+    if (p.status === 'loading') return { text: `Pýtam sa ${meno}… Zvyčajne to trvá pár sekúnd.`, err: false };
+    if (p.status !== 'error') return null;
+    const presne = p.kod ? kodNote(p.kod) : null;
+    if (presne) return { text: presne, err: true };
+    const texts = {
+        udaje: `${meno} údaje neprijal. Skontroluj, či si skopíroval všetko celé.`,
+        vyrobca: `${meno} teraz neodpovedá alebo nič nenašiel. Skús to o chvíľu znova.`,
+        server: 'Server appky teraz nevie merania pripájať. Skús to neskôr.',
+    };
+    const kod = p.kod
+        ? ` (${KROKY[p.kod.split(':')[0]] ?? p.kod.split(':')[0]}${p.kod.includes(':') ? `, kód ${p.kod.split(':')[1]}` : ''})`
+        : '';
+    return { text: (texts[p.chyba] || texts.vyrobca).replace(/\.$/, `${kod}.`), err: true };
+}
+
+const KROKY =  ({
+    prihlasenie: 'prihlásenie',
+    zoznam: 'zoznam elektrární',
+    zariadenia: 'zoznam zariadení',
+    meranie: 'meranie',
+});
+
+function kodNote(kod) {
+    const [krok, cislo] = kod.split(':');
+    if (krok === 'prihlasenie' && cislo === '20400')
+        return 'Huawei prihlásenie odmietol (kód 20400). Okrem zlého mena či hesla to Huawei hlási aj pri zablokovanom účte a vtedy, keď je účet prihlásený inde – napríklad v Shelly – a nemá voľnú reláciu. Odhlás ho tam alebo počkaj 30 minút.';
+    if (krok === 'prihlasenie' && cislo === '20403') return 'Huawei prihlásenie tohto účtu obmedzil (kód 20403). Ozvi sa inštalatérovi.';
+    if (cislo === '407') return 'Huawei dovolí prihlásenie len 5-krát za 10 minút (kód 407). Skús to o 10 minút.';
+    if (cislo === '305')
+        return 'Huawei prihlásenie hneď zrušil (kód 305). Účet je prihlásený aj inde – napríklad v druhej appke, na inom zariadení alebo v Shelly. Skús to o chvíľu znova.';
+    if (cislo === '401')
+        return `Účet nemá povolené rozhranie (${KROKY[krok] ?? krok}, kód 401). Inštalatér ho povolí vo FusionSolar v Northbound Management.`;
+    return null;
+}
+
+export function staniceTitle(n, sposob) {
+    return n > 1 ? `Na účte ${menoZnacky(sposob)} sú ${n}. Vyber tú, ktorú má appka sledovať.` : 'Pripojené';
+}
+
+export function stanicaMeta(st) {
+    const pv = st.pv;
+    if (!pv) return 'meranie zatiaľ neprišlo';
+    const kw = pv.realTimePowerKw === null ? '' : `teraz ${kwText(pv.realTimePowerKw)}`;
+    const kwh = pv.dailyEnergyKwh === null ? '' : `dnes ${fieldText(Math.round(pv.dailyEnergyKwh * 10) / 10)} kWh`;
+    return [kw, kwh].filter(Boolean).join(' · ') || 'meranie zatiaľ neprišlo';
+}
+
+export const STANICA_CHECK = 'Skontroluj, či čísla sedia s appkou výrobcu. Odteraz ich appka ukazuje namiesto odhadu.';
+
+export { zdrojText };
+
+export function linkPreview(found) {
+    const n = found.plant.strings.length;
+    const dirs = found.plant.strings.map((x) => dirName(x.azimuthDeg).toLowerCase()).join(', ');
+    return {
+        name: found.site.name,
+        kwp: kwpText(installedKw(found.plant)),
+        meta: `${n === 1 ? '1 plocha' : `${n} plochy`} (${dirs}) · ${totalPanels(found)} panelov · menič ${kwText(found.plant.acLimitKw)}${found.zdroj ? ' · so živým meraním' : ''}`,
+    };
+}
+
+const cap = ( s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+function daysText(days) {
+    if (days.length === 7) return 'každý deň';
+    if (days.join() === '6,7') return 'So – Ne';
+    if (days.join() === '1,2,3,4,5') return 'Po – Pi';
+    return days.map((d) => DAY_SHORT[d - 1]).join(', ');
+}
+
+function monthsText(months) {
+    if (months.length === 12) return 'celý rok';
+    const together = months.every((m, i) => i === 0 || m === months[i - 1] + 1);
+    return together
+        ? `${MONTH_NAMES[months[0] - 1]} – ${MONTH_NAMES[months[months.length - 1] - 1]}`
+        : months.map((m) => MONTH_SHORT[m - 1]).join(', ');
+}
+
+export function schedLabel(t, i) {
+    const s = t.schedules[i];
+    if (i > 0) return isWeekendSchedule(s) ? 'Víkend' : isSeasonSchedule(s) ? cap(monthsText(s.months)) : `Výnimka ${i}`;
+    if (t.schedules.length === 1) return 'Každý deň';
+    return t.schedules.some(isWeekendSchedule) ? 'Pracovné dni' : 'Zvyšok roka';
+}
+
+export function schedDetail(t, i) {
+    const s = t.schedules[i];
+    if (i > 0) return `${daysText(s.days)} · ${monthsText(s.months)}`;
+    return t.schedules.length === 1 ? 'každý deň · celý rok' : 'keď neplatí výnimka';
+}
+
+export function bandHoursText(t, schedule) {
+    const runs = scheduleRuns(t, schedule);
+    return t.bands
+        .map((b) => ({ b, min: runs.filter((r) => r.band === b).reduce((sum, r) => sum + r.min, 0) }))
+        .filter((x) => x.min)
+        .map((x) => `${x.b.name} ${hoursText(x.min)}`)
+        .join(' · ');
+}
+
+export function scheduleTemplates(t) {
+    if (t.bands.length !== 2) return [{ tpl: 'all', label: 'Všetko najlacnejšie', soft: true }];
+    return [
+        { tpl: '20h', label: 'Lacno 20 h, 4 h drahé', soft: false },
+        { tpl: 'noc8', label: 'Lacno 8 h v noci', soft: false },
+        { tpl: 'all', label: 'Všetko lacné', soft: true },
+    ];
+}
+
+export const EXCEPTIONS =  ([
+    { what: 'none', title: 'Áno, každý deň rovnako', sub: 'jeden rozvrh na celý rok' },
+    { what: 'weekend', title: 'Cez víkend je to inak', sub: 'sobota a nedeľa majú vlastný rozvrh' },
+    { what: 'season', title: 'V časti roka je to inak', sub: 'napríklad letná a zimná sadzba' },
+]);
+
+export function priceCheck(t) {
+    const only = (text, ok = false) => ({ auto: null, text, ok, fix: false });
+    if (t.bands.length === 1) return only('Pri jednej cene je pásmo vždy bežné, pás plánu dňa farbí len slnko.');
+    if (!t.bands.some((b) => b.price !== null)) return only('Bez cien appka použije úrovne, ktoré majú pásma teraz.');
+    const auto = autoLevels(t.bands);
+    if (!auto) return only('Doplň ceny všetkých pásiem a navrhnem, ktoré je lacné a ktoré drahé.');
+    const list = t.bands.map((b) => ({
+        level: auto[b.id],
+        text: `${b.name} · ${fmt2( (b.price))} ${t.currency} → ${LEVELS[auto[b.id]].label}`,
+    }));
+    const clash = t.bands.filter((b) => auto[b.id] !== b.level);
+    if (!clash.length) return { auto: list, text: 'Úrovne pásiem sedia s cenami.', ok: true, fix: false };
+    return {
+        auto: list,
+        text: `Podľa cien by ${clash.map((b) => `${b.name} bolo ${LEVELS[auto[b.id]].label}`).join(' a ')}, máš to inak.`,
+        ok: false,
+        fix: true,
+    };
+}
+
+export const PREBYTOK = { nic: 'Nič', vykup: 'Výkup', vb: 'Virtuálna batéria' };
+export const ZLOZKY = { dist: 'každé pásmo', popDod: 'dodávateľ', popDist: 'distribúcia', vykup: 'výkup za kWh' };
+export const VYUCTOVANIE = { zuctovanie: 'zúčtované do', odber: 'odber zo siete', dodavka: 'dodávka do siete' };
+
+function cenyPasiem(t, cena) {
+    const suma = ( id) => `${fmt2(cena(id))} ${t.currency}`;
+    if (t.bands.length === 1) return suma(t.bands[0].id);
+    const casti = t.bands.map((b) => `${suma(b.id)} ${/^[vfVF]/.test(b.name) ? 'vo' : 'v'} ${b.name}`);
+    return `${casti.slice(0, -1).join(', ')} a ${casti[casti.length - 1]}`;
+}
+
+const tisice = (n) => String(Math.round(n)).replace(/\B(?=(\d{3})+$)/g, ' ');
+
+export function cenyTexty(t) {
+    if (!poZlozkach(t)) {
+        const ceny = tariffPricesText(t);
+        return {
+            prebytok: null,
+            celkom: null,
+            stara: ceny
+                ? `Teraz máš celkovú cenu ${ceny}. Keď doplníš elektrinu od dodávateľa pri každom pásme, appka ju dopočíta zo zložiek.`
+                : null,
+        };
+    }
+    const z = t.zlozky;
+    const r = cenyRiadenia(t);
+    const usetri = cenyPasiem(t, (id) => (r.siet[id] ?? 0) - r.slnko);
+    const vbPlus = z.prebytok === 'vb' && r.slnko === 0;
+    const uvod = {
+        nic: 'Prebytok do siete nezarobí nič.',
+        vykup: `Za kWh prebytku dostaneš ${fmt2(z.vykup ?? 0)} ${t.currency}.`,
+        vb: vbPlus
+            ? 'Za rok dodáš viac, než odoberieš - batéria pokryje všetku elektrinu od dodávateľa.'
+            : `Batéria odpočíta prebytok ${t.bands.length === 2 ? `napoly z ${t.bands[0].name} a napoly z ${t.bands[1].name}` : t.bands.length > 2 ? 'rovným dielom z každého pásma' : 'z ceny elektriny'}.`,
+    }[z.prebytok];
+    const poplatky = (z.popDod ?? 0) + (z.popDist ?? 0) > 0;
+    const rozpocet = !poplatky
+        ? ''
+        : z.odber
+          ? ` - ročné poplatky appka rozpočíta na ${tisice(z.odber)} kWh odberu za rok`
+          : ` - ročné poplatky appka rozpočíta na odhad ${tisice(odberRoka(z))} kWh, doplň odber z faktúry`;
+    return {
+        prebytok: `${uvod} Slnko rovno do spotrebičov ušetrí ${usetri} na kWh.`,
+        celkom: `So všetkým spolu stojí kWh asi ${cenyPasiem(t, (id) =>  (t.bands.find((b) => b.id === id)?.price))}${rozpocet}. Tieto ceny ukazuje Štatistika.`,
+        stara: null,
+    };
+}
+
+export function vyuctovanieModel(s, dnes) {
+    const t = s.tariff;
+    const z = t.zlozky;
+    const termin = textTerminu(pripomienkaCien(t, dnes));
+    const pridaj = ( veta) => (termin ? [veta, termin] : [veta]);
+    if (z && odberZoZdroja(t, s.zdroj, dnes)) return { odber: false, dodavka: false, vety: pridaj(vetaMerania(z)) };
+    const vb = z?.prebytok === 'vb';
+    return {
+        odber: true,
+        dodavka: vb,
+        vety: pridaj(
+            (z && vetaPoMerani(z)) || (vb ? 'Odber a dodávku za rok nájdeš na vyúčtovaní.' : 'Odber za rok nájdeš na vyúčtovaní.'),
+        ),
+    };
+}
+
+function vetaMerania(z) {
+    const dodavka = z.dodavka === null ? '' : ` a ${tisice(z.dodavka)} kWh do siete`;
+    return `Za posledný rok ${tisice( (z.odber))} kWh zo siete${dodavka}, z merania ${menoZnacky( (z.odberZ))}.`;
+}
+
+function vetaPoMerani(z) {
+    const meno = z.odberZ && z.odberZ !== ODBER_FAKTURA && z.odberD ? menoZnacky(z.odberZ) : '';
+    return meno && z.odberD ? `Naposledy z merania ${meno} ${datumText(z.odberD, true)}, skontroluj podľa faktúry.` : null;
+}
+
+export function plantHero(s) {
+    const check = checkSettings(s);
+    if (check.kwp === null || !hasSite(s)) return null;
+    return {
+        name: s.site.name,
+        kwp: check.kwp,
+        south: s.site.lat < 0,
+        planes: `Plochy panelov: ${s.plant.strings.map((x) => `${dirName(x.azimuthDeg).toLowerCase()} ${x.panels} panelov`).join(', ')}`,
+    };
+}
+
+export function summaryRows(s, state) {
+    const wpExtra = state.setupKwp !== null ? `dopočítané z ${kwpText(state.setupKwp)}` : '';
+    const prices = tariffPricesText(s.tariff);
+    return [
+        { key: 'lokalita', icon: 'poloha', az: null, label: 'Poloha', value: s.site.name || '–', extra: '', guess: false },
+        {
+            key: 'panel',
+            icon: 'panel',
+            az: null,
+            label: 'Panel',
+            value: Number.isFinite(s.plant.panelWp) ? `${Math.round(s.plant.panelWp)} Wp` : '–',
+            extra: wpExtra,
+            guess: !wpExtra && state.setupPick.wp === 'guess',
+        },
+        ...s.plant.strings.map((x, i) => ({
+            key: `roof:${i}`,
+            icon: '',
+            az:  (x.azimuthDeg),
+            label: `Plocha ${i + 1}`,
+            value: `${dirName(x.azimuthDeg)} · ${x.tiltDeg}° · ${x.panels} panelov`,
+            extra: roofKwp(s, x) ?? '–',
+            guess: false,
+        })),
+        {
+            key: 'menic',
+            icon: 'menic',
+            az: null,
+            label: 'Menič',
+            value: Number.isFinite(s.plant.acLimitKw) ? kwText(s.plant.acLimitKw) : '–',
+            extra: '',
+            guess: state.setupPick.ac === 'guess',
+        },
+        {
+            key: 'meranie',
+            icon: 'meranie',
+            az: null,
+            label: 'Živé meranie',
+            value: s.zdroj ? zdrojText(s.zdroj) : 'bez merania, odhad z predpovede',
+            extra: '',
+            guess: false,
+        },
+        { key: 'tarifa', icon: '', az: null, label: 'Tarifa', value: tariffHint(s.tariff), extra: prices || 'bez cien', guess: false },
+    ];
+}
+
+export const GUESS_MARK = 'odhad · oprav, keď zistíš';
+
+export const IMPORT_OFFER = { title: 'Prevziať nastavenie?', accept: 'Prevziať', decline: 'Nie, ďakujem', close: 'Zavrieť' };
+
+export const LINK_ERRORS = {
+    poskodeny: {
+        title: 'Tento odkaz neviem prevziať',
+        text: 'Je neúplný alebo poškodený. Skontroluj, či si skopíroval celý, alebo si vypýtaj nový.',
+        paste: 'Tento odkaz neobsahuje nastavenie elektrárne. Skontroluj, či si skopíroval celý.',
+    },
+    novsi: {
+        title: 'Odkaz je z novšej verzie appky',
+        text: 'Aktualizuj appku a otvor odkaz znova. Nastavenie v ňom je v poriadku.',
+        paste: 'Odkaz je z novšej verzie appky. Aktualizuj ju a vlož ho znova.',
+    },
+};
+
+export function importOfferText(s, known) {
+    const live = s.zdroj ? ' · so živým meraním' : '';
+    const replaces = known !== 'elektraren' ? '' : ' Nahradí tvoje doterajšie nastavenie.';
+    return `${settingsHint(s)}${live}.${replaces}`;
+}

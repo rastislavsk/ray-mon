@@ -1,0 +1,288 @@
+import { bojlerInfoZ } from './bojler.js';
+import { REFRESH } from './config.js';
+import { nbServer } from './huawei-nb.js';
+import { kioskApiUrl } from './kiosk.js';
+import { validatePv } from './schema.js';
+import { solaxUrl } from './solax.js';
+import { odberZMerania } from './tarifa-ceny.js';
+import { isObj } from './valid.js';
+
+export const SPOSOBY = [
+    {
+        id: 'huawei-northbound',
+        znacka: 'huawei',
+        nazov: 'API účet od inštalatéra',
+        pod: 'Súkromný účet len na čítanie. Zriadi ti ho inštalatér, ty ho len vložíš.',
+        tagy: ['inštalatér', 'pár dní', 'najbezpečnejšie'],
+        kroky: [
+            'Pošli inštalatérovi správu nižšie. Takýto účet vie zriadiť len firma, ktorá elektráreň spravuje vo FusionSolar.',
+            'Keď ti pošle meno, heslo a adresu servera, vráť sa sem a vlož ich.',
+        ],
+        sprava: 'Dobrý deň,\nprosím o zriadenie Northbound API účtu vo FusionSolar pre moju elektráreň (Northbound Management). Stačí prístup len na čítanie údajov o výrobe. Pošlite mi prosím meno a heslo účtu a adresu servera FusionSolar (napríklad eu5.fusionsolar.huawei.com).\nĎakujem',
+        pola: [
+            { id: 'meno', lbl: 'Meno API účtu', ph: 'meno' },
+            { id: 'heslo', lbl: 'Heslo API účtu', ph: 'heslo', tajne: true },
+            { id: 'server', lbl: 'Server FusionSolar', ph: 'eu5.fusionsolar.huawei.com', typ: 'url', pamat: true },
+        ],
+        pozn: 'Huawei dovolí meranie len raz za 5 minút, appka sa pýta rovnako často.',
+        zrusenie: 'Účet zruší inštalatér vo FusionSolar (Northbound Management).',
+        neplati: 'Huawei prestal prijímať meno a heslo API účtu. Inštalatér mohol heslo zmeniť alebo účet zrušiť.',
+        intervalMs: 5 * 60 * 1000,
+        sietRok: true,
+        over: (u) => !!nbServer(u.server),
+    },
+    {
+        id: 'huawei-kiosk',
+        znacka: 'huawei',
+        nazov: 'Odkaz na kiosk',
+        pod: 'Verejný odkaz na výrobu z appky FusionSolar. Kto ho má, vidí tvoju výrobu.',
+        tagy: ['ty', '2 minúty', 'hneď'],
+        kroky: ['V appke FusionSolar otvor svoju elektráreň.', 'Zvoľ zdieľanie cez kiosk a skopíruj odkaz.', 'Vlož ho sem.'],
+        pola: [{ id: 'odkaz', lbl: 'Odkaz na kiosk', ph: 'Odkaz na kiosk FusionSolar', typ: 'url' }],
+        zrusenie: 'Kiosk vypneš v appke FusionSolar pri zdieľaní elektrárne.',
+        neplati: 'Odkaz na kiosk prestal fungovať. Kiosk mohol byť vo FusionSolar vypnutý alebo vytvorený nanovo, vtedy má nový odkaz.',
+        intervalMs: REFRESH.dataMs,
+        over: (u) => !!kioskApiUrl(u.odkaz),
+    },
+    {
+        id: 'foxess-kluc',
+        znacka: 'foxess',
+        nazov: 'Kľúč z FoxESS Cloud',
+        pod: 'Kľúč si vygeneruješ sám na webe FoxESS Cloud.',
+        tagy: ['ty', '3 minúty'],
+        kroky: [
+            'Prihlás sa na foxesscloud.com.',
+            'Ikona vpravo hore → User Profile → API Management.',
+            'Vygeneruj kľúč. Ukáže sa len raz, hneď ho skopíruj a vlož sem.',
+        ],
+        pola: [{ id: 'kluc', lbl: 'API kľúč', ph: 'kľúč', tajne: true }],
+        pozn: 'Fox ESS dovolí 1 440 dopytov denne, appka sa preto pýta každé 3 minúty.',
+        zrusenie: 'Kľúč zrušíš na foxesscloud.com vygenerovaním nového (User Profile → API Management).',
+        neplati: 'Fox ESS prestal prijímať kľúč. Keď na foxesscloud.com vygeneruješ nový kľúč, starý prestane platiť.',
+        intervalMs: 3 * 60 * 1000,
+    },
+    {
+        id: 'solax-token',
+        znacka: 'solax',
+        nazov: 'Token zo SolaX Cloud',
+        pod: 'Token si skopíruješ sám, k nemu číslo Wi-Fi modulu.',
+        tagy: ['ty', '3 minúty'],
+        kroky: [
+            'Prihlás sa na solaxcloud.com a otvor Service → API.',
+            'Skopíruj tokenID.',
+            'Registračné číslo je na štítku Wi-Fi modulu v meniči (Registration No.).',
+        ],
+        pola: [
+            { id: 'token', lbl: 'Token', ph: 'tokenID', tajne: true },
+            { id: 'sn', lbl: 'Registračné číslo modulu', ph: '10 znakov' },
+        ],
+        pozn: 'SolaX obnovuje dáta raz za 5 minút, appka sa pýta rovnako často.',
+        zrusenie: 'Token spravuješ v SolaX Cloud v časti Service → API.',
+        neplati: 'SolaX prestal prijímať token. Mohol sa zmeniť v SolaX Cloud (Service → API).',
+        intervalMs: 5 * 60 * 1000,
+        over: (u) => !!solaxUrl(u.token, u.sn),
+    },
+    {
+        id: 'solis-kluc',
+        znacka: 'solis',
+        nazov: 'Kľúč od podpory Solis',
+        pod: 'O kľúč požiadaš podporu Solis, potom ho skopíruješ zo SolisCloud.',
+        tagy: ['podpora Solis', 'pár dní'],
+        kroky: [
+            'Pošli podpore Solis správu nižšie. API prístup zapína technická podpora Solis.',
+            'Keď ho zapnú, otvor na soliscloud.com Account → Basic Settings → API Management.',
+            'Skopíruj API ID a API Secret a vlož ich sem.',
+        ],
+        sprava: 'Dobrý deň,\nprosím o zapnutie API prístupu pre môj účet SolisCloud: [e-mail účtu]. Prístup potrebujem len na čítanie údajov o výrobe mojej elektrárne.\nĎakujem',
+        pola: [
+            { id: 'keyId', lbl: 'API ID', ph: 'API ID' },
+            { id: 'secret', lbl: 'API Secret', ph: 'API Secret', tajne: true },
+        ],
+        pozn: 'Solis obnovuje dáta raz za 5 minút, appka sa pýta rovnako často.',
+        zrusenie: 'Kľúč spravuješ na soliscloud.com v časti API Management.',
+        neplati: 'Solis prestal prijímať kľúč. Mohol byť v SolisCloud zmenený, alebo ho podpora vypla.',
+        intervalMs: 5 * 60 * 1000,
+    },
+    {
+        id: 'deye-aplikacia',
+        znacka: 'deye',
+        nazov: 'Vlastná aplikácia v Deye Cloud',
+        pod: 'Na portáli Deye si sám vytvoríš aplikáciu a k nej zadáš prihlásenie do Deye Cloud.',
+        tagy: ['ty', '5 minút'],
+        kroky: [
+            'Otvor developer.deyecloud.com a prihlás sa účtom Deye Cloud.',
+            'Application → vytvor novú aplikáciu (stačí meno, napr. RAY-MON).',
+            'Skopíruj AppId a AppSecret a vlož ich sem. K nim e-mail a heslo do Deye Cloud.',
+        ],
+        pola: [
+            { id: 'appId', lbl: 'AppId', ph: 'AppId' },
+            { id: 'appSecret', lbl: 'AppSecret', ph: 'AppSecret', tajne: true },
+            { id: 'email', lbl: 'E-mail Deye Cloud', ph: 'tvoj e-mail', typ: 'email' },
+            { id: 'heslo', lbl: 'Heslo Deye Cloud', ph: 'heslo', tajne: true },
+        ],
+        pozn: 'Heslo appka pošle Deye len raz a neuloží ho. Prístup od Deye platí 60 dní, potom Deye pripoj znova.',
+        zrusenie: 'Aplikáciu zmažeš na developer.deyecloud.com, prístup tým zanikne.',
+        neplati: 'Deye prestal prijímať prístup. Aplikácia na developer.deyecloud.com mohla byť zmazaná.',
+        vyprsal: 'Prístup od Deye vypršal. Deye ho dáva na 60 dní, potom treba zadať heslo znova.',
+        obnova: { pola: ['heslo'], text: 'Deye dáva prístup na 60 dní. Obnovíš ho heslom do Deye Cloud, ostatné údaje appka má.' },
+        intervalMs: 2 * 60 * 1000,
+    },
+    {
+        id: 'victron-token',
+        znacka: 'victron',
+        nazov: 'Prístupový token z VRM',
+        pod: 'Token si vytvoríš sám v portáli VRM.',
+        tagy: ['ty', '3 minúty'],
+        kroky: ['Prihlás sa na vrm.victronenergy.com.', 'Preferences → Integrations → Access tokens → Add.', 'Token skopíruj a vlož sem.'],
+        pola: [{ id: 'token', lbl: 'Prístupový token', ph: 'token', tajne: true }],
+        pozn: 'Victron posiela výkon a celkovú výrobu, dnešnú výrobu appka dopočítať nevie.',
+        zrusenie: 'Token zrušíš v portáli VRM tam, kde si ho vytvoril (Access tokens).',
+        neplati: 'Victron prestal prijímať token. Mohol byť vo VRM zmazaný.',
+        intervalMs: REFRESH.dataMs,
+    },
+];
+
+export const ZNACKY = [
+    { id: 'huawei', meno: 'Huawei', sposoby: ['huawei-northbound', 'huawei-kiosk'], overena: true },
+    { id: 'foxess', meno: 'Fox ESS', sposoby: ['foxess-kluc'] },
+    { id: 'solax', meno: 'SolaX', sposoby: ['solax-token'] },
+    { id: 'victron', meno: 'Victron', sposoby: ['victron-token'] },
+    { id: 'solis', meno: 'Solis', sposoby: ['solis-kluc'] },
+    { id: 'deye', meno: 'Deye', sposoby: ['deye-aplikacia'] },
+    {
+        id: 'solaredge',
+        meno: 'SolarEdge',
+        nie: 'Doterajší kľúč z portálu SolarEdge končí 1. 11. 2026 a nový spôsob je len pre vývojárov.',
+    },
+    { id: 'enphase', meno: 'Enphase', nie: 'Enphase dáva údaje len aplikáciám registrovaným u nich.' },
+    { id: 'sungrow', meno: 'Sungrow', nie: 'Sungrow dáva údaje len aplikáciám registrovaným a schváleným u nich.' },
+    { id: 'fronius', meno: 'Fronius', nie: 'Fronius dáva údaje cez internet len firmám, za poplatok.' },
+    { id: 'sma', meno: 'SMA', nie: 'SMA dáva údaje len firmám so zmluvou, za mesačný poplatok.' },
+    { id: 'goodwe', meno: 'GoodWe', nie: 'GoodWe dáva údaje len firmám a dodávateľom s licenciou.' },
+    { id: 'growatt', meno: 'Growatt', nie: 'Growatt zatiaľ nezverejnil, ako sa k údajom dostať.' },
+];
+
+export const sposobOf = (id) => SPOSOBY.find((x) => x.id === id) ?? null;
+
+export const znackaOf = (id) => ZNACKY.find((x) => x.id === id) ?? null;
+
+export function sposobyOf(z) {
+    return 'sposoby' in z ? z.sposoby.map(sposobOf).filter((x) => x !== null) : [];
+}
+
+export const jeBeta = (z) => 'sposoby' in z && !z.overena;
+
+export function novePripojenie(pred, po) {
+    return !!po && po.pecat !== pred?.pecat;
+}
+
+export function menoZnacky(sposob) {
+    const s = sposobOf(sposob);
+    const z = s && znackaOf(s.znacka);
+    return z ? z.meno : '';
+}
+
+export function zdrojText(z) {
+    const sposob = sposobOf(z.sposob);
+    return [menoZnacky(z.sposob), z.nazov || (sposob ? sposob.nazov.toLowerCase() : '')].filter(Boolean).join(' · ');
+}
+
+const PECAT_RE = /^v1\.[A-Za-z0-9_-]{20,8000}$/;
+
+export const isPecat = (pecat) => PECAT_RE.test(pecat);
+
+export function parseZdroj(raw, legacyKiosk) {
+    if (isObj(raw)) {
+        const o =  (raw);
+        const sposob = typeof o.sposob === 'string' ? o.sposob : '';
+        const pecat = typeof o.pecat === 'string' ? o.pecat : '';
+        const nazov = typeof o.nazov === 'string' ? o.nazov.slice(0, 80) : '';
+        if (!sposobOf(sposob)) return null;
+        if (isPecat(pecat)) return isIso(o.platiDo) ? { sposob, pecat, nazov, platiDo: o.platiDo } : { sposob, pecat, nazov };
+        if (sposob === 'huawei-kiosk' && kioskApiUrl(pecat)) return { sposob, pecat, nazov };
+        return null;
+    }
+    if (typeof legacyKiosk === 'string' && kioskApiUrl(legacyKiosk)) return { sposob: 'huawei-kiosk', pecat: legacyKiosk, nazov: '' };
+    return null;
+}
+
+export const isIso = (v) => typeof v === 'string' && v.length <= 30 && /^\d{4}-\d{2}-\d{2}T/.test(v) && Number.isFinite(Date.parse(v));
+
+export const polaOf = (s, obnova = false) => (obnova && s.obnova ? s.pola.filter((p) => s.obnova?.pola.includes(p.id)) : s.pola);
+
+const pamatPola = (s) => s.pola.filter((p) => p.pamat && !p.tajne);
+
+export function pamatZ(raw) {
+     const out = {};
+    if (!isObj(raw)) return out;
+    for (const [id, pola] of Object.entries(raw)) {
+        const s = sposobOf(id);
+        if (!s || !isObj(pola)) continue;
+        const z = pamatSposobu({ [id]:  (pola) }, id);
+        if (Object.keys(z).length) out[id] = z;
+    }
+    return out;
+}
+
+export function pamatSposobu(pamat, sposob) {
+    const s = sposobOf(sposob);
+    const ulozene = pamat[sposob];
+     const out = {};
+    if (!s || !ulozene) return out;
+    for (const p of pamatPola(s)) {
+        const v = ulozene[p.id];
+        if (typeof v === 'string' && v && v.length <= 200) out[p.id] = v;
+    }
+    return out;
+}
+
+export function pamatPo(pamat, sposob, udaje) {
+    const s = sposobOf(sposob);
+    if (!s) return pamat;
+     const nove = {};
+    for (const p of pamatPola(s)) if (udaje[p.id]) nove[p.id] = udaje[p.id];
+    if (!Object.keys(nove).length) return pamat;
+    const spolu = { ...pamat[sposob], ...nove };
+    return JSON.stringify(spolu) === JSON.stringify(pamat[sposob]) ? pamat : { ...pamat, [sposob]: spolu };
+}
+
+export function udajeOk(sposob, udaje, obnova = false) {
+    const s = sposobOf(sposob);
+    if (!s || !polaOf(s, obnova).every((p) => !!udaje[p.id])) return false;
+    return s.over ? s.over(udaje) : true;
+}
+
+const DUE_SLACK_MS = 10 * 1000;
+
+export function pvDue(zdroj, pv, now, lastAt = 0) {
+    const s = sposobOf(zdroj.sposob);
+    const posledne = Math.max(pv ? Date.parse(pv.updatedAt) || 0 : 0, lastAt);
+    if (!posledne || !s) return true;
+    return now.getTime() - posledne >= s.intervalMs - DUE_SLACK_MS;
+}
+
+export function parseRytmus(raw) {
+    if (!isObj(raw)) return null;
+    const o =  (raw);
+    if (typeof o.sposob !== 'string' || typeof o.nazov !== 'string' || !Number.isFinite(o.at)) return null;
+    const pv = o.pv && validatePv(o.pv).length === 0 ?  (o.pv) : null;
+    return { sposob: o.sposob, nazov: o.nazov, at:  (o.at), pv, bojler: pv ? bojlerInfoZ(o.bojler) : null };
+}
+
+export const rytmusOf = (r, zdroj) => (r && zdroj && r.sposob === zdroj.sposob && r.nazov === zdroj.nazov ? r : null);
+
+export function dalsiRytmus(prev, zdroj, now, pv, bojler = null) {
+    const stary = rytmusOf(prev, zdroj);
+    const meranie = pv ? { pv, bojler } : { pv: stary?.pv ?? null, bojler: stary?.bojler ?? null };
+    return { sposob: zdroj.sposob, nazov: zdroj.nazov, at: now.getTime(), ...meranie };
+}
+
+export function rytmusSBojlerom(r, zdroj, bojler) {
+    const moj = rytmusOf(r, zdroj);
+    return moj && moj.pv ? { ...moj, bojler } : null;
+}
+
+export function odberZoZdroja(t, zdroj, dnes) {
+    const sposob = zdroj ? sposobOf(zdroj.sposob) : null;
+    return !!t.zlozky && !!zdroj && odberZMerania(t.zlozky, zdroj.sposob, !!sposob?.sietRok, dnes);
+}

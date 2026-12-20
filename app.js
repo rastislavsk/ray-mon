@@ -1,0 +1,95 @@
+import { incomingSettings, linkHash, readLink } from './shared/settings.js';
+import { initUrlMirror } from './web/settings-store.js';
+import { createStore } from './web/store.js';
+import {
+    dropOldStored,
+    loadDayLog,
+    loadTeplomer,
+    loadKlimaNast,
+    loadIzbaPohodlie,
+    loadDoma,
+    loadBezi,
+    loadBojlerOznam,
+    loadBojlerTerminOznam,
+    loadZasuvkaOznam,
+    loadAutoOznam,
+    loadRanna,
+    loadTrasy,
+    loadLook,
+    loadRadar,
+    loadOdmietnutie,
+    loadPripojPamat,
+    loadOznamenia,
+    loadSettings,
+    loadSite,
+    loadVlastnaAdresa,
+    loadVymazane,
+} from './web/storage.js';
+import { initOznamZosulad, initOznamZrkadlo, oznamStav } from './web/oznamenia.js';
+import { initOznamKlik } from './web/oznamenia-klik.js';
+import { initHesloOko } from './web/heslo-oko.js';
+import { initBezZoomu } from './web/bez-zoomu.js';
+import { obnovOznamBojlera } from './web/bojler-oznam.js';
+import { obnovOznamAuta } from './web/auto-nabija.js';
+import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
+import { collectDom } from './web/dom.js';
+import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
+import { initInteractions } from './web/interactions.js';
+import { initParts, preloadParts } from './web/parts.js';
+import { render } from './web/render/index.js';
+import { initialState, layoutOf } from './web/state.js';
+
+const dom = collectDom();
+const saved = loadSettings();
+const site = saved ? null : loadSite();
+const hash = linkHash(location.pathname, location.hash, loadVlastnaAdresa(), saved !== null || loadVymazane());
+const link = readLink(hash);
+const linked = link?.settings ?? null;
+const incoming = incomingSettings(linked, saved);
+dropOldStored();
+const store = createStore(
+    initialState(new Date(), {
+        saved,
+        site,
+        incoming,
+        linkError: link?.error ?? null,
+        dayLog: loadDayLog(),
+        ranna: loadRanna(),
+        trasy: loadTrasy(),
+        online: navigator.onLine,
+        pristup: loadOdmietnutie(),
+        look: loadLook(),
+        ...loadRadar(),
+        layout: layoutOf(window.innerWidth),
+        oznamenia: loadOznamenia(),
+        oznamStav: oznamStav(),
+        doma: loadDoma(),
+        bezi: loadBezi(),
+        bojlerOznam: loadBojlerOznam(),
+        bojlerTerminOznam: loadBojlerTerminOznam(),
+        autoOznam: loadAutoOznam(),
+        teplomer: loadTeplomer(),
+        klimaNast: loadKlimaNast(),
+        izbaPohodlie: loadIzbaPohodlie(),
+        zasuvkaOznam: loadZasuvkaOznam(),
+        pripojPamat: loadPripojPamat(),
+    }),
+);
+
+initUrlMirror(store);
+initOznamZrkadlo(store, './');
+initOznamZosulad(store);
+obnovOznamBojlera(store);
+obnovOznamAuta(store);
+obnovOznamZasuvky(store);
+initCenyPripomienka(store);
+initCenyBublina(store, dom);
+const refresh = initInteractions(store, dom);
+await initParts(store, dom, refresh);
+store.subscribe((state) => render(state, dom));
+render(store.get(), dom);
+initOznamKlik(store, dom);
+initHesloOko();
+initBezZoomu();
+refresh();
+preloadParts(store, dom, refresh);
