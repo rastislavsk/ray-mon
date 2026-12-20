@@ -255,9 +255,9 @@ export function sedemDetail(input, devices) {
     return { dni, krok, maxKw: Math.ceil(max / krok) * krok };
 }
 
-export const slovoIkony = (ikona) => (ikona === 'dazd' ? 'dážď' : ikona === 'sneh' ? 'sneh' : ikona ? SKY_WORDS[ikona] : '');
+const slovoIkony = (ikona) => (ikona === 'dazd' ? 'dážď' : ikona === 'sneh' ? 'sneh' : ikona ? SKY_WORDS[ikona] : '');
 
-export function pasDni(sd, sel) {
+export function pasDni(sd) {
     return sd.dni.map((d) => {
         const kratko = dayNameShort(d.day.date);
         const ikona = ikonaDna(d.day);
@@ -268,13 +268,18 @@ export function pasDni(sd, sel) {
             kratko,
             ikona,
             teploty,
-            current: d.index === sel,
             label: [teploty ? `${kratko} ${teploty.max} ${teploty.min}` : kratko, weekDayLong(d.day.date, d.index), slovoIkony(ikona)]
                 .filter(Boolean)
                 .join(', '),
         };
     });
 }
+
+export const menaDni = (sd, sel) =>
+    sd.dni.map((d) => {
+        const kratko = dayNameShort(d.day.date);
+        return { index: d.index, kratko, current: d.index === sel, label: `${kratko}, ${weekDayLong(d.day.date, d.index)}` };
+    });
 
 export function detailDna(input, sd, index, voice = 'drzy') {
     const T = voiceTexts(voice).SEDEM_TEXTS;

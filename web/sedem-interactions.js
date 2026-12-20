@@ -75,6 +75,10 @@ export function initSedem(store, dom, refresh) {
         if (row instanceof HTMLElement)
             store.setState({ weekDetail: 'day', weekDay: Number(row.dataset.day), weekHour: null, panel: '7dni' });
     });
+    dom.sdWeekStrip.addEventListener('click', (e) => {
+        const chip = e.target instanceof Element ? e.target.closest('[data-day]') : null;
+        if (chip instanceof HTMLElement) store.setState({ weekDetail: 'day', weekDay: Number(chip.dataset.day), weekHour: null });
+    });
     dom.sdSum.addEventListener('click', () => store.setState({ weekDetail: 'week', weekCell: null, panel: '7dni' }));
     for (const btn of [dom.sdDayBack, dom.sdWeekBack]) btn.addEventListener('click', () => closeDetail(store));
     document.addEventListener('keydown', (e) => {

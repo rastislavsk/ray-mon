@@ -9,5 +9,6 @@ export function stepBack(store, patch) {
 }
 
 export function closeDetail(store) {
-    stepBack(store, { weekDetail: null });
+    const zTyzdna = store.get().weekDetail === 'day' && navPrevFrom(history.state)?.detail === 'week';
+    stepBack(store, { weekDetail: zTyzdna ? 'week' : null });
 }

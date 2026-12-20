@@ -72,13 +72,13 @@ export function sedemWindowsText(windows) {
     return `na veľké spotrebiče slnko stačí od ${windows.map((w) => `${hm(w.from)} do ${endHm(w.to)}`).join(' a od ')}`;
 }
 
-export function sedemRowText({ shown, temps, kwh, name, word, windows, estimate }) {
+export function sedemRowText({ shown, pct, kwh, name, windows, estimate }) {
     const parts = [
         shown,
-        temps,
+        pct,
         `${kwh} kWh`,
-        name === shown ? '' : name,
-        word,
+        name,
+        `slnko pokryje ${pct} spotreby`,
         sedemWindowsText(windows),
         estimate ? 'odhad pre typickú strechu' : '',
     ];

@@ -1,16 +1,11 @@
 import { installedKw, KOPEC, SEDEM_NADPIS } from './config.js';
-import { dateParts, dayNameShort, weekDayName, weekDayShort } from './format.js';
-import { sedemGuessText, sedemRowText, sedemTitle, sedemWeekText, teplotyText, voiceTexts } from './messages.js';
+import { dayNameShort, weekDayName } from './format.js';
+import { sedemGuessText, sedemRowText, sedemTitle, sedemWeekText, voiceTexts } from './messages.js';
 import { sunWindows } from './mozem-jadro.js';
 import { offlineLead } from './mozem-sky.js';
-import { ikonaDna, slovoIkony } from './sedem-detail.js';
-import { hodinyTyzdna, suctyTyzdna } from './sedem-tyzden.js';
+import { hodinyTyzdna, percentoSlnka, suctyTyzdna } from './sedem-tyzden.js';
 
 const r1 = (v) => Math.round(v * 10) / 10;
-
-export function rowName(date, index) {
-    return index < 2 ? weekDayShort(date, index) : `${dayNameShort(date)} ${dateParts(date).day}.`;
-}
 
 export function sedemModel(input, sd, { online = true, voice = 'drzy' } = {}) {
     const SEDEM_TEXTS = voiceTexts(voice).SEDEM_TEXTS;
@@ -62,18 +57,16 @@ function riadky(sd, estimate) {
         rows: sd.dni.map((d, i) => {
             const { day } = d;
             const windows = sunWindows(d.plan);
-            const weather = ikonaDna(day);
-            const shown = rowName(day.date, i);
+            const shown = dayNameShort(day.date);
+            const pct = `${percentoSlnka(d.spotreba)}\u00a0%`;
             const kwh = `${estimate ? '~' : ''}${Math.round(day.kwhTotal)}`;
-            const temps = teplotyText(day.tempMinC, day.tempMaxC);
             return {
                 index: i,
                 name: shown,
-                temps,
-                weather,
+                pct,
                 kwh,
                 hill: { ...kopec(d.pol, windows, os, maxKw), ticks: os.popisky.map((h) => r1(podiel(h) * KOPEC.w)) },
-                label: sedemRowText({ shown, temps, kwh, name: weekDayName(day.date, i), word: slovoIkony(weather), windows, estimate }),
+                label: sedemRowText({ shown, pct, kwh, name: weekDayName(day.date, i), windows, estimate }),
             };
         }),
     };

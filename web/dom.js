@@ -268,7 +268,6 @@ function sedemDenDom() {
     return {
         sdDay: byId('sd-day'),
         sdDayBack: byId('sd-day-back'),
-        sdDayBackText: byId('sd-day-back-text'),
         sdDayStrip: byId('sd-day-strip'),
         sdDayPager: byId('sd-day-pager'),
         sdDayTrack: byId('sd-day-track'),
@@ -305,6 +304,7 @@ function sedemTyzdenDom() {
         sdWeekBackText: byId('sd-week-back-text'),
         sdWeekTitle: byId('sd-week-title'),
         sdWeekRange: byId('sd-week-range'),
+        sdWeekStrip: byId('sd-week-strip'),
         sdWeekVelke: byId('sd-week-velke'),
         sdWeekKwh: byId('sd-week-kwh'),
         sdWeekVeta: byId('sd-week-veta'),

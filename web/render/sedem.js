@@ -1,7 +1,7 @@
 import { escapeHtml, weekDayPosition } from '../../shared/format.js';
 import { voiceTexts } from '../../shared/messages.js';
 import { KOPEC } from '../../shared/config.js';
-import { detailDna, GRAF, odcitanieHodiny, pasDni, sedemDetail } from '../../shared/sedem-detail.js';
+import { detailDna, GRAF, menaDni, odcitanieHodiny, pasDni, sedemDetail } from '../../shared/sedem-detail.js';
 import { sedemModel } from '../../shared/sedem-dni.js';
 import { odcitanieMapy, tyzdenModel } from '../../shared/sedem-tyzden.js';
 import { spotrebicePlanu } from '../../shared/spotreba-dna.js';
@@ -21,8 +21,7 @@ const rowsHtml = (rows) =>
         .map(
             (r) =>
                 `<button type="button" class="day" data-day="${r.index}" aria-label="${escapeHtml(r.label)}">` +
-                `<span class="dn"><b>${escapeHtml(r.name)}</b>${r.temps ? ` <small>${escapeHtml(r.temps)}</small>` : ''}</span> ` +
-                (r.weather ? weatherIcon(r.weather) : '<span class="wi"></span>') +
+                `<b class="dn">${escapeHtml(r.name)}</b> <span class="dp">${escapeHtml(r.pct)}</span>` +
                 kopecSvg(r.hill) +
                 ` <em>${escapeHtml(r.kwh)} <small>kWh</small></em></button>`,
         )
@@ -56,7 +55,7 @@ function renderList(m, dom, SEDEM_TEXTS) {
     setHtml(dom.sdHours, m.hours.map((h) => `<span style="left:${h.left}%">${h.text}</span>`).join(''));
     setHtml(
         dom.sdLegend,
-        `<span><i data-t="slnko"></i>${SEDEM_TEXTS.legenda.vyroba}</span><span><i data-t="velke"></i>${SEDEM_TEXTS.legenda.velke}</span>`,
+        `<span><b>%</b> ${SEDEM_TEXTS.mapaPodiel}</span><span><i data-t="slnko"></i>${SEDEM_TEXTS.legenda.vyroba}</span><span><i data-t="velke"></i>${SEDEM_TEXTS.legenda.velke}</span>`,
     );
 }
 
@@ -64,9 +63,18 @@ const pasHtml = (dni) =>
     dni
         .map(
             (d) =>
-                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}"${d.current ? ' aria-current="true"' : ''}>` +
+                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}">` +
                 `<b>${escapeHtml(d.kratko)}</b> ${d.ikona ? weatherIcon(d.ikona) : '<span class="wi"></span>'}` +
                 `${d.teploty ? `<span class="dd-max">${escapeHtml(d.teploty.max)}</span> <small>${escapeHtml(d.teploty.min)}</small>` : ''}</button>`,
+        )
+        .join('');
+
+const menaHtml = (dni) =>
+    dni
+        .map(
+            (d) =>
+                `<button type="button" class="dd-den" data-day="${d.index}" aria-label="${escapeHtml(d.label)}"${d.current ? ' aria-current="true"' : ''}>` +
+                `<b>${escapeHtml(d.kratko)}</b></button>`,
         )
         .join('');
 
@@ -128,8 +136,7 @@ function renderDay(state, index, dom) {
     const sd = detailTyzdna(state);
     const d = detailDna(state, sd, index, state.voice);
     const days = state.forecast.days;
-    setText(dom.sdDayBackText, SEDEM_TEXTS.back);
-    if (setHtml(dom.sdDayStrip, pasHtml(pasDni(sd, index)))) {
+    if (setHtml(dom.sdDayStrip, menaHtml(menaDni(sd, index)))) {
         const chip = dom.sdDayStrip.querySelector('[aria-current]');
         if (chip instanceof HTMLElement) dom.sdDayStrip.scrollLeft = chip.offsetLeft - (dom.sdDayStrip.clientWidth - chip.offsetWidth) / 2;
     }
@@ -235,6 +242,7 @@ function renderWeek(state, sd, dom) {
     setText(dom.sdWeekBackText, SEDEM_TEXTS.back);
     setText(dom.sdWeekTitle, SEDEM_TEXTS.weekTitle);
     setText(dom.sdWeekRange, w.rozsah);
+    setHtml(dom.sdWeekStrip, pasHtml(pasDni(sd)));
     dom.sdWeekVelke.classList.toggle('est', w.odhad);
     setText(dom.sdWeekKwh, w.velke);
     setText(dom.sdWeekVeta, w.veta);
@@ -262,8 +270,8 @@ function renderWeek(state, sd, dom) {
 let opened = null;
 
 function moveFocus(state, detail, dom, y) {
-    if (detail && !opened) {
-        opened = { from: detail === 'week' ? 'week' : state.weekDay, y };
+    if (detail && opened?.detail !== detail) {
+        opened = { ...(opened ?? { from: detail === 'week' ?  ('week') : state.weekDay, y }), detail };
         const dash = dashboard(state);
         if (!dash) window.scrollTo(0, 0);
         (detail === 'week' ? dom.sdWeekBack : dom.sdDayBack).focus({ preventScroll: !dash });
