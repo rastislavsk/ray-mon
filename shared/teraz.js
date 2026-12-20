@@ -35,7 +35,8 @@ import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { tokDnaModel } from './teraz-scena.js';
 import { spotrebaDna } from './spotreba-dna.js';
-import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok, nudzoveCasy } from './tyzden.js';
+import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok } from './tyzden.js';
+import { nudzoveCasy, vec } from './nudza.js';
 import { domSKlimou } from './ucenie.js';
 import { zdrojeBehu } from './slnko-spotrebicov.js';
 import { koniecNevedno, meria } from './zasuvka.js';
@@ -109,10 +110,13 @@ function autoSlnkoDna(input, index) {
     return input.autoDen?.d === localDateKey(input.now, input.site.timezone) ? input.autoDen : null;
 }
 
-function dnesOf(input, rows, teraz, span, voice) {
-    const slnko =  (rows.filter((r) => r.kind === 'sun'));
-    const siet = rows.filter((r) => r.kind === 'siet');
-    const cakaju = rows.filter((r) => r.kind === 'later' || r.kind === 'none');
+const nudzovy = (r) => r.kind === 'later' || r.kind === 'none' || (r.kind === 'cheap' && !vec(r.id).device.cheapGrid);
+
+function dnesOf(input, vsetky, teraz, span, voice) {
+    const slnko =  (vsetky.filter((r) => r.kind === 'sun'));
+    const siet = vsetky.filter((r) => r.kind === 'siet');
+    const cakaju = vsetky.filter(nudzovy);
+    const rows = vsetky.filter((r) => dnesny(r) && !nudzovy(r));
     const bezia = (teraz.behy ?? []).filter((b) => b.kind === 'run');
     const nudza = nudzoveCasy(
         dayCtx(input),
@@ -156,14 +160,12 @@ function dnesOf(input, rows, teraz, span, voice) {
     return {
         co: coZapnutModel(rows, { ...teraz, nudza: nudza.map((n) => n.riadok), potom }, voice),
         veci: [
-            ...rows.filter((r) => dnesny(r)).map((r) => moze(vecDetail(r, teraz.nowMin, span))),
+            ...rows.map((r) => moze(vecDetail(r, teraz.nowMin, span))),
             ...nudza.map((n) => moze(n.detail)),
             ...bezia.map((b) => {
                 const z = meraZapis(b.id);
-                const d = {
-                    ...behDetail(b, span, z ?? { stav: 'bezi', hotove: hotove(b.id), cas: cas(b.id) }, teraz.nowMin),
-                    ...dnesBehy(b.id),
-                };
+                const zapis = z ?? { stav:  ('bezi'), hotove: hotove(b.id), cas: cas(b.id) };
+                const d = { ...behDetail(b, span, zapis, teraz.nowMin), ...dnesBehy(b.id) };
                 return z ? { ...d, why: typeof b.dlhsiW === 'number' ? TERAZ_BEZI.zasuvka.whyDlhsi : TERAZ_BEZI.zasuvka.why } : d;
             }),
         ],

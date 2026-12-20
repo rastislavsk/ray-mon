@@ -5,8 +5,9 @@ import { DEVICES, MOZEM_ITEMS, PLAN_DNA, PRICE_LEVELS, TARIFF_LIMITS } from './c
 import { weekDayName } from './format.js';
 import { bandAt, scheduleFor } from './tariff.js';
 import { planDnaRowText, PLAN_DNA_NOTE, planTileText } from './messages-core.js';
-import { dayCtx, denCtx, freeKw, programDraw } from './mozem-jadro.js';
+import { dayCtx, denCtx, programDraw } from './mozem-jadro.js';
 import { NB } from './huawei-nb.js';
+import { cheapFrom, nudzoveCasy, podielDrahy, podielSlnka, vec, volne } from './nudza.js';
 import { addDays, localDateKey } from './solar.js';
 import { bojlerRiadeny } from './teraz-bojler.js';
 import { potrebaBojlera } from './ucenie.js';
@@ -21,55 +22,9 @@ function sunStart(draw, free, from) {
     return null;
 }
 
-export function podielSlnka(draw, free, start) {
-    let all = 0;
-    let sun = 0;
-    draw.forEach(({ kw }, m) => {
-        all += kw;
-        sun += Math.min(kw, Math.max(0, free[start + m] ?? 0));
-    });
-    return all > 0 ? sun / all : 0;
-}
-
-export function podielDrahy(draw, free, start, plan) {
-    let all = 0;
-    let draha = 0;
-    draw.forEach(({ kw }, m) => {
-        all += kw;
-        const slot = plan[Math.floor(((start + m) % DAY_MIN) / STEP)];
-        if (slot?.level === 'draha') draha += kw - Math.min(kw, Math.max(0, free[start + m] ?? 0));
-    });
-    return all > 0 ? draha / all : 0;
-}
-
-export function vec(id) {
-    const item =  (MOZEM_ITEMS.find((i) => i.id === id));
-    return { item, device:  (DEVICES.find((d) => d.name === item.device)) };
-}
-
-export function volne(ctx, slnko, rezerva = null) {
-    const free = Array.from({ length: DAY_MIN }, (_, m) => freeKw(ctx, m) - (rezerva?.[m] ?? 0));
-    for (const r of slnko) {
-        const { item, device } = vec(r.id);
-        const draw = programDraw(item, device.powerKw);
-        for (let m = r.start; m < Math.min(r.end, DAY_MIN); m++) free[m] = Math.max(0, free[m] - (draw[m - r.start]?.kw ?? 0));
-    }
-    return free;
-}
-
 function cheapDraw(r) {
     const { item, device } = vec(r.id);
     return programDraw(item, device.powerKw);
-}
-
-export function cheapFrom(ctx, from, minMin = 0) {
-    for (const slot of ctx.plan) {
-        if (slot.startMin < from || slot.level !== 'lacna') continue;
-        let end = slot.startMin;
-        while (end < DAY_MIN && ctx.plan[end / STEP].level === 'lacna') end += STEP;
-        if (end - slot.startMin >= minMin || end === DAY_MIN) return slot.startMin;
-    }
-    return null;
 }
 
 function cheapRow(id, start, ctx, input) {
@@ -145,6 +100,20 @@ const zoSieteNatvrdo = (r) =>
         ? { id: r.id, kind: 'siet', start: r.start, end: r.end, after: r.after, podiel: r.podiel, draha: r.draha }
         : r;
 
+function bezSlnka(id, casy, rows, ctx, input) {
+    const { item, device } = vec(id);
+    const { runMin } = item;
+    const from0 = Math.ceil(ctx.nowMin / STEP) * STEP;
+    if (device.cheapGrid || !runMin) return cheapRow(id, cheapFrom(ctx, from0), ctx, input) ?? { id, kind: 'none' };
+    const n = casy.find((c) => c.id === id);
+    const prev = rows.get(PLAN_DNA.after[id] ?? '');
+    const start =
+        typeof n?.start === 'number' && ctx.plan[n.start / STEP]?.level === 'lacna'
+            ? n.start
+            : cheapFrom(ctx, prev?.kind === 'cheap' ? prev.end : from0);
+    return start === null ? { id, kind: 'none' } : { id, kind: 'cheap', start, end: start + runMin, podiel: 0, draha: 0 };
+}
+
 function planDnaCely(ctx, input, devices) {
     const sim = bojlerPlanu(ctx, input);
     const pred = behy(ctx, input, devices);
@@ -164,11 +133,13 @@ function planDnaCely(ctx, input, devices) {
         if (cheap) rows.set(item.id, cheap);
         return !cheap;
     });
-    for (const { item } of ineDni(ctx, input, rest, rows)) {
-        const prev = rows.get(PLAN_DNA.after[item.id] ?? '');
-        const from = prev?.kind === 'cheap' ? prev.start + (MOZEM_ITEMS.find((i) => i.id === prev.id)?.runMin ?? 0) : from0;
-        rows.set(item.id, cheapRow(item.id, cheapFrom(ctx, from), ctx, input) ?? { id: item.id, kind: 'none' });
-    }
+    const bezMiesta = ineDni(ctx, input, rest, rows);
+    const casy = nudzoveCasy(
+        ctx,
+        [...pred.filter((b) => b.kind === 'run'), ...slnko],
+        rest.map(({ item }) => item.id),
+    );
+    for (const { item } of bezMiesta) rows.set(item.id, bezSlnka(item.id, casy, rows, ctx, input));
     const free = volne(ctx, [...pred, ...slnko], boj?.odber);
     return {
         rows: list.map(({ item }) => {

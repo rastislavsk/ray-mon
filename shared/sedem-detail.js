@@ -14,12 +14,12 @@ import {
     voiceTexts,
 } from './messages.js';
 import { dayCtx, denCtx, programDraw } from './mozem-jadro.js';
-import { bojlerDna, bojlerInyDen, chosen, najlepsiDen, planDnaModel, vec, volne } from './plan-dna.js';
+import { bojlerDna, bojlerInyDen, chosen, najlepsiDen, planDnaModel } from './plan-dna.js';
+import { nudzoveCasy, vec, volne } from './nudza.js';
 import { skyWeather } from './sky.js';
 import { localDateKey, sunTimes } from './solar.js';
 import { maBojler } from './spotreba-dna.js';
 import { bojlerRiadeny } from './teraz-bojler.js';
-import { nudzoveCasy } from './tyzden.js';
 import { klimaKw, potrebaBojlera, teplotaDna } from './ucenie.js';
 
 const DEN = MINUTES_PER_DAY;
