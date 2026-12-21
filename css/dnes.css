@@ -119,7 +119,7 @@
     filter: drop-shadow(0 1px 6px rgba(0, 0, 0, 0.35));
 }
 .mz-hraj {
-    left: -52px;
+    right: -52px;
 }
 .mz-hraj svg {
     width: 22px;
@@ -127,7 +127,7 @@
     fill: currentColor;
 }
 .mz-rychlost {
-    right: -52px;
+    left: -52px;
     font-size: 0.9375rem;
     font-weight: 800;
     font-variant-numeric: tabular-nums;

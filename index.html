@@ -69,13 +69,7 @@
                     <p id="mz-stav" class="mz-stav"></p>
                 </div>
                 <div id="mz-os-obal" class="mz-os-obal">
-                    <button type="button" id="mz-hraj" class="mz-hraj">
-                        <svg id="mz-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
-                        <svg id="mz-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
-                            <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
-                            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
-                        </svg>
-                    </button>
+                    <button type="button" id="mz-rychlost" class="mz-rychlost"></button>
                     <div id="mz-os" class="mz-os" role="slider" tabindex="0" aria-valuemin="0" aria-valuemax="1435">
                         <i class="mz-os-ciara"></i>
                         <i id="mz-os-den" class="mz-os-den"></i>
@@ -84,7 +78,13 @@
                         <i id="mz-bezec" class="mz-bezec"></i>
                     </div>
                     <button type="button" id="mz-odtlacok" class="mz-odtlacok hidden"></button>
-                    <button type="button" id="mz-rychlost" class="mz-rychlost"></button>
+                    <button type="button" id="mz-hraj" class="mz-hraj">
+                        <svg id="mz-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                        <svg id="mz-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                            <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
+                            <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
+                        </svg>
+                    </button>
                 </div>
                 <div id="mz-karty" class="karty" tabindex="0" role="group"></div>
                 <div id="mz-pas-ovladanie" class="pas-ovladanie">
@@ -240,13 +240,7 @@
                 </div>
                 <div id="rd-dok" class="rd-dok caka">
                     <div class="rd-riadok">
-                        <button type="button" id="rd-hraj" class="rd-kruh" aria-label="Pustiť" disabled>
-                            <svg id="rd-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
-                            <svg id="rd-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
-                                <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
-                                <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
-                            </svg>
-                        </button>
+                        <button type="button" id="rd-rychlost" class="rd-kruh rd-rychlost" aria-label="Rýchlosť 1×">1×</button>
                         <div
                             id="rd-os"
                             class="rd-os"
@@ -260,7 +254,13 @@
                             <svg id="rd-os-svg" aria-hidden="true"></svg>
                             <div id="rd-jazdec" class="rd-jazdec"></div>
                         </div>
-                        <button type="button" id="rd-rychlost" class="rd-kruh rd-rychlost" aria-label="Rýchlosť 1×">1×</button>
+                        <button type="button" id="rd-hraj" class="rd-kruh" aria-label="Pustiť" disabled>
+                            <svg id="rd-ikona-hraj" viewBox="0 0 24 24" aria-hidden="true"><path d="M7 4.5v15l13-7.5z" /></svg>
+                            <svg id="rd-ikona-stoj" class="hidden" viewBox="0 0 24 24" aria-hidden="true">
+                                <rect x="6" y="4.5" width="4.2" height="15" rx="1" />
+                                <rect x="13.8" y="4.5" width="4.2" height="15" rx="1" />
+                            </svg>
+                        </button>
                     </div>
                 </div>
             </section>
