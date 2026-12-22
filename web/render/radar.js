@@ -1,6 +1,6 @@
 import { DNES_TEXTS } from '../../shared/messages-core.js';
 import { RADAR } from '../../shared/config.js';
-import { legendaPrechod } from '../../shared/radar.js';
+import { legendaPrechod, RADAR_ZASEK } from '../../shared/radar.js';
 import { show } from './write.js';
 
 const HLASKY = {
@@ -23,8 +23,10 @@ function hlaskyRadaru(state, dom) {
     show(dom.rdHlaska, !!hlaska);
     dom.rdHlaskaText.textContent = hlaska;
     show(dom.rdZnova, state.radarStav === 'chyba' || state.radarStav === 'ticho');
-    show(dom.rdBublina, !!state.radarMeska && state.radarStav === 'ok');
-    dom.rdBublinaText.textContent = state.radarMeska ?? '';
+    const bublina = state.radarZasek ? RADAR_ZASEK.text : state.radarMeska;
+    show(dom.rdBublina, !!bublina && state.radarStav === 'ok');
+    dom.rdBublinaText.textContent = bublina ?? '';
+    dom.rdBublinaOk.textContent = state.radarZasek ? RADAR_ZASEK.znova : 'OK';
 }
 
 export function renderRadar(state, dom) {

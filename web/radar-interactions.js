@@ -26,8 +26,8 @@ export function initRadar(store, dom) {
         if (rozsah) store.setState({ radarRozsah: rozsah });
     });
     dom.rdZnova.addEventListener('click', () => hrac.otvor());
-    dom.rdBublinaOk.addEventListener('click', () => store.setState({ radarMeska: null }));
-    dom.rdChvila.addEventListener('click', () => hrac.obnovBokom());
+    dom.rdBublinaOk.addEventListener('click', () => (store.get().radarZasek ? hrac.obnovRucne() : store.setState({ radarMeska: null })));
+    dom.rdChvila.addEventListener('click', () => hrac.obnovRucne());
 
     const os = dom.rdOs;
     const posun = (e) => {

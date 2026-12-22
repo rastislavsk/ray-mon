@@ -68,6 +68,13 @@ export const radarMeska = (terazMs, nowMs) => nowMs - terazMs > RADAR.meskaMin *
 
 export const textMeskania = (terazMs, posunMin) => `Radar OPERA mešká. Posledné meranie je z ${hhmm(terazMs, posunMin)}.`;
 
+export const RADAR_ZASEK = {
+    text: 'Nová snímka sa nestiahla, spojenie sa zaseklo. O chvíľu to skúsim znova.',
+    znova: 'Skúsiť hneď',
+};
+
+export const jeZasek = (err) => err instanceof Error && /^(Timeout|Abort)Error$/.test(err.name);
+
 export function popisChvile(rozsah, poz, { terazMs, polnocMs, posunMin, nowMs, obnovuje = false }) {
     if (rozsah === '2h') {
         const krokov = Math.round(poz) - krokovMinulost;

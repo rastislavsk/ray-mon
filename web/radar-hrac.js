@@ -2,6 +2,7 @@ import { PREHRAVANIE, RADAR } from '../shared/config.js';
 import { bodOblasti, dazdVBode, detailBody, oblakySatelitu, oblastBlokov, radarBloky } from '../shared/radar-data.js';
 import {
     farbaBajtu,
+    jeZasek,
     krokovMinulost,
     obnovitRadar,
     osRadaru,
@@ -46,6 +47,7 @@ export class RadarHrac {
     bod = [0, 0];
     terazMs = 0;
     meskaHlasena = false;
+    zasekHlaseny = false;
     poz = krokovMinulost;
     pocet = 2 * krokovMinulost;
     posledny = 0;
@@ -459,9 +461,23 @@ export class RadarHrac {
         if (!this.zaciatok || !this.terazMs || this.nove || this.store.get().radarObnovuje) return;
         this.store.setState({ radarObnovuje: true });
         this.ukaz();
-        await this.obnov().catch(() => {});
-        this.store.setState({ radarObnovuje: false });
+        let zasek = false;
+        try {
+            await this.obnov();
+            this.zasekHlaseny = false;
+        } catch (err) {
+            zasek = jeZasek(err);
+        }
+        const bublina = zasek && (!this.zasekHlaseny || this.store.get().radarZasek);
+        if (bublina) this.zasekHlaseny = true;
+        this.store.setState({ radarObnovuje: false, radarZasek: bublina });
         this.ukaz();
+    }
+
+    obnovRucne() {
+        this.zasekHlaseny = false;
+        this.store.setState({ radarZasek: false });
+        return this.obnovBokom();
     }
 
     skusObnovit() {
