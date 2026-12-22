@@ -31,6 +31,7 @@ import { obnovKlimu } from './klima.js';
 import { obnovZasuvky } from './zasuvky.js';
 import { obnovSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
+import { obnovRadarTeraz } from './radar-teraz.js';
 import { obnovVonku } from './vonku.js';
 
 export function nextPv(prev, result, now) {
@@ -130,6 +131,7 @@ export function createRefresh(store) {
             const forecast = keptForecast({ site, plant }, new Date());
             if (forecast) store.setState({ forecast });
         }
+        void obnovRadarTeraz(store);
         const stiahnute = await stiahni(store.get(), { site, plant, zdroj }, skus);
         const { due, rytmus, cerstvy } = stiahnute;
         const result = { ...stiahnute.result, pv: sSuctami(stiahnute.result.pv, zdroj, site) };

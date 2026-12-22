@@ -108,6 +108,8 @@ export const bajtNaDbz = (b) => RADAR.dbz.od + ((b - 1) / 254) * (RADAR.dbz.do -
 export const mmNaDbz = (mm, podiel = 0) =>
     mm < 0.08 ? 0 : 10 * Math.log10((1 - podiel) * 200 * mm ** 1.6 + podiel * RADAR.sneh.zsA * mm ** RADAR.sneh.zsB);
 
+export const dbzNaMm = (dbz) => (10 ** (dbz / 10) / 200) ** (1 / 1.6);
+
 export function hdf5Bloky(buf) {
     const b = new Uint8Array(buf);
     const v = new DataView(buf);
@@ -325,6 +327,15 @@ export function pohybBajty(p) {
         out[i * 2 + 1] = b(p.dy[i]);
     }
     return out;
+}
+
+export const bodOblasti = (o, site) => [((mercX(site.lon) - o.x0) / (o.x1 - o.x0)) * o.w, ((mercY(site.lat) - o.y0) / (o.y1 - o.y0)) * o.h];
+
+export function bezMerania(blok, row, col, site) {
+    const [c, r] = laea(site.lon, site.lat).map(Math.floor);
+    const [x, y] = [c - col, r - row];
+    if (x < 0 || y < 0 || x >= RADAR.blokStlpce || y >= RADAR.blokRiadky) return false;
+    return !(blok[y * RADAR.blokStlpce + x] > RADAR.bezDat);
 }
 
 export function dazdVBode(f, o, [x, y], okolie = 3) {

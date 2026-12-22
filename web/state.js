@@ -91,6 +91,7 @@ const radarStart = ({ radarOblaky = true, rychlost = 1 }) => ({
     radarHotovo: false,
     radarBezModelu: false,
     radarObnovuje: false,
+    radarTeraz:  (null),
     radarMeska:  (null),
 });
 

@@ -1,9 +1,13 @@
 import { RADAR } from '../shared/config.js';
 import {
+    bezMerania,
+    bodOblasti,
+    dazdVBode,
     dbzNaBajt,
     mapaBodov,
     mmNaDbz,
     oblakyZMasky,
+    oblastBlokov,
     ocisti,
     pohyb,
     pohybBajty,
@@ -28,6 +32,17 @@ async function snimka(buf) {
     const plocha = new Uint8Array(oblast.pw * oblast.ph);
     for (const b of telaBlokov(buf)) vlozBlok(await rozbal(b.data), b.row, b.col, plocha, oblast);
     return ocisti(vyrez(plocha, mapa, oblast), oblast.w, oblast.h);
+}
+
+async function priDome(buf, bloky, site) {
+    const o = oblastBlokov(bloky);
+    const plocha = new Uint8Array(o.pw * o.ph);
+    for (const b of telaBlokov(buf)) {
+        const blok = await rozbal(b.data);
+        if (bezMerania(blok, b.row, b.col, site)) return null;
+        vlozBlok(blok, b.row, b.col, plocha, o);
+    }
+    return dazdVBode(ocisti(vyrez(plocha, mapaBodov(o), o), o.w, o.h), o, bodOblasti(o, site), RADAR.terazOkolie);
 }
 
 function polia(m, nx, ny) {
@@ -60,6 +75,8 @@ async function spracuj(m) {
         } else if (m.druh === 'snimka') {
             const f = await snimka(m.buf);
             postMessage({ druh: 'snimka', index: m.index, f }, { transfer: [f.buffer] });
+        } else if (m.druh === 'teraz') {
+            postMessage({ druh: 'teraz', bajt: await priDome(m.buf, m.bloky, m.site) });
         } else if (m.druh === 'pohyb') {
             const p = m.dvojice.length ? pohyb(m.dvojice, oblast.w, oblast.h, m.krokov) : null;
             postMessage(p ? { druh: 'pohyb', gx: p.gx, gy: p.gy, g: p.g, bajty: pohybBajty(p) } : { druh: 'pohyb', bajty: null });

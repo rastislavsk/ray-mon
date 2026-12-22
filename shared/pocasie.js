@@ -1,6 +1,7 @@
 import { HVIEZDY, POCASIE, SKY } from './config.js';
 import { hviezdy } from './hviezdy.js';
 import { mesiacNaOblohe, mesiacVPoli } from './mesiac.js';
+import { bajtNaDbz, dbzNaMm, podielSnehu } from './radar-data.js';
 import { skyWeather } from './sky.js';
 
 function silaDazda(h) {
@@ -11,6 +12,13 @@ function silaDazda(h) {
     if (mm >= silny) return 'silny';
     if (mm >= dazd) return 'dazd';
     return mm >= slaby ? 'slaby' : 'mrholenie';
+}
+
+function zrazkyZRadaru(h, bajt, temp) {
+    if (!bajt) return { zrazky: null, dazd: null };
+    const sneh = h.precip ? h.precip === 'sneh' : podielSnehu(0, 0, temp ?? NaN) >= 0.5;
+    if (sneh) return { zrazky: 'sneh', dazd: null };
+    return { zrazky: 'dazd', dazd: silaDazda({ ...h, precip: 'dazd', mm: dbzNaMm(bajtNaDbz(bajt)) }) };
 }
 
 export function jasZMerania(merane) {
@@ -39,11 +47,12 @@ function mesiacVNoci(t, noc, site, pole) {
     return { mesiac: mesiacVPoli(m, pole), jasOblohy: m.faza };
 }
 
-export function pocasie({ point, zrazkyPoint, noc, chvila, site, merane, pole = HVIEZDY }) {
+export function pocasie({ point, zrazkyPoint, noc, chvila, site, merane, radar = null, temp, pole = HVIEZDY }) {
     if (!point || point.cloud === null) return null;
     const podiel = noc ? null : podielZMerania(merane);
     const jas = (!noc && jasZMerania(merane)) || skyWeather(point.cloud);
-    const zrazky = (zrazkyPoint ?? point).precip ?? null;
+    const h = zrazkyPoint ?? point;
+    const { zrazky, dazd } = radar === null ? { zrazky: h.precip ?? null, dazd: silaDazda(h) } : zrazkyZRadaru(h, radar, temp);
     const krok = HVIEZDY.krokMin * 60000;
     const t = new Date(Math.round(chvila.getTime() / krok) * krok);
     const { mesiac, jasOblohy } = mesiacVNoci(t, noc, site, pole);
@@ -51,7 +60,7 @@ export function pocasie({ point, zrazkyPoint, noc, chvila, site, merane, pole = 
         jas,
         zamracenost: zamracenostZ(point.cloud, podiel, zrazky !== null),
         zrazky,
-        dazd: silaDazda(zrazkyPoint ?? point),
+        dazd,
         noc,
         mesiac,
         hviezdy: noc ? hviezdy({ chvila: t, lat: site.lat, lon: site.lon, oblacnost: point.cloud, mesiac: jasOblohy, pole }) : null,

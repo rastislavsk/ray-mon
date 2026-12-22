@@ -1,5 +1,5 @@
 import { PREHRAVANIE, RADAR } from '../shared/config.js';
-import { dazdVBode, detailBody, mercX, mercY, oblakySatelitu, oblastBlokov, radarBloky } from '../shared/radar-data.js';
+import { bodOblasti, dazdVBode, detailBody, oblakySatelitu, oblastBlokov, radarBloky } from '../shared/radar-data.js';
 import {
     farbaBajtu,
     krokovMinulost,
@@ -329,7 +329,7 @@ export class RadarHrac {
         if (!bloky) return this.store.setState({ radarStav: 'mimo' });
         const o = oblastBlokov(bloky);
         this.oblast = o;
-        this.bod = [((mercX(site.lon) - o.x0) / (o.x1 - o.x0)) * o.w, ((mercY(site.lat) - o.y0) / (o.y1 - o.y0)) * o.h];
+        this.bod = bodOblasti(o, site);
         const d = detailBody(site.lat, site.lon).okraj;
         const u = (x) => (x - o.x0) / (o.x1 - o.x0);
         const v = (y) => (y - o.y0) / (o.y1 - o.y0);

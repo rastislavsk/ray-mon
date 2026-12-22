@@ -18,6 +18,17 @@ export function obnovitRadar(najnovsiaMs, pokusMs, nowMs) {
     return nowMs >= dalsia && nowMs - pokusMs >= RADAR.obnovaPokusMs;
 }
 
+export function radarPriDome(r, site, nowMs) {
+    if (!r || r.lat !== site.lat || r.lon !== site.lon || radarMeska(r.at, nowMs)) return null;
+    return r.bajt;
+}
+
+export function radarTerazCasy(mamMs, nowMs) {
+    const casy = [];
+    for (let t = radarKrok(nowMs); t > mamMs && !radarMeska(t, nowMs); t -= RADAR.krokMin * 60000) casy.push(t);
+    return casy;
+}
+
 export const krokovMinulost = RADAR.minulostMin / RADAR.krokMin;
 export const krokovSpolu = krokovMinulost + RADAR.buducnostMin / RADAR.krokMin;
 

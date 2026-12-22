@@ -30,6 +30,7 @@ import { mozemModel } from './mozem.js';
 import { offlineLead, pvStatus } from './mozem-sky.js';
 import { pocasie } from './pocasie.js';
 import { pristupModel } from './pristup.js';
+import { radarPriDome } from './radar.js';
 import { addDays, localDateKey, localMinutes, localToUtc } from './solar.js';
 import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
@@ -297,7 +298,9 @@ function pocasieOf(input, hero, pole) {
             : null;
     const tz = input.site.timezone;
     const chvila = hero.preview ? localToUtc(localDateKey(input.now, tz), hero.minutes, tz) : input.now;
-    return pocasie({ point, zrazkyPoint, noc: hero.isNight, chvila, site: input.site, merane, pole });
+    const radar = hero.preview ? null : radarPriDome(input.radarTeraz, input.site, input.now.getTime());
+    const temp = today?.hourly.find((h) => h.hour === hour)?.temp;
+    return pocasie({ point, zrazkyPoint, noc: hero.isNight, chvila, site: input.site, merane, radar, temp, pole });
 }
 
 function headOf(input, now, { estimate, voice }) {
