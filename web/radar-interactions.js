@@ -27,7 +27,7 @@ export function initRadar(store, dom) {
     });
     dom.rdZnova.addEventListener('click', () => hrac.otvor());
     dom.rdBublinaOk.addEventListener('click', () => store.setState({ radarMeska: null }));
-    dom.rdChvila.addEventListener('click', () => hrac.obnovRucne());
+    dom.rdChvila.addEventListener('click', () => hrac.obnovBokom());
 
     const os = dom.rdOs;
     const posun = (e) => {

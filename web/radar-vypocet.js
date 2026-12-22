@@ -89,7 +89,7 @@ async function spracuj(m) {
 }
 
 async function maska(url) {
-    const r = await fetch(url);
+    const r = await fetch(url, { signal: AbortSignal.timeout(RADAR.stiahnutieMs) });
     if (!r.ok || !r.headers.get('content-type')?.startsWith('image/')) return null;
     const obr = await createImageBitmap(await r.blob());
     const { width: w, height: h } = obr;

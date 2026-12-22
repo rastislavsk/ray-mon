@@ -140,7 +140,14 @@ export class RadarHrac {
         if (!this.terazMs) return;
         const { rdCas, rdDruh, rdOs, rdJazdec } = this.dom;
         const t = this.terazMs;
-        const p = popisChvile(this.rozsah, this.poz, { terazMs: t, polnocMs: polnoc(t), posunMin: posunCasu(t), nowMs: Date.now() });
+        const obnovuje = this.store.get().radarObnovuje;
+        const p = popisChvile(this.rozsah, this.poz, {
+            terazMs: t,
+            polnocMs: polnoc(t),
+            posunMin: posunCasu(t),
+            nowMs: Date.now(),
+            obnovuje,
+        });
         if (rdCas.textContent !== p.cas) rdCas.textContent = p.cas;
         if (rdDruh.textContent !== p.druh) {
             rdDruh.textContent = p.druh;
@@ -448,17 +455,18 @@ export class RadarHrac {
         });
     }
 
-    skusObnovit() {
+    async obnovBokom() {
+        if (!this.zaciatok || !this.terazMs || this.nove || this.store.get().radarObnovuje) return;
+        this.store.setState({ radarObnovuje: true });
         this.ukaz();
-        if (this.zaciatok && this.data && obnovitRadar(this.terazMs, this.obnovene, Date.now())) this.obnov().catch(() => {});
+        await this.obnov().catch(() => {});
+        this.store.setState({ radarObnovuje: false });
+        this.ukaz();
     }
 
-    obnovRucne() {
-        if (!this.zaciatok || !this.data || this.nove || this.store.get().radarObnovuje) return;
-        this.store.setState({ radarObnovuje: true });
-        this.obnov()
-            .catch(() => {})
-            .finally(() => this.store.setState({ radarObnovuje: false }));
+    skusObnovit() {
+        this.ukaz();
+        if (obnovitRadar(this.terazMs, this.obnovene, Date.now())) this.obnovBokom();
     }
 
     hra() {

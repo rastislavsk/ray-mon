@@ -68,7 +68,7 @@ export const radarMeska = (terazMs, nowMs) => nowMs - terazMs > RADAR.meskaMin *
 
 export const textMeskania = (terazMs, posunMin) => `Radar OPERA mešká. Posledné meranie je z ${hhmm(terazMs, posunMin)}.`;
 
-export function popisChvile(rozsah, poz, { terazMs, polnocMs, posunMin, nowMs }) {
+export function popisChvile(rozsah, poz, { terazMs, polnocMs, posunMin, nowMs, obnovuje = false }) {
     if (rozsah === '2h') {
         const krokov = Math.round(poz) - krokovMinulost;
         const ms = terazMs + krokov * RADAR.krokMin * 60000;
@@ -76,7 +76,7 @@ export function popisChvile(rozsah, poz, { terazMs, polnocMs, posunMin, nowMs })
         const min = Math.round((ms - nowMs) / 60000);
         if (krokov <= 0) {
             const meska = krokov === 0 && radarMeska(terazMs, nowMs);
-            const meranie = meska ? 'zastarané meranie' : 'meranie';
+            const meranie = !meska ? 'meranie' : obnovuje ? 'obnovujem' : 'zastarané meranie';
             return { cas, druh: `Pred ${trvanie(Math.max(1, -min))} · ${meranie}`, predpoved: false, meska };
         }
         const druh = min > 0 ? `O ${trvanie(min)}` : min < 0 ? `Pred ${trvanie(-min)}` : 'Teraz';

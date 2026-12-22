@@ -71,7 +71,7 @@ export class RadarData {
     }
 
     async stiahni(ms) {
-        const r = await fetch(`${WORKER_RADAR_URL}${radarTag(ms)}?b=${this.param}`);
+        const r = await fetch(`${WORKER_RADAR_URL}${radarTag(ms)}?b=${this.param}`, { signal: AbortSignal.timeout(RADAR.stiahnutieMs) });
         if (r.status === 404) return null;
         if (!r.ok) throw new Error(`radar ${r.status}`);
         return r.arrayBuffer();
@@ -173,7 +173,8 @@ export class RadarData {
         const body = [...modelBody(this.oblast), ...detailBody(this.stred.lat, this.stred.lon).body];
          const vsetko = [];
         for (let i = 0; i < body.length; i += RADAR.modelBodovNaDopyt) {
-            const r = await fetch(radarModelUrl(body.slice(i, i + RADAR.modelBodovNaDopyt)));
+            const url = radarModelUrl(body.slice(i, i + RADAR.modelBodovNaDopyt));
+            const r = await fetch(url, { signal: AbortSignal.timeout(RADAR.stiahnutieMs) });
             if (!r.ok) throw new Error(`model ${r.status}`);
             vsetko.push(...[await r.json()].flat());
         }

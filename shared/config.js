@@ -732,6 +732,7 @@ export const RADAR = {
     vlakien: 2,
     zverejnenieMin: 5,
     obnovaPokusMs: 60 * 1000,
+    stiahnutieMs: 20000,
     meskaMin: 15,
     terazOkolie: 1,
     terazCakanieMs: 20000,
