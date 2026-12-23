@@ -1,4 +1,4 @@
-import { MINUTES_PER_DAY, PLAN_ZIVE } from './config.js';
+import { MENIC_STOJI, MINUTES_PER_DAY, PLAN_ZIVE } from './config.js';
 
 export const HOUR_RANGE = { min: 5, max: 21 };
 
@@ -69,13 +69,18 @@ export function realCurveBoundary(realCurve, nowMinutes) {
     return Math.min(realCurve[realCurve.length - 1].hour * 60, nowMinutes);
 }
 
+export const menicStoji = (kw, moznoKw) => kw < MENIC_STOJI * moznoKw;
+
 export function opravaPredpovede(realCurve, hourly, nowMinutes) {
     const od = realCurveBoundary(realCurve, nowMinutes);
     if (od === null || !realCurve || !hourly || !hourly.length) return null;
-    const body = realCurve.filter((p) => p.hour * 60 > od - PLAN_ZIVE.oknoMin && p.hour * 60 <= od);
+    const body = realCurve
+        .filter((p) => p.hour * 60 > od - PLAN_ZIVE.oknoMin && p.hour * 60 <= od)
+        .map((p) => ({ kw: p.kw, fc: interpolate(hourly, p.hour, 'kw') }))
+        .filter((p) => !menicStoji(p.kw, p.fc));
     if (body.length < PLAN_ZIVE.minBodov) return null;
     const real = body.reduce((s, p) => s + p.kw, 0) / body.length;
-    const fc = body.reduce((s, p) => s + interpolate(hourly, p.hour, 'kw'), 0) / body.length;
+    const fc = body.reduce((s, p) => s + p.fc, 0) / body.length;
     if (fc < PLAN_ZIVE.minKw) return null;
     const k = Math.min(PLAN_ZIVE.kMax, Math.max(PLAN_ZIVE.kMin, real / fc));
     return Math.abs(k - 1) < PLAN_ZIVE.prah ? null : { k, od };

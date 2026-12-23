@@ -1,3 +1,4 @@
+import { menicStoji } from './chart-model.js';
 import { HVIEZDY, POCASIE, SKY } from './config.js';
 import { hviezdy } from './hviezdy.js';
 import { mesiacNaOblohe, mesiacVPoli } from './mesiac.js';
@@ -30,7 +31,7 @@ export function jasZMerania(merane) {
 
 function podielZMerania(merane) {
     if (!merane || !Number.isFinite(merane.kw) || !(merane.clearKw >= POCASIE.istyPodiel * merane.installedKw)) return null;
-    return merane.kw / merane.clearKw;
+    return menicStoji(merane.kw, merane.clearKw) ? null : merane.kw / merane.clearKw;
 }
 
 const do01 = (x) => Math.min(1, Math.max(0, x));

@@ -230,6 +230,8 @@ export const PLAN_ZIVE = {
     domMax: 4,
 };
 
+export const MENIC_STOJI = 0.01;
+
 export const MOZEM_ITEMS = [
     { id: 'pracka', device: 'Práčka', runMin: 120, runKwh: 1, heat: [[0, 20]] },
     {
