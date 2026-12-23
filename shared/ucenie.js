@@ -4,6 +4,7 @@ import { DATE_RE, isObj } from './valid.js';
 
 const orez = (x, [od, po]) => Math.min(po, Math.max(od, x));
 const r3 = (x) => Math.round(x * 1000) / 1000;
+const r2 = (x) => Math.round(x * 100) / 100;
 const cislo = (x) => typeof x === 'number' && Number.isFinite(x);
 
 function median(a) {
@@ -22,7 +23,7 @@ function tabulka() {
     return { w: 0, x: 0, n: 0 };
 }
 
-export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = [] }) {
+export function naucene({ dni, snimky, behy, today, od, klima = [], vonku, zasuvky = [] }) {
     const zaciatok = addDays(today, -HISTORIA.dni);
     const platny = ( d) => d < today && d >= zaciatok && (!od || d >= od);
     const oprava = [0, 1, 2].map(() => Array.from({ length: 24 }, tabulka));
@@ -57,7 +58,7 @@ export function naucene({ dni, snimky, behy, today, od, klima = [], zasuvky = []
         klima: nauceneKlimy(
             klima.filter((k) => platny(k.d)),
             snimky,
-            today,
+            { vonku, platny, today },
         ),
         zasuvky: zasuvky.flatMap((z) => nauceneZasuvky(z, platny, today, domDni)),
     };
@@ -121,7 +122,10 @@ function kurenieHodiny(k, t, teff) {
     return Math.min((k.ua * Math.max(0, k.zaklad - teff)) / cop, strop);
 }
 
-const posun = (predosla, priemer) => (predosla === null ? 0 : UCENIE_KLIMA.zotrvacnost * (predosla - priemer));
+function pamatDna(pred, den) {
+    let y = pred ?? den.priemer;
+    return den.hod.map((t) => (y += (t - y) / UCENIE_KLIMA.pamatH));
+}
 
 function maxHodina(hodiny) {
     const naj = [0, 0];
@@ -132,13 +136,47 @@ function maxHodina(hodiny) {
     return naj[1];
 }
 
-function teplotyDna(k, snimka, oprava) {
-    if (k.t !== null && k.n >= UCENIE_KLIMA.minBodov) {
-        const t = k.t;
-        return { priemer: t, hod: Array.from({ length: 24 }, (_, h) => k.th?.[h] ?? t) };
+const denZHodin = (h, priemer, posun) => ({ priemer: priemer + posun, hod: h.map((x) => (x ?? priemer) + posun) });
+
+function zTeplomera(v) {
+    const h = v?.t.filter(cislo) ?? [];
+    return v && h.length >= UCENIE_KLIMA.minHodin ? denZHodin(v.t, h.reduce((a, b) => a + b, 0) / h.length, 0) : null;
+}
+
+const zCidla = (k) =>
+    k && k.t !== null && k.n >= UCENIE_KLIMA.minBodov ? denZHodin(k.th ?? Array.from({ length: 24 }, () => null), k.t, 0) : null;
+
+function rozdielZdrojov(dni, a, b, today) {
+    let [w, x, n] = [0, 0, 0];
+    for (const d of dni) {
+        const [ta, tb] = [a(d), b(d)];
+        if (!cislo(ta) || !cislo(tb)) continue;
+        w += vahaDna(today, d);
+        x += vahaDna(today, d) * (ta - tb);
+        n++;
     }
-    if (snimka === null) return null;
-    return { priemer: snimka + oprava, hod: Array.from({ length: 24 }, () => snimka + oprava) };
+    return n >= UCENIE.minDni ? orez(x / w, UCENIE_KLIMA.oprava) : null;
+}
+
+function teplotyDni(klima, snimky, vonku, today) {
+    const dni = [...new Set([...klima, ...vonku].map((x) => x.d))].filter((d) => d < today).sort();
+    const cidlo = new Map(klima.map((k) => [k.d, zCidla(k)]));
+    const teplomer = new Map(vonku.map((v) => [v.d, zTeplomera(v)]));
+    const snimka = new Map(snimky.map((x) => [x.d, x.t]));
+    const sTeplomerom = dni.filter((d) => teplomer.get(d)).length >= UCENIE.minDni;
+    const mierka = sTeplomerom ? teplomer : cidlo;
+    const priemer = ( m) => ( d) => m.get(d)?.priemer;
+    const oprava = rozdielZdrojov(dni, priemer(mierka), (d) => snimka.get(d), today) ?? 0;
+    const posunCidla = sTeplomerom ? rozdielZdrojov(dni, priemer(teplomer), priemer(cidlo), today) : null;
+    const zJednotky = ( c) =>
+        c && posunCidla !== null && denZHodin(c.hod, c.priemer, posunCidla);
+    const zoSnimky = ( s) => cislo(s) && denZHodin(Array(24).fill(s), s, oprava);
+     const teploty = new Map();
+    for (const d of dni) {
+        const den = mierka.get(d) || zJednotky(cidlo.get(d)) || zoSnimky(snimka.get(d));
+        if (den) teploty.set(d, den);
+    }
+    return { teploty, oprava };
 }
 
 function najlepsiZaklad(body, maxW) {
@@ -148,11 +186,15 @@ function najlepsiZaklad(body, maxW) {
     const strojT2 = ( t2) => pri.get(t2) ?? pri.set(t2, strojPri(t2 / 2, maxW)).get(t2);
      const sk = [[], [], []];
     for (const b of body) {
-         const pocet = new Map();
-        for (const th of b.hod) pocet.set(Math.round(th * 2), (pocet.get(Math.round(th * 2)) ?? 0) + 1);
-        for (const [t2, n] of pocet) {
+         const skupiny = new Map();
+        for (const [h, th] of b.hod.entries()) {
+            const t2 = Math.round(th * 2);
+            const [n, p] = skupiny.get(t2) ?? [0, 0];
+            skupiny.set(t2, [n + 1, p + b.pamat[h]]);
+        }
+        for (const [t2, [n, p]] of skupiny) {
             const s =  (strojT2(t2));
-            sk[0].push(t2 / 2 + b.teff);
+            sk[0].push(p / n);
             sk[1].push(n / s.cop);
             sk[2].push(n * s.strop);
         }
@@ -192,33 +234,28 @@ function najlepsiZaklad(body, maxW) {
     return naj;
 }
 
-function nauceneKlimy(klima, snimky, today) {
+function nauceneKlimy(klima, snimky, { vonku = [], platny, today }) {
     const K = UCENIE_KLIMA;
-    const dni = klima.flatMap((k) => (k.e === null ? [] : [{ k, e: k.e, s: snimky.find((x) => x.d === k.d)?.t ?? null }]));
-    const cidlo = ( k) => k.t !== null && k.n >= K.minBodov;
-    const par = dni.filter((x) => cidlo(x.k) && x.s !== null);
-    const vahyPar = par.reduce((a, x) => a + vahaDna(today, x.k.d), 0);
-    const rozdiel = par.reduce((a, x) => a + vahaDna(today, x.k.d) * (Number(x.k.t) - Number(x.s)), 0);
-    const oprava = par.length >= UCENIE.minDni ? orez(rozdiel / vahyPar, K.oprava) : 0;
     const maxW = maxHodina(klima.map((k) => k.h));
-    const teploty = new Map(klima.map((k) => [k.d, teplotyDna(k, snimky.find((x) => x.d === k.d)?.t ?? null, oprava)]));
-    const body = dni.flatMap((x) => {
-        const t = teploty.get(x.k.d);
-        if (!t) return [];
-        const chlad = x.k.c ?? 0;
-        const predosla = teploty.get(addDays(x.k.d, -1))?.priemer ?? null;
-        return [
-            {
-                d: x.k.d,
-                t: t.priemer,
-                hod: t.hod,
-                teff: posun(predosla, t.priemer),
-                kur: Math.max(0, x.e - chlad),
-                chlad,
-                vaha: vahaDna(today, x.k.d),
-                e: x.e,
-            },
-        ];
+    const { teploty, oprava } = teplotyDni(
+        klima,
+        snimky,
+        vonku.filter((v) => platny(v.d)),
+        today,
+    );
+     const pamate = new Map();
+     let pamat = null;
+    for (const [d, t] of teploty) {
+        const p = pamatDna(pamate.get(addDays(d, -1))?.[23] ?? null, t);
+        pamate.set(d, p);
+        pamat = [d, r2(p[23])];
+    }
+    const body = klima.flatMap((k) => {
+        const t = teploty.get(k.d);
+        const p = pamate.get(k.d);
+        if (!t || !p || k.e === null) return [];
+        const chlad = k.c ?? 0;
+        return [{ d: k.d, t: t.priemer, hod: t.hod, pamat: p, kur: Math.max(0, k.e - chlad), chlad, vaha: vahaDna(today, k.d), e: k.e }];
     });
     if (body.length < UCENIE.minDni) return null;
     const naj = najlepsiZaklad([...body].sort((a, b) => (a.d < b.d ? 1 : -1)).slice(0, K.dniHodin), maxW);
@@ -229,15 +266,13 @@ function nauceneKlimy(klima, snimky, today) {
         xx += b.vaha * x * x;
         xy += b.vaha * x * b.chlad;
     }
-     let vcera = null;
-    for (const [d, t] of teploty) if (t && (!vcera || d > vcera[0])) vcera = [d, Math.round(t.priemer * 10) / 10];
     return {
         ua: r3(naj.ua),
         zaklad: naj.zaklad,
         maxW: Math.round(maxW),
         b: Math.round(xx > 0 ? orez(xy / xx, [0, K.maxWh]) : 0),
         oprava: Math.round(oprava * 10) / 10,
-        vcera,
+        pamat,
         body: body.slice(-K.bodov).map((b) =>  ([Math.round(b.t * 10) / 10, Math.round(b.e / 10) / 100])),
         dni: body.length,
     };
@@ -259,24 +294,45 @@ export function klimaNestaci(k) {
 
 export const teplotaDna = (day) => (day && cislo(day.tempMinC) && cislo(day.tempMaxC) ? (day.tempMinC + day.tempMaxC) / 2 : null);
 
-function predoslaTeplota(k, days, d) {
-    const vcera = addDays(d, -1);
-    const zPredpovede = teplotaDna(days?.find((x) => x.date === vcera));
-    if (zPredpovede !== null) return zPredpovede + k.oprava;
-    return k.vcera?.[0] === vcera ? k.vcera[1] : null;
+function zPredpovede(k, den) {
+    const priemer = teplotaDna(den);
+    if (!den || priemer === null) return null;
+     const hod = Array.from({ length: 24 }, () => null);
+    for (const h of den.hourly) if (cislo(h.temp) && h.hour >= 0 && h.hour < 24) hod[h.hour] = h.temp;
+    return denZHodin(hod, priemer, k.oprava);
+}
+
+function pamatPred(k, days, d) {
+     const medzi = [];
+    for (let x = addDays(d, -1); ; x = addDays(x, -1)) {
+        const den =
+            k.pamat?.[0] === x
+                ? null
+                : zPredpovede(
+                      k,
+                      days?.find((y) => y.date === x),
+                  );
+        if (den) {
+            medzi.unshift(den);
+            continue;
+        }
+         const zaciatok = k.pamat?.[0] === x ? k.pamat[1] : null;
+        return medzi.reduce((y, t) => pamatDna(y, t)[23], zaciatok);
+    }
 }
 
 export function klimaKw(n, days, d) {
     const k = n?.klima;
-    const den = days?.find((x) => x.date === d);
-    const priemer = teplotaDna(den);
-    if (!k || !den || priemer === null) return Array.from({ length: 24 }, () => 0);
-    const predosla = predoslaTeplota(k, days, d);
-    const t = priemer + k.oprava;
-    const hod = Array.from({ length: 24 }, () => t);
-    for (const h of den.hourly) if (cislo(h.temp) && h.hour >= 0 && h.hour < 24) hod[h.hour] = h.temp + k.oprava;
-    const chlad = chladenieWh(k, t) / 24 / 1000;
-    return hod.map((th) => r3(kurenieHodiny(k, th, th + posun(predosla, t)) + chlad));
+    const den = k
+        ? zPredpovede(
+              k,
+              days?.find((x) => x.date === d),
+          )
+        : null;
+    if (!k || !den) return Array.from({ length: 24 }, () => 0);
+    const pamat = pamatDna(pamatPred(k, days, d), den);
+    const chlad = chladenieWh(k, den.priemer) / 24 / 1000;
+    return den.hod.map((t, h) => r3(kurenieHodiny(k, t, pamat[h]) + chlad));
 }
 
 export function domSKlimou(n, days, d) {
@@ -383,10 +439,10 @@ const cisloAleboNic = (x) => x === null || cislo(x);
 
 function klimaZ(raw) {
     if (!isObj(raw)) return null;
-    const { ua, zaklad, maxW, b, oprava, vcera, body, dni } =  (raw);
+    const { ua, zaklad, maxW, b, oprava, pamat, body, dni } =  (raw);
     const bodyOk = Array.isArray(body) && body.every((x) => Array.isArray(x) && x.length === 2 && cislo(x[0]) && cislo(x[1]));
-    const vceraOk = vcera === null || (Array.isArray(vcera) && vcera.length === 2 && DATE_RE.test(String(vcera[0])) && cislo(vcera[1]));
-    if (![ua, zaklad, maxW, b, oprava].every(cislo) || !vceraOk || !bodyOk || !Number.isInteger(dni)) return null;
+    const pamatOk = pamat === null || (Array.isArray(pamat) && pamat.length === 2 && DATE_RE.test(String(pamat[0])) && cislo(pamat[1]));
+    if (![ua, zaklad, maxW, b, oprava].every(cislo) || !pamatOk || !bodyOk || !Number.isInteger(dni)) return null;
     const K = UCENIE_KLIMA;
     return {
         ua: orez(ua, [0, K.maxUa]),
@@ -394,13 +450,13 @@ function klimaZ(raw) {
         maxW: Math.max(0, maxW),
         b: orez(b, [0, K.maxWh]),
         oprava: orez(oprava, K.oprava),
-        vcera,
+        pamat,
         body: body.slice(-K.bodov),
         dni,
     };
 }
 
-export function zaznamUcenia(model, klima, snimky, pocital) {
+export function zaznamUcenia(model, klima, snimky, vonku, pocital) {
     const k = model.klima;
     return {
         pocital,
@@ -409,11 +465,12 @@ export function zaznamUcenia(model, klima, snimky, pocital) {
         klimaDni: klima.length,
         sEnergiou: klima.filter((x) => x.e !== null).length,
         sCidlom: klima.filter((x) => x.t !== null && x.n >= UCENIE_KLIMA.minBodov).length,
+        sTeplomerom: vonku.filter(zTeplomera).length,
         poHodinach: klima.filter((x) => x.th).length,
         snimky: snimky.length,
         bojler: model.bojler,
         snimkyKlimy: klima.filter((x) => snimky.some((s) => s.d === x.d && s.t !== null)).length,
-        klima: k ? { ua: k.ua, zaklad: k.zaklad, maxW: k.maxW, oprava: k.oprava, dni: k.dni } : null,
+        klima: k ? { ua: k.ua, zaklad: k.zaklad, maxW: k.maxW, oprava: k.oprava, pamat: k.pamat, dni: k.dni } : null,
     };
 }
 
