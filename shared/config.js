@@ -256,7 +256,7 @@ export const PLAN_DNA = {
     betterKwh: 0.1,
 };
 
-export const AUTO_SLNKO = { minKw: 4.1, vecerMin: 15 };
+export const AUTO_SLNKO = { minKw: 1.4, vecerMin: 15 };
 export const AUTO_DEN_STORAGE_KEY = 'auto-den-v1';
 
 export const AUTO_NABIJA = {
