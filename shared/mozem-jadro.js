@@ -74,7 +74,8 @@ export function freeKw(ctx, m) {
         m >= Math.floor(ctx.nowMin / STEP) * STEP &&
         m < Math.ceil(ctx.nowMin / STEP) * STEP + STEP;
     const kw = zivo ?  (ctx.zive.vyrobaKw) : slot?.kw;
-    return slot && Number.isFinite(kw) ? Math.max(0, kw - domKw(ctx, m)) : 0;
+    const volny = slot ? kw - domKw(ctx, m) : 0;
+    return Number.isFinite(volny) ? Math.max(0, volny) : 0;
 }
 
 const ziveTeraz = (ctx) => ctx.zive.nowMin === ctx.nowMin;
