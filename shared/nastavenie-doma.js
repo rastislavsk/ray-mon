@@ -50,7 +50,7 @@ export const DOMA_TEXTS = {
         teplomer: 'Teplomer',
         klima: 'Shelly, ktoré ju číta',
         svetlo: 'Žiarovka Shelly',
-        izba: 'Teplomer Shelly H&T',
+        izba: 'Teplomer Shelly',
         vonku: 'Teplomer Shelly BLU H&T',
         wallbox: 'Shelly pri wallboxe',
         auto: 'Oznámenia o nabíjaní',

@@ -420,6 +420,7 @@ export const SVETLO = {
 
 export const IZBA = {
     tichoMin: 240,
+    parujMin: 5,
     bodMin: 5,
     bodyHod: 48,
     pohodlie: { tOd: 20, tDo: 24, rhOd: 40, rhDo: 60 },
@@ -703,6 +704,8 @@ export const WORKER_SVETLO_WS_PATH = '/svetlo-ws';
 export const WORKER_IZBA_STAV_PATH = '/izba-stav';
 export const WORKER_IZBA_STAV_URL = new URL(WORKER_IZBA_STAV_PATH, WORKER_URL).href;
 export const WORKER_IZBA_WS_PATH = '/izba-ws';
+export const WORKER_IZBA_PARUJ_PATH = '/izba-paruj';
+export const WORKER_IZBA_PARUJ_URL = new URL(WORKER_IZBA_PARUJ_PATH, WORKER_URL).href;
 export const WORKER_VONKU_PATH = '/vonku';
 export const WORKER_VONKU_URL = new URL(WORKER_VONKU_PATH, WORKER_URL).href;
 export const WORKER_VONKU_STAV_PATH = '/vonku-stav';

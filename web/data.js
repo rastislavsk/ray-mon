@@ -17,6 +17,7 @@ import {
     WORKER_PRIPOJ_URL,
     WORKER_PV_URL,
     WORKER_SVETLO_STAV_URL,
+    WORKER_IZBA_PARUJ_URL,
     WORKER_IZBA_STAV_URL,
     WORKER_VONKU_STAV_URL,
     WORKER_SVETLO_URL,
@@ -203,6 +204,16 @@ export async function izbaZWorkera(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_IZBA_STAV_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'izba' in body ? { izba: izbaStavZ(body.izba), adresa: textOf(body.adresa) } : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function parujIzbuVoWorkeri(pecat, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_IZBA_PARUJ_URL, JSON.stringify({ pecat }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) ? vonkuStavZ(body.vonku) : null;
     } catch {
         return null;
     }

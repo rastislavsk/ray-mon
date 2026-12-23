@@ -30,7 +30,8 @@ import { zacniOdznova } from './ucenie.js';
 import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
 import { zmenPohodlie } from '../shared/izba.js';
 import { skriptVonku } from '../shared/vonku-skript.js';
-import { obnovVonku } from './vonku.js';
+import { obnovIzbu } from './izba.js';
+import { obnovVonku, parujIzbu } from './vonku.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { NS_FOLDS, panelChange } from './state.js';
@@ -92,10 +93,11 @@ function initDoma(store, dom) {
         const nic =  ({ stav: 'nic', text: '', schranka: false });
         if (sheet) {
             const ui = { ...store.get().zasuvkyUi, chyba: null, pridana: null, zmaz: null };
-            if (sheet === 'vonku') void obnovVonku(store);
+            obnovTeplomer(store, sheet);
             return store.setState({
                 appSheet: sheet,
                 zasuvkyUi: ui,
+                izbaParuje: 'nic',
                 vonkuKopia: 'nic',
                 vonkuText: '',
                 ...(ZASUVKA.veci.includes(sheet) ? { zasuvkaSkript: nic } : {}),
@@ -242,7 +244,14 @@ function initSvetlo(store, dom) {
     });
 }
 
+function obnovTeplomer(store, okno) {
+    if (okno !== 'vonku' && okno !== 'izba') return;
+    void obnovVonku(store);
+    if (okno === 'izba') void obnovIzbu(store);
+}
+
 function initIzba(store, dom) {
+    dom.nsIzbaParuj.addEventListener('click', () => void parujIzbu(store));
     dom.nsIzbaKopia.addEventListener('click', async () => {
         const adresa = store.get().izbaAdresa;
         if (!adresa) return;

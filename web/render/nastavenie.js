@@ -214,6 +214,14 @@ function renderIzba(v, dom) {
     setText(dom.nsIzbaIntro, v.intro);
     setText(dom.nsIzbaStavL, v.stavLabel);
     setHtml(dom.nsIzbaStav, `<span data-tone="${v.stav.tone}">${escapeHtml(v.stav.text)}</span>`);
+    setText(dom.nsIzbaBleH, v.ble.nadpis);
+    setText(dom.nsIzbaBleNote, v.ble.note);
+    setText(dom.nsIzbaParuj, v.ble.tlacidlo);
+    dom.nsIzbaParuj.disabled = v.ble.robim;
+    renderSprava(dom.nsIzbaBleSprava, v.ble.sprava);
+    setHtml(dom.nsIzbaBleKroky, v.ble.kroky.map((x) => `<li>${escapeHtml(x)}</li>`).join(''));
+    show(dom.nsIzbaWifi, v.wifi !== null);
+    setText(dom.nsIzbaWifiH, v.wifi ?? '');
     setText(dom.nsIzbaAdresaL, v.adresaLabel);
     if (dom.nsIzbaAdresa.value !== v.adresa) dom.nsIzbaAdresa.value = v.adresa;
     setText(dom.nsIzbaKopia, v.tlacidlo);

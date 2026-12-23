@@ -76,6 +76,7 @@ const telefon = ({
     izbaAdresa: '',
     izbaKopia:  ('nic'),
     izbaPohodlie,
+    izbaParuje:  ('nic'),
     vonku:  (null),
     vonkuKluc: '',
     vonkuKopia:  ('nic'),

@@ -1,4 +1,4 @@
-import { HISTORIA, MINUTES_PER_DAY, PANEL_DNI, VONKU } from './config.js';
+import { HISTORIA, IZBA, MINUTES_PER_DAY, PANEL_DNI, VONKU } from './config.js';
 import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
 import { menaShelly } from './shelly-mena.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
@@ -36,9 +36,24 @@ export function hlasenieVonkuZ(raw, nowMs) {
 
 export const vonkuTicho = (s, nowMs) => nowMs - s.at > VONKU.tichoMin * MIN;
 
-function sparuj(z, h, nowMs) {
-    const stlaceny = h.n.find((x) => x.k);
+function sparuj(z, h, izba, nowMs) {
+    const stlaceny = h.n.find((x) => x.k && x.a !== izba);
     return stlaceny && (!z.a || vonkuTicho(z, nowMs)) ? stlaceny.a : z.a;
+}
+
+function krokIzby(z, h, nowMs) {
+    if (!z.izba) return { izba: undefined, meranie: null };
+    const stlaceny = nowMs < z.izba.po ? h.n.find((x) => x.k && x.a !== z.a) : undefined;
+    const izba = stlaceny ? { a: stlaceny.a, at: 0, po: 0 } : z.izba;
+    const m = h.n.find((x) => x.a === izba.a);
+    return m && m.at > izba.at ? { izba: { ...izba, at: m.at }, meranie: m } : { izba, meranie: null };
+}
+
+const prazdny = () => ({ a: null, at: 0, t: 0, rh: 0, bat: null, gw: {} });
+
+export function parujIzbu(stary, nowMs) {
+    const z = stary ?? prazdny();
+    return { ...z, izba: { a: z.izba?.a ?? null, at: z.izba?.at ?? 0, po: nowMs + IZBA.parujMin * MIN } };
 }
 
 function brany(z, h, m, nowMs) {
@@ -52,12 +67,15 @@ function brany(z, h, m, nowMs) {
 }
 
 export function krokVonku(stary, h, nowMs) {
-    const z = stary ?? { a: null, at: 0, t: 0, rh: 0, bat: null, gw: {} };
-    const a = sparuj(z, h, nowMs);
+    const z = stary ?? prazdny();
+    const { izba, meranie } = krokIzby(z, h, nowMs);
+    const a = sparuj(z, h, izba?.a, nowMs);
+    const vIzbe = izba ? { izba } : {};
     const m = h.n.find((x) => x.a === a);
     const gw = brany(z, h, m, nowMs);
-    if (!m || m.at <= z.at) return { stav: { ...z, a, gw }, nove: false };
-    return { stav: { a, at: m.at, t: m.t, rh: m.rh, bat: m.bat ?? (a === z.a ? z.bat : null), gw }, nove: true };
+    if (!m || m.at <= z.at) return { stav: { ...z, a, gw, ...vIzbe }, nove: false, izba: meranie };
+    const bat = m.bat ?? (a === z.a ? z.bat : null);
+    return { stav: { a, at: m.at, t: m.t, rh: m.rh, bat, gw, ...vIzbe }, nove: true, izba: meranie };
 }
 
 export function pridajBodVonku(body, s) {
@@ -118,6 +136,7 @@ export function infoVonku(s, { body, dni, veci }, nowMs, tz) {
             return m > od && localDateKey(at, tz) === dnes ? [ ([localMinutes(at, tz), t / 10, rh])] : [];
         }),
         dni: dni.slice(1 - PANEL_DNI).map(({ d, lo, hi }) => ({ d, lo, hi })),
+        ...(s.izba ? { izba: { par: s.izba.a !== null, po: s.izba.po } } : {}),
     };
 }
 
@@ -143,6 +162,7 @@ export function vonkuStavZ(raw) {
         dni: objs(o.dni).flatMap(({ d, lo, hi }) =>
             typeof d === 'string' && typeof lo === 'number' && typeof hi === 'number' ? [{ d, lo, hi }] : [],
         ),
+        ...(isObj(o.izba) ? { izba: { par: o.izba.par === true, po: typeof o.izba.po === 'number' ? o.izba.po : 0 } } : {}),
     };
 }
 

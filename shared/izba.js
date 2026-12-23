@@ -1,4 +1,4 @@
-import { HISTORIA, IZBA } from './config.js';
+import { HISTORIA, IZBA, VONKU } from './config.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-zaklad.js';
 import { localDateKey, localMinutes } from './solar.js';
@@ -52,7 +52,17 @@ export function izbaZ(raw) {
         rh: raw.rh,
         bat: vRozsahu(raw.bat, 0, 100) ? raw.bat : null,
         usb: raw.usb === true,
+        ...(raw.ble === true ? { ble:  (true) } : {}),
     };
+}
+
+export function izbaZBle(stary, m) {
+    if (!isObj(m)) return null;
+    const novy = izbaZ({ at: m.at, id: m.a, t: m.t, rh: m.rh, bat: m.bat, ble: true });
+    if (!novy) return null;
+    const ten = stary?.ble && stary.id === novy.id ? stary : null;
+    if (ten && novy.at <= ten.at) return null;
+    return { ...novy, bat: novy.bat ?? ten?.bat ?? null };
 }
 
 export function bodyZ(raw) {
@@ -70,8 +80,8 @@ export function izbaStavZ(raw) {
 
 export function pridajBod(body, m) {
     const od = m.at - IZBA.bodyHod * 3600e3;
-    const posl = body.at(-1);
-    const zvysok = posl && m.at - posl[0] < IZBA.bodMin * 60e3 ? body.slice(0, -1) : body;
+    const [pred, posl] = [body.at(-2), body.at(-1)];
+    const zvysok = pred && posl && posl[0] - pred[0] < IZBA.bodMin * 60e3 ? body.slice(0, -1) : body;
     return [...zvysok.filter((b) => b[0] >= od && b[0] < m.at), [m.at, m.t, m.rh]];
 }
 
@@ -166,7 +176,7 @@ export const IZBA_TEXTS = {
     domBezSvetla: 'Doma: teplota a vlhkosť',
 };
 
-export const izbaTicho = (i, nowMs) => nowMs - i.at > IZBA.tichoMin * 60e3;
+export const izbaTicho = (i, nowMs) => nowMs - i.at > (i.ble ? VONKU.tichoMin : IZBA.tichoMin) * 60e3;
 
 const slabaBateria = (i) => !i.usb && i.bat !== null && i.bat <= 15;
 
@@ -237,7 +247,34 @@ export function pripojenieIzby(i, now, tz) {
 }
 
 export const IZBA_NAST_TEXTS = {
-    intro: 'Teplomer Shelly sa sám pripojí k appke a pošle meranie vždy, keď sa zobudí. Teplotu a vlhkosť ukáže ťuknutie na dom na karte Teraz.',
+    intro: 'Teplotu a vlhkosť v izbe ukáže ťuknutie na dom na karte Teraz. Meria jeden teplomer, Bluetooth alebo Wi-Fi.',
+    ble: 'Shelly BLU H&T (Bluetooth)',
+    bleNote: 'Meria každú minútu. Meranie pošle appke ten istý skript v Shelly ako pri teplomere vonku.',
+    paruj:  (['Spáruj teplomer', 'Spárovať teplomer']),
+    parujZnova:  (['Spáruj iný teplomer', 'Spárovať iný teplomer']),
+    parujem: ( po) =>
+         ([
+            `Krátko stlač tlačidlo na teplomere v izbe. Čakám do ${po}.`,
+            `Krátko stlačte tlačidlo na teplomere v izbe. Čakám do ${po}.`,
+        ]),
+    bezSkriptu:  ([
+        'Žiadne Shelly teraz nepočúva. Najprv vlož skript z okna Teplomer vonku do Shelly blízko teplomera.',
+        'Žiadne Shelly teraz nepočúva. Najprv vložte skript z okna Teplomer vonku do Shelly blízko teplomera.',
+    ]),
+    sparovany: 'Teplomer je spárovaný.',
+    parujChyba:  ([
+        'Párovanie sa nepodarilo spustiť. Skús to znova o chvíľu.',
+        'Párovanie sa nepodarilo spustiť. Skúste to znova o chvíľu.',
+    ]),
+    bleKroky:  ([
+        ['Ťukni na tlačidlo párovania vyššie.', 'Ťuknite na tlačidlo párovania vyššie.'],
+        ['Do piatich minút krátko stlač tlačidlo na teplomere v izbe.', 'Do piatich minút krátko stlačte tlačidlo na teplomere v izbe.'],
+        [
+            'Keď sa neozve, je od Shelly ďaleko. Skript z okna Teplomer vonku vlož aj do Shelly, ktoré je k nemu bližšie, a spáruj ho znova.',
+            'Keď sa neozve, je od Shelly ďaleko. Skript z okna Teplomer vonku vložte aj do Shelly, ktoré je k nemu bližšie, a spárujte ho znova.',
+        ],
+    ]),
+    wifi: 'Shelly H&T (Wi-Fi)',
     stav: 'Teplomer',
     nikdy: 'ešte sa nepripojil',
     adresa: 'Adresa pre teplomer',
@@ -275,12 +312,42 @@ const POLIA = [
     { kluc: 'rhDo', jednotka: '%' },
 ];
 
+function spravaParovania(vonku, stav, now, tz) {
+    const T = IZBA_NAST_TEXTS;
+    if (stav === 'chyba') return { text: T.parujChyba, chyba: true };
+    const i = vonku?.izba;
+    if (!vonku || !i) return null;
+    if (i.po > now.getTime()) {
+        const pocuva = vonku.gw.some((g) => g.bt && now.getTime() - g.vid < VONKU.tichoMin * 60e3);
+        return pocuva ? { text: T.parujem(cas(i.po, tz)), chyba: false } : { text: T.bezSkriptu, chyba: true };
+    }
+    return i.par ? { text: T.sparovany, chyba: false } : null;
+}
+
+const meriaBle = (i, now) => !!i?.ble && !izbaTicho(i, now.getTime());
+
+function castBle(s, v) {
+    const T = IZBA_NAST_TEXTS;
+    const paruje = s.izbaParuje ?? 'nic';
+    const sprava = spravaParovania(s.vonku, paruje, s.now, s.site.timezone);
+    return {
+        nadpis: T.ble,
+        note: T.bleNote,
+        tlacidlo: v(s.vonku?.izba?.par ? T.parujZnova : T.paruj),
+        robim: paruje === 'posiela',
+        sprava: sprava && { text: v(sprava.text), chyba: sprava.chyba },
+        kroky: T.bleKroky.map(v),
+    };
+}
+
 export function izbaSekcia(s) {
     const T = IZBA_NAST_TEXTS;
     const v = ( t) => (typeof t === 'string' ? t : t[polite(s.voice) ? 1 : 0]);
     const kopia = s.izbaKopia ?? 'nic';
     const p = s.izbaPohodlie ?? pohodlieZ(null);
     return {
+        ble: castBle(s, v),
+        wifi: meriaBle(s.izba, s.now) ? null : T.wifi,
         intro: T.intro,
         stavLabel: T.stav,
         stav: s.izba ? pripojenieIzby(s.izba, s.now, s.site.timezone) : { tone: 'wait', text: T.nikdy },
