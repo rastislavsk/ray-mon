@@ -20,7 +20,7 @@ export function skriptKlimy(v) {
         'var bezi = false;',
         '',
         'function cesty() {',
-        "    var c = [['s', '/aircon/get_sensor_info'], ['c', '/aircon/get_control_info']];",
+        "    var c = [['s', '/aircon/get_sensor_info'], ['c', '/aircon/get_control_info'], ['m', '/aircon/get_monitordata']];",
         '    if (krokov % HODINY === 0) {',
         "        c.push(['d', '/aircon/get_day_power_ex']);",
         "        c.push(['w', '/aircon/get_week_power_ex']);",

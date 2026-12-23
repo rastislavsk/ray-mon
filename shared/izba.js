@@ -89,30 +89,35 @@ export function dniIzby(dni, body, nowMs, tz) {
     const dnes = localDateKey(new Date(nowMs), tz);
     const ma = new Set(dni.map((x) => x.d));
      const nove = new Map();
-    for (const [at, t] of body) {
+    for (const b of body) {
+        const at = b[0];
         const d = localDateKey(new Date(at), tz);
         if (d >= dnes || ma.has(d)) continue;
         let h = nove.get(d);
         if (!h) nove.set(d, (h = Array.from({ length: 24 }, () => [])));
-        h[Math.floor(localMinutes(new Date(at), tz) / 60)].push(t);
+        h[Math.floor(localMinutes(new Date(at), tz) / 60)].push(b);
     }
     if (!nove.size) return dni;
     const pridane = [...nove].map(([d, h]) => {
         const pred = body.filter((b) => localDateKey(new Date(b[0]), tz) < d).at(-1);
-        let posl = pred ? pred[1] : null;
-        let ticho = 0;
-        const t = h.map((x) => {
-            if (x.length) {
-                posl = Math.round((x.reduce((a, b) => a + b, 0) / x.length) * 10) / 10;
-                ticho = 0;
-                return posl;
-            }
-            ticho += 60;
-            return ticho <= IZBA.tichoMin ? posl : null;
-        });
-        return { d, t };
+        return { d, t: hodinyIzby(h, pred, 1, 10), rh: hodinyIzby(h, pred, 2, 1) };
     });
     return [...dni, ...pridane].sort((a, b) => (a.d < b.d ? -1 : 1)).slice(-HISTORIA.dni);
+}
+
+function hodinyIzby(h, pred, i, na) {
+    let posl = pred ? pred[i] : null;
+    let ticho = 0;
+    return h.map((body) => {
+        const x = body.flatMap((b) => b[i] ?? []);
+        if (x.length) {
+            posl = Math.round((x.reduce((a, b) => a + b, 0) / x.length) * na) / na;
+            ticho = 0;
+            return posl;
+        }
+        ticho += 60;
+        return ticho <= IZBA.tichoMin ? posl : null;
+    });
 }
 
 export function dniIzbyZ(raw) {

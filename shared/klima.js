@@ -44,9 +44,12 @@ export function zHlasenia(raw, stary, nowMs, tz) {
     const dnes = localDateKey(new Date(nowMs), tz);
     const st = stary ?? null;
     const odp = (v) => daikin(v) ?? {};
+    const stavTeraz = teraz(s, c);
     return {
         at: nowMs,
-        ...teraz(s, c),
+        ...stavTeraz,
+        hzR: rozsahHz(st?.hzR, stavTeraz.hz),
+        ...ventilatorZ(odp(o.m), st),
         ...hodiny(odp(o.d), dnes, st),
         dni: dniZ(odp(o.w), dnes, st),
         behMin: behZ(odp(o.t), st),
@@ -54,6 +57,21 @@ export function zHlasenia(raw, stary, nowMs, tz) {
         ...zakladZ(odp(o.b), st),
     };
 }
+
+function zVypisu(v) {
+    if (!v || !/^(2[bd]|3\d)(3\d)*$/i.test(v)) return null;
+    const n = Number((v.match(/../g) ?? []).map((x) => String.fromCharCode(parseInt(x, 16))).join(''));
+    return Number.isFinite(n) ? n : null;
+}
+
+function ventilatorZ(m, st) {
+    const ot = zVypisu(m.fan);
+    const vymennik = zVypisu(m.hetmp);
+    const stare = st?.otMin ?? null;
+    return { ot, otMin: ot === null ? stare : Math.min(ot, stare ?? ot), vymennikC: vymennik === null ? null : vymennik / 10 };
+}
+
+const rozsahHz = (r, hz) => (hz === null ? (r ?? null) : r ? [Math.min(r[0], hz), Math.max(r[1], hz)] : [hz, hz]);
 
 function teraz(s, c) {
     const mompow = cislo(s.mompow);
@@ -118,8 +136,13 @@ export function pridajBod(body, k, nowMs) {
     if (posledny && min - posledny[0] < KLIMA.bodKrokMin) return body;
     const od = min - KLIMA.bodyDni * MINUTES_PER_DAY;
     const d = ( t) => (t === null ? null : Math.round(t * 10));
-    return [...body.filter(([m]) => m > od), [min, d(k.domaC), d(k.vonkuC), k.w, k.pow ? d(k.stempC) : null]];
+    const vent = [k.ot ?? null, k.otMin ?? null, d(k.vymennikC ?? null)];
+    const ide = k.pow ? [d(k.stempC), k.ventilator, k.hz, k.hzR?.[0] ?? k.hz, k.hzR?.[1] ?? k.hz, ...vent] : [null];
+    const bod =  ([min, d(k.domaC), d(k.vonkuC), k.w, ...ide]);
+    return [...body.filter(([m]) => m > od), bod];
 }
+
+export const poBode = (k) => ({ ...k, hzR: null, otMin: null });
 
 export function dniKlimy({ stare, k, stary, body }, nowMs, tz) {
     const dnes = localDateKey(new Date(nowMs), tz);
@@ -152,7 +175,7 @@ function sucetDna(dni, d) {
 }
 
 function zaznamDna(d, b, sucet, hod) {
-    const teploty = teplotyZBodov(b);
+    const teploty = { ...teplotyZBodov(b), ...rezimDna(b) };
     if (hod) return { d, e: sum(hod.k), c: sum(hod.c), h: hod.k, ...teploty };
     const h = b ? hodinyZBodov(b.w, sucet?.e ?? null) : null;
     if (!h && !sucet) return null;
@@ -165,16 +188,43 @@ function teplotyZBodov(b) {
     return { t: priemer(b.t), n: b.t.length, th: b.th.map(priemer), s: priemer(b.s) };
 }
 
+function rezimDna(b) {
+    if (!b?.r.some((h) => h.length)) return {};
+    const cisla = (h, i) => h.flatMap((x) => (typeof x[i] === 'number' ? [ (x[i])] : []));
+    const stred = ( i,  delit) => b.r.map((h) => priemer(cisla(h, i).map((x) => x / delit)));
+    const nuly = ( i) => b.r.map((h) => (cisla(h, i).length ? cisla(h, i).filter((x) => x === 0).length : null));
+    return {
+        r: {
+            f: b.r.map((h) => najcastejsie(h.map((x) => x[5] ?? null))),
+            s: stred(4, 10),
+            d: stred(1, 10),
+            hz: stred(6, 1),
+            hx: b.r.map((h) => (cisla(h, 8).length ? Math.max(...cisla(h, 8)) : null)),
+            z: nuly(7),
+            o: stred(9, 1),
+            v: stred(11, 10),
+            oz: nuly(10),
+        },
+    };
+}
+
+function najcastejsie(a) {
+     const pocet = new Map();
+    for (const x of a) if (x !== null) pocet.set(x, (pocet.get(x) ?? 0) + 1);
+    return [...pocet].sort((x, y) => y[1] - x[1])[0]?.[0] ?? null;
+}
+
 const sum = (a) => a.reduce((x, y) => x + y, 0);
 const priemer = (a) => (a.length ? Math.round((sum(a) / a.length) * 10) / 10 : null);
 
 function bodyPoDnoch(body, tz) {
      const out = new Map();
-    for (const [m, , vonku, w, stemp] of body) {
+    for (const bod of body) {
+        const [m, , vonku, w, stemp] = bod;
         const at = new Date(m * MIN);
         const d = localDateKey(at, tz);
         let x = out.get(d);
-        if (!x) out.set(d, (x = { t: [], th: prazdneHodiny(), s: [], w: prazdneHodiny() }));
+        if (!x) out.set(d, (x = { t: [], th: prazdneHodiny(), s: [], w: prazdneHodiny(), r: Array.from({ length: 24 }, () => []) }));
         const hod = Math.floor(localMinutes(at, tz) / 60);
         if (vonku !== null && stemp !== null) {
             x.t.push(vonku / 10);
@@ -182,6 +232,7 @@ function bodyPoDnoch(body, tz) {
         }
         if (typeof stemp === 'number') x.s.push(stemp / 10);
         if (w !== null) x.w[hod].push(w);
+        if (typeof bod[5] === 'string') x.r[hod].push(bod);
     }
     return out;
 }
