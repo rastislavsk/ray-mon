@@ -170,7 +170,20 @@ export function sunUp(dateUtc, site) {
     return solarPosition(dateUtc, site.lat, site.lon).elevationDeg > SUNRISE_ELEVATION_DEG;
 }
 
+const slnkoDni = new Map();
+const SLNKO_DNI_MAX = 64;
+
 export function sunTimes(site, dateKey) {
+    const kluc = `${site.lat}|${site.lon}|${site.timezone}|${dateKey}`;
+    const mam = slnkoDni.get(kluc);
+    if (mam) return { ...mam };
+    const out = spocitajSlnko(site, dateKey);
+    if (slnkoDni.size >= SLNKO_DNI_MAX) slnkoDni.clear();
+    slnkoDni.set(kluc, out);
+    return { ...out };
+}
+
+function spocitajSlnko(site, dateKey) {
     const up = ( t) => sunUp(t, site);
     const times = localDayTimes(dateKey, site.timezone, 10);
      const out = { rise: null, set: null };

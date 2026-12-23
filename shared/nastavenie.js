@@ -51,8 +51,8 @@ export const NASTAVENIE_TEXTS = {
         ]),
         settings: 'Pridať moje nastavenie elektrárne',
         kiosk:  ([
-            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, uvidí tvoju výrobu`,
-            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, uvidí vašu výrobu`,
+            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, nič neovládne, len uvidí tvoju výrobu`,
+            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, nič neovládne, len uvidí vašu výrobu`,
         ]),
         kioskFail:  ([
             'živé meranie sa teraz pribaliť nedá, skús to neskôr',

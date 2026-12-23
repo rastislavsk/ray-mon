@@ -59,6 +59,10 @@ export class RadarData {
         });
     }
 
+    zrus() {
+        for (const w of [this.modelWorker, ...this.vlakna]) w.terminate();
+    }
+
     spracovana(index) {
         this.bezia.delete(index);
         this.cakaju.get(index)?.hotovo();

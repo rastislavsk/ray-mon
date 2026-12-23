@@ -20,6 +20,8 @@ const SVG = 'http://www.w3.org/2000/svg';
 const KROK_MS = RADAR.krokMin * 60000;
 const HODINA_MS = 3600000;
 
+const miestoOf = ({ known, site }) => (known === 'nic' ? '' : `${site.lat}|${site.lon}`);
+
 function svg(meno, attr) {
     const el = document.createElementNS(SVG, meno);
     for (const [k, v] of Object.entries(attr)) el.setAttribute(k, String(v));
@@ -54,6 +56,7 @@ export class RadarHrac {
     beh = 0;
      pole = null;
      zaciatok = null;
+    miesto = '';
     odTeraz = false;
     pasCaka = 0;
     obnovene = 0;
@@ -354,7 +357,9 @@ export class RadarHrac {
             naSatelit: (ms, w, h, f) => this.naSatelit(ms, w, h, f),
         });
         this.data.nacitajModel(Date.now()).catch(() => {});
+        const { data } = this;
         const map = await vytvorMapu(this.dom.rdMapa, site, this.gl, o);
+        if (this.data !== data) return map.remove();
         this.map = map;
         const mapa = new Promise((res) => map.once('idle', res));
         if (this.cakaModel) this.naModel(this.cakaModel);
@@ -371,26 +376,12 @@ export class RadarHrac {
         const nove = this.terazMs ? { terazMs: 0, hotove: false, snimky: new Map(), satelit: new Map(), pole: null, model: null } : null;
         this.nove = nove;
         try {
-            const t = await data.najnovsia(now);
-            if (t === null) throw Object.assign(new Error('radar: žiadna snímka'), { ticho: true });
-            if (nove) nove.terazMs = t;
-            else {
-                this.terazMs = t;
-                if (this.snimky.has(indexKroku(t))) this.store.setState({ radarStav: 'ok' });
-                this.kresliOs();
-                this.ukaz();
-            }
-            const vsetko = Promise.all([
-                data.dopln(t).catch(() => {}),
-                data.nacitajModel(now).catch(() => {}),
-                data.nacitajSatelit(now),
-                mapa,
-            ]);
-            await Promise.race([vsetko, new Promise((res) => setTimeout(res, RADAR.cakanieMs))]);
+            await this.nacitaj(data, nove, now, mapa);
         } catch (err) {
-            this.nove = null;
+            if (this.data === data) this.nove = null;
             throw err;
         }
+        if (this.data !== data) return;
         if (!nove) {
             this.odTeraz = true;
             const meska = !this.meskaHlasena && radarMeska(this.terazMs, Date.now());
@@ -403,6 +394,21 @@ export class RadarHrac {
         }
         nove.hotove = true;
         this.prevezmi();
+    }
+
+    async nacitaj(data, nove, now, mapa) {
+        const t = await data.najnovsia(now);
+        if (this.data !== data) return;
+        if (t === null) throw Object.assign(new Error('radar: žiadna snímka'), { ticho: true });
+        if (nove) nove.terazMs = t;
+        else {
+            this.terazMs = t;
+            if (this.snimky.has(indexKroku(t))) this.store.setState({ radarStav: 'ok' });
+            this.kresliOs();
+            this.ukaz();
+        }
+        const vsetko = Promise.all([data.dopln(t).catch(() => {}), data.nacitajModel(now).catch(() => {}), data.nacitajSatelit(now), mapa]);
+        await Promise.race([vsetko, new Promise((res) => setTimeout(res, RADAR.cakanieMs))]);
     }
 
     drzChvilu(noveMs) {
@@ -438,23 +444,37 @@ export class RadarHrac {
         this.krasli();
     }
 
+    zrus() {
+        this.data?.zrus();
+        this.map?.remove();
+        this.zaciatok = this.map = this.data = this.gl = this.oblast = null;
+        this.nove = this.pole = this.model = this.cakaModel = null;
+        this.snimky.clear();
+        this.satelit = [];
+        this.cakaSatelit.clear();
+        this.terazMs = this.obnovene = 0;
+        this.odTeraz = false;
+        if (this.rozsah === '2h') this.poz = krokovMinulost;
+        this.store.setState({ radarHra: false, radarHotovo: false, radarObnovuje: false, radarZasek: false });
+    }
+
     otvor() {
+        const miesto = miestoOf(this.store.get());
+        if (this.zaciatok && miesto !== this.miesto) this.zrus();
+        this.miesto = miesto;
         if (this.zaciatok) {
             this.skusObnovit();
             this.map?.resize();
             return this.kresliOs();
         }
         this.store.setState({ radarStav: 'nacitavam' });
-        this.zaciatok = this.spusti().catch((err) => {
+        const beh = this.spusti().catch((err) => {
             console.warn('radar', err);
-            this.zaciatok = null;
-            this.map?.remove();
-            this.map = null;
-            this.data = null;
-            this.nove = null;
-            this.terazMs = 0;
-            this.store.setState({ radarStav: err?.ticho ? 'ticho' : 'chyba', radarHra: false, radarHotovo: false });
+            if (this.zaciatok !== beh) return;
+            this.zrus();
+            this.store.setState({ radarStav: err?.ticho ? 'ticho' : 'chyba' });
         });
+        this.zaciatok = beh;
     }
 
     async obnovBokom() {

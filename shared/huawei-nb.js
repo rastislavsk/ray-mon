@@ -1,4 +1,4 @@
-import { KIOSK, PASMO } from './config.js';
+import { KIOSK, PASMO, PRISTUP } from './config.js';
 import { krivkaZBodov } from './krivka.js';
 import { isObj, objs, textOf } from './valid.js';
 import { VyrobcaChyba } from './vyrobca.js';
@@ -40,6 +40,9 @@ export function nbServer(input) {
     const ok = host === KIOSK.hostSuffix || host.endsWith(`.${KIOSK.hostSuffix}`);
     return url.protocol === 'https:' && ok && !url.port ? host : null;
 }
+
+export const cakaPrihlasenie = (p, z, tokenAt, now) =>
+    !!p && p.z === z && tokenAt <= p.at && now - p.at < (p.n >= PRISTUP.odmietnutia ? PRISTUP.skusMs : NB.meranieMs);
 
 function data(json) {
     if (!isObj(json)) throw chyba(-1);
