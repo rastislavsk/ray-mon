@@ -27,6 +27,7 @@ import { zmenOznamZasuvky } from './zasuvka-oznam.js';
 import { bojlerPecat, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
 import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { zacniOdznova } from './ucenie.js';
+import { zmenCiel } from './klima-riadenie.js';
 import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
 import { zmenPohodlie } from '../shared/izba.js';
 import { skriptVonku } from '../shared/vonku-skript.js';
@@ -295,6 +296,10 @@ function initKlima(store, dom) {
         if (ip === store.get().klimaNast.ip) return;
         saveKlimaNast({ ip });
         store.setState({ klimaNast: { ip }, klimaSkript: { stav: 'nic', text: '', schranka: false } });
+    });
+    dom.nsKlimaCiel.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-ciel]') : null;
+        if (btn instanceof HTMLElement) void zmenCiel(store, btn.dataset.ciel === '-1' ? -1 : 1);
     });
     dom.nsKlimaSkript.addEventListener('click', async () => {
         const { zdroj } = store.get();

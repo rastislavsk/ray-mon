@@ -1275,6 +1275,47 @@
     background: rgba(255, 255, 255, 0.5);
 }
 
+.kl-sk-r {
+    margin-top: 10px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.12);
+}
+.kl-sk-r p {
+    height: auto;
+    min-height: 40px;
+    padding-block: 6px;
+    white-space: normal;
+}
+.kl-sk-r b {
+    text-align: right;
+}
+.kl-sk-h {
+    margin: 12px 0 6px;
+    font-size: 0.8rem;
+    font-weight: 800;
+}
+.kl-sk {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    gap: 8px;
+    font-size: 0.85rem;
+}
+.kl-sk li {
+    display: grid;
+    grid-template-columns: 78px minmax(0, 1fr);
+    gap: 8px;
+}
+.kl-sk b {
+    color: rgba(255, 255, 255, 0.8);
+    font-variant-numeric: tabular-nums;
+}
+.kl-sk small {
+    display: block;
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.78rem;
+}
+
 .bj-odbery {
     position: relative;
     height: 10px;
@@ -1826,6 +1867,9 @@
 }
 .kl-podr p {
     grid-template-columns: 1fr auto;
+}
+.kl-podr.kl-sk-r p {
+    grid-template-columns: auto minmax(0, 1fr);
 }
 .pn-velke {
     display: grid;

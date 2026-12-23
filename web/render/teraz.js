@@ -9,6 +9,7 @@ import { PLAN_DNA_NOTE, polite, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, veta
 import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
+import { skuskaPanel } from '../../shared/teraz-klima-riadenie.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
 import { klucOkna, zasuvkyMeraju } from '../../shared/nastavenie-zasuvky.js';
@@ -956,6 +957,7 @@ function renderKlimaSheet(state, dom) {
         renderVelke(dom.tzKlimaVelkeB, dom.tzKlimaVelke, dom.tzKlimaVeta, d.velke, d.veta);
         renderKlimaGraf(d.graf, dom.tzKlimaGraf);
         setHtml(dom.tzKlimaEnergia, energiaHtml(d.energia, d.spolu, d.beh));
+        renderSkuska(skuskaPanel(k.riadenie, k, state.now, state.site.timezone), dom);
         show(dom.tzKlimaDniD, !!d.dni);
         zbalene(dom.tzKlimaDniN, null, PANEL_TEXTS.dni14);
         renderKlimaDni(d.dni, dom.tzKlimaDni);
@@ -966,6 +968,28 @@ function renderKlimaSheet(state, dom) {
         setHtml(dom.tzKlimaPodr, d.podrobnosti.map(([l, v]) => `<p><span>${escapeHtml(l)}</span><b>${escapeHtml(v)}</b></p>`).join(''));
     }
     dialog(dom.tzKlimaSheet, !!k, () => (shows(state, 'terazky') ? dom.tzCo.querySelector('[data-vec="klima"]') : null));
+}
+
+function renderSkuska(s, dom) {
+    show(dom.tzKlimaSkuskaD, !!s);
+    if (!s) return;
+    zbalene(dom.tzKlimaSkuskaN, dom.tzKlimaSkuskaV, s.nazov, s.kratko);
+    const p = ( t) => (t ? `<p class="bj-hrial">${escapeHtml(t)}</p>` : '');
+    setHtml(
+        dom.tzKlimaSkuska,
+        p(s.intro) +
+            `<div class="bj-behy kl-podr kl-sk-r">${s.riadky.map(([l, v]) => `<p><span>${escapeHtml(l)}</span><b>${escapeHtml(v)}</b></p>`).join('')}</div>` +
+            p(s.veta) +
+            p(s.suhrn) +
+            (s.dennik.length
+                ? `<h3 class="kl-sk-h">${escapeHtml(s.dennikNadpis)}</h3><ul class="kl-sk">${s.dennik
+                      .map(
+                          (r) =>
+                              `<li><b>${escapeHtml(r.cas)}</b><span>${escapeHtml(r.co)}${r.preco ? `<small>${escapeHtml(r.preco)}</small>` : ''}</span></li>`,
+                      )
+                      .join('')}</ul>`
+                : ''),
+    );
 }
 
 function renderKlimaGraf(g, el) {

@@ -28,6 +28,7 @@ import { obnovUcenie } from './ucenie.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
+import { posliPredpovedKlime } from './klima-riadenie.js';
 import { obnovZasuvky } from './zasuvky.js';
 import { obnovSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
@@ -162,7 +163,7 @@ export function createRefresh(store) {
         void obnovUcenie(store).then(() => Promise.all([obnovAutoDen(store), posliVstupyBojlera(store)]));
         void zladBehy(store);
         void obnovAuto(store);
-        void obnovKlimu(store);
+        void obnovKlimu(store).then(() => posliPredpovedKlime(store));
         void obnovZasuvky(store);
         void obnovSvetlo(store);
         void obnovIzbu(store);

@@ -2,6 +2,7 @@ import { minutesToTimeStr } from './format.js';
 import { klimaSpojena } from './klima.js';
 import { polite } from './messages-core.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { cielRiadok } from './teraz-klima-riadenie.js';
 import { isObj } from './valid.js';
 
 export function klimaNastZ(raw) {
@@ -80,6 +81,7 @@ export function klimaSekcia(s) {
         ip: s.klimaNast?.ip ?? '',
         stavLabel: T.stav,
         stav,
+        ciel: cielRiadok(s.klima, s.klimaCiel),
         tlacidlo: v(T.tlacidlo),
         robim: sk.stav === 'robim',
         sprava: sprava ? { text: sprava, chyba: sk.stav === 'chyba' || sk.stav === 'adresa' } : null,

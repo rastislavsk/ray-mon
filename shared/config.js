@@ -411,6 +411,35 @@ export const KLIMA = {
     uciDni: 14,
 };
 
+export const KLIMA_RIADENIE = {
+    cielC: 20.5,
+    cielMin: 18,
+    cielMax: 24,
+    cielKrok: 0.5,
+    pasmoC: 0.5,
+    minDni: 5,
+    stempC: [18, 28],
+    krokC: 0.5,
+    krokMin: 30,
+    dopreduH: 12,
+    maxDopreduC: 1,
+    izbaKrat: 2,
+    maxIzbaC: 1.5,
+    prihriatOd: 17 * 60,
+    prihriatC: 0.5,
+    chladnejsieC: 2,
+    nocOd: 21 * 60,
+    nocDo: 5 * 60,
+    nestihaMin: 60,
+    nocRezervaC: 0.3,
+    automatMin: 120,
+    chladicNaHz: 0.1,
+    riziko: [0.4, 0.7],
+    hzNaKw: 56,
+    zaznamDni: 14,
+    zaznamMax: 1500,
+};
+
 export const SVETLO = {
     ctMin: 2700,
     ctMax: 6500,
@@ -691,6 +720,8 @@ export const WORKER_KLIMA_PATH = '/klima';
 export const WORKER_KLIMA_URL = new URL(WORKER_KLIMA_PATH, WORKER_URL).href;
 export const WORKER_KLIMA_STAV_PATH = '/klima-stav';
 export const WORKER_KLIMA_STAV_URL = new URL(WORKER_KLIMA_STAV_PATH, WORKER_URL).href;
+export const WORKER_KLIMA_RIADENIE_PATH = '/klima-riadenie';
+export const WORKER_KLIMA_RIADENIE_URL = new URL(WORKER_KLIMA_RIADENIE_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_PATH = '/spotrebic';
 export const WORKER_SPOTREBIC_URL = new URL(WORKER_SPOTREBIC_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_OZNAM_PATH = '/spotrebic-oznamenia';

@@ -61,6 +61,7 @@ const telefon = ({
     bojlerTerminOznamStav:  (null),
     klima:  (null),
     klimaNast,
+    klimaCiel:  (null),
     klimaSkript:  ({ stav: 'nic', text: '', schranka: false }),
     zasuvky:  ({}),
     behyDni:  ({}),

@@ -127,6 +127,17 @@ function pamatDna(pred, den) {
     return den.hod.map((t) => (y += (t - y) / UCENIE_KLIMA.pamatH));
 }
 
+function pamateDni(teploty) {
+     const pamate = new Map();
+     let koniec = null;
+    for (const [d, t] of teploty) {
+        const p = pamatDna(pamate.get(addDays(d, -1))?.[23] ?? null, t);
+        pamate.set(d, p);
+        koniec = [d, r2(p[23])];
+    }
+    return { pamate, koniec };
+}
+
 function maxHodina(hodiny) {
     const naj = [0, 0];
     for (const h of hodiny)
@@ -243,13 +254,7 @@ function nauceneKlimy(klima, snimky, { vonku = [], platny, today }) {
         vonku.filter((v) => platny(v.d)),
         today,
     );
-     const pamate = new Map();
-     let pamat = null;
-    for (const [d, t] of teploty) {
-        const p = pamatDna(pamate.get(addDays(d, -1))?.[23] ?? null, t);
-        pamate.set(d, p);
-        pamat = [d, r2(p[23])];
-    }
+    const { pamate, koniec: pamat } = pamateDni(teploty);
     const body = klima.flatMap((k) => {
         const t = teploty.get(k.d);
         const p = pamate.get(k.d);
@@ -277,6 +282,13 @@ function nauceneKlimy(klima, snimky, { vonku = [], platny, today }) {
         dni: body.length,
     };
 }
+
+export function pamatDni(klima, snimky, vonku, today) {
+    const { pamate, koniec } = pamateDni(teplotyDni(klima, snimky, vonku, today).teploty);
+    return { dni: new Map([...pamate].map(([d, p]) => [d, p.reduce((a, b) => a + b, 0) / 24])), koniec };
+}
+
+export const prikonKurenia = (k, t, pamat) => kurenieHodiny(k, t, pamat);
 
 const chladenieWh = (k, t) => k.b * Math.max(0, t - UCENIE_KLIMA.chladOd);
 

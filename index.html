@@ -103,6 +103,7 @@
         <link rel="modulepreload" href="shared/teplomer.js" />
         <link rel="modulepreload" href="shared/messages-core.js" />
         <link rel="modulepreload" href="shared/klima.js" />
+        <link rel="modulepreload" href="shared/teraz-klima-riadenie.js" />
         <link rel="modulepreload" href="shared/messages-zaklad.js" />
         <link rel="modulepreload" href="shared/day-plan.js" />
         <link rel="modulepreload" href="shared/nudza.js" />
@@ -110,6 +111,7 @@
         <link rel="modulepreload" href="shared/vyhlad.js" />
         <link rel="modulepreload" href="shared/trasy-mesta.js" />
         <link rel="modulepreload" href="shared/auto-nabija.js" />
+        <link rel="modulepreload" href="shared/klima-riadenie.js" />
         <link rel="modulepreload" href="shared/svetlo.js" />
         <link rel="modulepreload" href="shared/vonku.js" />
         <link rel="modulepreload" href="shared/zasuvka.js" />
@@ -119,6 +121,7 @@
         <link rel="modulepreload" href="web/ucenie.js" />
         <link rel="modulepreload" href="web/bezi-spolocne.js" />
         <link rel="modulepreload" href="web/klima.js" />
+        <link rel="modulepreload" href="web/klima-riadenie.js" />
         <link rel="modulepreload" href="web/zasuvky.js" />
         <link rel="modulepreload" href="web/svetlo.js" />
         <link rel="modulepreload" href="web/izba.js" />
@@ -1313,6 +1316,10 @@
                 </div>
                 <div id="tz-klima-graf" class="bj-graf kl-graf" role="img"></div>
                 <div id="tz-klima-energia" class="bj-energia"></div>
+                <details id="tz-klima-skuska-d" class="bj-behy-d hidden">
+                    <summary><span id="tz-klima-skuska-n"></span><b id="tz-klima-skuska-v"></b></summary>
+                    <div id="tz-klima-skuska" class="bj-preco"></div>
+                </details>
                 <details id="tz-klima-dni-d" class="bj-behy-d">
                     <summary><span id="tz-klima-dni-n"></span></summary>
                     <div id="tz-klima-dni" class="kl-blok"></div>
@@ -1521,6 +1528,8 @@
                         <div class="it">
                             <span><b id="ns-klima-stav-l"></b><small id="ns-klima-stav"></small></span>
                         </div>
+                        <div id="ns-klima-ciel"></div>
+                        <p id="ns-klima-ciel-chyba" class="wz-msg err hidden" role="status"></p>
                         <div class="btns"><button type="button" id="ns-klima-skript" class="pbtn"></button></div>
                         <p id="ns-klima-sprava" class="wz-msg hidden" role="status"></p>
                         <textarea

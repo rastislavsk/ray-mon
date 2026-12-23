@@ -5,6 +5,7 @@ import {
     WEATHER_CACHE_MS,
     WEATHER_KEEP_MS,
     WORKER_AUTO_URL,
+    WORKER_KLIMA_RIADENIE_URL,
     WORKER_KLIMA_STAV_URL,
     WORKER_BEZI_URL,
     WORKER_BOJLER_PECAT_URL,
@@ -28,6 +29,7 @@ import {
 } from '../shared/config.js';
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
+import { skuskaZ } from '../shared/klima-riadenie.js';
 import { svetloZ } from '../shared/svetlo.js';
 import { izbaStavZ } from '../shared/izba.js';
 import { vonkuStavZ } from '../shared/vonku.js';
@@ -161,6 +163,16 @@ export async function stavAuta(pecat, fetchImpl = fetch) {
         const res = await postWorker(WORKER_AUTO_URL, JSON.stringify({ pecat }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && 'auto' in body ? { auto: autoInfoZ(body.auto) } : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function ulozRiadenieKlimy(pecat, telo, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_KLIMA_RIADENIE_URL, JSON.stringify({ pecat, ...telo }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) ? { riadenie: skuskaZ(body.riadenie) } : null;
     } catch {
         return null;
     }

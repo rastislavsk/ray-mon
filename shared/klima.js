@@ -1,4 +1,5 @@
 import { HISTORIA, KLIMA, MINUTES_PER_DAY } from './config.js';
+import { skuskaZ } from './klima-riadenie.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
 
@@ -292,6 +293,7 @@ export function klimaStavZ(raw) {
         fw: typeof raw.fw === 'string' ? raw.fw : null,
         body: Array.isArray(raw.body) ? raw.body.filter(bodOk) : [],
         zdroje: Array.isArray(raw.zdroje) && raw.zdroje.length === 24 ? raw.zdroje.map(zdrojZ) : [],
+        riadenie: skuskaZ(raw.riadenie),
     };
 }
 

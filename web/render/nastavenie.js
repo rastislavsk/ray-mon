@@ -301,6 +301,12 @@ function renderVonku(v, dom) {
     );
 }
 
+function renderCiel(c, dom) {
+    setHtml(dom.nsKlimaCiel, c ? riadokKrok(c.riadok, 'ciel') : '');
+    show(dom.nsKlimaCielChyba, !!c?.chyba);
+    setText(dom.nsKlimaCielChyba, c?.chyba ?? '');
+}
+
 function renderKlima(k, dom) {
     show(dom.nsKlima, !!k);
     if (!k) return;
@@ -309,6 +315,7 @@ function renderKlima(k, dom) {
     if (document.activeElement !== dom.nsKlimaIp && dom.nsKlimaIp.value !== k.ip) dom.nsKlimaIp.value = k.ip;
     setText(dom.nsKlimaStavL, k.stavLabel);
     setHtml(dom.nsKlimaStav, `<span data-tone="${k.stav.tone}">${escapeHtml(k.stav.text)}</span>`);
+    renderCiel(k.ciel ?? null, dom);
     setText(dom.nsKlimaSkript, k.tlacidlo);
     dom.nsKlimaSkript.disabled = k.robim;
     show(dom.nsKlimaSprava, !!k.sprava);
