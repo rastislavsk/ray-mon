@@ -23,6 +23,12 @@ const vlastneStav = () => ({
     vlastnaSkript:  ({ stav: 'nic', text: '', schranka: false }),
 });
 
+const vetranieStart = (vetranieOznam = false) => ({
+    vetranieOznam,
+    vetranieOznamStav:  (null),
+    vetranieStav:  (null),
+});
+
 const telefon = ({
     oznamenia = oznameniaDefault(),
     oznamStav =  ('ok'),
@@ -154,6 +160,7 @@ export function initialState(
         meranieBublina:  (''),
         spatBublina: false,
         ...telefon(phone),
+        ...vetranieStart(phone.vetranieOznam),
         ...setupInit(start, known, pripojPamat),
     };
 }

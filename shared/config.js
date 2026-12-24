@@ -440,6 +440,24 @@ export const KLIMA_RIADENIE = {
     zaznamMax: 1500,
 };
 
+export const VETRANIE = {
+    oknoMin: 20,
+    pokles: [2, 2],
+    rast: [3, 4],
+    odstupMin: 60,
+    navratMin: 120,
+    maxOtazok: 6,
+    pytatOd: 7 * 60,
+    pytatDo: 21 * 60,
+    maxMin: 60,
+    spojMin: 30,
+    dni: 21,
+    maxPripadov: 300,
+    ttlS: 6 * 3600,
+    cache: 'ray-mon-vetranie',
+    pecat: 'vetranie-pecat.json',
+};
+
 export const SVETLO = {
     ctMin: 2700,
     ctMax: 6500,
@@ -547,6 +565,7 @@ export const ZASUVKA = {
 };
 export const ZASUVKY = { max: 5, ozyvaMin: 10, zapnutaW: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
 export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
+export const VETRANIE_OZNAM_STORAGE_KEY = 'vetranie-oznam-v1';
 
 export const BEZI_CAKA_STORAGE_KEY = 'bezi-caka-v1';
 
@@ -629,6 +648,7 @@ export const STORAGE_KEYS = [
     TRASY_STORAGE_KEY,
     AUTO_DEN_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
+    VETRANIE_OZNAM_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     IZBA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
@@ -722,6 +742,10 @@ export const WORKER_KLIMA_STAV_PATH = '/klima-stav';
 export const WORKER_KLIMA_STAV_URL = new URL(WORKER_KLIMA_STAV_PATH, WORKER_URL).href;
 export const WORKER_KLIMA_RIADENIE_PATH = '/klima-riadenie';
 export const WORKER_KLIMA_RIADENIE_URL = new URL(WORKER_KLIMA_RIADENIE_PATH, WORKER_URL).href;
+export const WORKER_VETRANIE_PATH = '/vetranie';
+export const WORKER_VETRANIE_URL = new URL(WORKER_VETRANIE_PATH, WORKER_URL).href;
+export const WORKER_VETRANIE_OZNAM_PATH = '/vetranie-oznamenia';
+export const WORKER_VETRANIE_OZNAM_URL = new URL(WORKER_VETRANIE_OZNAM_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_PATH = '/spotrebic';
 export const WORKER_SPOTREBIC_URL = new URL(WORKER_SPOTREBIC_PATH, WORKER_URL).href;
 export const WORKER_SPOTREBIC_OZNAM_PATH = '/spotrebic-oznamenia';
@@ -936,6 +960,7 @@ export const OZNAMENIA = {
     bojler: 'bojler',
     auto: 'auto',
     ceny: 'ceny',
+    vetranie: 'vetranie',
 };
 
 export const KIOSK = {

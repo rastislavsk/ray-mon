@@ -2,6 +2,7 @@ import { HISTORIA, KLIMA, MINUTES_PER_DAY } from './config.js';
 import { skuskaZ } from './klima-riadenie.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
+import { vetranieZ } from './vetranie.js';
 
 const MIN = 60 * 1000;
 
@@ -294,6 +295,7 @@ export function klimaStavZ(raw) {
         body: Array.isArray(raw.body) ? raw.body.filter(bodOk) : [],
         zdroje: Array.isArray(raw.zdroje) && raw.zdroje.length === 24 ? raw.zdroje.map(zdrojZ) : [],
         riadenie: skuskaZ(raw.riadenie),
+        vetranie: vetranieZ(raw.vetranie),
     };
 }
 

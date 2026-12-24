@@ -699,6 +699,18 @@ function izbaDom() {
     };
 }
 
+function vetranieDom() {
+    return {
+        tzVetranie: byId('tz-vetranie'),
+        tzVetranieCaka: byId('tz-vetranie-caka'),
+        tzVetranieBtn:  (byId('tz-vetranie-btn')),
+        tzVetranieStav: byId('tz-vetranie-stav'),
+        tzVetranieOznam:  (byId('tz-vetranie-oznam')),
+        tzVetranieOznamT: byId('tz-vetranie-oznam-t'),
+        tzVetranieOznamChyba: byId('tz-vetranie-oznam-chyba'),
+    };
+}
+
 function klimaDom() {
     return {
         tzKlimaSheet:  (byId('tz-klima-sheet')),
@@ -714,6 +726,7 @@ function klimaDom() {
         tzKlimaSkuskaN: byId('tz-klima-skuska-n'),
         tzKlimaSkuskaV: byId('tz-klima-skuska-v'),
         tzKlimaSkuska: byId('tz-klima-skuska'),
+        tzKlimaDennik: byId('tz-klima-dennik'),
         tzKlimaDniD:  (byId('tz-klima-dni-d')),
         tzKlimaDniN: byId('tz-klima-dni-n'),
         tzKlimaRokD:  (byId('tz-klima-rok-d')),
@@ -846,6 +859,7 @@ export function collectDom() {
         ...vonkuDom(),
         ...terazAutoDom(),
         ...klimaDom(),
+        ...vetranieDom(),
         ...terazZapisDom(),
         ...sedemDom(),
         ...statistikaDom(),

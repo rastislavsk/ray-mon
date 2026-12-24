@@ -40,6 +40,7 @@
         <link rel="modulepreload" href="web/bez-zoomu.js" />
         <link rel="modulepreload" href="web/bojler-oznam.js" />
         <link rel="modulepreload" href="web/auto-nabija.js" />
+        <link rel="modulepreload" href="web/vetranie.js" />
         <link rel="modulepreload" href="web/zasuvka-oznam.js" />
         <link rel="modulepreload" href="web/dom.js" />
         <link rel="modulepreload" href="web/ceny-pripomienka.js" />
@@ -72,6 +73,7 @@
         <link rel="modulepreload" href="shared/trasy.js" />
         <link rel="modulepreload" href="shared/setup-texts.js" />
         <link rel="modulepreload" href="web/data.js" />
+        <link rel="modulepreload" href="shared/vetranie.js" />
         <link rel="modulepreload" href="shared/solar.js" />
         <link rel="modulepreload" href="shared/tarifa-pripomienka.js" />
         <link rel="modulepreload" href="web/nav-history.js" />
@@ -1319,6 +1321,17 @@
                 <details id="tz-klima-skuska-d" class="bj-behy-d hidden">
                     <summary><span id="tz-klima-skuska-n"></span><b id="tz-klima-skuska-v"></b></summary>
                     <div id="tz-klima-skuska" class="bj-preco"></div>
+                    <div id="tz-vetranie" class="kl-vt hidden">
+                        <div id="tz-vetranie-caka"></div>
+                        <button type="button" id="tz-vetranie-btn" class="pbtn"></button>
+                        <p id="tz-vetranie-stav" class="bj-hrial" role="status"></p>
+                        <button type="button" id="tz-vetranie-oznam" class="bj-oznam" role="switch" aria-checked="false">
+                            <span id="tz-vetranie-oznam-t"></span>
+                            <i class="tg" aria-hidden="true"></i>
+                        </button>
+                        <p id="tz-vetranie-oznam-chyba" class="wz-msg hidden" role="status"></p>
+                    </div>
+                    <div id="tz-klima-dennik" class="bj-preco"></div>
                 </details>
                 <details id="tz-klima-dni-d" class="bj-behy-d">
                     <summary><span id="tz-klima-dni-n"></span></summary>

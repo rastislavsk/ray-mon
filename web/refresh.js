@@ -200,6 +200,6 @@ export function startTicks(store, refresh) {
     document.addEventListener('visibilitychange', () => !document.hidden && refresh());
     navigator.serviceWorker?.addEventListener(
         'message',
-        (e) => (e.data === OZNAMENIA.bojler || e.data === OZNAMENIA.auto) && !document.hidden && refresh(),
+        (e) => [OZNAMENIA.bojler, OZNAMENIA.auto, OZNAMENIA.vetranie].includes(e.data) && !document.hidden && refresh(),
     );
 }

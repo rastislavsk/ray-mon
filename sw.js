@@ -1,6 +1,15 @@
-import { OZNAMENIA, openMeteoUrl, WORKER_BOJLER_PLAN_URL, WORKER_OZNAMENIA_URL, WORKER_PRIPOMEN_URL } from './shared/config.js';
+import {
+    OZNAMENIA,
+    openMeteoUrl,
+    VETRANIE,
+    WORKER_BOJLER_PLAN_URL,
+    WORKER_OZNAMENIA_URL,
+    WORKER_PRIPOMEN_URL,
+    WORKER_VETRANIE_URL,
+} from './shared/config.js';
 import { oznameniaTexts } from './shared/messages-core.js';
 import { cielPushu, klikUrl, klikZnacka, swNotice, swVstupy, vapidKeyBytes } from './shared/oznamenia.js';
+import { VETRANIE_TEXTS } from './shared/vetranie.js';
 
 const ROOT = new URL('./', import.meta.url).href;
 const BADGE = new URL('badge-96.png', ROOT).href;
@@ -67,6 +76,19 @@ async function pripomen(data) {
     }
 }
 
+async function odpovedzVetranie(ano, otazka) {
+    try {
+        const ulozena = await (await caches.open(VETRANIE.cache)).match(VETRANIE.pecat);
+        if (!ulozena) throw new Error('bez pečate');
+        const telo = { pecat: await ulozena.json(), co: 'odpoved', id: otazka.vetranie, ano };
+        const res = await ziskaj(WORKER_VETRANIE_URL, { method: 'POST', body: JSON.stringify(telo) });
+        if (!res.ok) throw new Error('neprijaté');
+        await povedzOknam(OZNAMENIA.vetranie);
+    } catch {
+        await ukazText({ ...otazka, body: VETRANIE_TEXTS.neulozene });
+    }
+}
+
 async function klik(action, data) {
     if (action === 'pripomen' && data?.remind) return pripomen(data);
     const adresa = new URL(data?.app ?? './', ROOT);
@@ -96,7 +118,8 @@ self.addEventListener('install', () => self.skipWaiting());
 async function ukazText(d) {
     const u = await upozornenie(d);
     await ukazOznamenie(d.tag, u && d.bezZvonenia === true ? { ...d, body: `${d.body}\n${u.text}` } : d, {
-        data: { app: './', ciel: cielPushu(d.tag), ...(u ? { upozornenie: u } : {}) },
+        data: { app: './', ciel: cielPushu(d.tag), ...(u ? { upozornenie: u } : {}), ...(d.vetranie ? { otazka: d } : {}) },
+        ...(Array.isArray(d.akcie) ? { actions: d.akcie } : {}),
         ...(d.tiche === true ? { silent: true } : {}),
         ...(d.bezZvonenia === true ? { renotify: false } : {}),
     });
@@ -127,11 +150,12 @@ async function povedzOknam(tag) {
 
 self.addEventListener('push', (e) => {
     const d = obsah(e.data);
-    const okna = d && (d.tag === OZNAMENIA.bojler || d.tag === OZNAMENIA.auto);
-    e.waitUntil(d ? Promise.all([ukazText(d), okna ? povedzOknam(d.tag) : null]) : ukaz());
+    const okna = d && (d.vetranie ? OZNAMENIA.vetranie : [OZNAMENIA.bojler, OZNAMENIA.auto].find((t) => t === d.tag));
+    e.waitUntil(d ? Promise.all([ukazText(d), okna ? povedzOknam(okna) : null]) : ukaz());
 });
 self.addEventListener('pushsubscriptionchange', (e) => e.waitUntil(obnovOdber(e).catch(() => null)));
 self.addEventListener('notificationclick', (e) => {
-    e.notification.close();
-    e.waitUntil(klik(e.action, e.notification.data));
+    if (e.action || !e.notification.data?.otazka) e.notification.close();
+    const { otazka } = e.notification.data ?? {};
+    e.waitUntil(otazka && e.action ? odpovedzVetranie(e.action === 'vetranie-ano', otazka) : klik(e.action, e.notification.data));
 });

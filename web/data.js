@@ -7,6 +7,7 @@ import {
     WORKER_AUTO_URL,
     WORKER_KLIMA_RIADENIE_URL,
     WORKER_KLIMA_STAV_URL,
+    WORKER_VETRANIE_URL,
     WORKER_BEZI_URL,
     WORKER_BOJLER_PECAT_URL,
     WORKER_BOJLER_REZIM_URL,
@@ -43,6 +44,7 @@ import { parseGeocode } from '../shared/settings.js';
 import { buildForecast } from '../shared/solar.js';
 import { parseZoznam, zaokruhli } from '../shared/trasy.js';
 import { isObj, objs, textOf } from '../shared/valid.js';
+import { vetranieZ } from '../shared/vetranie.js';
 import { isIso, isPecat } from '../shared/zdroje.js';
 import { loadStoredWeather, saveStoredWeather } from './storage.js';
 
@@ -173,6 +175,16 @@ export async function ulozRiadenieKlimy(pecat, telo, fetchImpl = fetch) {
         const res = await postWorker(WORKER_KLIMA_RIADENIE_URL, JSON.stringify({ pecat, ...telo }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) ? { riadenie: skuskaZ(body.riadenie) } : null;
+    } catch {
+        return null;
+    }
+}
+
+export async function akciaVetrania(pecat, akcia, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_VETRANIE_URL, JSON.stringify({ pecat, ...akcia }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        return isObj(body) ? vetranieZ(body.vetranie) : null;
     } catch {
         return null;
     }

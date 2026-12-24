@@ -10,6 +10,7 @@ import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { skuskaPanel } from '../../shared/teraz-klima-riadenie.js';
+import { VETRANIE_TEXTS, vetraniePanel } from '../../shared/vetranie.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
 import { klucOkna, zasuvkyMeraju } from '../../shared/nastavenie-zasuvky.js';
@@ -958,6 +959,7 @@ function renderKlimaSheet(state, dom) {
         renderKlimaGraf(d.graf, dom.tzKlimaGraf);
         setHtml(dom.tzKlimaEnergia, energiaHtml(d.energia, d.spolu, d.beh));
         renderSkuska(skuskaPanel(k.riadenie, k, state.now, state.site.timezone), dom);
+        renderVetranie(state, vetraniePanel(k.vetranie, state.now, state.site.timezone), dom);
         show(dom.tzKlimaDniD, !!d.dni);
         zbalene(dom.tzKlimaDniN, null, PANEL_TEXTS.dni14);
         renderKlimaDni(d.dni, dom.tzKlimaDni);
@@ -980,16 +982,50 @@ function renderSkuska(s, dom) {
         p(s.intro) +
             `<div class="bj-behy kl-podr kl-sk-r">${s.riadky.map(([l, v]) => `<p><span>${escapeHtml(l)}</span><b>${escapeHtml(v)}</b></p>`).join('')}</div>` +
             p(s.veta) +
-            p(s.suhrn) +
-            (s.dennik.length
-                ? `<h3 class="kl-sk-h">${escapeHtml(s.dennikNadpis)}</h3><ul class="kl-sk">${s.dennik
-                      .map(
-                          (r) =>
-                              `<li><b>${escapeHtml(r.cas)}</b><span>${escapeHtml(r.co)}${r.preco ? `<small>${escapeHtml(r.preco)}</small>` : ''}</span></li>`,
-                      )
-                      .join('')}</ul>`
-                : ''),
+            p(s.suhrn),
     );
+    setHtml(
+        dom.tzKlimaDennik,
+        s.dennik.length
+            ? `<h3 class="kl-sk-h">${escapeHtml(s.dennikNadpis)}</h3><ul class="kl-sk">${s.dennik
+                  .map(
+                      (r) =>
+                          `<li><b>${escapeHtml(r.cas)}</b><span>${escapeHtml(r.co)}${r.preco ? `<small>${escapeHtml(r.preco)}</small>` : ''}</span></li>`,
+                  )
+                  .join('')}</ul>`
+            : '',
+    );
+}
+
+function renderVetranie(state, v, dom) {
+    const T = VETRANIE_TEXTS;
+    show(dom.tzVetranie, !!v);
+    if (!v) return;
+    const uklada = state.vetranieStav === 'uklada';
+    const btn = ( id,  ano,  kde) => {
+        const t = ano ? T.anoKratko : T.nie;
+        return `<button type="button" class="pbtn${ano ? '' : ' ghost'}" data-vt="${id}" data-ano="${ano}" aria-label="${escapeHtml(`${kde} ${t}`)}">${t}</button>`;
+    };
+    setHtml(
+        dom.tzVetranieCaka,
+        v.cakaju
+            .map(
+                (c) =>
+                    `<div class="kl-vt-q"><b>${escapeHtml(c.nadpis)}</b><small>${escapeHtml(c.text)}</small>` +
+                    `<div class="kl-vt-b">${btn(c.id, true, c.nadpis)}${btn(c.id, false, c.nadpis)}</div></div>`,
+            )
+            .join(''),
+    );
+    setText(dom.tzVetranieBtn, v.tlacidlo);
+    dom.tzVetranieBtn.disabled = uklada;
+    setText(dom.tzVetranieStav, state.vetranieStav === 'chyba' ? T.chyba : v.stav);
+    setText(dom.tzVetranieOznamT, T.oznam);
+    dom.tzVetranieOznam.setAttribute('aria-checked', String(state.vetranieOznam ?? false));
+    const stav = state.vetranieOznamStav ?? null;
+    dom.tzVetranieOznam.disabled = stav === 'uklada';
+    const chyba = stav === 'zakazane' ? T.zakazane : stav === 'chyba' ? T.chyba : '';
+    show(dom.tzVetranieOznamChyba, !!chyba);
+    setText(dom.tzVetranieOznamChyba, chyba);
 }
 
 function renderKlimaGraf(g, el) {

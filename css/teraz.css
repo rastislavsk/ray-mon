@@ -1316,6 +1316,32 @@
     font-size: 0.78rem;
 }
 
+.kl-vt {
+    margin: 14px 0;
+}
+.kl-vt > .pbtn {
+    width: 100%;
+}
+.kl-vt > .pbtn + .bj-hrial {
+    margin-top: 8px;
+}
+.kl-vt-q {
+    display: grid;
+    gap: 4px;
+    margin-bottom: 14px;
+    font-size: 0.9rem;
+}
+.kl-vt-q small {
+    color: rgba(255, 255, 255, 0.8);
+    font-size: 0.8rem;
+}
+.kl-vt-b {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    margin-top: 4px;
+}
+
 .bj-odbery {
     position: relative;
     height: 10px;

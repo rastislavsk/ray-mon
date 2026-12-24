@@ -14,7 +14,7 @@ import { vyhladOznamenia } from './vyhlad.js';
 const KLIK_PARAM = 'z';
 
 const PLAN = { udalost: 'plan' };
-const UDALOSTI = ['koniec', 'pripomen', 'bojler', 'auto', 'ceny'];
+const UDALOSTI = ['koniec', 'pripomen', 'bojler', 'auto', 'ceny', 'klima'];
 
 export const klikZnacka = (ciel) => (ciel.udalost === 'plan' ? OZNAMENIA.klik : `${OZNAMENIA.klik}:${ciel.udalost}:${ciel.vec}`);
 
@@ -30,6 +30,7 @@ export function cielPushu(tag) {
     if (tag === OZNAMENIA.bojler) return { udalost: 'bojler', vec: 'bojler' };
     if (tag === OZNAMENIA.auto) return { udalost: 'auto', vec: 'auto' };
     if (tag === OZNAMENIA.ceny) return { udalost: 'ceny', vec: 'tarifa' };
+    if (tag.startsWith(`${OZNAMENIA.vetranie}-`)) return { udalost: 'klima', vec: 'klima' };
     const vec = /^koniec-([a-z]+)$/.exec(tag)?.[1];
     return vec ? { udalost: 'koniec', vec } : PLAN;
 }

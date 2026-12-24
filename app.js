@@ -11,6 +11,7 @@ import {
     loadBezi,
     loadBojlerOznam,
     loadBojlerTerminOznam,
+    loadVetranieOznam,
     loadZasuvkaOznam,
     loadAutoOznam,
     loadRanna,
@@ -31,6 +32,7 @@ import { initHesloOko } from './web/heslo-oko.js';
 import { initBezZoomu } from './web/bez-zoomu.js';
 import { obnovOznamBojlera } from './web/bojler-oznam.js';
 import { obnovOznamAuta } from './web/auto-nabija.js';
+import { initVetraniePecat, obnovOznamVetrania } from './web/vetranie.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
 import { collectDom } from './web/dom.js';
 import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
@@ -72,6 +74,7 @@ const store = createStore(
         klimaNast: loadKlimaNast(),
         izbaPohodlie: loadIzbaPohodlie(),
         zasuvkaOznam: loadZasuvkaOznam(),
+        vetranieOznam: loadVetranieOznam(),
         pripojPamat: loadPripojPamat(),
     }),
 );
@@ -82,6 +85,8 @@ initOznamZosulad(store);
 obnovOznamBojlera(store);
 obnovOznamAuta(store);
 obnovOznamZasuvky(store);
+obnovOznamVetrania(store);
+initVetraniePecat(store);
 initCenyPripomienka(store);
 initCenyBublina(store, dom);
 const refresh = initInteractions(store, dom);

@@ -6,6 +6,7 @@ import { zladBehy } from './bezi-spolocne.js';
 import { ulozRezimBojlera } from './data.js';
 import { zmenOznamBojlera } from './bojler-oznam.js';
 import { zmenOznamZasuvky } from './zasuvka-oznam.js';
+import { zapisVetranie, zmenOznamVetrania } from './vetranie.js';
 import { zmenOznamAuta } from './auto-nabija.js';
 import { objednajKoniec } from './koniec.js';
 import { stepBack } from './nav-back.js';
@@ -53,6 +54,16 @@ export function initTeraz(store, dom, refresh) {
     dom.tzVecOznam.addEventListener('click', () => zmenOznamZasuvky(store, !store.get().zasuvkaOznam));
     initSheet(dom.tzAutoSheet, () => stepBack(store, { tzVec: null }));
     initSheet(dom.tzKlimaSheet, () => stepBack(store, { tzVec: null }));
+    dom.tzVetranieBtn.addEventListener('click', () => {
+        const bezi = (store.get().klima?.vetranie ?? []).some((x) => x.b !== null);
+        zapisVetranie(store, { co: bezi ? 'skonci' : 'zacni' });
+    });
+    dom.tzVetranieCaka.addEventListener('click', (e) => {
+        const btn = e.target instanceof Element ? e.target.closest('[data-vt]') : null;
+        if (!(btn instanceof HTMLElement)) return;
+        zapisVetranie(store, { co: 'odpoved', id: Number(btn.dataset.vt), ano: btn.dataset.ano === 'true' });
+    });
+    dom.tzVetranieOznam.addEventListener('click', () => zmenOznamVetrania(store, !store.get().vetranieOznam));
     initSheet(dom.tzZasuvkySheet, () => stepBack(store, { tzVec: klucOkna(store.get().tzVec) ? 'zasuvky' : null }));
     dom.tzZasuvkyZoznam.addEventListener('click', (e) => {
         const btn = e.target instanceof Element ? e.target.closest('[data-zv]') : null;

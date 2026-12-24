@@ -8,6 +8,7 @@ import {
     BOJLER_TERMIN_OZNAM_STORAGE_KEY,
     CENY_BUDIK_STORAGE_KEY,
     CENY_VIDENE_STORAGE_KEY,
+    VETRANIE_OZNAM_STORAGE_KEY,
     ZASUVKA_OZNAM_STORAGE_KEY,
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
@@ -367,6 +368,9 @@ export function loadBojlerTerminOznam() {
 export function saveBojlerTerminOznam(on) {
     return write(BOJLER_TERMIN_OZNAM_STORAGE_KEY, JSON.stringify(on));
 }
+
+export const loadVetranieOznam = () => readJson(VETRANIE_OZNAM_STORAGE_KEY, (v) => v === true, false);
+export const saveVetranieOznam = (on) => write(VETRANIE_OZNAM_STORAGE_KEY, JSON.stringify(on));
 
 export function loadZasuvkaOznam() {
     return readJson(ZASUVKA_OZNAM_STORAGE_KEY, (v) => v === true, false);
