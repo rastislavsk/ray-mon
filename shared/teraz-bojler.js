@@ -85,6 +85,7 @@ export const TERAZ_BOJLER_TEXTS = {
     termin: {
         hreje: ( t) => `hreje, aby stihol ${t}`,
         nestihla: ( t) => `nestihla ${t} · hreje`,
+        hrejeNestihne: ( t) => `hreje, ${t} už nestihne`,
         nahriataOkolo: ( c) => `nahriata okolo ${c}`,
         nestihne: ( t,  c) => `${t} nestihne, nahriata okolo ${c}`,
         zoSiete: ( od,  t) =>
@@ -110,6 +111,8 @@ export const TERAZ_BOJLER_TEXTS = {
             `na ${kedy} treba ${p} %, do ${doC} bude asi ${bude} %. Dnes sa bojler nestihne nahriať na nastavenú teplotu.`,
         dost: 'Vody je dosť, dnes už hriať netreba.',
         termin: ( t) => `Do ${t} bude mať voda nastavenú teplotu`,
+        terminNestihne: ( t,  bude) =>
+            `Do ${t} bude asi ${bude} %, na nastavenú teplotu sa dovtedy nestihne nahriať.`,
         uci: ( n,  z) => `Ešte sa učí tvoje odbery (${n} z ${z} dní), hreje s rezervou.`,
         kedy: { ráno: 'ráno', 'na obed': 'obed', poobede: 'poobedie', večer: 'večer', 'v noci': 'noc' },
         casto: 'skoro každý deň',
@@ -238,20 +241,27 @@ function dlazdicaHotovo(b, den, sVodou) {
 
 const naHranici = (b) => !b.rele && !!b.nahriata && typeof b.hranica === 'number';
 
-function dlazdicaHreje(b, den) {
+function dlazdicaHreje(b, den, teraz) {
     const zoSlnka = b.prebytokKw === null || b.prebytokKw >= b.w / 1000 - 0.05;
     return {
         tone: zoSlnka ? 'go' : 'next',
         riadi: 'bezi',
         velky: `${fmt1(b.w / 1000)} kW`,
-        odr: [hrejeSlovo(b, zoSlnka), ...odText(den?.behy.find((x) => x.do === null)?.od)],
+        odr: [hrejeSlovo(b, zoSlnka, teraz), ...odText(den?.behy.find((x) => x.do === null)?.od)],
     };
 }
 
-function hrejeSlovo(b, zoSlnka) {
-    const t = terminTeraz(b);
-    if (t?.nasilu) return TERAZ_BOJLER_TEXTS.termin.hreje(minutesToTimeStr(t.min));
+function hrejeSlovo(b, zoSlnka, teraz) {
+    const termin = hrejeKvoliTerminu(b, teraz);
+    if (termin) return termin;
     return zoSlnka ? TERAZ_BOJLER_TEXTS.hreje : TERAZ_BOJLER_TEXTS.hrejeSiet;
+}
+
+function hrejeKvoliTerminu(b, teraz) {
+    const t = terminTeraz(b);
+    if (!t?.nasilu || (b.m2 && (b.m2.rezim !== 'istota' || teraz >= t.min))) return null;
+    const T = TERAZ_BOJLER_TEXTS.termin;
+    return (b.m2?.terminPct === undefined ? T.hreje : T.hrejeNestihne)(minutesToTimeStr(t.min));
 }
 
 const vypnuteOd = (den) => {
@@ -314,7 +324,7 @@ function dlazdicaBezVarovania(b, now, tz, plan) {
         const mvHotovo = voda ? mv : kedy === null ? [] : [male('koniec', minutesToTimeStr(kedy))];
         return { ...sVodou(dlazdicaHotovo(b, den, !!voda)), meno, mv: mvHotovo, podiel };
     }
-    return { ...sVodou(dlazdicaHreje(b, den)), meno, mv, podiel };
+    return { ...sVodou(dlazdicaHreje(b, den, localMinutes(now, tz))), meno, mv, podiel };
 }
 
 function dlazdicaCaka(b, plan, s) {
@@ -403,7 +413,7 @@ function podDetail(b, den, now, tz, tariff) {
     };
     if (stav === 'mlci') return TERAZ_BOJLER_TEXTS.stav.mlci(cas(b.kontaktAt, now, tz));
     return (
-        podVzdy(b, den, stav) ??
+        podVzdy(b, den, stav, k.teraz) ??
         podRucne(b, den, stav, odC) ??
         (b.m2 && !b.rucne ? podM2(b.m2, den, k) : null) ??
         velke(podStavu(stav, den))
@@ -412,18 +422,19 @@ function podDetail(b, den, now, tz, tariff) {
 
 const hranicaText = (b) => (typeof b.hranica === 'number' ? stupne(b.hranica) : null);
 
-function podVzdy(b, den, stav) {
+function podVzdy(b, den, stav, teraz) {
     const S = TERAZ_BOJLER_TEXTS.stav;
-    if (stav === 'hreje') return podTerminu(b);
+    if (stav === 'hreje') return podTerminu(b, teraz);
     if (stav !== 'hotovo') return null;
     if (!b.rucne && naHranici(b)) return S.hranica(stupne( (b.hranica)));
     return b.rele && den?.hotovo != null ? S.termostat(minutesToTimeStr(den.hotovo)) : null;
 }
 
-function podTerminu(b) {
+function podTerminu(b, teraz) {
     const t = terminTeraz(b);
     if (t?.nestihla) return velke(TERAZ_BOJLER_TEXTS.termin.nestihla(minutesToTimeStr(t.min)));
-    return t?.nasilu ? velke(TERAZ_BOJLER_TEXTS.termin.hreje(minutesToTimeStr(t.min))) : null;
+    const hreje = hrejeKvoliTerminu(b, teraz);
+    return hreje && velke(hreje);
 }
 
 function podRucne(b, den, stav, odC) {
@@ -638,6 +649,7 @@ function vetaZajtra(m, sVt) {
 function vetaTerminu(b, m, teraz, dohreje) {
     const T = TERAZ_BOJLER_TEXTS.m2;
     if (m.rezim !== 'istota' || !b.termin || b.termin.hotova || teraz >= b.termin.min) return null;
+    if (m.terminPct !== undefined) return `${T.plneho}. ${T.terminNestihne(minutesToTimeStr(b.termin.min), m.terminPct)}`;
     const termin = T.termin(minutesToTimeStr(b.termin.min));
     return `${T.plneho}. ${dohreje ? `${termin}, ${dohreje.charAt(0).toLowerCase()}${dohreje.slice(1)}` : `${termin}.`}`;
 }

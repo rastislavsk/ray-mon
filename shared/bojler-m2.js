@@ -522,6 +522,13 @@ export function odhadPct({ E, plny, stvrte, q0, qOdber, krokWh }) {
     return Math.round((100 * Math.min(plny, E + n * krokWh)) / plny);
 }
 
+export function pctNestihne({ E, plny, stvrte, q0, minulo, qTermin, krokWh }) {
+    if (plny <= 0 || qTermin <= q0) return null;
+    const n = stvrte.filter((q) => q >= q0 && q < qTermin).length - (stvrte.includes(q0) ? minulo / STVRT : 0);
+    const bude = E + n * krokWh;
+    return bude < plny - 1.5 * krokWh ? Math.round((100 * bude) / plny) : null;
+}
+
 export function blokPlanu(stvrte, teraz) {
     const q = [...stvrte].sort((a, b) => a - b).filter((x) => (x + 1) * STVRT > teraz);
     if (!q.length) return null;

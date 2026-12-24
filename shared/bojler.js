@@ -269,6 +269,7 @@ function hlaskyM2Z(o) {
         ...stvrteZ('zajtraStvrte', o.zajtraStvrte),
         ...(typeof o.navyse === 'boolean' ? { navyse: o.navyse } : {}),
         ...(typeof o.dohrev === 'boolean' ? { dohrev: o.dohrev } : {}),
+        ...(typeof o.terminPct === 'number' && Number.isFinite(o.terminPct) ? { terminPct: o.terminPct } : {}),
     };
 }
 
