@@ -95,6 +95,11 @@ export function parseCaka(raw) {
     return out;
 }
 
+export function zmenyOkoloDneska(zmeny, dnes) {
+    const dni = [addDays(dnes, -1), dnes, addDays(dnes, 1)];
+    return Array.isArray(zmeny) ? zmeny.filter((z) => isObj(z) && typeof z.d === 'string' && dni.includes(z.d)) : [];
+}
+
 export function zapisZmeny(list, zmeny, d) {
     let out = parseBezi(list);
     for (const z of Array.isArray(zmeny) ? zmeny.slice(0, BEZI.veci.length) : []) {
@@ -103,8 +108,8 @@ export function zapisZmeny(list, zmeny, d) {
         const den =  (z.d);
         out = [...out.filter((b) => !(b.id === id && b.d === den)), ...behyVeci(parseBezi(z.behy), id, den)];
     }
-    const od = addDays(d, -HISTORIA.dni);
-    return parseBezi(out.filter((b) => b.d >= od));
+    const [od, po] = [addDays(d, -HISTORIA.dni), addDays(d, 1)];
+    return parseBezi(out.filter((b) => b.d >= od && b.d <= po));
 }
 
 export function prevezmi(lokalne, spolocne, caka, d) {

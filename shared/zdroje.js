@@ -254,10 +254,13 @@ export function udajeOk(sposob, udaje, obnova = false) {
 
 const DUE_SLACK_MS = 10 * 1000;
 
+export const minulyCas = (at, now, rezervaMs) => (at - now.getTime() > rezervaMs ? 0 : at);
+
 export function pvDue(zdroj, pv, now, lastAt = 0) {
     const s = sposobOf(zdroj.sposob);
-    const posledne = Math.max(pv ? Date.parse(pv.updatedAt) || 0 : 0, lastAt);
-    if (!posledne || !s) return true;
+    if (!s) return true;
+    const posledne = Math.max(...[pv ? Date.parse(pv.updatedAt) || 0 : 0, lastAt].map((t) => minulyCas(t, now, s.intervalMs)));
+    if (!posledne) return true;
     return now.getTime() - posledne >= s.intervalMs - DUE_SLACK_MS;
 }
 

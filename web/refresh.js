@@ -49,6 +49,12 @@ function sSuctami(pv, zdroj, site) {
     return plne;
 }
 
+function novyDennik(log, pv, site) {
+    if (!pv) return log;
+    const at = new Date(pv.updatedAt);
+    return recordDay(log, localDateKey(at, site.timezone), localMinutes(at, site.timezone), pv.dailyEnergyKwh);
+}
+
 function newPecat(teraz, pecat) {
     if (!teraz.zdroj || teraz.known !== 'elektraren' || teraz.zdroj.pecat === pecat) return {};
     const zdroj = { ...teraz.zdroj, pecat };
@@ -140,9 +146,7 @@ export function createRefresh(store) {
         if (teraz.site !== site || teraz.plant !== plant || teraz.zdroj !== zdroj) return;
         const now = new Date();
         const meranie = due ? nextMeranie(teraz, result, now, skus) : bezDopytu(teraz, rytmus);
-        const dayLog = result.pv
-            ? recordDay(teraz.dayLog, localDateKey(now, site.timezone), localMinutes(now, site.timezone), result.pv.dailyEnergyKwh)
-            : teraz.dayLog;
+        const dayLog = novyDennik(teraz.dayLog, result.pv, site);
         if (dayLog !== teraz.dayLog) saveDayLog(dayLog);
         zapisSnimkuPredpovede(result.forecast, localDateKey(now, site.timezone), localMinutes(now, site.timezone));
         const pecat = result.pecat ? newPecat(teraz, result.pecat) : {};

@@ -1,6 +1,6 @@
 import { PRISTUP } from './config.js';
 import { isObj } from './valid.js';
-import { menoZnacky, sposobOf } from './zdroje.js';
+import { menoZnacky, minulyCas, sposobOf } from './zdroje.js';
 
 const SLACK_MS = 10 * 1000;
 const DEN_MS = 24 * 60 * 60 * 1000;
@@ -31,7 +31,8 @@ export function znovaDue(o, zdroj, now, lastAt = 0) {
     if (!o || !zdroj || !patri(o, zdroj)) return null;
     const s = sposobOf(zdroj.sposob);
     const wait = neplati(o, zdroj) ? PRISTUP.skusMs : (s?.intervalMs ?? 0) - SLACK_MS;
-    return now.getTime() - Math.max(o.at, lastAt) >= wait;
+    const rezerva = s?.intervalMs ?? 0;
+    return now.getTime() - Math.max(minulyCas(o.at, now, rezerva), minulyCas(lastAt, now, rezerva)) >= wait;
 }
 
 export function dniDoKonca(zdroj, now) {

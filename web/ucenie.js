@@ -12,6 +12,11 @@ function mojModel(zdroj) {
     return zdroj && u?.z === zdroj.nazov ? u : null;
 }
 
+function opravOd(today) {
+    const { od } = loadUcenie();
+    if (od && od > today) saveUcenieOd(today);
+}
+
 function vTelefone(today) {
     const vstup = loadUcenie();
     return naucene({ dni: [], snimky: vstup.snimky, behy: vstup.behy, today, od: vstup.od });
@@ -46,6 +51,7 @@ export async function obnovUcenie(store, fetchImpl = fetch) {
     const s = store.get();
     const today = localDateKey(new Date(), s.site.timezone);
     const zdroj = s.zdroj?.sposob === 'huawei-northbound' ? s.zdroj : null;
+    opravOd(today);
     if (zdroj) {
         const chceKlimu = s.doma.includes('klima') || klimaUkaz(s.klima ?? null, Date.now());
         beziDopyt ??= zWorkera(zdroj, today, chceKlimu, fetchImpl).finally(() => (beziDopyt = null));

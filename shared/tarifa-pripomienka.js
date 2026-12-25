@@ -29,7 +29,7 @@ export function potvrdCeny(t, dnes, zMerania = false) {
     return { ...t, potvrdene: dnes, ...(z && zFaktury ? { zlozky: { ...z, odberZ: ODBER_FAKTURA, odberD: dnes } } : {}) };
 }
 
-export const doplnPotvrdenie = (t, dnes) => (maCeny(t) && !t.potvrdene ? { ...t, potvrdene: dnes } : null);
+export const doplnPotvrdenie = (t, dnes) => (maCeny(t) && (!t.potvrdene || t.potvrdene > dnes) ? { ...t, potvrdene: dnes } : null);
 
 export function datumText(d, rok = false) {
     const [y, m, den] = d.split('-').map(Number);

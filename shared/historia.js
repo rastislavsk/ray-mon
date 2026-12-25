@@ -113,8 +113,9 @@ export function parsePredpovedHist(raw) {
 }
 
 export function pridajBehy(hist, bezi, today) {
-    const od = addDays(today, 1 - HISTORIA.dni);
-    return parseBezi([...hist.filter((z) => z.d !== today), ...bezi.filter((z) => z.d === today)]).filter((z) => z.d >= od);
+    const nova = parseBezi([...hist.filter((z) => z.d !== today), ...bezi.filter((z) => z.d === today)]);
+    const dni = new Set([...new Set(nova.map((z) => z.d))].sort().slice(-HISTORIA.dni));
+    return nova.filter((z) => dni.has(z.d));
 }
 
 const MAX_BEHOV = 600;
