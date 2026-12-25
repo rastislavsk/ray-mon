@@ -3,7 +3,7 @@ import { klucOkna } from '../shared/nastavenie-zasuvky.js';
 import { nsOkno } from '../shared/nastavenie-doma.js';
 import { menoZasuvky } from '../shared/zasuvky.js';
 import { skriptZasuvky } from '../shared/zasuvky-skript.js';
-import { bojlerPecat } from './data.js';
+import { klucSkriptu } from './data.js';
 import { stepBack } from './nav-back.js';
 import { zmenZasuvky } from './zasuvky.js';
 
@@ -58,7 +58,7 @@ async function skript(store) {
     const z = vlastne?.find((x) => x.k === k);
     if (!zdroj || !z) return;
     store.setState({ vlastnaSkript: { stav: 'robim', text: '', schranka: false } });
-    const pecat = await bojlerPecat(zdroj.pecat);
+    const pecat = await klucSkriptu(zdroj.pecat, `zasuvka:${z.k}`);
     const text = pecat && skriptZasuvky({ url: WORKER_ZASUVKA_URL, pecat, kluc: z.k, meno: z.n });
     if (!text) return store.setState({ vlastnaSkript: { stav: 'chyba', text: '', schranka: false } });
     const schranka = await navigator.clipboard?.writeText(text).then(

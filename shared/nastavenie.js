@@ -7,6 +7,7 @@ import { pristupModel } from './pristup.js';
 import { checkSettings, totalPanels } from './settings.js';
 import { ROOF_STEPS, SETUP_SECTIONS, TARIFF_STEPS, tariffSteps } from './setup.js';
 import { savedSettings } from './setup-flow.js';
+import { ODHLASENIE_TEXTS } from './odhlasenie.js';
 import { GUESS_MARK, kwText, plantHero, TARIFF_TABS, zdrojText } from './setup-texts.js';
 import { tariffHint, tariffKind, tariffPricesText } from './tariff.js';
 import { menoZnacky } from './zdroje.js';
@@ -235,6 +236,7 @@ export function nastavenieModel(state) {
         },
         appka: { title: T.appka },
         share: shareSekcia(state),
+        odhlas: done && state.zdroj?.sposob === 'huawei-northbound' ? ODHLASENIE_TEXTS : null,
         clear: T.clear,
         credit: T.credit,
     };

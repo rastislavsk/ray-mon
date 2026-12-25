@@ -1,3 +1,4 @@
+import { ODHLASENIE_START } from '../shared/odhlasenie.js';
 import { IZBA, LAYOUT_PX, MOZEM_ITEMS, NASTAVENIE_SEKCIE, PANELS } from '../shared/config.js';
 import { BUBLINY } from '../shared/dnes-bubliny.js';
 import { domaDefault } from '../shared/doma.js';
@@ -21,6 +22,14 @@ const vlastneStav = () => ({
         zmaz: null,
     }),
     vlastnaSkript:  ({ stav: 'nic', text: '', schranka: false }),
+});
+
+const appkaStart = () => ({
+    shareSettings: false,
+    shareKiosk: false,
+    sharePecat: null,
+    shareKioskFail: false,
+    odhlasenie: ODHLASENIE_START,
 });
 
 const vetranieStart = (vetranieOznam = false) => ({
@@ -152,10 +161,7 @@ export function initialState(
         linkError,
         voice: look.voice,
         liveSky: look.liveSky,
-        shareSettings: false,
-        shareKiosk: false,
-        sharePecat: null,
-        shareKioskFail: false,
+        ...appkaStart(),
         parts: {},
         meranieBublina:  (''),
         spatBublina: false,
@@ -238,7 +244,9 @@ const ROVNAKE_V_KROKU = ['detail', 'setup', 'roof', 'sheet', 'fold', 'vec', 'chi
 const weekDetailOf = (panel, dash, detail) => ((panel === '7dni' || dash) && (detail === 'day' || detail === 'week') ? detail : null);
 
 const appSheetOf = (panel, sheet) =>
-    (panel === 'nastavenie' && (sheet === 'share' || sheet === 'reset' || sheet === 'odznova' ? sheet : nsOkno(sheet))) || null;
+    (panel === 'nastavenie' &&
+        (sheet === 'share' || sheet === 'reset' || sheet === 'odznova' || sheet === 'odhlas' ? sheet : nsOkno(sheet))) ||
+    null;
 
 const nsFoldOf = (panel, fold) => (panel === 'nastavenie' && NS_FOLDS.find((f) => f === fold)) || null;
 

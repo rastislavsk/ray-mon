@@ -55,7 +55,7 @@ function novyDennik(log, pv, site) {
     return recordDay(log, localDateKey(at, site.timezone), localMinutes(at, site.timezone), pv.dailyEnergyKwh);
 }
 
-function newPecat(teraz, pecat) {
+export function newPecat(teraz, pecat) {
     if (!teraz.zdroj || teraz.known !== 'elektraren' || teraz.zdroj.pecat === pecat) return {};
     const zdroj = { ...teraz.zdroj, pecat };
     saveSettings({ site: teraz.site, plant: teraz.plant, tariff: teraz.tariff, zdroj });

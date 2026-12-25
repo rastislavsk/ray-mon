@@ -63,13 +63,18 @@ function uvodZnova(dovod, kod) {
     return cislo === '20400' ? `${sKodom} Ak je účet prihlásený aj inde, napríklad v Shelly, odhlás ho tam.` : sKodom;
 }
 
+const ODHLASENY = 'Tento telefón bol odhlásený. Pripoj ho znova heslom k účtu Huawei.';
+
 function neplatiModel(zdroj, sposob, o, now) {
     const znacka = menoZnacky(zdroj.sposob);
     const vyprsal = !!zdroj.platiDo && Date.parse(zdroj.platiDo) <= now.getTime() && sposob.vyprsal;
-    const dovod = vyprsal || sposob.neplati;
+    const odhlasene = o.kod === 'odhlasene';
+    const dovod = odhlasene ? ODHLASENY : vyprsal || sposob.neplati;
+    const coSaStalo = odhlasene ? 'Tento telefón bol odhlásený' : `${znacka} prestal prijímať prístup`;
+    const skus = odhlasene ? '' : `${znacka} prístup stále neprijíma. Skús to znova o hodinu, alebo meranie pripoj znova.`;
     return {
         druh:  ('neplati'),
-        riadok: `${znacka} prestal prijímať prístup`,
+        riadok: coSaStalo,
         hlavicka: 'meranie treba pripojiť znova',
         tone: 'prístup k meraniu neplatí',
         stav: `${znacka} · prístup neplatí`,
@@ -77,10 +82,10 @@ function neplatiModel(zdroj, sposob, o, now) {
         karta: {
             nadpis: 'Meranie treba pripojiť znova',
             text: `${dovod} Kým meranie nepripojíš, appka ukazuje odhad z predpovede.`,
-            skus: o.skusene ? `${znacka} prístup stále neprijíma. Skús to znova o hodinu, alebo meranie pripoj znova.` : '',
+            skus: o.skusene ? skus : '',
             tlacidlo: 'Pripojiť znova',
         },
-        statistika: `${znacka} prestal prijímať prístup, dnešok len odhadujem z predpovede. Súčty za mesiac, rok aj celý čas sa ukážu, keď meranie pripojíš znova v Nastavení.`,
+        statistika: `${coSaStalo}, dnešok len odhadujem z predpovede. Súčty za mesiac, rok aj celý čas sa ukážu, keď meranie pripojíš znova v Nastavení.`,
         sprievodca: { nadpis: `Pripoj ${znacka} znova`, uvod: uvodZnova(dovod, o.kod) },
     };
 }

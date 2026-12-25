@@ -88,6 +88,7 @@
         <link rel="modulepreload" href="web/render/naucene.js" />
         <link rel="modulepreload" href="web/render/teraz.js" />
         <link rel="modulepreload" href="web/render/write.js" />
+        <link rel="modulepreload" href="shared/odhlasenie.js" />
         <link rel="modulepreload" href="shared/dnes-bubliny.js" />
         <link rel="modulepreload" href="shared/nastavenie-doma.js" />
         <link rel="modulepreload" href="shared/nastavenie-zasuvky.js" />
@@ -699,6 +700,12 @@
                             <div class="glass set">
                                 <button type="button" id="ns-share" class="it" aria-haspopup="dialog">
                                     <span><b id="ns-share-row-title"></b><small id="ns-share-row-small"></small></span>
+                                    <span aria-hidden="true">›</span>
+                                </button>
+                            </div>
+                            <div id="ns-odhlas-box" class="glass set hidden">
+                                <button type="button" id="ns-odhlas" class="it" aria-haspopup="dialog">
+                                    <span><b id="ns-odhlas-row-title"></b><small id="ns-odhlas-row-small"></small></span>
                                     <span aria-hidden="true">›</span>
                                 </button>
                             </div>
@@ -1688,6 +1695,29 @@
                 <p id="ns-reset-text"></p>
                 <button type="button" id="ns-reset-ok" class="pbtn"></button>
                 <button type="button" id="ns-reset-cancel" class="pbtn ghost"></button>
+            </div>
+        </dialog>
+        <dialog id="ns-odhlas-sheet" class="sheet" aria-labelledby="ns-odhlas-title" aria-describedby="ns-odhlas-text">
+            <div class="sheet-in ns-okno-cast">
+                <h2 id="ns-odhlas-title"></h2>
+                <p id="ns-odhlas-text"></p>
+                <p id="ns-odhlas-pozn" role="status"></p>
+                <div id="ns-odhlas-pole" class="ns-pole hidden">
+                    <label id="ns-odhlas-heslo-l" for="ns-odhlas-heslo"></label>
+                    <span class="heslo"
+                        ><input id="ns-odhlas-heslo" class="fld" type="password" autocomplete="off" /><button
+                            type="button"
+                            data-oko
+                            aria-controls="ns-odhlas-heslo"
+                        ></button
+                    ></span>
+                </div>
+                <p id="ns-odhlas-sprava" class="wz-msg err hidden" role="status">
+                    <b id="ns-odhlas-stare"></b> <span id="ns-odhlas-chyba"></span>
+                </p>
+                <button type="button" id="ns-odhlas-ok" class="pbtn"></button>
+                <button type="button" id="ns-odhlas-cancel" class="pbtn ghost"></button>
+                <button type="button" id="ns-odhlas-ajtak" class="lnk hidden"></button>
             </div>
         </dialog>
         <dialog id="ns-odznova-sheet" class="sheet" aria-labelledby="ns-odznova-title" aria-describedby="ns-odznova-text">

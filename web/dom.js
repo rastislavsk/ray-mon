@@ -506,6 +506,28 @@ function nastavenieDom() {
     };
 }
 
+function odhlasenieDom() {
+    return {
+        nsOdhlas: byId('ns-odhlas'),
+        nsOdhlasSheet:  (byId('ns-odhlas-sheet')),
+        nsOdhlasHeslo: input('ns-odhlas-heslo'),
+        nsOdhlasOk:  (byId('ns-odhlas-ok')),
+        nsOdhlasBox: byId('ns-odhlas-box'),
+        nsOdhlasRowTitle: byId('ns-odhlas-row-title'),
+        nsOdhlasRowSmall: byId('ns-odhlas-row-small'),
+        nsOdhlasTitle: byId('ns-odhlas-title'),
+        nsOdhlasText: byId('ns-odhlas-text'),
+        nsOdhlasPozn: byId('ns-odhlas-pozn'),
+        nsOdhlasPole: byId('ns-odhlas-pole'),
+        nsOdhlasHesloL: byId('ns-odhlas-heslo-l'),
+        nsOdhlasSprava: byId('ns-odhlas-sprava'),
+        nsOdhlasStare: byId('ns-odhlas-stare'),
+        nsOdhlasChyba: byId('ns-odhlas-chyba'),
+        nsOdhlasCancel: byId('ns-odhlas-cancel'),
+        nsOdhlasAjTak: byId('ns-odhlas-ajtak'),
+    };
+}
+
 function nastavenieSekcieDom() {
     return {
         nsLiveSky: byId('ns-live-sky'),
@@ -522,6 +544,7 @@ function nastavenieSekcieDom() {
         nsOznamUses: byId('ns-oznam-uses'),
         nsOznamNote: byId('ns-oznam-note'),
         nsShare: byId('ns-share'),
+        ...odhlasenieDom(),
         nsReset: byId('ns-reset'),
         nsShareSheet:  (byId('ns-share-sheet')),
         nsShareTitle: byId('ns-share-title'),

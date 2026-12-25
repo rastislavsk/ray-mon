@@ -10,6 +10,7 @@ import {
     WORKER_VETRANIE_URL,
     WORKER_BEZI_URL,
     WORKER_BOJLER_PECAT_URL,
+    WORKER_ODHLAS_URL,
     WORKER_BOJLER_REZIM_URL,
     WORKER_BOJLER_HRANICA_URL,
     WORKER_BOJLER_PLAN_URL,
@@ -28,6 +29,7 @@ import {
     WORKER_ZDIELAJ_URL,
     WORKER_ZASUVKY_URL,
 } from '../shared/config.js';
+import { skriptyZ } from '../shared/odhlasenie.js';
 import { autoInfoZ } from '../shared/auto-nabija.js';
 import { klimaStavZ } from '../shared/klima.js';
 import { skuskaZ } from '../shared/klima-riadenie.js';
@@ -79,9 +81,9 @@ async function loadPv(zdroj, fetchImpl) {
     return { pv, pecat: typeof body.pecat === 'string' && isPecat(body.pecat) ? body.pecat : null, bojler: bojlerInfoZ(body.bojler) };
 }
 
-export async function bojlerPecat(pecat, fetchImpl = fetch) {
+export async function klucSkriptu(pecat, na, fetchImpl = fetch) {
     try {
-        const res = await postWorker(WORKER_BOJLER_PECAT_URL, pecat, fetchImpl);
+        const res = await postWorker(WORKER_BOJLER_PECAT_URL, JSON.stringify({ pecat, na }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return body && typeof body.pecat === 'string' && isPecat(body.pecat) ? body.pecat : null;
     } catch {
@@ -270,6 +272,18 @@ export async function stavBojlera(pecat, fetchImpl = fetch) {
         return isObj(body) && 'bojler' in body ? { bojler: bojlerInfoZ(body.bojler) } : null;
     } catch {
         return null;
+    }
+}
+
+export async function odhlas(telo, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_ODHLAS_URL, JSON.stringify(telo), fetchImpl);
+        const body = await res.json();
+        if (!res.ok) return { chyba: kodOf(body), status: res.status };
+        const pecat = typeof body.pecat === 'string' && isPecat(body.pecat) ? body.pecat : '';
+        return telo.heslo !== undefined && !pecat ? { chyba: '', status: 0 } : { skripty: skriptyZ(body.skripty), pecat };
+    } catch {
+        return { chyba: '', status: 0 };
     }
 }
 

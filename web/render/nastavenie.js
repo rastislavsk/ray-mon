@@ -1,3 +1,4 @@
+import { odhlasenieModel } from '../../shared/odhlasenie.js';
 import { APP_URL, ZASUVKY } from '../../shared/config.js';
 import { shareUrl } from '../../shared/settings.js';
 import { savedSettings } from '../../shared/setup-flow.js';
@@ -446,6 +447,9 @@ function renderAppka(m, dom) {
     setText(dom.nsShareRowSmall, m.share.small);
     setText(dom.nsResetRowTitle, m.clear.title);
     setText(dom.nsResetRowSmall, m.clear.small);
+    show(dom.nsOdhlasBox, !!m.odhlas);
+    setText(dom.nsOdhlasRowTitle, m.odhlas?.riadok ?? '');
+    setText(dom.nsOdhlasRowSmall, m.odhlas?.small ?? '');
     m.credit.forEach((c, i) => setText(dom.nsCredits[i], c));
 }
 
@@ -494,6 +498,27 @@ function prepniDialog(d, on, from, naKarte) {
     }
 }
 
+function renderOdhlasenie(state, dom) {
+    const o = odhlasenieModel(state.odhlasenie, state.voice);
+    setText(dom.nsOdhlasTitle, o.nadpis);
+    setText(dom.nsOdhlasText, o.text);
+    setText(dom.nsOdhlasPozn, o.pozn);
+    show(dom.nsOdhlasPozn, !!o.pozn);
+    setText(dom.nsOdhlasHesloL, o.heslo);
+    show(dom.nsOdhlasPole, !!o.heslo);
+    dom.nsOdhlasHeslo.readOnly = o.zamknute;
+    setText(dom.nsOdhlasStare, o.sprava?.nadpis ?? '');
+    setText(dom.nsOdhlasChyba, o.sprava?.text ?? '');
+    show(dom.nsOdhlasSprava, !!o.sprava);
+    setText(dom.nsOdhlasOk, o.ok);
+    show(dom.nsOdhlasOk, !!o.ok);
+    dom.nsOdhlasOk.disabled = o.zamknute;
+    setText(dom.nsOdhlasCancel, o.cancel);
+    show(dom.nsOdhlasCancel, !!o.cancel);
+    setText(dom.nsOdhlasAjTak, o.ajTak);
+    show(dom.nsOdhlasAjTak, !!o.ajTak);
+}
+
 function renderAppSheets(state, m, dom) {
     const sheet = state.panel === 'nastavenie' ? state.appSheet : null;
     if (sheet === 'share') renderShare(state, m, dom);
@@ -514,7 +539,9 @@ function renderAppSheets(state, m, dom) {
         setText(dom.nsOdznovaOk, m.ucenie.okno.ok);
         setText(dom.nsOdznovaCancel, m.ucenie.okno.cancel);
     }
+    if (sheet === 'odhlas') renderOdhlasenie(state, dom);
     const naKarte = state.panel === 'nastavenie';
+    prepniDialog(dom.nsOdhlasSheet, sheet === 'odhlas', () => dom.nsOdhlas, naKarte);
     prepniDialog(dom.nsShareSheet, sheet === 'share', () => dom.nsShare, naKarte);
     prepniDialog(dom.nsResetSheet, sheet === 'reset', () => dom.nsReset, naKarte);
     prepniDialog(dom.nsOdznovaSheet, sheet === 'odznova', () => dom.nsUcenieOdznova, naKarte);

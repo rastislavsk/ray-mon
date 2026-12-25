@@ -24,8 +24,9 @@ import { initZasuvky } from './nastavenie-zasuvky.js';
 import { vypniOznamAuta, zmenOznamAuta } from './auto-nabija.js';
 import { zmenOznamBojlera } from './bojler-oznam.js';
 import { zmenOznamZasuvky } from './zasuvka-oznam.js';
-import { bojlerPecat, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
+import { klucSkriptu, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
 import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
+import { initOdhlasenie } from './odhlasenie.js';
 import { zacniOdznova } from './ucenie.js';
 import { zmenCiel } from './klima-riadenie.js';
 import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
@@ -71,6 +72,7 @@ export function initNastavenie(store, dom, refresh) {
     initLook(store, dom);
     initOznam(store, dom);
     initAppSheets(store, dom);
+    initOdhlasenie(store, dom);
 }
 
 function initFolds(store, dom) {
@@ -219,7 +221,7 @@ function initBojler(store, dom) {
             return;
         }
         store.setState({ bojlerSkript: { stav: 'robim', text: '', schranka: false } });
-        const pecat = await bojlerPecat(zdroj.pecat);
+        const pecat = await klucSkriptu(zdroj.pecat, 'bojler');
         const text = pecat && skriptBojlera({ url: WORKER_BOJLER_URL, pecat, teplomer: sTeplomerom });
         if (!text) {
             store.setState({ bojlerSkript: { stav: 'chyba', text: '', schranka: false } });
@@ -314,7 +316,7 @@ function initKlima(store, dom) {
             store.setState({ klimaNast: { ip } });
         }
         store.setState({ klimaSkript: { stav: 'robim', text: '', schranka: false } });
-        const pecat = await bojlerPecat(zdroj.pecat);
+        const pecat = await klucSkriptu(zdroj.pecat, 'klima');
         const text = pecat && skriptKlimy({ url: WORKER_KLIMA_URL, pecat, ip });
         if (!text) {
             store.setState({ klimaSkript: { stav: 'chyba', text: '', schranka: false } });
@@ -334,7 +336,7 @@ function initZasuvka(store, dom) {
         const zasuvkaVec = appSheet && ZASUVKA.veci.includes(appSheet) ? appSheet : null;
         if (!zdroj || (!zasuvkaVec && appSheet !== 'auto')) return;
         store.setState({ zasuvkaSkript: { stav: 'robim', text: '', schranka: false } });
-        const pecat = await bojlerPecat(zdroj.pecat);
+        const pecat = await klucSkriptu(zdroj.pecat, zasuvkaVec ? `spotrebic:${zasuvkaVec}` : 'auto');
         const text =
             pecat &&
             (zasuvkaVec
