@@ -474,7 +474,7 @@ export const IZBA = {
     bodyHod: 48,
     pohodlie: { tOd: 20, tDo: 24, rhOd: 40, rhDo: 60 },
     rozsah: { t: [10, 30], rh: [20, 80] },
-    mapa: { t: [16, 28], rh: [20, 80] },
+    mapa: { t: [19, 22], rh: [35, 65] },
 };
 
 export const VONKU = {

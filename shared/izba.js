@@ -195,13 +195,17 @@ export function stavPohodlia(t, rh, p) {
     return 'dobre';
 }
 
-function os(zaklad, hodnoty, okraj, krok) {
-    const od = Math.min(zaklad[0], ...hodnoty.map((h) => h - okraj));
-    const po = Math.max(zaklad[1], ...hodnoty.map((h) => h + okraj));
+function os(zaklad, hodnoty, krok) {
+    const od = Math.min(zaklad[0], ...hodnoty);
+    const po = Math.max(zaklad[1], ...hodnoty);
     return [Math.floor(od / krok) * krok, Math.ceil(po / krok) * krok];
 }
 
-const delenie = (od, po, krok) => Array.from({ length: Math.floor((po - od) / krok) + 1 }, (_, i) => od + i * krok);
+function delenie(od, po, kroky) {
+    const krok = kroky.find((k) => (po - od) / k <= 6) ?? kroky[kroky.length - 1];
+    const prvy = Math.ceil(od / krok) * krok;
+    return Array.from({ length: Math.floor((po - prvy) / krok) + 1 }, (_, i) => prvy + i * krok);
+}
 
 export function izbaPanel(s, p, now, tz) {
     const T = IZBA_TEXTS;
@@ -210,8 +214,8 @@ export function izbaPanel(s, p, now, tz) {
     const body = s.body.filter((b) => localDateKey(new Date(b[0]), tz) === dnes);
     const teploty = [...body.map((b) => b[1]), s.t];
     const vlhkosti = [...body.map((b) => b[2]), s.rh];
-    const [tOd, tDo] = os(IZBA.mapa.t, [...teploty, p.tOd, p.tDo], 1, 2);
-    const [rOd, rDo] = os(IZBA.mapa.rh, [...vlhkosti, p.rhOd, p.rhDo], 5, 10);
+    const [tOd, tDo] = os(IZBA.mapa.t, [...teploty, p.tOd, p.tDo], 1);
+    const [rOd, rDo] = os(IZBA.mapa.rh, [...vlhkosti, p.rhOd, p.rhDo], 5);
     const x = ( rh) => Math.round(((rh - rOd) / (rDo - rOd)) * 1000) / 10;
     const y = ( t) => Math.round(((tDo - t) / (tDo - tOd)) * 1000) / 10;
     const stav = stavPohodlia(s.t, s.rh, p);
@@ -234,8 +238,8 @@ export function izbaPanel(s, p, now, tz) {
             zona: { x1: x(p.rhOd), x2: x(p.rhDo), y1: y(p.tDo), y2: y(p.tOd) },
             stopa: body.map((b) => [x(b[2]), y(b[1])]),
             bod: { x: x(s.rh), y: y(s.t) },
-            osX: delenie(rOd, rDo, 20).map((v) => ({ x: x(v), text: `${v} %` })),
-            osY: delenie(tOd, tDo, 4).map((v) => ({ y: y(v), text: `${v}°` })),
+            osX: delenie(rOd, rDo, [5, 10, 20]).map((v) => ({ x: x(v), text: `${v} %` })),
+            osY: delenie(tOd, tDo, [1, 2, 4, 10]).map((v) => ({ y: y(v), text: `${v}°` })),
             legenda: { pohodlie: T.pohodlie, stopa: T.stopa },
         },
         podrobnosti: {

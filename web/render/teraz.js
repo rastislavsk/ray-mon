@@ -816,12 +816,7 @@ function renderIzba(o, dom) {
     const ph = MAPA.h - MAPA.dole;
     const x = ( p) => Math.round((MAPA.vlavo + (p / 100) * pw) * 10) / 10;
     const y = ( p) => Math.round((p / 100) * ph * 10) / 10;
-    const osX = m.osX
-        .map((v, i) => {
-            const kotva = i === 0 ? 'start' : i === m.osX.length - 1 ? 'end' : 'middle';
-            return `<text x="${x(v.x)}" y="${MAPA.h - 3}" text-anchor="${kotva}">${escapeHtml(v.text)}</text>`;
-        })
-        .join('');
+    const osX = m.osX.map((v) => `<text x="${x(v.x)}" y="${MAPA.h - 3}" text-anchor="middle">${escapeHtml(v.text)}</text>`).join('');
     const osY = m.osY
         .map(
             (v) =>
