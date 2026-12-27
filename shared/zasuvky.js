@@ -1,4 +1,5 @@
-import { PANEL_DNI, ZASUVKY } from './config.js';
+import { PANEL_DNI, POCITADLO, ZASUVKY } from './config.js';
+import { casPocitadla, pocitadlo, starePocitadlo } from './pocitadlo.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { isObj } from './valid.js';
 
@@ -47,6 +48,7 @@ const r1 = ( x) => Math.round(x * 10) / 10;
 const nuly = () => Array.from({ length: 24 }, () => 0);
 
 function rozpocitaj(dni, { od, po, wh, podiel }, tz) {
+    if (wh <= 0) return dni;
     const out = dni.map((d) => ({ ...d, h: [...d.h], s: [...d.s] }));
     for (let t = od; t < po;) {
         const m = localMinutes(new Date(t), tz);
@@ -68,15 +70,18 @@ function rozpocitaj(dni, { od, po, wh, podiel }, tz) {
 
 export function zapisHlasenie(stary, h, podiel, tz) {
     const dni0 = stary?.dni ?? [];
-    const wh = stary && pokracuje(stary, h) ? h.e - stary.e : 0;
+    const p = pocitadlo(stary, h, POCITADLO.zasuvkaKw);
     const bd = localDateKey(new Date(h.at), tz);
     const s0 = dni0.some((d) => d.d === bd) ? dni0 : [...dni0, { d: bd, h: nuly(), s: nuly() }].slice(-ZASUVKY.dni);
-    const dni = stary && wh > 0 ? rozpocitaj(s0, { od: stary.at, po: h.at, wh, podiel: podiel ?? 0 }, tz) : s0;
+    const dni =
+        stary && pokracuje(stary, h)
+            ? rozpocitaj(s0, { od: casPocitadla(stary), po: h.at, wh: p.e - stary.e - p.posun, podiel: podiel ?? 0 }, tz)
+            : s0;
     const b = pridajBod(stary?.bd === bd ? stary.b : [], localMinutes(new Date(h.at), tz), Math.round(h.w));
-    return { id: h.id, at: h.at, w: Math.round(h.w), e: h.e, bd, b, dni };
+    return { id: h.id, at: h.at, w: Math.round(h.w), e: p.e, ...starePocitadlo(p.eAt, h.at), bd, b, dni };
 }
 
-const pokracuje = (s, h) => s.id === h.id && h.at > s.at && h.at - s.at <= ZASUVKY.medzeraMin * MIN && h.e >= s.e;
+const pokracuje = (s, h) => s.id === h.id && h.at > casPocitadla(s) && h.at - casPocitadla(s) <= ZASUVKY.medzeraMin * MIN;
 
 function pridajBod(b, m, w) {
     const posledny = b.at(-1);

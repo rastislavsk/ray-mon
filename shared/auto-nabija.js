@@ -1,4 +1,5 @@
-import { AUTO_NABIJA, BOJLER, MINUTES_PER_DAY } from './config.js';
+import { AUTO_NABIJA, BOJLER, MINUTES_PER_DAY, POCITADLO } from './config.js';
+import { pocitadlo, pocitadloZ, starePocitadlo } from './pocitadlo.js';
 import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
 import { male } from './messages-teraz.js';
 import { money } from './messages-zaklad.js';
@@ -22,15 +23,18 @@ const cislo = (x) => (typeof x === 'number' && Number.isFinite(x) ? x : null);
 
 export function hlasenieAutaZ(raw, at) {
     const w = cislo(raw.w);
-    const e = cislo(raw.e);
-    if (typeof raw.id !== 'string' || !ID_ZARIADENIA.test(raw.id) || w === null || e === null) return null;
-    const f = Array.isArray(raw.f) ? raw.f.slice(0, 3).map(cislo) : [];
+    if (typeof raw.id !== 'string' || !ID_ZARIADENIA.test(raw.id) || w === null) return null;
+    const fazy = Array.isArray(raw.f) ? raw.f.slice(0, 3).map(cislo) : [];
+    const f = fazy.every((x) => x !== null) ? fazy.map((x) => Math.abs( (x))) : [];
     return {
         id: raw.id,
         at,
-        w: Math.abs(w),
-        e: Math.max(0, e),
-        f: f.every((x) => x !== null) ? f.map((x) => Math.abs( (x))) : [],
+        w: Math.max(
+            Math.abs(w),
+            f.reduce((a, x) => a + x, 0),
+        ),
+        e: pocitadloZ(raw.e),
+        f,
     };
 }
 
@@ -59,13 +63,16 @@ function pripocitaj(beh, { od, po, wh, kw, slnkoKw }) {
     return { ...beh, wh: r1(beh.wh + wh), whSiet: r1(beh.whSiet + siet), kw: r1(kw), q };
 }
 
-export function krokAuta(s, h, slnkoKw) {
-    if (h.at <= s.at) return { stav: s, zmena: null };
-    const spojite = s.id !== null && h.at - s.at <= AUTO_NABIJA.tichoMin * MIN && h.e >= s.e;
+export function krokAuta(s0, h0, slnkoKw) {
+    if (h0.at <= s0.at) return { stav: s0, zmena: null };
+    const p = pocitadlo(s0.id === null ? null : s0, h0, POCITADLO.autoKw);
+    const h = { ...h0, e: p.e };
+    const spojite = s0.id !== null && h.at - s0.at <= AUTO_NABIJA.tichoMin * MIN && h.e >= s0.e;
+    const s = { ...s0, e: s0.e + p.posun, e0: s0.e0 + p.posun };
     const behy = s.behy.filter((b) => (b.k ?? h.at) >= h.at - AUTO_NABIJA.dni * DEN).slice(-AUTO_NABIJA.maxBehov);
     const posl = behy[behy.length - 1];
     const otvoreny = posl && posl.k === null ? posl : null;
-    const zaklad = { id: h.id, at: h.at, w: h.w, e: h.e, f: h.f };
+    const zaklad = { id: h.id, at: h.at, w: h.w, e: h.e, f: h.f, ...starePocitadlo(p.eAt, h.at) };
     if (otvoreny && spojite) return vBehu(s, { behy, beh: otvoreny, h, zaklad, slnkoKw });
     const uzavrete = otvoreny ? [...behy.slice(0, -1), { ...otvoreny, k: Math.max(otvoreny.m, s.pod ?? s.at), kw: 0 }] : behy;
     return predBehom(s, { behy: uzavrete, h, zaklad, slnkoKw, spojite });

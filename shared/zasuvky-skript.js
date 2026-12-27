@@ -20,7 +20,7 @@ export function skriptZasuvky(v) {
         '        id: ID,',
         '        z: KLUC,',
         '        w: sw.apower,',
-        '        e: sw.aenergy ? sw.aenergy.total : 0',
+        '        e: sw.aenergy ? sw.aenergy.total : null',
         '    });',
         "    Shelly.call('HTTP.POST', { url: ADRESA, body: telo, timeout: 25 }, function () {});",
         '}',

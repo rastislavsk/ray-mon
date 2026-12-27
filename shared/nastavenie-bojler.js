@@ -7,6 +7,7 @@ import { dovodTichaText, kedy, TEPLOMER_TEXTS } from './teplomer.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { isObj } from './valid.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 export function teplomerZ(raw) {
     const o = isObj(raw) ?  (raw) : {};
@@ -102,7 +103,7 @@ export const BOJLER_TEXTS = {
         priemer: ( kwh) => `priemerne ${kwh} kWh denne`,
     },
     terminChyba:  (['Nepodarilo sa uložiť, skús znova.', 'Nepodarilo sa uložiť, skúste znova.']),
-    kroky:  ([
+    kroky: krokyShelly('bojler', [
         [
             'V prehliadači otvor zásuvku cez jej adresu v domácej sieti a choď do Scripts › Create script.',
             'V prehliadači otvorte zásuvku cez jej adresu v domácej sieti a choďte do Scripts › Create script.',
@@ -112,6 +113,10 @@ export const BOJLER_TEXTS = {
         [
             'V zásuvke vypni rozvrhy, ktoré bojler zapínajú či vypínajú. Inak by sa s riadením bili.',
             'V zásuvke vypnite rozvrhy, ktoré bojler zapínajú či vypínajú. Inak by sa s riadením bili.',
+        ],
+        [
+            'V zásuvke nastav, nech po výpadku prúdu ostane vypnutá (Power on default: Off).',
+            'V zásuvke nastavte, nech po výpadku prúdu ostane vypnutá (Power on default: Off).',
         ],
         ['Riadenie vypneš tak, že skript v zásuvke zastavíš.', 'Riadenie vypnete tak, že skript v zásuvke zastavíte.'],
     ]),

@@ -1,6 +1,7 @@
 import { VONKU } from './config.js';
 import { polite } from './messages-zaklad.js';
 import { kedyVonku, signal, slabaBateriaVonku, VONKU_TEXTS, vonkuTicho } from './vonku.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 export const VONKU_NAST_TEXTS = {
     intro: 'Teplomer vysiela meranie cez Bluetooth. Appke ho pošle skript v Shelly, ktoré je k nemu najbližšie a je stále zapnuté. Teplotu a vlhkosť ukáže ťuknutie na oblohu na karte Teraz.',
@@ -29,7 +30,7 @@ export const VONKU_NAST_TEXTS = {
             'Skript sa nepodarilo pripraviť. Skúste to znova o chvíľu.',
         ]),
     },
-    kroky:  ([
+    kroky: krokyShelly('shelly', [
         [
             'V prehliadači otvor Shelly, ktoré je k teplomeru najbližšie, cez jeho adresu v domácej sieti a v Settings › Bluetooth zapni Bluetooth.',
             'V prehliadači otvorte Shelly, ktoré je k teplomeru najbližšie, cez jeho adresu v domácej sieti a v Settings › Bluetooth zapnite Bluetooth.',

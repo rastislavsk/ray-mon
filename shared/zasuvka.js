@@ -1,4 +1,5 @@
-import { MINUTES_PER_DAY, MOZEM_ITEMS, ZASUVKA } from './config.js';
+import { MINUTES_PER_DAY, MOZEM_ITEMS, POCITADLO, ZASUVKA } from './config.js';
+import { pocitadlo, pocitadloZ, starePocitadlo } from './pocitadlo.js';
 import { doStvrte, zoSiete } from './slnko-spotrebicov.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { behySpravy } from './bezi.js';
@@ -13,8 +14,8 @@ const cislo = (v) => typeof v === 'number' && Number.isFinite(v);
 export const vecZasuvky = (vec) => typeof vec === 'string' && ZASUVKA.veci.includes(vec);
 
 export function hlasenieZ(raw, at) {
-    if (typeof raw.id !== 'string' || !ID_ZARIADENIA.test(raw.id) || !cislo(raw.w) || !cislo(raw.e)) return null;
-    return { id: raw.id, at, w: Math.max(0, raw.w), e: Math.max(0, raw.e) };
+    if (typeof raw.id !== 'string' || !ID_ZARIADENIA.test(raw.id) || !cislo(raw.w)) return null;
+    return { id: raw.id, at, w: Math.max(0, raw.w), e: pocitadloZ(raw.e) };
 }
 
 function median(a) {
@@ -58,15 +59,24 @@ function uzavri(vec, s, beh, koniec, e) {
     return { zapis, zrus: null, skoncil: hotovy, behy: [...s.behy, hotovy].slice(-ZASUVKA.typBehov) };
 }
 
-export function krokZasuvky(vec, stary, h, tz, slnkoKw = null) {
+export function krokZasuvky(vec, stary0, h0, tz, slnkoKw = null) {
+    const p = pocitadlo(stary0, h0, POCITADLO.zasuvkaKw);
+    const h = { ...h0, e: p.e };
+    const stary = stary0 && posunute(stary0, p.posun);
     const { s: poTichu, out } = poMedzere(vec, stary, h);
-    const s = { ...poTichu, id: h.id, at: h.at, w: h.w, e: h.e };
+    const s = { ...poTichu, id: h.id, at: h.at, w: h.w, e: h.e, ...starePocitadlo(p.eAt, h.at) };
     const r = s.beh
         ? vBehu(vec, s, sEnergiou(s.beh, { od: poTichu.at, wh: h.e - poTichu.e, h, slnkoKw }), h)
         : bezBehu(vec, s, stary, h, { tz, slnkoKw });
     if (!r.beh || !potvrdeny(r.beh)) return { ...out, ...r.vysledok, stav: r.stav };
     const k = r.beh.m + Math.min(MINUTES_PER_DAY, Math.max(typickaDlzka(vec, r.stav.behy), minut(r.beh.at, h.at) + 1));
     return { ...out, stav: r.stav, zapis: { id: vec, d: r.beh.d, m: r.beh.m, k } };
+}
+
+function posunute(stav, posun) {
+    const s = { ...stav, e: stav.e + posun, e0: stav.e0 + posun, beh: stav.beh && { ...stav.beh, e0: stav.beh.e0 + posun } };
+    delete s.eAt;
+    return s;
 }
 
 function sEnergiou(beh, { od, wh, h, slnkoKw }) {

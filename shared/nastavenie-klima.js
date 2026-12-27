@@ -4,6 +4,7 @@ import { polite } from './messages-core.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { cielRiadok } from './teraz-klima-riadenie.js';
 import { isObj } from './valid.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 export function klimaNastZ(raw) {
     const o = isObj(raw) ?  (raw) : {};
@@ -35,7 +36,7 @@ export const KLIMA_NAST_TEXTS = {
         'Doplň adresu klimatizácie - štyri čísla oddelené bodkami.',
         'Doplňte adresu klimatizácie - štyri čísla oddelené bodkami.',
     ]),
-    kroky:  ([
+    kroky: krokyShelly('shelly', [
         [
             'V prehliadači otvor Shelly, ktoré má klimatizáciu čítať, cez jeho adresu v domácej sieti a choď do Scripts › Create script.',
             'V prehliadači otvorte Shelly, ktoré má klimatizáciu čítať, cez jeho adresu v domácej sieti a choďte do Scripts › Create script.',

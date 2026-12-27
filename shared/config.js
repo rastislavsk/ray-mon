@@ -304,6 +304,7 @@ export const BOJLER = {
     teplomerId: 100,
     teplomerS: 5,
     teplomerPauzaMin: 15,
+    poistkaMin: 20,
     vodaKrokMin: 5,
     vodaDni: 7,
     vodaMinC: 40,
@@ -564,6 +565,7 @@ export const ZASUVKA = {
     ozyvaMin: 10,
 };
 export const ZASUVKY = { max: 5, ozyvaMin: 10, zapnutaW: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
+export const POCITADLO = { zasuvkaKw: 5, autoKw: 45, rezervaMin: 2 };
 export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
 export const VETRANIE_OZNAM_STORAGE_KEY = 'vetranie-oznam-v1';
 

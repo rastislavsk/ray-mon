@@ -33,6 +33,19 @@ const HRANICA_ROZHODNUTIE = [
     '        }',
 ];
 
+const PREPNUTIE = [
+    '        if (rucne) {',
+    "            if (poistka && sw.output) Shelly.call('Switch.Set', { id: 0, on: true });",
+    '            poistka = false;',
+    '        } else if (zapni) {',
+    "            Shelly.call('Switch.Set', { id: 0, on: true, toggle_after: POISTKA });",
+    '            poistka = true;',
+    '        } else {',
+    "            if (sw.output) Shelly.call('Switch.Set', { id: 0, on: false });",
+    '            poistka = false;',
+    '        }',
+];
+
 function hlasenie(sTeplotou) {
     return [
         sTeplotou ? 'function posli(t, te) {' : 'function krok() {',
@@ -43,8 +56,8 @@ function hlasenie(sTeplotou) {
         '        rele: sw.output,',
         '        w: sw.apower,',
         ...(sTeplotou
-            ? ['        e: sw.aenergy ? sw.aenergy.total : 0,', '        t: t,', '        te: te']
-            : ['        e: sw.aenergy ? sw.aenergy.total : 0']),
+            ? ['        e: sw.aenergy ? sw.aenergy.total : null,', '        t: t,', '        te: te']
+            : ['        e: sw.aenergy ? sw.aenergy.total : null']),
         '    });',
         "    Shelly.call('HTTP.POST', { url: ADRESA, body: telo, timeout: 25 }, function (res, chyba) {",
         '        var zapni = null;',
@@ -64,7 +77,7 @@ function hlasenie(sTeplotou) {
         '            }',
         '        }',
         ...(sTeplotou ? HRANICA_ROZHODNUTIE : BEZ_HRANICE),
-        "        if (!rucne && zapni !== sw.output) Shelly.call('Switch.Set', { id: 0, on: zapni });",
+        ...PREPNUTIE,
         '    });',
         '}',
     ];
@@ -110,6 +123,7 @@ export function skriptBojlera(v) {
     return [
         '// Bojler (appka Živá obloha). Každú minútu sa opýta, či má bojler zapnúť,',
         `// a poslúchne. Keď ${BOJLER.tichoMin} minút nedostane odpoveď, vypne ho.`,
+        `// Keď sa skript zastaví, zásuvka sa do ${BOJLER.poistkaMin} minút vypne sama.`,
         '// V ručnom režime (prepínač v appke) bojler neprepína, len hlási, čo robí.',
         '// Kedy hriať, rozhoduje Ray-mon podľa naučených odberov, slnka a ceny (nastavíš v appke).',
         ...(teplomer
@@ -121,6 +135,7 @@ export function skriptBojlera(v) {
         `var ADRESA = '${v.url}';`,
         `var PECAT = '${v.pecat}';`,
         `var TICHO = ${BOJLER.tichoMin};`,
+        `var POISTKA = ${BOJLER.poistkaMin * 60};`,
         ...(teplomer
             ? [
                   `var TEPLOMER = '${teplomer}';`,
@@ -136,6 +151,7 @@ export function skriptBojlera(v) {
         'var ID = Shelly.getDeviceInfo().id;',
         'var ticho = 0;',
         'var rucne = false;',
+        'var poistka = false;',
         '',
         ...(teplomer ? [...KROK_S_TEPLOTOU, '', ...hlasenie(true)] : hlasenie(false)),
         '',

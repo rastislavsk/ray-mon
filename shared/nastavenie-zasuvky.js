@@ -3,6 +3,7 @@ import { minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { ZASUVKA_NAST_TEXTS } from './nastavenie-zasuvka.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 const OKNO_ZASUVKY = /^zv:([a-z0-9]{8})$/;
 
@@ -38,7 +39,7 @@ export const ZASUVKY_NAST_TEXTS = {
     naucene: ( n) => `naučené z ${n} dní, Plán dňa a bojler s ním rátajú`,
     premenovat: 'Premenovať',
     skript: 'Skript do zásuvky',
-    kroky:  ([
+    kroky: krokyShelly('zasuvka', [
         [
             'V prehliadači otvor zásuvku cez jej adresu v domácej sieti a choď do Scripts › Create script.',
             'V prehliadači otvorte zásuvku cez jej adresu v domácej sieti a choďte do Scripts › Create script.',

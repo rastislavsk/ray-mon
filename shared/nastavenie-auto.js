@@ -2,6 +2,7 @@ import { minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { autoMeria } from './auto-nabija.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 export const WALLBOX_TEXTS = {
     intro: 'Shelly 3EM na ističi wallboxu každú minútu pošle appke, koľko auto berie. Appka z toho vie, kedy sa nabíja a koľko. Nič nezapína ani nevypína.',
@@ -23,7 +24,7 @@ export const WALLBOX_TEXTS = {
         'Skript sa nepodarilo pripraviť. Skús to znova o chvíľu.',
         'Skript sa nepodarilo pripraviť. Skúste to znova o chvíľu.',
     ]),
-    kroky:  ([
+    kroky: krokyShelly('wallbox', [
         [
             'V prehliadači otvor Shelly 3EM pri wallboxe cez jeho adresu v domácej sieti a choď do Scripts › Create script.',
             'V prehliadači otvorte Shelly 3EM pri wallboxe cez jeho adresu v domácej sieti a choďte do Scripts › Create script.',

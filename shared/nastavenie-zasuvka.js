@@ -3,6 +3,7 @@ import { minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { meria } from './zasuvka.js';
+import { krokyShelly } from './shelly-kroky.js';
 
 export const ZASUVKA_NAST_TEXTS = {
     intro: 'Zásuvka každú minútu pošle appke, koľko spotrebič berie. Appka z toho vie, kedy beží a kedy dobehol. Zásuvku nikdy nevypne.',
@@ -24,7 +25,7 @@ export const ZASUVKA_NAST_TEXTS = {
         'Skript sa nepodarilo pripraviť. Skús to znova o chvíľu.',
         'Skript sa nepodarilo pripraviť. Skúste to znova o chvíľu.',
     ]),
-    kroky:  ([
+    kroky: krokyShelly('zasuvka', [
         [
             'V prehliadači otvor zásuvku so spotrebičom cez jej adresu v domácej sieti a choď do Scripts › Create script.',
             'V prehliadači otvorte zásuvku so spotrebičom cez jej adresu v domácej sieti a choďte do Scripts › Create script.',

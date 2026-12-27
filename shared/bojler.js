@@ -105,6 +105,9 @@ function dalsiOhrev(behy, beh, hotovo, min) {
     return novy;
 }
 
+export const posunDen = (den, posun) =>
+    den && posun ? { ...den, behy: den.behy.map((b) => (b.do === null ? { ...b, e0: b.e0 + posun } : b)) } : den;
+
 const novyBeh = (od, e0) => ({ od, do: null, wh: 0, whSiet: 0, e0, hrejeMin: 0, q: [] });
 
 function behyDna(den, dnes, v) {
