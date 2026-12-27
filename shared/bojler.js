@@ -152,30 +152,47 @@ export function zmenaOhrevu(stary, novy) {
     const ticho = novy.kontaktAt - stary.kontaktAt > BOJLER.tichoMin * MIN;
     const hranica = zapol ? null : zastavilaHranica(stary, novy);
     const termin = zapolTermin(stary, novy, rele);
-    const dovod = termin !== null ? (novy.m2 ? 'plan' : 'termin') : dovodPravidiel({ rele, zapol, ticho, rucne: novy.rucne, hranica });
+    const rucne = novy.rucne || stary.rucne;
+    const dovod = termin !== null ? (novy.m2 ? 'plan' : 'termin') : dovodPravidiel({ rele, zapol, ticho, rucne, hranica });
     return { zapol, kw: novy.prebytokKw, hranica, ...dovodM2(stary, novy, dovod, termin) };
 }
 
 function dovodM2(stary, novy, dovod, termin) {
     if (dovod !== 'appka' || !novy.m2) return { dovod, termin };
-    const n = dovodNajnizsej(stary, novy);
-    if (n) return { dovod: n, termin, najnizsia: novy.m2.najnizsiaC };
-    if (hrejeTo(novy)) return { dovod, termin };
-    const v = dovodVypnutia(stary, novy);
-    if (v) return { dovod: v, termin };
-    const zPlanu = novy.m2.hrialo === 'plan' || !!stary.termin?.nasilu;
-    return zPlanu ? { dovod:  ('planKoniec'), termin: novy.termin?.od ?? null } : { dovod, termin };
+    const d = hrejeTo(novy) ? dovodZapnutia(stary, novy) : dovodVypnutia(stary, novy);
+    if (d === 'najnizsia' || d === 'najnizsiaKoniec') return { dovod: d, termin, najnizsia: novy.m2.najnizsiaC };
+    if (d === 'planKoniec') return { dovod: d, termin: novy.termin?.od ?? null };
+    if (d === 'hranica') return { dovod: d, termin, hranica: novy.m2.slnkoC };
+    return { dovod: d, termin };
 }
+
+function dovodZapnutia(stary, novy) {
+    const d = stary.m2?.dovod;
+    if ((d ?? novy.m2?.dovod) === 'najnizsia') return 'najnizsia';
+    if (d === undefined || d === 'slnko') return 'appka';
+    return d === 'plan' ? 'plan' : 'neznamy';
+}
+
+const HREJE_M2 = ['plan', 'slnko', 'najnizsia'];
+
+const coHrialo = (stary, novy) => stary.m2?.hrialo ?? novy.m2?.hrialo ?? null;
+
+const naStrope = (b) => !!b.voda && !!b.m2 && b.voda.t >= b.m2.slnkoC;
 
 function dovodVypnutia(stary, novy) {
-    if (stary.m2?.dovod === 'vt' || novy.m2?.dovod === 'vt') return  ('draha');
-    return stary.m2?.dovod === 'plny' ?  ('nahriata') : null;
+    const d = stary.m2?.dovod;
+    if ([d, novy.m2?.dovod].includes('vt')) return 'draha';
+    if (d === 'plny' || d === 'hranica') return 'nahriata';
+    const hrialo = coHrialo(stary, novy);
+    if (hrialo === 'slnko' && naStrope(novy)) return 'hranica';
+    if (HREJE_M2.includes(d)) return 'neznamy';
+    return koniecOhrevu(hrialo, !!stary.termin?.nasilu, d === undefined);
 }
 
-function dovodNajnizsej(stary, novy) {
-    if (hrejeTo(novy)) return (stary.m2?.dovod ?? novy.m2?.dovod) === 'najnizsia' ?  ('najnizsia') : null;
-    const hrialo = stary.m2?.hrialo ?? stary.m2?.dovod;
-    return hrialo === 'najnizsia' && !dovodVypnutia(stary, novy) ?  ('najnizsiaKoniec') : null;
+function koniecOhrevu(hrialo, nasilu, starsi) {
+    if (hrialo === 'najnizsia') return 'najnizsiaKoniec';
+    if (hrialo === 'plan' || hrialo === 'rucne' || nasilu) return 'planKoniec';
+    return hrialo === 'slnko' || starsi ? 'appka' : 'neznamy';
 }
 
 function dovodPravidiel({ rele, zapol, ticho, rucne, hranica }) {

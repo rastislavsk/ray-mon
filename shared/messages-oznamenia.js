@@ -172,7 +172,7 @@ export function koniecText({ id, name, caka, behy = [] }) {
 }
 
 export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia, odber, koniec }) {
-    const title = zapol ? 'Bojler sa zapol' : 'Bojler sa vypol';
+    const title = `${zapol ? 'Bojler sa zapol' : 'Bojler sa vypol'}${dovod === 'neznamy' ? ' z neznámeho dôvodu' : ''}`;
     const prebytok = kw === null ? '' : `${fmt1(kw)} kW`;
     const body = {
         appka: zapol ? `Prebytok ${prebytok} · riadi Ray-mon` : prebytok ? `Prebytok klesol na ${prebytok}.` : 'Prebytok klesol.',
@@ -183,6 +183,7 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia, 
         termin: `Aby bola voda do ${minutesToTimeStr(termin ?? 0)} nahriata, hreje aj zo siete.`,
         plan: textPlanu(odber, koniec),
         draha: 'Začala drahá sieť, zo siete teraz nehreje.',
+        neznamy: 'Appka nevie prečo, treba sa na to pozrieť.',
         nahriata: 'Voda je nahriata, viac netreba.',
         najnizsia: `Voda klesla pod ${najnizsia ?? ''} °C, dohrieva ju.`,
         najnizsiaKoniec: `Voda má znova viac ako ${najnizsia ?? ''} °C.`,

@@ -29,9 +29,12 @@ export const DENNIK_TEXTS = {
         hranica: ( t) => (t ? `voda má ${t}, hranica z Nastavenia` : 'voda dosiahla hranicu z Nastavenia'),
         najnizsia: ( t) => (t ? `voda má znova ${t}` : 'voda je znova nad najnižšou'),
         rucne: 'ručne v Shelly',
+        prevzal: ( dalsi) =>
+            dalsi ? `riadenie prevzal Ray-mon, podľa plánu zapne o ${dalsi}` : 'riadenie prevzal Ray-mon',
         plan: 'podľa plánu',
         vt: ( doC) => (doC ? `začala drahá sieť, do ${doC} nehreje` : 'začala drahá sieť'),
     },
+    neznamy: 'neznámy dôvod, treba sa na to pozrieť',
     termostat: { co: 'termostat vypol', preco: 'voda nahriata, teplotu môžeš upraviť na bojleri' },
     plan: {
         co: 'zapne podľa plánu',
@@ -52,7 +55,7 @@ export function dennikPanela(historia, now, tz, k) {
     const zmeny = historia
         .map((z, i) => ({ z, pred: historia[i - 1] }))
         .filter(({ z, pred }) => localDateKey(new Date(z[0] * 60000), tz) === dnes && (pred ? pred[3] !== z[3] : z[3] === 1))
-        .map(({ z }) => ({ m: minuta(z), z }));
+        .map(({ z, pred }) => ({ m: minuta(z), z, hrialo: pred?.[4] ?? null }));
     const dalsiPlan = ( m) => {
         const z = zmeny.find((x) => x.m > m && x.z[3] === 1 && x.z[4] === 'plan');
         const od = z ? z.m : k.buduce.plan?.[0];
@@ -62,7 +65,7 @@ export function dennikPanela(historia, now, tz, k) {
         const o = k.odbery.find((x) => x > m);
         return o === undefined ? null : predOdberom(o);
     };
-    const minule = zmeny.map(({ m, z }) => ({ m, r: riadok(z, m, k, dalsiPlan, kedy) }));
+    const minule = zmeny.map(({ m, z, hrialo }) => ({ m, r: riadok(z, m, { ...k, hrialo }, dalsiPlan, kedy) }));
     if (k.hotovo !== null && k.hotovo <= teraz)
         minule.push({ m: k.hotovo, r: { cas: minutesToTimeStr(k.hotovo), zdroj: null, ...DENNIK_TEXTS.termostat } });
     minule.sort((a, b) => b.m - a.m);
@@ -84,7 +87,7 @@ function riadok(z, m, k, dalsiPlan, kedy) {
         const doC = k.drahaDo(m);
         return { cas, zdroj: null, co: T.vypol, preco: T.precoVypol.vt(doC === null ? null : minutesToTimeStr(doC)) };
     }
-    return { cas, zdroj: null, co: T.vypol, preco: precoVypol(dovod, stupneZ(t), dalsiPlan(m)) };
+    return { cas, zdroj: null, co: T.vypol, preco: precoVypol(dovod, k.hrialo, stupneZ(t), dalsiPlan(m)) };
 }
 
 function zapol([, p, t, , dovod], kedy, najnizsiaC) {
@@ -97,13 +100,21 @@ function zapol([, p, t, , dovod], kedy, najnizsiaC) {
     return { co: T.zapol.ine, preco };
 }
 
-function precoVypol(dovod, t, dalsi) {
+function precoVypol(dovod, hrialo, t, dalsi) {
     const V = DENNIK_TEXTS.precoVypol;
-    if (dovod === 'caka') return V.caka(dalsi);
+    if (dovod === 'caka') return precoCaka(hrialo, t, dalsi);
     if (dovod === 'bezSlnka') return V.bezSlnka(dalsi);
     if (dovod === 'hranica') return V.hranica(t);
     if (dovod === 'najnizsia') return V.najnizsia(t);
-    return V[dovod];
+    return V[dovod] ?? DENNIK_TEXTS.neznamy;
+}
+
+function precoCaka(hrialo, t, dalsi) {
+    const V = DENNIK_TEXTS.precoVypol;
+    if (hrialo === 'plan') return V.caka(dalsi);
+    if (hrialo === 'slnko') return V.slnko;
+    if (hrialo === 'najnizsia') return V.najnizsia(t);
+    return hrialo === 'rucne' ? V.prevzal(dalsi) : DENNIK_TEXTS.neznamy;
 }
 
 function buducie(b, teraz) {
