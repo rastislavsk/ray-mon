@@ -1,7 +1,7 @@
 import { UCENIE_KLIMA } from '../shared/config.js';
 import { klimaUkaz } from '../shared/klima.js';
 import { localDateKey } from '../shared/solar.js';
-import { naucene } from '../shared/ucenie.js';
+import { naucene, staryVypocet } from '../shared/ucenie.js';
 import { ucenieZWorkera } from './data.js';
 import { loadUcenie, loadUcenieWorkera, saveUcenieOd, saveUcenieWorkera } from './storage.js';
 
@@ -30,14 +30,15 @@ function teloDopytu(u, vstup, snimka) {
 
 const aktualny = (u, today, snimka) => u.d === today && (u.s || !snimka) && !u.o && !u.k;
 
-const bezKlimy = (u, chceKlimu, nowMs) => chceKlimu && !u.model?.klima && nowMs - (u.t ?? 0) >= UCENIE_KLIMA.znovaMin * 60000;
+const nedostatocny = (u, chceKlimu, nowMs) =>
+    ((chceKlimu && !u.model?.klima) || staryVypocet(u.model)) && nowMs - (u.t ?? 0) >= UCENIE_KLIMA.znovaMin * 60000;
 
 async function zWorkera(zdroj, today, chceKlimu, fetchImpl) {
     const vstup = loadUcenie();
     const u = mojModel(zdroj);
     const snimka = vstup.snimky.find((s) => s.d === today) ?? null;
     const nowMs = Date.now();
-    if (u && aktualny(u, today, !!snimka) && !bezKlimy(u, chceKlimu, nowMs)) return;
+    if (u && aktualny(u, today, !!snimka) && !nedostatocny(u, chceKlimu, nowMs)) return;
     const model = await ucenieZWorkera(zdroj.pecat, teloDopytu(u, vstup, snimka), fetchImpl);
     if (!model) {
         if (u) saveUcenieWorkera({ ...u, t: nowMs });

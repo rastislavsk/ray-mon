@@ -47,6 +47,7 @@ export function naucene({ dni, snimky, behy, today, od, klima = [], vonku, zasuv
     const priemer = ( p,  inak,  rozsah) =>
         p.n >= UCENIE.minDni ? r3(orez(p.x / p.w, rozsah)) : inak;
     return {
+        verzia: UCENIE.verzia,
         dni: pouzite.size,
         od,
         oprava: oprava.map((riadok) => riadok.map((p) => priemer(p, 1, UCENIE.oprava))),
@@ -354,11 +355,16 @@ export function domSKlimou(n, days, d) {
     return domProfil(n, d).map((kw, h) => r3(kw + k[h] + z(h)));
 }
 
+function priemerHodiny(k, hod) {
+    const od = k[hod];
+    return od === null ? null : (od + (k[hod + 1] ?? od)) / 2;
+}
+
 function opravaDna(t, w, s, vaha) {
     if (!s) return 0;
     let n = 0;
     w.h.forEach((x, hod) => {
-        const f = s.k[hod];
+        const f = priemerHodiny(s.k, hod);
         const c = s.c[hod];
         if (!x || x[0] === null || x[2] < UCENIE.minMerani || f === null || f < UCENIE.minKw || c === null || hod * 60 < s.m) return;
         const p = t[triedaOblacnosti(c)][hod];
@@ -488,6 +494,8 @@ export function zaznamUcenia(model, klima, snimky, vonku, pocital) {
 
 export const staraKlima = (model) => isObj(model) && isObj(model.klima) && !klimaZ(model.klima);
 
+export const staryVypocet = (model) => !!model && model.verzia !== UCENIE.verzia;
+
 function tvarNaucene(raw) {
     if (!isObj(raw)) return false;
     const { dni, od, oprava, dom, bojler } =  (raw);
@@ -505,10 +513,11 @@ function tvarBojlera(b) {
 
 export function nauceneZ(raw) {
     if (!tvarNaucene(raw)) return null;
-    const { dni, od, oprava, dom, bojler, klima } =  (raw);
+    const { verzia, dni, od, oprava, dom, bojler, klima } =  (raw);
     const domKw = ( a) => a.map((x) => orez(x, [PLAN_ZIVE.domMin, PLAN_ZIVE.domMax]));
     const wh = ( x) => (x === null ? null : orez(x, UCENIE.bojlerWh));
     return {
+        verzia: cislo(verzia) ? verzia : 0,
         dni,
         od,
         oprava: oprava.map((r) => r.map(( k) => orez(k, UCENIE.oprava))),
