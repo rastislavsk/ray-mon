@@ -2402,3 +2402,7 @@
 .zv-riadok[data-ticho] > b {
     color: var(--amber-text);
 }
+
+.bojler-sheet[data-pozera] :is(.bj-nast, #tz-bojler-var-btn) {
+    display: none;
+}

@@ -144,7 +144,7 @@ export function oznameniaTexts(voice = 'drzy') {
         when: 'Kedy',
         whenSmall: 'ráno o',
         uses: p ? 'Ráta so spotrebičmi z položky Čo máte doma.' : 'Ráta so spotrebičmi z položky Čo máš doma.',
-        privacy: 'Server appky si pamätá len adresu, kam tento telefón ráno zobudiť, a čas. Polohu ani prístup k meniču nevidí.',
+        privacy: 'Na ranné oznámenie si server appky pamätá len adresu, kam tento telefón zobudiť, a čas.',
         stav: {
             ok: '',
             caka: 'Zapínam…',

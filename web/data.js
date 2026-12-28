@@ -1,3 +1,4 @@
+import { spolocneZ } from '../shared/domacnost.js';
 import {
     geocodeUrl,
     openMeteoUrl,
@@ -27,6 +28,7 @@ import {
     WORKER_TRASY_URL,
     WORKER_UCENIE_URL,
     WORKER_ZDIELAJ_URL,
+    WORKER_DOMACNOST_URL,
     WORKER_ZASUVKY_URL,
 } from '../shared/config.js';
 import { skriptyZ } from '../shared/odhlasenie.js';
@@ -78,7 +80,8 @@ async function loadPv(zdroj, fetchImpl) {
     const body = await res.json();
     const pv = validPv(body.pv);
     if (!pv) throw new Error('Meranie neprišlo v platnom tvare');
-    return { pv, pecat: typeof body.pecat === 'string' && isPecat(body.pecat) ? body.pecat : null, bojler: bojlerInfoZ(body.bojler) };
+    const pecat = typeof body.pecat === 'string' && isPecat(body.pecat) ? body.pecat : null;
+    return { pv, pecat, bojler: bojlerInfoZ(body.bojler), citanie: body.citanie === true };
 }
 
 export async function klucSkriptu(pecat, na, fetchImpl = fetch) {
@@ -287,6 +290,18 @@ export async function odhlas(telo, fetchImpl = fetch) {
     }
 }
 
+export async function domacnostZWorkera(pecat, zmena, fetchImpl = fetch) {
+    try {
+        const res = await postWorker(WORKER_DOMACNOST_URL, JSON.stringify({ pecat, ...(zmena ? { zmena } : {}) }), fetchImpl);
+        const body = res.ok ? await res.json() : null;
+        if (!isObj(body)) return null;
+        const nastavenie = spolocneZ(body.nastavenie);
+        return body.nastavenie && !nastavenie ? null : { nastavenie };
+    } catch {
+        return null;
+    }
+}
+
 export async function zdielajPecat(pecat, fetchImpl = fetch) {
     try {
         const res = await postWorker(WORKER_ZDIELAJ_URL, pecat, fetchImpl);
@@ -383,6 +398,7 @@ export async function loadData(settings, now, fetchImpl = fetch) {
         odmietnute,
         forecast,
         bojler: live && live.bojler,
+        citanie: live?.citanie ?? false,
     };
 }
 

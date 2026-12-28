@@ -10,7 +10,7 @@ import { savedSettings } from './setup-flow.js';
 import { ODHLASENIE_TEXTS } from './odhlasenie.js';
 import { GUESS_MARK, kwText, plantHero, TARIFF_TABS, zdrojText } from './setup-texts.js';
 import { tariffHint, tariffKind, tariffPricesText } from './tariff.js';
-import { menoZnacky } from './zdroje.js';
+import { lenPozera, menoZnacky, nastavuje } from './zdroje.js';
 import { localDateKey } from './solar.js';
 import { pripomienkaCien, textNastavenia } from './tarifa-pripomienka.js';
 import { domaSekcia, domaUcinne } from './nastavenie-doma.js';
@@ -20,6 +20,18 @@ const planesText = (n) => (n === 1 ? '1 plocha' : `${n} plochy`);
 
 export const NASTAVENIE_TEXTS = {
     title: 'Moja elektráreň',
+    pozera: {
+        title: 'Elektráreň',
+        nadpis:  (['Túto domácnosť len pozeráš', 'Túto domácnosť len pozeráte']),
+        domacnost:  ([
+            'Vidíš všetko. Ovládať môžeš svetlo, Už beží, Vetrám a oznámenia. Ostatné mení ten, kto ti poslal odkaz.',
+            'Vidíte všetko. Ovládať môžete svetlo, Už beží, Vetrám a oznámenia. Ostatné mení ten, kto vám poslal odkaz.',
+        ]),
+        meranie:  ([
+            'Panely, polohu, meranie a tarifu mení ten, kto ti poslal odkaz.',
+            'Panely, polohu, meranie a tarifu mení ten, kto vám poslal odkaz.',
+        ]),
+    },
     ctaText:  ([
         'Ďalej panely, plochy strechy, menič, meranie a tarifa. Na čo nevieš odpoveď, preskočíš tlačidlom Neviem.',
         'Ďalej panely, plochy strechy, menič, meranie a tarifa. Na čo neviete odpoveď, preskočíte tlačidlom Neviem.',
@@ -50,11 +62,22 @@ export const NASTAVENIE_TEXTS = {
             'Druhý telefón naskenuje QR kód, alebo mu pošli odkaz.',
             'Druhý telefón naskenuje QR kód, alebo mu pošlite odkaz.',
         ]),
-        settings: 'Pridať moje nastavenie elektrárne',
+        bezQr:  (['Pošli odkaz druhému telefónu.', 'Pošlite odkaz druhému telefónu.']),
+        settings: 'Pridať moje nastavenie elektrárne, aj s presnou polohou domu a tarifou',
+        domacnost: `aj živé meranie: kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, uvidí natrvalo celú domácnosť a môže ovládať svetlo, Už beží a Vetrám`,
         kiosk:  ([
-            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, nič neovládne, len uvidí tvoju výrobu`,
-            `aj živé meranie – kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, nič neovládne, len uvidí vašu výrobu`,
+            `aj živé meranie: kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, uvidí natrvalo tvoju výrobu`,
+            `aj živé meranie: kto odkaz otvorí do ${ZDIELANIE.platiDni} dní, uvidí natrvalo vašu výrobu`,
         ]),
+        pozn:  ([
+            'Z údajov sa dá odhadnúť, kedy si doma. Preposlaniu odkazu appka nezabráni. Prístup zrušíš cez Odhlásiť ostatné zariadenia.',
+            'Z údajov sa dá odhadnúť, kedy ste doma. Preposlaniu odkazu appka nezabráni. Prístup zrušíte cez Odhlásiť ostatné zariadenia.',
+        ]),
+        poznKiosk: 'Preposlaniu odkazu appka nezabráni. Prístup zruší zmena hesla alebo kľúča u výrobcu.',
+        pozera: {
+            small: 'len odkaz na appku, bez tejto elektrárne',
+            text: 'Pošleš len odkaz na appku. Prístup k tejto domácnosti môže dať len ten, kto ju nastavil.',
+        },
         kioskFail:  ([
             'živé meranie sa teraz pribaliť nedá, skús to neskôr',
             'živé meranie sa teraz pribaliť nedá, skúste to neskôr',
@@ -102,12 +125,13 @@ function liveRow(state) {
 
 export function nastavenieRows(state) {
     const done = state.known === 'elektraren';
+    const pozera = lenPozera(state.zdroj);
     const s = savedSettings(state);
     const wp = s.plant.panelWp;
-    const go = (key) => ({ edit: done ? key : null, start: !done });
+    const go = (key) => ({ edit: done && !pozera ? key : null, start: !done });
     const base = { extra: '', guess: false, status: null };
     return [
-        { ...base, key: 'lokalita', label: 'Poloha', value: s.site.name, edit: 'lokalita', start: false },
+        { ...base, key: 'lokalita', label: 'Poloha', value: s.site.name, edit: pozera ? null : 'lokalita', start: false },
         {
             ...base,
             key: 'panel',
@@ -132,7 +156,7 @@ export function nastavenieRows(state) {
 }
 
 function cenyNastavenia(state) {
-    if (state.known !== 'elektraren' || !state.now) return null;
+    if (state.known !== 'elektraren' || !state.now || lenPozera(state.zdroj)) return null;
     const s = savedSettings(state);
     return textNastavenia(pripomienkaCien(s.tariff, localDateKey(state.now, s.site.timezone)));
 }
@@ -180,16 +204,28 @@ function oznameniaSekcia(state) {
 
 function shareSekcia(state) {
     const T = NASTAVENIE_TEXTS.share;
+    if (lenPozera(state.zdroj))
+        return { ...shareVolby(state), small: T.pozera.small, text: T.pozera.text, bezQr: T.pozera.text, pozn: '', options: false };
+    return shareVolby(state);
+}
+
+function shareVolby(state) {
+    const T = NASTAVENIE_TEXTS.share;
+    const domacnost = state.zdroj?.sposob === 'huawei-northbound';
+    const [kiosk, pozn] = domacnost ? [T.domacnost, T.pozn] : [T.kiosk, T.poznKiosk];
+    const kioskShown = state.shareSettings && !!state.zdroj;
     return {
         title: T.title,
         small: T.small,
         text: inVoice(T.text, state.voice),
+        bezQr: inVoice(T.bezQr, state.voice),
         options: state.known === 'elektraren',
         settings: T.settings,
         settingsOn: state.shareSettings,
-        kiosk: inVoice(state.shareKioskFail ? T.kioskFail : T.kiosk, state.voice),
-        kioskShown: state.shareSettings && !!state.zdroj,
+        kiosk: inVoice(state.shareKioskFail ? T.kioskFail : kiosk, state.voice),
+        kioskShown,
         kioskOn: state.shareKiosk,
+        pozn: kioskShown && state.shareKiosk ? inVoice(pozn, state.voice) : '',
         wa: T.wa,
     };
 }
@@ -202,6 +238,19 @@ const ucenieModel = (state, voice) =>
         hranica: state.bojler?.hranica ?? null,
     });
 
+function pozeraKarta(state, voice) {
+    if (state.known !== 'elektraren' || !lenPozera(state.zdroj)) return null;
+    const T = NASTAVENIE_TEXTS.pozera;
+    const text = state.zdroj?.sposob === 'huawei-northbound' ? T.domacnost : T.meranie;
+    return { druh:  ('pozera'), nadpis: inVoice(T.nadpis, voice), text: inVoice(text, voice), skus: '', tlacidlo: '' };
+}
+
+const elektrarenVolby = (done, pozera, voice) => {
+    const T = NASTAVENIE_TEXTS;
+    const sprievodca = { label: T.sprievodca.label, small: inVoice(T.sprievodca.small, voice) };
+    return { odkaz: done ? T.odkaz : null, sprievodca: done && !pozera ? sprievodca : null };
+};
+
 export function nastavenieModel(state) {
     const T = NASTAVENIE_TEXTS;
     const voice = state.voice;
@@ -209,10 +258,11 @@ export function nastavenieModel(state) {
     const saved = savedSettings(state);
     const h = done ? plantHero(saved) : null;
     const p = done ? pristupOf(state) : null;
+    const pozera = done && lenPozera(state.zdroj);
     return {
-        title: T.title,
+        title: pozera ? T.pozera.title : T.title,
         cta: setupCta(state, voice),
-        pristup: p && { druh: p.druh, ...p.karta },
+        pristup: p ? { druh: p.druh, ...p.karta } : pozeraKarta(state, voice),
         hero: h && { ...h, kwp: kwpText(h.kwp).replace(' kWp', '') },
         note: state.settingsNote,
         elektraren: {
@@ -221,8 +271,7 @@ export function nastavenieModel(state) {
             rows: nastavenieRows(state),
             guessMark: GUESS_MARK,
             warnings: done ? checkSettings(saved).warnings : [],
-            odkaz: done ? T.odkaz : null,
-            sprievodca: done ? { label: T.sprievodca.label, small: inVoice(T.sprievodca.small, voice) } : null,
+            ...elektrarenVolby(done, pozera, voice),
         },
         doma: domaSekcia({ ...state, voice }, inVoice(T.doma, voice)),
         ucenie: ucenieModel(state, voice),
@@ -236,7 +285,7 @@ export function nastavenieModel(state) {
         },
         appka: { title: T.appka },
         share: shareSekcia(state),
-        odhlas: done && state.zdroj?.sposob === 'huawei-northbound' ? ODHLASENIE_TEXTS : null,
+        odhlas: done && nastavuje(state.zdroj) ? ODHLASENIE_TEXTS : null,
         clear: T.clear,
         credit: T.credit,
     };

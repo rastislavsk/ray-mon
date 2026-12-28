@@ -1,6 +1,6 @@
 import { PRISTUP } from './config.js';
 import { isObj } from './valid.js';
-import { menoZnacky, minulyCas, sposobOf } from './zdroje.js';
+import { lenPozera, menoZnacky, minulyCas, sposobOf } from './zdroje.js';
 
 const SLACK_MS = 10 * 1000;
 const DEN_MS = 24 * 60 * 60 * 1000;
@@ -65,8 +65,26 @@ function uvodZnova(dovod, kod) {
 
 const ODHLASENY = 'Tento telefón bol odhlásený. Pripoj ho znova heslom k účtu Huawei.';
 
+const neplatiOdkaz = (znacka, o) => ({
+    druh:  ('neplati'),
+    riadok: 'Prístup k domácnosti skončil',
+    hlavicka: 'vypýtaj si nový odkaz',
+    tone: 'prístup k meraniu neplatí',
+    stav: `${znacka} · prístup neplatí`,
+    stavKratko: 'prístup neplatí',
+    karta: {
+        nadpis: 'Vypýtaj si nový odkaz',
+        text: 'Prístup k tejto domácnosti už neplatí, nový ti pošle ten, kto ju nastavil. Dovtedy appka ukazuje odhad z predpovede.',
+        skus: o.skusene ? 'Prístup stále neplatí.' : '',
+        tlacidlo: '',
+    },
+    statistika: 'Prístup k domácnosti skončil, dnešok len odhadujem z predpovede. Súčty sa ukážu, keď otvoríš nový odkaz.',
+    sprievodca: { nadpis: 'Vypýtaj si nový odkaz', uvod: '' },
+});
+
 function neplatiModel(zdroj, sposob, o, now) {
     const znacka = menoZnacky(zdroj.sposob);
+    if (lenPozera(zdroj)) return neplatiOdkaz(znacka, o);
     const vyprsal = !!zdroj.platiDo && Date.parse(zdroj.platiDo) <= now.getTime() && sposob.vyprsal;
     const odhlasene = o.kod === 'odhlasene';
     const dovod = odhlasene ? ODHLASENY : vyprsal || sposob.neplati;
@@ -92,7 +110,7 @@ function neplatiModel(zdroj, sposob, o, now) {
 
 function vyprsiModel(zdroj, sposob, now, timezone) {
     const dni = dniDoKonca(zdroj, now);
-    if (dni === null || !zdroj.platiDo || !sposob.obnova) return null;
+    if (dni === null || !zdroj.platiDo || !sposob.obnova || lenPozera(zdroj)) return null;
     const znacka = menoZnacky(zdroj.sposob);
     const nadpis = `Prístup od ${znacka} vyprší ${zaDni(dni)}`;
     const datum = denMesiac(zdroj.platiDo, timezone);

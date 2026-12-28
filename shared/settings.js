@@ -14,7 +14,7 @@ import {
 import { fmt2, kwpText } from './format.js';
 import { checkTariff, parseStoredTariff } from './tariff.js';
 import { inRange, isObj } from './valid.js';
-import { parseZdroj } from './zdroje.js';
+import { lenPozera, parseZdroj } from './zdroje.js';
 
 export function typicalSettings(site) {
     return { site, plant: TYPICAL_PLANT, tariff: TARIFF_TEMPLATES.jedna, zdroj: null };
@@ -206,7 +206,8 @@ export function readLink(text) {
     }
     const v = isObj(raw) ?  (raw).v : undefined;
     if (typeof v === 'number' && v > SHARE_LINK_VERSION) return { settings: null, error: 'novsi' };
-    const settings = parseStoredSettings(raw);
+    const nacitane = parseStoredSettings(raw);
+    const settings = nacitane?.zdroj ? { ...nacitane, zdroj: { ...nacitane.zdroj, citanie:  (true) } } : nacitane;
     return settings ? { settings, error: null } : { settings: null, error: 'poskodeny' };
 }
 
@@ -217,9 +218,17 @@ export function linkHash(path, hash, vlastna, novsie) {
 
 export const settingsFromLink = (text) => readLink(text)?.settings ?? null;
 
-export function incomingSettings(linked, saved) {
+const teIste = (a, b) => a.site.lat === b.site.lat && a.site.lon === b.site.lon;
+
+export function sMeranim(linked, saved, plati = true) {
+    if (!saved?.zdroj || !teIste(linked, saved)) return linked;
+    const nechaj = !linked.zdroj || (plati && !lenPozera(saved.zdroj));
+    return nechaj ? { ...linked, zdroj: saved.zdroj } : linked;
+}
+
+export function incomingSettings(linked, saved, plati = true) {
     if (!linked || !saved) return linked;
-    return sameSettings(linked.zdroj ? linked : { ...linked, zdroj: saved.zdroj }, saved) ? null : linked;
+    return sameSettings(sMeranim(linked, saved, plati), saved) ? null : linked;
 }
 
 export const DEFAULT_LOOK = { voice: VOICES[0], liveSky: true };

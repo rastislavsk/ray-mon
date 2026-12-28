@@ -9,11 +9,11 @@ export function qrPainter() {
         lastUrl = url;
         try {
             qr ??= new QRCode(el, {
-                width: 256,
-                height: 256,
+                width: 1024,
+                height: 1024,
                 colorDark: '#000000',
                 colorLight: '#ffffff',
-                correctLevel: QRCode.CorrectLevel.M,
+                correctLevel: QRCode.CorrectLevel.L,
             });
             qr.makeCode(url);
             ok = true;

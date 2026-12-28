@@ -10,7 +10,7 @@ import {
     TARIFF_LIMITS,
     TARIFF_TEMPLATES,
 } from './config.js';
-import { sameSettings, settingsFromLink, typicalSettings } from './settings.js';
+import { sameSettings, settingsFromLink, sMeranim, typicalSettings } from './settings.js';
 import { emptySettings, newRoof, nextSetupPlace, prevSetupPlace, resolveDraft, setupStepOk } from './setup.js';
 import {
     autoLevels,
@@ -23,10 +23,10 @@ import {
     slotsOf,
     tariffKind,
 } from './tariff.js';
-import { pristupModel } from './pristup.js';
+import { neplati, pristupModel } from './pristup.js';
 import { prazdneZlozky, sCenami, sOdberomFaktury } from './tarifa-ceny.js';
 import { DATE_RE } from './valid.js';
-import { pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
+import { lenPozera, pamatPo, pamatSposobu, sposobOf, sposobyOf, udajeOk, znackaOf } from './zdroje.js';
 
 export function setupInit(start, known, pamat = {}) {
     return {
@@ -448,9 +448,11 @@ export function openLink(s) {
 }
 
 function acceptLink(s) {
-    const found = settingsFromLink(s.setupLink);
-    if (!found) return null;
-    return {
+    const zOdkazu = settingsFromLink(s.setupLink);
+    if (!zOdkazu) return null;
+    const found = s.known === 'elektraren' ? sMeranim(zOdkazu, savedSettings(s), !neplati(s.pristup, s.zdroj)) : zOdkazu;
+    if (lenPozera(found.zdroj)) return { type: 'save', settings: found, extra: { setupStep: null, setupReturn: null, setupLink: '' } };
+    const patch = {
         settingsDraft: found,
         settingsRev: s.settingsRev + 1,
         setupKwp: null,
@@ -460,6 +462,7 @@ function acceptLink(s) {
         setupRoof: 0,
         setupReturn: null,
     };
+    return { type: 'patch', patch };
 }
 
 export function stepEdit(s, key, fromHome) {
@@ -502,10 +505,7 @@ function stepAction(s) {
     if (s.known === 'poloha' && s.setupReturn === 'prehlad')
         return { type: 'site', site: s.settingsDraft.site, extra: { setupStep: null } };
     if (s.setupReturn === 'prehlad' || s.setupStep === 'suhrn') return ulozenie(s);
-    if (s.setupStep === 'odkaz') {
-        const patch = acceptLink(s);
-        return patch && { type: 'patch', patch };
-    }
+    if (s.setupStep === 'odkaz') return acceptLink(s);
     const place = nextSetupPlace(
         { step: s.setupStep, roof: s.setupRoof },
         s.settingsDraft.plant.strings.length,

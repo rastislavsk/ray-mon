@@ -7,7 +7,7 @@ import { localDateKey, sunTimes } from './solar.js';
 import { autoLevels, isSeasonSchedule, isWeekendSchedule, scheduleRuns, tariffHint, tariffPricesText } from './tariff.js';
 import { nbServer } from './huawei-nb.js';
 import { kioskApiUrl } from './kiosk.js';
-import { menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
+import { lenPozera, menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
 import { datumText, pripomienkaCien, textTerminu } from './tarifa-pripomienka.js';
 import { cenyRiadenia, ODBER_FAKTURA, odberRoka, poZlozkach } from './tarifa-ceny.js';
 
@@ -601,8 +601,17 @@ export const LINK_ERRORS = {
     },
 };
 
-export function importOfferText(s, known) {
+export function importOfferText(s, ulozene) {
     const live = s.zdroj ? ' · so živým meraním' : '';
-    const replaces = known !== 'elektraren' ? '' : ' Nahradí tvoje doterajšie nastavenie.';
-    return `${settingsHint(s)}${live}.${replaces}`;
+    const pozera = lenPozera(s.zdroj) ? ' Domácnosť budeš len pozerať, mení ju ten, kto ti poslal odkaz.' : '';
+    return `${settingsHint(s)}${live}.${nahradiText(s, ulozene)}${pozera}`;
+}
+
+function nahradiText(s, ulozene) {
+    if (!ulozene) return '';
+    const moje = ulozene.zdroj;
+    if (!moje || moje.pecat === s.zdroj?.pecat) return ' Nahradí tvoje doterajšie nastavenie.';
+    if (lenPozera(moje) && s.zdroj) return ' Nahradí domácnosť, ktorú pozeráš teraz.';
+    const treba = lenPozera(moje) ? 'nový odkaz' : 'heslo alebo kľúč od výrobcu';
+    return ` Nahradí tvoje doterajšie nastavenie a odpojí živé meranie. Na opätovné pripojenie budeš potrebovať ${treba}.`;
 }

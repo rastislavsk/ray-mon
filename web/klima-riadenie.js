@@ -1,6 +1,7 @@
 import { klimaUkaz } from '../shared/klima.js';
 import { posunCiel } from '../shared/klima-riadenie.js';
 import { localDateKey, localMinutes } from '../shared/solar.js';
+import { nastavuje } from '../shared/zdroje.js';
 import { ulozRiadenieKlimy } from './data.js';
 
 let poslane = null;
@@ -24,7 +25,7 @@ export function predpovedHodin(days, now, tz) {
 
 export async function posliPredpovedKlime(store, now = new Date(), fetchImpl = fetch) {
     const s = store.get();
-    if (s.zdroj?.sposob !== 'huawei-northbound' || !s.forecast || !klimaUkaz(s.klima ?? null, now.getTime())) return;
+    if (!s.zdroj || !nastavuje(s.zdroj) || !s.forecast || !klimaUkaz(s.klima ?? null, now.getTime())) return;
     const kluc = JSON.stringify([s.zdroj.nazov, s.forecast.updatedAt ?? '', localDateKey(now, s.site.timezone)]);
     if (kluc === poslane) return;
     const predpoved = predpovedHodin(s.forecast.days, now, s.site.timezone);

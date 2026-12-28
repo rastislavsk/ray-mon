@@ -324,7 +324,7 @@
 .qr img,
 .qr canvas {
     display: block;
-    width: min(220px, 60vw);
+    width: min(280px, 72vw);
     height: auto;
 }
 .share-link {
@@ -826,4 +826,14 @@
     gap: 4px;
     font-size: 0.85rem;
     color: var(--dim);
+}
+
+.ns-okno[data-pozera] :is(.ns-okno-cast .btns, .ns-kroky, .ns-pole, .ns-bojler-text, .ns-bojler-bez, .ns-okno-cast .oznam-note),
+.ns-okno[data-pozera] :is(.ns-okno-cast .wz-msg, .prah .mini, #ns-bojler-tepl, #ns-izba-ble-h, #ns-izba-wifi, #ns-izba-pohodlie-h),
+.ns-okno[data-pozera] :is(#ns-izba-pohodlie, #ns-zasuvky-nova, #ns-vlastna-skript-h) {
+    display: none;
+}
+.ns-okno[data-pozera] .prah-v {
+    min-width: 0;
+    text-align: right;
 }

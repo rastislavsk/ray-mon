@@ -13,6 +13,7 @@ import { pripojenieVonku, vonkuSekcia } from './nastavenie-vonku.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
+import { lenPozera } from './zdroje.js';
 import { klucOkna, suhrnZasuviek, ZASUVKY_NAST_TEXTS, zasuvkaOkno, zasuvkyMeraju, zasuvkySekcia } from './nastavenie-zasuvky.js';
 
 export const NS_OKNA =  (['bojler', 'klima', 'svetlo', 'izba', 'vonku', 'auto', 'zasuvky', ...ZASUVKA.veci]);
@@ -267,6 +268,7 @@ export function domaSekcia(s, title) {
         const okno = (pp.length && nsOkno(id)) || null;
         return { id, name: meno(id), on, zamknute, okno, suhrn: suhrnVeci(zamknute, pp, !!s.zasuvky?.[id]?.bezi), pripojenia: pp };
     });
+    const pozera = huawei && lenPozera(s.zdroj);
     const tiche = veci.filter((v) => v.pripojenia.some((p) => p.stav.tone === 'stale') || v.suhrn?.tone === 'stale');
     return {
         title,
@@ -274,8 +276,9 @@ export function domaSekcia(s, title) {
             veci.filter((v) => v.on),
             tiche,
         ),
-        veci,
-        note: T.note,
+        veci: pozera ? veci.filter((v) => v.on) : veci,
+        pozera,
+        note: pozera ? '' : T.note,
         okno: oknoModel(s, veci),
     };
 }

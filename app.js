@@ -1,4 +1,5 @@
 import { incomingSettings, linkHash, readLink } from './shared/settings.js';
+import { neplati } from './shared/pristup.js';
 import { initUrlMirror } from './web/settings-store.js';
 import { createStore } from './web/store.js';
 import {
@@ -47,7 +48,8 @@ const site = saved ? null : loadSite();
 const hash = linkHash(location.pathname, location.hash, loadVlastnaAdresa(), saved !== null || loadVymazane());
 const link = readLink(hash);
 const linked = link?.settings ?? null;
-const incoming = incomingSettings(linked, saved);
+const odmietnutie = loadOdmietnutie();
+const incoming = incomingSettings(linked, saved, !neplati(odmietnutie, saved?.zdroj ?? null));
 dropOldStored();
 const store = createStore(
     initialState(new Date(), {
@@ -59,7 +61,7 @@ const store = createStore(
         ranna: loadRanna(),
         trasy: loadTrasy(),
         online: navigator.onLine,
-        pristup: loadOdmietnutie(),
+        pristup: odmietnutie,
         look: loadLook(),
         ...loadRadar(),
         layout: layoutOf(window.innerWidth),

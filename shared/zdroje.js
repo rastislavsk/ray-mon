@@ -176,6 +176,10 @@ export function novePripojenie(pred, po) {
     return !!po && po.pecat !== pred?.pecat;
 }
 
+export const lenPozera = (zdroj) => zdroj?.citanie === true;
+
+export const nastavuje = (zdroj) => zdroj?.sposob === 'huawei-northbound' && !lenPozera(zdroj);
+
 export function menoZnacky(sposob) {
     const s = sposobOf(sposob);
     const z = s && znackaOf(s.znacka);
@@ -191,6 +195,11 @@ const PECAT_RE = /^v1\.[A-Za-z0-9_-]{20,8000}$/;
 
 export const isPecat = (pecat) => PECAT_RE.test(pecat);
 
+const nepovinne = (o) => ({
+    ...(isPecat(String(o.pecat)) && isIso(o.platiDo) ? { platiDo: o.platiDo } : {}),
+    ...(o.citanie === true ? { citanie:  (true) } : {}),
+});
+
 export function parseZdroj(raw, legacyKiosk) {
     if (isObj(raw)) {
         const o =  (raw);
@@ -198,9 +207,8 @@ export function parseZdroj(raw, legacyKiosk) {
         const pecat = typeof o.pecat === 'string' ? o.pecat : '';
         const nazov = typeof o.nazov === 'string' ? o.nazov.slice(0, 80) : '';
         if (!sposobOf(sposob)) return null;
-        if (isPecat(pecat)) return isIso(o.platiDo) ? { sposob, pecat, nazov, platiDo: o.platiDo } : { sposob, pecat, nazov };
-        if (sposob === 'huawei-kiosk' && kioskApiUrl(pecat)) return { sposob, pecat, nazov };
-        return null;
+        const platny = isPecat(pecat) || (sposob === 'huawei-kiosk' && kioskApiUrl(pecat));
+        return platny ? { sposob, pecat, nazov, ...nepovinne(o) } : null;
     }
     if (typeof legacyKiosk === 'string' && kioskApiUrl(legacyKiosk)) return { sposob: 'huawei-kiosk', pecat: legacyKiosk, nazov: '' };
     return null;

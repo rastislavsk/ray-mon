@@ -7,7 +7,7 @@ import { localDateKey, localMinutes } from '../shared/solar.js';
 import { doplnSucty, suctyZdroj } from '../shared/sucty.js';
 import { odberSaZmenil, sOdberom } from '../shared/tarifa-ceny.js';
 import { bojlerRiadeny } from '../shared/teraz-bojler.js';
-import { dalsiRytmus, pvDue, rytmusOf, rytmusSBojlerom } from '../shared/zdroje.js';
+import { dalsiRytmus, lenPozera, pvDue, rytmusOf, rytmusSBojlerom } from '../shared/zdroje.js';
 import { keptForecast, loadData, stavBojlera } from './data.js';
 import {
     loadOdmietnutie,
@@ -25,6 +25,7 @@ import {
 import { obnovAutoDen } from './auto-den.js';
 import { posliVstupyBojlera } from './bojler-plan.js';
 import { obnovUcenie } from './ucenie.js';
+import { zladDomacnost } from './domacnost.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
@@ -55,9 +56,10 @@ function novyDennik(log, pv, site) {
     return recordDay(log, localDateKey(at, site.timezone), localMinutes(at, site.timezone), pv.dailyEnergyKwh);
 }
 
-export function newPecat(teraz, pecat) {
-    if (!teraz.zdroj || teraz.known !== 'elektraren' || teraz.zdroj.pecat === pecat) return {};
-    const zdroj = { ...teraz.zdroj, pecat };
+export function newPecat(teraz, pecat, citanie = false) {
+    if (!teraz.zdroj || teraz.known !== 'elektraren') return {};
+    if (teraz.zdroj.pecat === pecat && (!citanie || lenPozera(teraz.zdroj))) return {};
+    const zdroj = { ...teraz.zdroj, pecat, ...(citanie ? { citanie:  (true) } : {}) };
     saveSettings({ site: teraz.site, plant: teraz.plant, tariff: teraz.tariff, zdroj });
     return { zdroj };
 }
@@ -149,7 +151,7 @@ export function createRefresh(store) {
         const dayLog = novyDennik(teraz.dayLog, result.pv, site);
         if (dayLog !== teraz.dayLog) saveDayLog(dayLog);
         zapisSnimkuPredpovede(result.forecast, localDateKey(now, site.timezone), localMinutes(now, site.timezone));
-        const pecat = result.pecat ? newPecat(teraz, result.pecat) : {};
+        const pecat = teraz.zdroj ? newPecat(teraz, result.pecat ?? teraz.zdroj.pecat, result.citanie) : {};
         const odber = novyOdber({ ...teraz, ...pecat }, result.pv, due, now);
         const bojler = result.pv && due ? { bojler: result.bojler } : cerstvy;
         store.setState({
@@ -172,8 +174,9 @@ export function createRefresh(store) {
         void obnovSvetlo(store);
         void obnovIzbu(store);
         void obnovVonku(store);
+        void zladDomacnost( (store), refresh);
     };
-    return ({ skus = false } = {}) => {
+    const refresh = ({ skus = false } = {}) => {
         if (store.get().known === 'nic') return Promise.resolve();
         const prevzate = zUloziska(store.get());
         if (Object.keys(prevzate).length) store.setState(prevzate);
@@ -185,6 +188,7 @@ export function createRefresh(store) {
         bezi = { site, plant, zdroj, promise };
         return promise;
     };
+    return refresh;
 }
 
 function zapamatajRannu(store) {

@@ -9,6 +9,7 @@ import { PLAN_DNA_NOTE, polite, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, veta
 import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
+import { lenPozera } from '../../shared/zdroje.js';
 import { skuskaPanel } from '../../shared/teraz-klima-riadenie.js';
 import { VETRANIE_TEXTS, vetraniePanel } from '../../shared/vetranie.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
@@ -518,6 +519,7 @@ function renderBojlerSheet(state, dom, plan) {
         setText(dom.tzBojlerPod, d.pod);
         dom.tzBojlerPod.toggleAttribute('data-nestihla', !!d.termin?.nestihla);
         renderVarovanie(d.varovanie ?? null, dom);
+        dom.tzBojlerSheet.toggleAttribute('data-pozera', lenPozera(state.zdroj));
         renderVelke(dom.tzBojlerVelkeB, dom.tzBojlerVelke, dom.tzBojlerVeta, d.velke, d.veta);
         renderVoda(d.voda, dom.tzBojlerVoda, d.termin);
         renderBojlerPas(d.pas, dom.tzBojlerPas, d.termin, d.odbery ?? null);

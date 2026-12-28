@@ -528,6 +528,8 @@ export const ODBER_STORAGE_KEY = 'odber-v1';
 
 export const DOMA_STORAGE_KEY = 'doma-v1';
 
+export const DOMACNOST_STORAGE_KEY = 'domacnost-v1';
+
 export const BOJLER_STORAGE_KEY = 'bojler-v1';
 
 export const TEPLOMER_STORAGE_KEY = 'teplomer-v1';
@@ -657,6 +659,7 @@ export const STORAGE_KEYS = [
     PRIPOJ_PAMAT_STORAGE_KEY,
     CENY_VIDENE_STORAGE_KEY,
     CENY_BUDIK_STORAGE_KEY,
+    DOMACNOST_STORAGE_KEY,
 ];
 
 export const EVERYDAY = { ebikeKmPerKwh: 100, ebikeDenKm: 20, evKmPerKwh: 6 };
@@ -715,6 +718,8 @@ export const WORKER_CENY_URL = new URL(WORKER_CENY_PATH, WORKER_URL).href;
 export const WORKER_ZDIELAJ_PATH = '/zdielaj';
 export const WORKER_ZDIELAJ_URL = new URL(WORKER_ZDIELAJ_PATH, WORKER_URL).href;
 export const ZDIELANIE = { platiDni: 7 };
+export const WORKER_DOMACNOST_PATH = '/domacnost';
+export const WORKER_DOMACNOST_URL = new URL(WORKER_DOMACNOST_PATH, WORKER_URL).href;
 export const WORKER_TRASY_PATH = '/trasy';
 export const WORKER_TRASY_URL = new URL(WORKER_TRASY_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_PATH = '/bojler';

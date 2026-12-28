@@ -8,6 +8,7 @@ import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-core.js';
 import { isObj } from './valid.js';
 import { krokyShelly } from './shelly-kroky.js';
+import { lenPozera } from './zdroje.js';
 
 export function teplomerZ(raw) {
     const o = isObj(raw) ?  (raw) : {};
@@ -67,7 +68,12 @@ export const BOJLER_TEXTS = {
             'Hranicu sa nepodarilo uložiť, skúste znova.',
         ]),
     },
-    kedy: { label: 'Kedy musí byť teplá?', istota: 'Istota do času', ucenie: 'Len učenie' },
+    kedy: {
+        label: 'Kedy musí byť teplá?',
+        istota: 'Istota do času',
+        ucenie: 'Len učenie',
+        popis: { istota: 'plný do času, k tomu naučené odbery', ucenie: 'len naučené odbery' },
+    },
     termin: {
         label: 'Istota do',
         small: 'plný bojler každý deň najneskôr vtedy, učenie navyše',
@@ -82,6 +88,7 @@ export const BOJLER_TEXTS = {
             `zadaj ho - kým nie je, appka ráta s ${BOJLER_TERMIN.objemStartL} l`,
             `zadajte ho - kým nie je, appka ráta s ${BOJLER_TERMIN.objemStartL} l`,
         ]),
+        pozera: `kým nie je zadaný, appka ráta s ${BOJLER_TERMIN.objemStartL} l`,
         menej: 'Objem bojlera: menej',
         viac: 'Objem bojlera: viac',
     },
@@ -203,23 +210,33 @@ export function sTerminom(b, t) {
     };
 }
 
-export function riadkyTerminu(b, stav, v) {
+function riadokObjemu(objem, volne, v, pozera) {
+    const T = BOJLER_TEXTS.objem;
+    const nezadany = pozera ? T.pozera : v(T.zadaj);
+    return {
+        label: T.label,
+        small: objem === null ? nezadany : T.small,
+        value: objem === null ? T.nezadany : `${objem} l`,
+        menej: volne && objem !== null,
+        viac: volne && posunObjem(objem, 1) !== objem,
+        menejL: T.menej,
+        viacL: T.viac,
+    };
+}
+
+export function riadkyTerminu(b, stav, v, pozera = false) {
     if (!b) return null;
     const T = BOJLER_TEXTS;
     const { termin, objem, rezim, slnkoC, najnizsiaC } = terminObjem(b);
     const volne = stav !== 'uklada';
     return {
         najnizsia: riadokNajnizsej(najnizsiaC, volne),
-        objem: {
-            label: T.objem.label,
-            small: objem === null ? v(T.objem.zadaj) : T.objem.small,
-            value: objem === null ? T.objem.nezadany : `${objem} l`,
-            menej: volne && objem !== null,
-            viac: volne && posunObjem(objem, 1) !== objem,
-            menejL: T.objem.menej,
-            viacL: T.objem.viac,
+        objem: riadokObjemu(objem, volne, v, pozera),
+        kedy: {
+            label: T.kedy.label,
+            popis: T.kedy.popis[rezim],
+            volby: REZIMY_M2.map((id) => ({ id, label: T.kedy[id], on: id === rezim })),
         },
-        kedy: { label: T.kedy.label, volby: REZIMY_M2.map((id) => ({ id, label: T.kedy[id], on: id === rezim })) },
         termin:
             rezim === 'istota'
                 ? {
@@ -290,7 +307,7 @@ export function bojlerSekcia(s) {
     return {
         intro: T.intro,
         hranica: riadokHranice(b, s.bojlerHranica ?? null, v),
-        termin: riadkyTerminu(b, s.bojlerTermin, v),
+        termin: riadkyTerminu(b, s.bojlerTermin, v, lenPozera(s.zdroj)),
         zasuvka: T.zasuvka,
         stav: stavRiadenia(b, s.now, s.site.timezone),
         ucenie: ucenieRiadok(b),

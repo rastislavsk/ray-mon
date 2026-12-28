@@ -2,7 +2,7 @@ import { WORKER_CENY_URL } from '../shared/config.js';
 import { localDateKey } from '../shared/solar.js';
 import { doplnPotvrdenie, potvrdCeny, pripomienkaCien, zvoneniaCien } from '../shared/tarifa-pripomienka.js';
 import { stepEdit } from '../shared/setup-flow.js';
-import { odberZoZdroja } from '../shared/zdroje.js';
+import { lenPozera, odberZoZdroja } from '../shared/zdroje.js';
 import { odberSTextom, posliSOdberom } from './oznamenia.js';
 import { panelChange } from './state.js';
 import { loadCenyBudik, loadCenyVidene, saveCenyBudik, saveCenyVidene, saveSettings } from './storage.js';
@@ -17,7 +17,7 @@ function ulozTarifu(store, tariff) {
 
 export function initCenyPripomienka(store) {
     const s = store.get();
-    if (s.known !== 'elektraren') return;
+    if (s.known !== 'elektraren' || lenPozera(s.zdroj)) return;
     const doplnena = doplnPotvrdenie(s.tariff, dnes(s));
     if (doplnena) ulozTarifu(store, doplnena);
     const p = pripomienkaCien(store.get().tariff, dnes(s));
@@ -37,7 +37,7 @@ export function initCenyPripomienka(store) {
 
 async function posliBudik(store) {
     const s = store.get();
-    if (s.known !== 'elektraren') return;
+    if (s.known !== 'elektraren' || lenPozera(s.zdroj)) return;
     const odber = await odberSTextom(false);
     if (odber === null || typeof odber === 'string') return;
     const now = new Date();

@@ -549,6 +549,7 @@ function nastavenieSekcieDom() {
         nsShareSheet:  (byId('ns-share-sheet')),
         nsShareTitle: byId('ns-share-title'),
         nsShareText: byId('ns-share-text'),
+        nsSharePozn: byId('ns-share-pozn'),
         nsShareSettingsLabel: byId('ns-share-settings-label'),
         nsShareKioskLabel: byId('ns-share-kiosk-label'),
         nsShareOpts: byId('ns-share-opts'),

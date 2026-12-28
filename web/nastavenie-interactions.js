@@ -15,13 +15,15 @@ import { ADRESA_V_SIETI, adresaTeplomera, skriptBojlera } from '../shared/bojler
 import { skriptKlimy } from '../shared/klima-skript.js';
 import { skriptZasuvky } from '../shared/zasuvka-skript.js';
 import { skriptAuta } from '../shared/auto-skript.js';
-import { backAction } from '../shared/setup-flow.js';
+import { backAction, savedSettings } from '../shared/setup-flow.js';
+import { sMeranim } from '../shared/settings.js';
+import { neplati } from '../shared/pristup.js';
 import { applySettings, initSetupWiring, runSetupAction } from './setup-wiring.js';
 import { prepniSpotrebic } from '../shared/doma.js';
 import { nsOkno } from '../shared/nastavenie-doma.js';
 import { klucOkna } from '../shared/nastavenie-zasuvky.js';
 import { initZasuvky } from './nastavenie-zasuvky.js';
-import { vypniOznamAuta, zmenOznamAuta } from './auto-nabija.js';
+import { zmenOznamAuta } from './auto-nabija.js';
 import { zmenOznamBojlera } from './bojler-oznam.js';
 import { zmenOznamZasuvky } from './zasuvka-oznam.js';
 import { klucSkriptu, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
@@ -34,6 +36,8 @@ import { zmenPohodlie } from '../shared/izba.js';
 import { skriptVonku } from '../shared/vonku-skript.js';
 import { obnovIzbu } from './izba.js';
 import { obnovVonku, parujIzbu } from './vonku.js';
+import { vypniOznamyVeci } from './doma-oznam.js';
+import { zladDomacnost } from './domacnost.js';
 import { stepBack } from './nav-back.js';
 import { initSheet } from './sheet.js';
 import { NS_FOLDS, panelChange } from './state.js';
@@ -54,7 +58,8 @@ export function initNastavenie(store, dom, refresh) {
     dom.importAccept.addEventListener('click', () => {
         const s = store.get();
         if (!s.incoming) return;
-        applySettings(store, s.incoming, refresh, { incoming: null, ...(s.known === 'nic' ? { setupStep: null } : {}) });
+        const nove = s.known === 'elektraren' ? sMeranim(s.incoming, savedSettings(s), !neplati(s.pristup, s.zdroj)) : s.incoming;
+        applySettings(store, nove, refresh, { incoming: null, ...(s.known === 'nic' ? { setupStep: null } : {}) });
     });
     dom.importDecline.addEventListener('click', () => store.setState({ incoming: null, linkError: null }));
     initFolds(store, dom);
@@ -71,7 +76,7 @@ export function initNastavenie(store, dom, refresh) {
     initOkno(store, dom);
     initLook(store, dom);
     initOznam(store, dom);
-    initAppSheets(store, dom);
+    initAppSheets(store, dom, refresh);
     initOdhlasenie(store, dom);
 }
 
@@ -114,16 +119,6 @@ function initDoma(store, dom) {
         store.setState({ doma });
         if (!doma.includes(id)) vypniOznamyVeci(store, id, doma);
     });
-}
-
-function vypniOznamyVeci(store, id, doma) {
-    const s = store.get();
-    if (id === 'auto') vypniOznamAuta(store);
-    if (id === 'bojler' && s.bojlerOznam) zmenOznamBojlera(store, false);
-    if (id === 'bojler' && s.bojlerTerminOznam) zmenOznamBojlera(store, false, 'termin');
-    const zasuvky = s.zasuvky ?? {};
-    const inaZasuvka = ZASUVKA.veci.some((v) => v !== id && doma.includes(v) && !!zasuvky[v]);
-    if (ZASUVKA.veci.includes(id) && s.zasuvkaOznam && !inaZasuvka) zmenOznamZasuvky(store, false);
 }
 
 function initOkno(store, dom) {
@@ -381,7 +376,7 @@ function initLook(store, dom) {
     });
 }
 
-function initAppSheets(store, dom) {
+function initAppSheets(store, dom, refresh) {
     const close = () => stepBack(store, { appSheet: null });
     const bezMerania = { shareKiosk: false, sharePecat: null, shareKioskFail: false };
     dom.nsShare.addEventListener('click', () => store.setState({ appSheet: 'share', ...bezMerania }));
@@ -394,9 +389,10 @@ function initAppSheets(store, dom) {
         const { zdroj } = store.get();
         if (!dom.nsShareKiosk.checked || !zdroj) return store.setState(bezMerania);
         store.setState({ ...bezMerania, shareKiosk: true });
-        const sharePecat = await zdielajPecat(zdroj.pecat);
+        const spolocne = zdroj.sposob !== 'huawei-northbound' || (await zladDomacnost(store, refresh, { prve: true }));
+        const sharePecat = spolocne ? await zdielajPecat(store.get().zdroj?.pecat ?? zdroj.pecat) : null;
         const s = store.get();
-        if (!s.shareKiosk || s.zdroj?.pecat !== zdroj.pecat) return;
+        if (!s.shareKiosk || s.zdroj?.nazov !== zdroj.nazov) return;
         store.setState(sharePecat ? { sharePecat } : { ...bezMerania, shareKioskFail: true });
     });
     dom.nsResetOk.addEventListener('click', async () => {

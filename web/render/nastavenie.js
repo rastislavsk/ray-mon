@@ -1,11 +1,13 @@
 import { odhlasenieModel } from '../../shared/odhlasenie.js';
 import { APP_URL, ZASUVKY } from '../../shared/config.js';
-import { shareUrl } from '../../shared/settings.js';
 import { savedSettings } from '../../shared/setup-flow.js';
 import { escapeHtml } from '../../shared/format.js';
 import { nastavenieModel } from '../../shared/nastavenie.js';
 import { STRECHA_GRAF, UCENIE_GRAF } from '../../shared/nastavenie-ucenie.js';
 import { IMPORT_OFFER, importOfferText, LINK_ERRORS } from '../../shared/setup-texts.js';
+import { neplati } from '../../shared/pristup.js';
+import { sMeranim, shareUrl } from '../../shared/settings.js';
+import { lenPozera } from '../../shared/zdroje.js';
 import { qrPainter } from '../qr.js';
 import { plantGrid, renderWizard } from './sprievodca.js';
 import { setHtml, setText, show } from './write.js';
@@ -13,14 +15,14 @@ import { setHtml, setText, show } from './write.js';
 const rowsHtml = (e) =>
     e.rows
         .map((r) => {
-            const go = r.start ? 'data-setup-go="start"' : `data-setup-edit="${r.edit}"`;
+            const go = r.start ? 'data-setup-go="start"' : r.edit ? `data-setup-edit="${r.edit}"` : '';
             const status = r.status && `<span data-tone="${r.status.tone}">${escapeHtml(r.status.text)}</span>`;
             const value = [escapeHtml(r.value), status, escapeHtml(r.extra)].filter(Boolean).join(' · ');
-            return (
-                `<button type="button" class="it" ${go}><span><b>${escapeHtml(r.label)}</b>` +
-                `<small>${value}</small>${r.guess ? `<small class="est">${escapeHtml(e.guessMark)}</small>` : ''}</span>` +
-                `<span aria-hidden="true">›</span></button>`
-            );
+            const obsah =
+                `<span><b>${escapeHtml(r.label)}</b>` +
+                `<small>${value}</small>${r.guess ? `<small class="est">${escapeHtml(e.guessMark)}</small>` : ''}</span>`;
+            if (!go) return `<div class="it">${obsah}</div>`;
+            return `<button type="button" class="it" ${go}>${obsah}<span aria-hidden="true">›</span></button>`;
         })
         .join('');
 
@@ -29,10 +31,11 @@ const actionHtml = (attr, a) =>
 
 function pristupHtml(p) {
     const skus = p.druh === 'neplati' ? '<button type="button" class="pbtn ghost" data-pristup-skus>Skúsiť znova</button>' : '';
+    const znova = p.tlacidlo ? `<button type="button" class="pbtn" data-setup-znova>${escapeHtml(p.tlacidlo)}</button>` : '';
     return (
         `<b class="big">${escapeHtml(p.nadpis)}</b><p>${escapeHtml(p.text)}</p>` +
         (p.skus ? `<p class="wz-msg err">${escapeHtml(p.skus)}</p>` : '') +
-        `<div class="btns"><button type="button" class="pbtn" data-setup-znova>${escapeHtml(p.tlacidlo)}</button>${skus}</div>`
+        (znova || skus ? `<div class="btns">${znova}${skus}</div>` : '')
     );
 }
 
@@ -73,18 +76,19 @@ function renderHome(state, m, dom) {
     );
 }
 
-const domaHtml = (veci) =>
+const domaHtml = (veci, pozera) =>
     veci
         .map((v) => {
             const pod = v.suhrn ? `<small><span data-tone="${v.suhrn.tone}">${escapeHtml(v.suhrn.text)}</span></small>` : '';
             const prepinac = ( trieda,  obsah) =>
                 `<button type="button" class="${trieda}" role="switch" data-device="${v.id}" aria-checked="${v.on}"${v.zamknute ? ' disabled' : ''}>` +
                 `${obsah}<i class="tg" aria-hidden="true"></i></button>`;
+            if (!v.okno && pozera) return `<div class="it"><span><b>${escapeHtml(v.name)}</b>${pod}</span></div>`;
             if (!v.okno) return prepinac('it', `<span><b>${escapeHtml(v.name)}</b>${pod}</span>`);
             return (
                 `<div class="it ns-vec"><button type="button" class="ns-vec-l" data-ns-okno="${v.okno}" aria-haspopup="dialog">` +
                 `<b>${escapeHtml(v.name)}<span class="ns-sip" aria-hidden="true">›</span></b>${pod}</button>` +
-                prepinac('ns-vec-tg', `<span class="sr">${escapeHtml(v.name)}</span>`) +
+                (pozera ? '' : prepinac('ns-vec-tg', `<span class="sr">${escapeHtml(v.name)}</span>`)) +
                 '</div>'
             );
         })
@@ -93,12 +97,13 @@ const domaHtml = (veci) =>
 function renderDoma(m, dom) {
     setText(dom.nsDomaTitle, m.doma.title);
     setText(dom.nsDomaHint, m.doma.hint);
-    setHtml(dom.nsDoma, domaHtml(m.doma.veci));
+    setHtml(dom.nsDoma, domaHtml(m.doma.veci, m.doma.pozera));
     setText(dom.nsDomaNote, m.doma.note);
-    renderUcenie(m.ucenie, dom);
+    renderUcenie(m.ucenie, dom, m.doma.pozera);
 }
 
-function renderOkno(o, dom) {
+function renderOkno(o, dom, pozera) {
+    dom.nsOkno.toggleAttribute('data-pozera', pozera);
     setText(dom.nsOknoTitle, o.title);
     const nadpisy = [
         [dom.nsOknoOznamH, o.oznamNadpis],
@@ -127,7 +132,7 @@ function renderOkno(o, dom) {
     );
     show(dom.nsOknoOznamChyba, !!o.chyba);
     setText(dom.nsOknoOznamChyba, o.chyba);
-    renderBojler(o.bojler, dom);
+    renderBojler(o.bojler, dom, pozera);
     show(dom.nsBojlerRiadenie, !!o.casti.bojler);
     show(dom.nsBojlerTepl, !!o.casti.teplomer);
     renderKlima(o.klima, dom);
@@ -333,18 +338,20 @@ const riadokKrok = (r, kluc) =>
     `${r.menej ? '' : ' disabled'}>-</button><b class="prah-v">${escapeHtml(r.value)}</b>` +
     `<button type="button" class="mini" data-${kluc}="1" aria-label="${escapeHtml(r.viacL)}"${r.viac ? '' : ' disabled'}>+</button></span></div>`;
 
-function renderTermin(t, dom) {
-    const kedy = t
-        ? `<div class="it ns-kedy"><span><b>${escapeHtml(t.kedy.label)}</b></span></div>` +
-          `<div class="pills" role="group" aria-label="${escapeHtml(t.kedy.label)}">` +
-          t.kedy.volby
-              .map(
-                  (o) =>
-                      `<button type="button" class="pill" data-bojler-kedy="${o.id}" aria-pressed="${o.on}">${escapeHtml(o.label)}</button>`,
-              )
-              .join('') +
-          `</div>`
-        : '';
+function renderTermin(t, dom, pozera) {
+    const kedy = !t
+        ? ''
+        : pozera
+          ? `<div class="it"><span><b>${escapeHtml(t.kedy.label)}</b><small>${escapeHtml(t.kedy.popis)}</small></span></div>`
+          : `<div class="it ns-kedy"><span><b>${escapeHtml(t.kedy.label)}</b></span></div>` +
+            `<div class="pills" role="group" aria-label="${escapeHtml(t.kedy.label)}">` +
+            t.kedy.volby
+                .map(
+                    (o) =>
+                        `<button type="button" class="pill" data-bojler-kedy="${o.id}" aria-pressed="${o.on}">${escapeHtml(o.label)}</button>`,
+                )
+                .join('') +
+            `</div>`;
     setHtml(
         dom.nsTermin,
         t
@@ -384,12 +391,12 @@ function renderHranica(h, dom) {
     dom.nsHranicaViac.setAttribute('aria-label', h.viacL);
 }
 
-function renderBojler(b, dom) {
+function renderBojler(b, dom, pozera) {
     show(dom.nsBojler, !!b);
     if (!b) return;
     setText(dom.nsBojlerIntro, b.intro);
     renderHranica(b.hranica, dom);
-    renderTermin(b.termin, dom);
+    renderTermin(b.termin, dom, pozera);
     setText(dom.nsBojlerZasuvka, b.zasuvka);
     setHtml(dom.nsBojlerStav, `<span data-tone="${b.stav.tone}">${escapeHtml(b.stav.text)}</span>`);
     show(dom.nsBojlerUcenie, !!b.ucenie);
@@ -454,7 +461,8 @@ function renderAppka(m, dom) {
 }
 
 export function currentShareUrl(state) {
-    const settings = state.shareSettings && state.known === 'elektraren' ? savedSettings(state) : null;
+    const moja = state.known === 'elektraren' && !lenPozera(state.zdroj);
+    const settings = state.shareSettings && moja ? savedSettings(state) : null;
     const pecat = state.shareKiosk ? state.sharePecat : null;
     if (!settings || !settings.zdroj || !pecat) return shareUrl(APP_URL, settings, false);
     return shareUrl(APP_URL, { ...settings, zdroj: { ...settings.zdroj, pecat } }, true);
@@ -463,7 +471,9 @@ export function currentShareUrl(state) {
 const paintQr = qrPainter();
 
 function renderQr(url, dom) {
-    show(dom.nsQr, paintQr(dom.nsQr, url) === true);
+    const ok = paintQr(dom.nsQr, url) === true;
+    show(dom.nsQr, ok);
+    return ok;
 }
 
 let opener = null;
@@ -472,7 +482,6 @@ let oknoOd = null;
 function renderShare(state, m, dom) {
     const t = m.share;
     setText(dom.nsShareTitle, t.title);
-    setText(dom.nsShareText, t.text);
     show(dom.nsShareOpts, t.options);
     dom.nsShareSettings.checked = t.settingsOn;
     setText(dom.nsShareSettingsLabel, t.settings);
@@ -484,7 +493,10 @@ function renderShare(state, m, dom) {
     dom.nsShareLink.href = url;
     setText(dom.nsShareLink, url);
     dom.nsShareWa.href = `https://wa.me/?text=${encodeURIComponent(url)}`;
-    renderQr(url, dom);
+    const qr = renderQr(url, dom);
+    setText(dom.nsShareText, qr ? t.text : t.bezQr);
+    show(dom.nsSharePozn, !!t.pozn);
+    setText(dom.nsSharePozn, t.pozn);
 }
 
 function prepniDialog(d, on, from, naKarte) {
@@ -524,7 +536,7 @@ function renderAppSheets(state, m, dom) {
     if (sheet === 'share') renderShare(state, m, dom);
     const okno = sheet && m.doma.okno?.id === sheet ? m.doma.okno : null;
     if (okno) {
-        renderOkno(okno, dom);
+        renderOkno(okno, dom, m.doma.pozera);
         oknoOd = okno.id;
     }
     if (sheet === 'reset') {
@@ -602,7 +614,7 @@ function grafKlimyHtml(k, box) {
     );
 }
 
-function renderUcenie(u, dom) {
+function renderUcenie(u, dom, pozera) {
     setText(dom.nsUcenieTitle, u.nazov);
     setText(dom.nsUcenieDni, u.dni);
     show(dom.nsUceniePostup, !!u.postup);
@@ -652,6 +664,7 @@ function renderUcenie(u, dom) {
     setText(dom.nsUceniePouzitie, u.ako.pouzitie);
     setText(dom.nsUcenieKedy, u.ako.kedy);
     setText(dom.nsUcenieOdznova, u.odznova);
+    show(dom.nsUcenieOdznova, !pozera);
 }
 
 export function renderNastavenie(state, dom) {
@@ -671,6 +684,11 @@ export function renderNastavenie(state, dom) {
     renderAppSheets(state, m, dom);
 }
 
+function ponukaText(s, state) {
+    const ulozene = state.known === 'elektraren' ? savedSettings(state) : null;
+    return importOfferText(sMeranim(s, ulozene, !neplati(state.pristup, state.zdroj)), ulozene);
+}
+
 export function renderImportOffer(state, dom) {
     const s = state.incoming;
     const err = s ? null : state.linkError;
@@ -679,7 +697,7 @@ export function renderImportOffer(state, dom) {
     setText(dom.importOfferTitle, err ? LINK_ERRORS[err].title : IMPORT_OFFER.title);
     setText(
         dom.importOfferText,
-        err ? LINK_ERRORS[err].text : importOfferText( (s), state.known),
+        err ? LINK_ERRORS[err].text : ponukaText( (s), state),
     );
     show(dom.importAccept, !err);
     setText(dom.importDecline, err ? IMPORT_OFFER.close : IMPORT_OFFER.decline);

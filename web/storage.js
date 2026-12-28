@@ -12,6 +12,7 @@ import {
     ZASUVKA_OZNAM_STORAGE_KEY,
     DAYLOG_STORAGE_KEY,
     DOMA_STORAGE_KEY,
+    DOMACNOST_STORAGE_KEY,
     TEPLOMER_STORAGE_KEY,
     KLIMA_STORAGE_KEY,
     IZBA_STORAGE_KEY,
@@ -53,6 +54,7 @@ import { parseOznamenia } from '../shared/oznamenia.js';
 import { parseUlozenyModel } from '../shared/radar-data.js';
 import { parseOdmietnutie } from '../shared/pristup.js';
 import { pamatZ, parseRytmus } from '../shared/zdroje.js';
+import { zladeneZ } from '../shared/domacnost.js';
 import { parseStoredWeather } from '../shared/schema.js';
 import { parseSucty } from '../shared/sucty.js';
 import { parseTrasy } from '../shared/trasy.js';
@@ -402,6 +404,14 @@ export function loadKlimaNast() {
 
 export function saveKlimaNast(k) {
     return write(KLIMA_STORAGE_KEY, JSON.stringify(k));
+}
+
+export function loadZladene(z) {
+    return readJson(DOMACNOST_STORAGE_KEY, (raw) => zladeneZ(raw, z), null);
+}
+
+export function saveZladene(zladene) {
+    return write(DOMACNOST_STORAGE_KEY, JSON.stringify(zladene));
 }
 
 export function loadIzbaPohodlie() {
