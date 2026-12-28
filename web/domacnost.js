@@ -1,10 +1,11 @@
-import { nastavenieTelefonu, odtlacky, zladenie } from '../shared/domacnost.js';
+import { nahradyCasti, nastavenieTelefonu, odtlacky, zladenie } from '../shared/domacnost.js';
+import { bezCasti } from '../shared/oprava.js';
 import { settingsFrom } from '../shared/settings.js';
 import { savedSettings } from '../shared/setup-flow.js';
 import { lenPozera } from '../shared/zdroje.js';
 import { vypniOznamyVeci } from './doma-oznam.js';
 import { domacnostZWorkera } from './data.js';
-import { loadZladene, saveDoma, saveSettings, saveZladene } from './storage.js';
+import { loadZladene, saveDoma, saveNahrady, saveSettings, saveZladene } from './storage.js';
 
 const meno = (zdroj) => `${zdroj.sposob}|${zdroj.nazov}`;
 
@@ -30,7 +31,16 @@ async function zlad(store, refresh, { pecat, sposob, nazov }, prve) {
     const krok = (
          s,
          spolocne,
-    ) => zladenie({ moje: nastavenieTelefonu(s), spolocne, zladene: loadZladene(z), z, pozera: lenPozera(s.zdroj), prve });
+    ) =>
+        zladenie({
+            moje: nastavenieTelefonu(s),
+            spolocne,
+            zladene: loadZladene(z),
+            z,
+            pozera: lenPozera(s.zdroj),
+            prve,
+            nahrady: s.nahrady,
+        });
     const r = await domacnostZWorkera(pecat);
     let s = teraz();
     if (!r || !s) return false;
@@ -63,6 +73,7 @@ function prevezmi(store, refresh, s, n) {
             tariff: nove.tariff,
             settingsDraft: nove,
             settingsRev: s.settingsRev + 1,
+            setupKwp: null,
             ...(e ? { site: nove.site, plant: nove.plant, forecast: null, loading: true } : {}),
         });
     }
@@ -71,6 +82,12 @@ function prevezmi(store, refresh, s, n) {
         saveDoma(doma);
         store.setState({ doma });
         for (const id of s.doma) if (!doma.includes(id)) vypniOznamyVeci(store, id, doma);
+    }
+    const obnovene = nahradyCasti(s.nahrady,  (Object.keys(n)));
+    if (obnovene.length) {
+        const nahrady = bezCasti(s.nahrady, obnovene);
+        saveNahrady(nahrady);
+        store.setState({ nahrady, opravaBublina: { druh: 'server', casti: obnovene } });
     }
     if (e) void refresh();
 }

@@ -6,7 +6,8 @@ import { pripojZdroj, searchPlaces } from './data.js';
 import { dalsiRytmus, novePripojenie, odberZoZdroja } from '../shared/zdroje.js';
 import { localDateKey } from '../shared/solar.js';
 import { potvrdCeny } from '../shared/tarifa-pripomienka.js';
-import { loadRytmus, savePripojPamat, saveRytmus, saveSettings, saveSite } from './storage.js';
+import { bezCasti, castiNahrad, vyriesene } from '../shared/oprava.js';
+import { loadRytmus, saveNahrady, savePripojPamat, saveRytmus, saveSettings, saveSite } from './storage.js';
 
 function numberOf(input) {
     const text = input.value.trim().replace(',', '.');
@@ -29,23 +30,36 @@ function switchPlant(store, next, known, refresh, extra) {
     refresh();
 }
 
-export function applySettings(store, next, refresh, extra = {}) {
+export function applySettings(store, next, refresh, extra = {}, krok = null) {
     if (checkSettings(next).errors.length) return;
     if (!saveSettings(next)) {
         store.setState({ settingsNote: 'Uložiť sa nepodarilo. Prehliadač možno nepovoľuje ukladanie dát.' });
         return;
     }
-    const pv = flow.pripojenePv(store.get(), next.zdroj);
+    const s = store.get();
+    const nahrady = bezCasti(s.nahrady, vyriesene(s.zachranene ? { site: s.site, ...s.zachranene } : flow.savedSettings(s), next, krok));
+    if (castiNahrad(s.nahrady).length) saveNahrady(nahrady);
+    const pv = flow.pripojenePv(s, next.zdroj);
     if (next.zdroj && pv) saveRytmus(dalsiRytmus(loadRytmus(), next.zdroj, new Date(pv.updatedAt), pv));
     switchPlant(store, next, 'elektraren', refresh, {
         settingsDraft: next,
         settingsNote: 'Uložené. Prepočítavam predpoveď.',
         settingsRev: store.get().settingsRev + 1,
+        setupKwp: null,
         setupLive: !!next.zdroj,
+        zachranene: null,
+        nahrady,
+        opravaBublina: null,
         pv,
         ...(novePripojenie(store.get().zdroj, next.zdroj) ? { meranieBublina: 'pripojene' } : {}),
         ...extra,
     });
+}
+
+function ulozPolohu(store, site, refresh, extra) {
+    const { zachranene } = store.get();
+    if (zachranene) applySettings(store, { site, ...zachranene }, refresh, { ...extra, setupStep: null, setupReturn: null }, 'lokalita');
+    else applySite(store, site, refresh, extra);
 }
 
 function applySite(store, site, refresh, extra) {
@@ -57,8 +71,12 @@ export function runSetupAction(store, app, action) {
     if (!action) return;
     if (action.type === 'back') app.back(action.patch);
     else if (action.type === 'patch') store.setState(action.patch);
-    else if (action.type === 'site') applySite(store, action.site, app.refresh, action.extra);
-    else applySettings(store, action.ceny ? sPotvrdenymiCenami(action.settings) : action.settings, app.refresh, action.extra);
+    else if (action.type === 'site') ulozPolohu(store, action.site, app.refresh, action.extra);
+    else {
+        const s = store.get();
+        const krok = s.setupReturn === 'prehlad' ? s.setupStep : null;
+        applySettings(store, action.ceny ? sPotvrdenymiCenami(action.settings) : action.settings, app.refresh, action.extra, krok);
+    }
 }
 
 function sPotvrdenymiCenami(s) {
@@ -168,7 +186,7 @@ function clickActions(store, app, f) {
             '[data-setup-later]',
             (_, s) => {
                 const a = flow.skipAction(s);
-                if (a && a.type === 'site') applySite(store, a.site, app.refresh, { ...app.skip(), ...a.extra });
+                if (a && a.type === 'site') ulozPolohu(store, a.site, app.refresh, { ...app.skip(), ...a.extra });
             },
         ],
         ['[data-setup-edit]', (el, s) => flow.stepEdit(s, el.dataset.setupEdit || '', s.setupStep === null)],
@@ -217,8 +235,10 @@ function clickActions(store, app, f) {
 }
 
 function inputActions(f, search) {
-    const coords = ( _,  s) =>
-        flow.setCoords(s, numberOf(f.wzLat), numberOf(f.wzLon), Intl.DateTimeFormat().resolvedOptions().timeZone);
+    const coords = ( _,  s) => {
+        const { lat, lon } = flow.suradniceZ(f.wzLat.value) ?? { lat: numberOf(f.wzLat), lon: numberOf(f.wzLon) };
+        return flow.setCoords(s, lat, lon, Intl.DateTimeFormat().resolvedOptions().timeZone);
+    };
     const pairs = [
         [f.wzLink, (t) => ({ setupLink: t.value })],
         [f.wzPlace, (t) => search(t.value.trim())],
@@ -276,6 +296,9 @@ export function initSetupWiring(store, app, f) {
         const act = inputs.get(t);
         const patch = act ? act(t, store.get()) : tariffInput(t, store.get());
         if (patch) store.setState(patch);
+    });
+    f.wzLat.addEventListener('change', () => {
+        if (flow.suradniceZ(f.wzLat.value)) store.setState({ settingsRev: store.get().settingsRev + 1 });
     });
     f.root.addEventListener('keydown', (e) => onCompassKey(store, f, e));
     initRingPaint(store, f.wzTariffRing);

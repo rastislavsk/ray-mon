@@ -45,6 +45,7 @@
         <link rel="modulepreload" href="web/zasuvka-oznam.js" />
         <link rel="modulepreload" href="web/dom.js" />
         <link rel="modulepreload" href="web/ceny-pripomienka.js" />
+        <link rel="modulepreload" href="web/oprava.js" />
         <link rel="modulepreload" href="web/interactions.js" />
         <link rel="modulepreload" href="web/parts.js" />
         <link rel="modulepreload" href="web/render/index.js" />
@@ -72,11 +73,13 @@
         <link rel="modulepreload" href="shared/schema.js" />
         <link rel="modulepreload" href="shared/sucty.js" />
         <link rel="modulepreload" href="shared/trasy.js" />
+        <link rel="modulepreload" href="shared/oprava.js" />
         <link rel="modulepreload" href="shared/setup-texts.js" />
         <link rel="modulepreload" href="web/data.js" />
         <link rel="modulepreload" href="shared/vetranie.js" />
         <link rel="modulepreload" href="shared/solar.js" />
         <link rel="modulepreload" href="shared/tarifa-pripomienka.js" />
+        <link rel="modulepreload" href="web/domacnost.js" />
         <link rel="modulepreload" href="web/nav-history.js" />
         <link rel="modulepreload" href="web/refresh.js" />
         <link rel="modulepreload" href="web/mozem-interactions.js" />
@@ -121,10 +124,10 @@
         <link rel="modulepreload" href="shared/vonku.js" />
         <link rel="modulepreload" href="shared/zasuvka.js" />
         <link rel="modulepreload" href="shared/zasuvky.js" />
+        <link rel="modulepreload" href="web/doma-oznam.js" />
         <link rel="modulepreload" href="web/auto-den.js" />
         <link rel="modulepreload" href="web/bojler-plan.js" />
         <link rel="modulepreload" href="web/ucenie.js" />
-        <link rel="modulepreload" href="web/domacnost.js" />
         <link rel="modulepreload" href="web/bezi-spolocne.js" />
         <link rel="modulepreload" href="web/klima.js" />
         <link rel="modulepreload" href="web/klima-riadenie.js" />
@@ -175,7 +178,6 @@
         <link rel="modulepreload" href="shared/bojler-historia.js" />
         <link rel="modulepreload" href="shared/pocitadlo.js" />
         <link rel="modulepreload" href="shared/shelly-mena.js" />
-        <link rel="modulepreload" href="web/doma-oznam.js" />
         <link rel="modulepreload" href="shared/hviezdy.js" />
         <link rel="modulepreload" href="shared/mesiac.js" />
         <link rel="modulepreload" href="shared/hviezdy-data.js" />
@@ -736,6 +738,7 @@
                         <p id="wz-sub" class="wz-sub"></p>
                         <h2 id="wz-title" class="wz-title"></h2>
                         <p id="wz-lead" class="wz-lead"></p>
+                        <p id="wz-oprava" class="wz-msg stale hidden"></p>
                         <div id="wz-group-tabs" class="seg hidden" role="group" aria-label="Čo na paneloch upraviť"></div>
                         <div id="wz-roof-tabs" class="seg hidden" role="group" aria-label="Čo na ploche upraviť">
                             <button type="button" data-setup-tab="smer">Smer</button>
@@ -782,15 +785,28 @@
                                 <div class="two">
                                     <label class="unit">
                                         <span class="sr">Zemepisná šírka</span>
-                                        <input id="wz-lat" class="fld" inputmode="decimal" autocomplete="off" />
+                                        <input
+                                            id="wz-lat"
+                                            class="fld"
+                                            inputmode="text"
+                                            autocomplete="off"
+                                            aria-describedby="wz-coord-rozsah"
+                                        />
                                         <span aria-hidden="true">° š.</span>
                                     </label>
                                     <label class="unit">
                                         <span class="sr">Zemepisná dĺžka</span>
-                                        <input id="wz-lon" class="fld" inputmode="decimal" autocomplete="off" />
+                                        <input
+                                            id="wz-lon"
+                                            class="fld"
+                                            inputmode="text"
+                                            autocomplete="off"
+                                            aria-describedby="wz-coord-rozsah"
+                                        />
                                         <span aria-hidden="true">° d.</span>
                                     </label>
                                 </div>
+                                <p id="wz-coord-rozsah" class="wz-msg"></p>
                             </details>
                             <div id="wz-welcome" class="wz-stack hidden">
                                 <button type="button" id="wz-later" class="opt" data-setup-later>
@@ -815,18 +831,32 @@
                                 <div id="wz-wp-other" class="hidden">
                                     <label class="flbl" for="wz-wp">Výkon panelu</label>
                                     <div class="unit">
-                                        <input id="wz-wp" class="fld" inputmode="numeric" autocomplete="off" />
+                                        <input
+                                            id="wz-wp"
+                                            class="fld"
+                                            inputmode="numeric"
+                                            autocomplete="off"
+                                            aria-describedby="wz-wp-rozsah"
+                                        />
                                         <span aria-hidden="true">Wp</span>
                                     </div>
+                                    <p id="wz-wp-rozsah" class="wz-msg"></p>
                                 </div>
                                 <p id="wz-wp-guess" class="wz-msg hidden"></p>
                             </div>
                             <div id="wz-wp-total">
                                 <label class="flbl" for="wz-kwp">Celkový výkon panelov</label>
                                 <div class="unit">
-                                    <input id="wz-kwp" class="fld" inputmode="decimal" autocomplete="off" />
+                                    <input
+                                        id="wz-kwp"
+                                        class="fld"
+                                        inputmode="decimal"
+                                        autocomplete="off"
+                                        aria-describedby="wz-kwp-rozsah"
+                                    />
                                     <span aria-hidden="true">kWp</span>
                                 </div>
+                                <p id="wz-kwp-rozsah" class="wz-msg"></p>
                             </div>
                         </section>
 
@@ -855,9 +885,16 @@
                             <div class="stepper">
                                 <button type="button" data-setup-step="-1" aria-label="O panel menej">−</button>
                                 <label class="sr" for="wz-panels">Počet panelov</label>
-                                <input id="wz-panels" class="fld" inputmode="numeric" autocomplete="off" />
+                                <input
+                                    id="wz-panels"
+                                    class="fld"
+                                    inputmode="numeric"
+                                    autocomplete="off"
+                                    aria-describedby="wz-panels-rozsah"
+                                />
                                 <button type="button" data-setup-step="1" aria-label="O panel viac">+</button>
                             </div>
+                            <p id="wz-panels-rozsah" class="wz-msg"></p>
                             <div id="wz-panel-grid" class="glass art"></div>
                             <p id="wz-panels-kwp" class="wz-line"></p>
                         </section>
@@ -877,9 +914,10 @@
                             <div id="wz-ac-other" class="hidden">
                                 <label class="flbl" for="wz-ac">Výkon meniča</label>
                                 <div class="unit">
-                                    <input id="wz-ac" class="fld" inputmode="decimal" autocomplete="off" />
+                                    <input id="wz-ac" class="fld" inputmode="decimal" autocomplete="off" aria-describedby="wz-ac-rozsah" />
                                     <span aria-hidden="true">kW</span>
                                 </div>
+                                <p id="wz-ac-rozsah" class="wz-msg"></p>
                             </div>
                             <p id="wz-ac-guess" class="wz-msg hidden"></p>
                         </section>
@@ -1045,6 +1083,18 @@
             <div class="ceny-bublina-btns">
                 <button type="button" id="ceny-bublina-uprav" class="vec-bublina-vrat">Upraviť</button>
                 <button type="button" id="ceny-bublina-ok" class="vec-bublina-vrat">Je to aktuálne</button>
+            </div>
+        </div>
+
+        <div id="oprava-bublina" class="vec-bublina ceny-bublina hidden" role="status">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M12 6v8M12 17.5v.5" />
+            </svg>
+            <span id="oprava-bublina-text"></span>
+            <div class="ceny-bublina-btns">
+                <button type="button" id="oprava-bublina-ok" class="vec-bublina-vrat">Neskôr</button>
+                <button type="button" id="oprava-bublina-oprav" class="vec-bublina-vrat">Opraviť</button>
             </div>
         </div>
 

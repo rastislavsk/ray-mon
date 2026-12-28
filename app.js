@@ -22,7 +22,7 @@ import {
     loadOdmietnutie,
     loadPripojPamat,
     loadOznamenia,
-    loadSettings,
+    nacitajNastavenie,
     loadSite,
     loadVlastnaAdresa,
     loadVymazane,
@@ -37,15 +37,16 @@ import { initVetraniePecat, obnovOznamVetrania } from './web/vetranie.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
 import { collectDom } from './web/dom.js';
 import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
+import { initOprava, initOpravaBublina } from './web/oprava.js';
 import { initInteractions } from './web/interactions.js';
 import { initParts, preloadParts } from './web/parts.js';
 import { render } from './web/render/index.js';
 import { initialState, layoutOf } from './web/state.js';
 
 const dom = collectDom();
-const saved = loadSettings();
-const site = saved ? null : loadSite();
-const hash = linkHash(location.pathname, location.hash, loadVlastnaAdresa(), saved !== null || loadVymazane());
+const { saved, zachranene, nahrady } = nacitajNastavenie();
+const site = saved || zachranene ? null : loadSite();
+const hash = linkHash(location.pathname, location.hash, loadVlastnaAdresa(), saved !== null || zachranene !== null || loadVymazane());
 const link = readLink(hash);
 const linked = link?.settings ?? null;
 const odmietnutie = loadOdmietnutie();
@@ -55,6 +56,8 @@ const store = createStore(
     initialState(new Date(), {
         saved,
         site,
+        zachranene,
+        nahrady,
         incoming,
         linkError: link?.error ?? null,
         dayLog: loadDayLog(),
@@ -91,6 +94,7 @@ obnovOznamVetrania(store);
 initVetraniePecat(store);
 initCenyPripomienka(store);
 initCenyBublina(store, dom);
+initOpravaBublina(store, dom);
 const refresh = initInteractions(store, dom);
 await initParts(store, dom, refresh);
 store.subscribe((state) => render(state, dom));
@@ -99,4 +103,5 @@ initOznamKlik(store, dom);
 initHesloOko();
 initBezZoomu();
 refresh();
+void initOprava(store, refresh);
 preloadParts(store, dom, refresh);

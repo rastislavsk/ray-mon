@@ -5,7 +5,7 @@ import { voiceTexts } from '../../shared/messages-core.js';
 export function renderHeader(state, dom) {
     const m = hlavickaModel(state, state.voice);
     dom.place.textContent = m.place;
-    dom.setup.classList.toggle('hidden', !m.setup);
+    dom.setup.classList.toggle('hidden', !m.setup || !!state.zachranene);
     dom.setup.textContent = voiceTexts(state.voice).HEADER_TEXTS.setup;
     dom.spatBublina.classList.toggle('hidden', !state.spatBublina);
     dom.spatBublina.textContent = voiceTexts(state.voice).HEADER_TEXTS.spat;

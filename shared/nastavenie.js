@@ -12,6 +12,7 @@ import { GUESS_MARK, kwText, plantHero, TARIFF_TABS, zdrojText } from './setup-t
 import { tariffHint, tariffKind, tariffPricesText } from './tariff.js';
 import { lenPozera, menoZnacky, nastavuje } from './zdroje.js';
 import { localDateKey } from './solar.js';
+import { castiNahrad, textRiadku } from './oprava.js';
 import { pripomienkaCien, textNastavenia } from './tarifa-pripomienka.js';
 import { domaSekcia, domaUcinne } from './nastavenie-doma.js';
 import { ucenieSekcia } from './nastavenie-ucenie.js';
@@ -40,6 +41,7 @@ export const NASTAVENIE_TEXTS = {
     ctaLink: 'Mám odkaz s nastavením',
     elektraren: 'Elektráreň',
     elektrarenHint: 'Poloha, panely, menič, meranie a tarifa',
+    nahradaHint: 'Niektoré hodnoty sú náhradné',
     cenyHint: { stale: 'Skontroluj ceny v tarife', off: 'Ceny v tarife nie sú po zúčtovaní nové' },
     odkaz: { label: 'Prevziať nastavenie z odkazu', small: 'Nahradí to, čo je uložené teraz' },
     sprievodca: {
@@ -130,6 +132,9 @@ export function nastavenieRows(state) {
     const wp = s.plant.panelWp;
     const go = (key) => ({ edit: done && !pozera ? key : null, start: !done });
     const base = { extra: '', guess: false, status: null };
+    const nahrady = castiNahrad(state.nahrady);
+    const nahrada = { status: { tone: 'stale', text: textRiadku(state.voice) } };
+    const zle = (...casti) => (casti.some((c) => nahrady.includes(c)) ? nahrada : {});
     return [
         { ...base, key: 'lokalita', label: 'Poloha', value: s.site.name, edit: pozera ? null : 'lokalita', start: false },
         {
@@ -140,6 +145,7 @@ export function nastavenieRows(state) {
                 ? `${planesText(s.plant.strings.length)} · ${totalPanels(s)} × ${Number.isFinite(wp) ? Math.round(wp) : '–'} Wp`
                 : 'nezadané',
             guess: done && state.setupPick.wp === 'guess',
+            ...zle('panel', 'plochy'),
             ...go('panel'),
         },
         {
@@ -148,10 +154,11 @@ export function nastavenieRows(state) {
             label: 'Menič',
             value: done && Number.isFinite(s.plant.acLimitKw) ? kwText(s.plant.acLimitKw) : 'nezadaný',
             guess: done && state.setupPick.ac === 'guess',
+            ...zle('menic'),
             ...go('menic'),
         },
-        { ...base, key: 'meranie', label: 'Živé meranie', ...liveRow(state), ...go('meranie') },
-        { ...base, ...tarifaRow(state, s, done), ...go('tarifa') },
+        { ...base, key: 'meranie', label: 'Živé meranie', ...liveRow(state), ...zle('meranie'), ...go('meranie') },
+        { ...base, ...tarifaRow(state, s, done), ...zle('tarifa', 'ceny'), ...go('tarifa') },
     ];
 }
 
@@ -163,6 +170,7 @@ function cenyNastavenia(state) {
 
 function elektrarenHint(state, p) {
     const T = NASTAVENIE_TEXTS;
+    if (castiNahrad(state.nahrady).some((c) => c !== 'doma')) return { hint: T.nahradaHint, hintErr: false, hintStale: true };
     if (p) return { hint: p.karta.nadpis, hintErr: p.druh === 'neplati', hintStale: false };
     const ceny = cenyNastavenia(state);
     if (!ceny) return { hint: T.elektrarenHint, hintErr: false, hintStale: false };

@@ -13,7 +13,7 @@ export const SETTINGS_LIMITS = {
     maxStrings: 3,
     panels: { min: 1, max: 200 },
     panelWp: { min: 100, max: 800 },
-    acLimitKw: { min: 1, max: 100 },
+    acLimitKw: { min: 0.3, max: 100 },
     tiltDeg: { min: 0, max: 90 },
     elevationM: { min: -500, max: 6000 },
     siteNameMax: 100,
@@ -33,9 +33,11 @@ export const SEARCH_DEBOUNCE_MS = 350;
 
 export const SHARE_HASH_KEY = 'nastavenie';
 
-export const SHARE_LINK_VERSION = 4;
+export const SHARE_LINK_VERSION = 5;
 
 export const SETTINGS_STORAGE_KEY = 'elektraren-v1';
+
+export const OPRAVA_STORAGE_KEY = 'oprava-v1';
 
 export const SITE_STORAGE_KEY = 'poloha-v1';
 
@@ -203,6 +205,8 @@ export const TARIFF_TEMPLATES = {
 };
 
 export const CURRENCIES = ['€', 'Kč', '£', 'zł', 'Ft', '$'];
+
+export const MENA_NASOBOK = { '€': 1, Kč: 25, '£': 1, zł: 4.5, Ft: 400, $: 1 };
 
 export const DEVICES = [
     { name: 'Práčka', powerKw: 2, cheapGrid: false, weakDay: true },
@@ -660,6 +664,7 @@ export const STORAGE_KEYS = [
     CENY_VIDENE_STORAGE_KEY,
     CENY_BUDIK_STORAGE_KEY,
     DOMACNOST_STORAGE_KEY,
+    OPRAVA_STORAGE_KEY,
 ];
 
 export const EVERYDAY = { ebikeKmPerKwh: 100, ebikeDenKm: 20, evKmPerKwh: 6 };

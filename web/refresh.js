@@ -1,4 +1,5 @@
 import { OZNAMENIA, REFRESH, STALE_PV_MS } from '../shared/config.js';
+import { checkTariff } from '../shared/tariff.js';
 import { recordDay } from '../shared/daylog.js';
 import { denFaza, denTrieda, recordRanna } from '../shared/den-trieda.js';
 import { minutesToTimeStr } from '../shared/format.js';
@@ -67,7 +68,7 @@ export function newPecat(teraz, pecat, citanie = false) {
 function novyOdber(teraz, pv, due, now) {
     if (!due || !pv?.sietRok || !teraz.zdroj || teraz.known !== 'elektraren') return {};
     const tariff = sOdberom(teraz.tariff, pv.sietRok, teraz.zdroj.sposob, localDateKey(now, teraz.site.timezone));
-    if (!odberSaZmenil(teraz.tariff, tariff)) return {};
+    if (!odberSaZmenil(teraz.tariff, tariff) || checkTariff(tariff).errors.length) return {};
     saveSettings({ site: teraz.site, plant: teraz.plant, tariff, zdroj: teraz.zdroj });
     return { tariff };
 }

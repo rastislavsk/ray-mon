@@ -336,6 +336,12 @@
 .wz-msg.err {
     border-left-color: var(--costly);
 }
+.wz-msg.stale {
+    border-left-color: var(--amber-text);
+}
+:is(.two, .unit) + .wz-msg {
+    margin-top: 8px;
+}
 .wz-msg.ok {
     border-left-color: var(--yes);
 }

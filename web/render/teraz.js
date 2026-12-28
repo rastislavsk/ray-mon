@@ -10,6 +10,7 @@ import { terazModel } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
 import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { lenPozera } from '../../shared/zdroje.js';
+import { POLOHA_TEXT, textOpravy } from '../../shared/oprava.js';
 import { skuskaPanel } from '../../shared/teraz-klima-riadenie.js';
 import { VETRANIE_TEXTS, vetraniePanel } from '../../shared/vetranie.js';
 import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
@@ -392,9 +393,20 @@ function renderHotove(hotove, dom) {
     setHtml(dom.tzVecHotove, hotove.map((h) => `<li>${escapeHtml(h.text)}<span>${escapeHtml(h.cas)}</span></li>`).join(''));
 }
 
+function renderOpravaBublina(state, dom) {
+    const b = state.opravaBublina;
+    const on = !!b && shows(state, 'terazky') && !state.vecBublina && !state.incoming && !state.linkError;
+    show(dom.opravaBublina, on);
+    if (!on || !b) return;
+    const oprav = b.druh === 'nahrada' && !lenPozera(state.zdroj);
+    setText(dom.opravaBublinaText, textOpravy(b, state, state.voice));
+    show(dom.opravaBublinaOprav, oprav);
+    setText(dom.opravaBublinaOk, oprav ? 'Neskôr' : 'OK');
+}
+
 function renderCenyBublina(state, dom) {
     const p = (state.cenyBublina ?? false) ? pripomienkaCien(state.tariff, localDateKey(state.now, state.site.timezone)) : null;
-    const on = !!p && p.stupen > 0 && shows(state, 'terazky') && !state.vecBublina;
+    const on = !!p && p.stupen > 0 && shows(state, 'terazky') && !state.vecBublina && !state.opravaBublina;
     show(dom.cenyBublina, on);
     if (on && p) setText(dom.cenyBublinaText, textBubliny(p));
 }
@@ -678,6 +690,7 @@ export function renderTeraz(state, dom) {
     const T = voiceTexts(state.voice).TERAZ_TEXTS;
     renderStav(state, dom);
     renderVecBublina(state, dom);
+    renderOpravaBublina(state, dom);
     renderCenyBublina(state, dom);
     if (!shows(state, 'terazky')) {
         renderVecSheet(state, null, dom);
@@ -710,7 +723,7 @@ export function renderTeraz(state, dom) {
     setText(dom.tzGuessBtn, T.guessBtn);
     show(dom.tzAsk, m.ask);
     setText(dom.tzAskTitle, T.askTitle);
-    setText(dom.tzAskText, T.askText);
+    setText(dom.tzAskText, state.zachranene ? POLOHA_TEXT : T.askText);
     setText(dom.tzAskBtn, T.askBtn);
     renderHreben(m.co ? m.hreben : null, dom);
     const vpravo = [klimaTeraz(state), zasuvkyTeraz(state)].filter((d) => d !== null);

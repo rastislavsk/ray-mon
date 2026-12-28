@@ -27,6 +27,11 @@ export function parseDoma(raw, klimaAdresa = false) {
     return stara && klimaAdresa && !devices.includes('klima') ? [...devices, 'klima'] : devices;
 }
 
+export function domaPoskodena(raw) {
+    const v = jsonOf(raw);
+    return raw !== null && !(isObj(v) && Array.isArray(v.devices));
+}
+
 export function domaZOznameni(rawOznamenia) {
     const v = jsonOf(rawOznamenia);
     return isObj(v) ? devicesOf(v.devices) : null;

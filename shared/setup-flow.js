@@ -106,6 +106,18 @@ export function setCoords(s, lat, lon, timezone) {
     return draftPatch(s, { ...s.settingsDraft, site: { name: 'Vlastné súradnice', lat, lon, elevationM: 0, timezone } });
 }
 
+const CISLO = '([+\\-−]?\\d{1,3}(?:[.,]\\d+)?)\\s*°?\\s*';
+const DVOJICA = new RegExp(`^\\s*${CISLO}([NS]?)(?:\\s*[,;]\\s+|\\s+|\\s*;\\s*)${CISLO}([EW]?)\\s*$`, 'i');
+const DVOJICA_BODKY = /^\s*([+-]?\d{1,3}\.\d+)(),([+-]?\d{1,3}\.\d+)()\s*$/;
+
+export function suradniceZ(text) {
+    const m = DVOJICA_BODKY.exec(text) ?? DVOJICA.exec(text);
+    if (!m) return null;
+    const cislo = ( x,  strana) =>
+        Number(x.replace(',', '.').replace('−', '-')) * (/[SW]/i.test(strana) ? -1 : 1);
+    return { lat: cislo(m[1], m[2]), lon: cislo(m[3], m[4]) };
+}
+
 export function pickWp(s, v) {
     if (v === 'other') return { setupPick: { ...s.setupPick, wp:  ('other') } };
     const guess = v === 'guess';
@@ -123,8 +135,8 @@ export function pickAc(s, v) {
     const guess = v === 'guess';
     const L = SETTINGS_LIMITS.acLimitKw;
     const panels = setupDraft(s).plant;
-    const kwp = Number.isFinite(panels.panelWp) ? installedKw(panels) : L.min;
-    const acLimitKw = guess ? Math.max(L.min, Math.min(L.max, Math.round(kwp))) : Number(v);
+    const kwp = Number.isFinite(panels.panelWp) ? installedKw(panels) : 1;
+    const acLimitKw = guess ? Math.max(L.min, Math.min(L.max, kwp < 1 ? Math.round(kwp * 10) / 10 : Math.round(kwp))) : Number(v);
     return plantPatch(s, { acLimitKw }, true, { setupPick: { ...s.setupPick, ac: guess ? 'guess' : 'chip' } });
 }
 
@@ -435,6 +447,7 @@ export function restartSetup(s) {
     return {
         settingsDraft: savedSettings(s),
         settingsRev: s.settingsRev + 1,
+        setupKwp: null,
         setupLive: !!s.zdroj,
         setupStep: 'start',
         setupRoof: 0,
@@ -474,7 +487,7 @@ export function stepEdit(s, key, fromHome) {
         setupSched: 0,
         setupDunno: false,
         settingsNote: '',
-        ...(fromHome ? { settingsDraft: savedSettings(s), settingsRev: s.settingsRev + 1, setupLive: !!s.zdroj } : {}),
+        ...(fromHome ? { settingsDraft: savedSettings(s), settingsRev: s.settingsRev + 1, setupKwp: null, setupLive: !!s.zdroj } : {}),
     };
 }
 
@@ -484,7 +497,14 @@ export function closeAction(s) {
     const saved = savedSettings(s);
     return {
         type: 'patch',
-        patch: { settingsDraft: saved, settingsRev: s.settingsRev + 1, setupLive: !!saved.zdroj, setupStep: null, setupReturn: null },
+        patch: {
+            settingsDraft: saved,
+            settingsRev: s.settingsRev + 1,
+            setupKwp: null,
+            setupLive: !!saved.zdroj,
+            setupStep: null,
+            setupReturn: null,
+        },
     };
 }
 

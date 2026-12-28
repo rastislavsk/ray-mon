@@ -19,6 +19,7 @@ import {
     LOOK_STORAGE_KEY,
     MERANIE_STORAGE_KEY,
     OLD_STORAGE_KEYS,
+    OPRAVA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
     ODBER_STORAGE_KEY,
     OZNAMENIA_STORAGE_KEY,
@@ -45,7 +46,7 @@ import { parseDayLog } from '../shared/daylog.js';
 import { parsePredpovedHist, pridajBehy, snimkaPredpovede } from '../shared/historia.js';
 import { nauceneZ, staraKlima } from '../shared/ucenie.js';
 import { DATE_RE, isObj } from '../shared/valid.js';
-import { domaToStored, domaZOznameni, parseDoma } from '../shared/doma.js';
+import { domaPoskodena, domaToStored, domaZOznameni, parseDoma } from '../shared/doma.js';
 import { teplomerZ } from '../shared/nastavenie-bojler.js';
 import { klimaNastZ } from '../shared/nastavenie-klima.js';
 import { pohodlieZ } from '../shared/izba.js';
@@ -58,7 +59,8 @@ import { zladeneZ } from '../shared/domacnost.js';
 import { parseStoredWeather } from '../shared/schema.js';
 import { parseSucty } from '../shared/sucty.js';
 import { parseTrasy } from '../shared/trasy.js';
-import { DEFAULT_LOOK, lookToStored, parseLook, parseStoredSettings, parseStoredSite, toUser } from '../shared/settings.js';
+import { castiNahrad, nahradyZ, opravNastavenie } from '../shared/oprava.js';
+import { checkSettings, DEFAULT_LOOK, lookToStored, parseLook, parseStoredSettings, parseStoredSite, toUser } from '../shared/settings.js';
 
 function read(key) {
     try {
@@ -131,6 +133,31 @@ export function loadSettings() {
     return readJson(SETTINGS_STORAGE_KEY, parseStoredSettings, null);
 }
 
+export function nacitajNastavenie() {
+    const predtym = readJson(OPRAVA_STORAGE_KEY, nahradyZ, {});
+    const o = readJson(SETTINGS_STORAGE_KEY, (raw) => opravNastavenie(raw, predtym), null);
+    if (!o) return { saved: null, zachranene: null, nahrady: {} };
+    const { site, nahrady, ...zvysok } = o;
+    const doma = read(DOMA_STORAGE_KEY);
+    if (domaPoskodena(doma)) nahrady.doma = doma;
+    if (!site) return { saved: null, zachranene: zvysok, nahrady };
+    const saved = { site, ...zvysok };
+    if (castiNahrad(nahrady).length) {
+        if (saveNahrady(nahrady)) saveSettings(saved);
+    } else if (castiNahrad(predtym).length && saveSettings(saved)) saveNahrady({});
+    return { saved, zachranene: null, nahrady };
+}
+
+export function saveNahrady(nahrady) {
+    if (castiNahrad(nahrady).length) return write(OPRAVA_STORAGE_KEY, JSON.stringify(nahrady));
+    try {
+        localStorage.removeItem(OPRAVA_STORAGE_KEY);
+        return true;
+    } catch {
+        return false;
+    }
+}
+
 export function loadSite() {
     return readJson(SITE_STORAGE_KEY, parseStoredSite, null);
 }
@@ -140,6 +167,7 @@ export function saveSite(site) {
 }
 
 export function saveSettings(settings) {
+    if (checkSettings(settings).errors.length) return false;
     return write(SETTINGS_STORAGE_KEY, JSON.stringify(toUser(settings)));
 }
 

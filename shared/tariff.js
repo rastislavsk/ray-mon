@@ -1,6 +1,6 @@
-import { CURRENCIES, LEVEL_TIER, MINUTES_PER_DAY, PREBYTKY, PRICE_LEVELS, TARIFA_ZLOZKY, TARIFF_LIMITS } from './config.js';
+import { CURRENCIES, LEVEL_TIER, MENA_NASOBOK, MINUTES_PER_DAY, PREBYTKY, PRICE_LEVELS, TARIFA_ZLOZKY, TARIFF_LIMITS } from './config.js';
 import { sCenami } from './tarifa-ceny.js';
-import { fmt2, hoursText, minutesToTimeStr, timeStrToMinutes } from './format.js';
+import { fmt2, fmtSum, hoursText, minutesToTimeStr, timeStrToMinutes } from './format.js';
 import { DATE_RE, isObj } from './valid.js';
 
 export function weekdayOf(dateKey) {
@@ -149,8 +149,16 @@ function validSet(list, max) {
     );
 }
 
-function checkBands(bands, errors) {
+function hraniceCien(mena) {
+    const nasobok = Object.hasOwn(MENA_NASOBOK, mena) ? MENA_NASOBOK[mena] : 1;
+    const kwh = TARIFF_LIMITS.priceMax * nasobok;
+    const rok = TARIFA_ZLOZKY.poplatokMax * nasobok;
+    return { kwh, rok, textKwh: `od 0 do ${fmtSum(kwh, 0)} ${mena} za kWh`, textRok: `od 0 do ${fmtSum(rok, 0)} ${mena}` };
+}
+
+function checkBands(bands, mena, errors) {
     const L = TARIFF_LIMITS;
+    const H = hraniceCien(mena);
     if (bands.length < 1 || bands.length > L.maxBands) errors.push(`Pásiem môže byť 1 až ${L.maxBands}.`);
     const ids = new Set();
     bands.forEach((b, i) => {
@@ -160,21 +168,19 @@ function checkBands(bands, errors) {
         const name = b.name.trim();
         if (!name || name.length > L.nameMax) errors.push(`Pásmo ${i + 1}: meno musí mať 1 až ${L.nameMax} znakov.`);
         if (!PRICE_LEVELS.includes(b.level)) errors.push(`${label}: vyber, či je lacné, bežné alebo drahé.`);
-        if (b.price !== null && !(Number.isFinite(b.price) && b.price >= 0 && b.price <= L.priceMax))
-            errors.push(`${label}: cena musí byť od 0 do ${L.priceMax}.`);
-        if (!vRozsahu(b.komodita, L.priceMax)) errors.push(`${label}: elektrina od dodávateľa musí byť od 0 do ${L.priceMax}.`);
+        if (!vRozsahu(b.komodita, H.kwh)) errors.push(`${label}: elektrina od dodávateľa musí byť ${H.textKwh}.`);
+        else if (!vRozsahu(b.price, H.kwh)) errors.push(`${label}: cena musí byť ${H.textKwh}.`);
     });
 }
 
 const vRozsahu = (x, max) => x === null || x === undefined || (typeof x === 'number' && Number.isFinite(x) && x >= 0 && x <= max);
 
-function checkZlozky(z, errors) {
-    const L = TARIFF_LIMITS;
+function checkZlozky(z, mena, errors) {
+    const H = hraniceCien(mena);
     const Z = TARIFA_ZLOZKY;
-    if (!vRozsahu(z.dist, L.priceMax)) errors.push(`Distribúcia musí byť od 0 do ${L.priceMax}.`);
-    if (!vRozsahu(z.vykup, L.priceMax)) errors.push(`Výkup musí byť od 0 do ${L.priceMax}.`);
-    if (!vRozsahu(z.popDod, Z.poplatokMax) || !vRozsahu(z.popDist, Z.poplatokMax))
-        errors.push(`Ročné poplatky musia byť od 0 do ${Z.poplatokMax}.`);
+    if (!vRozsahu(z.dist, H.kwh)) errors.push(`Distribúcia musí byť ${H.textKwh}.`);
+    if (!vRozsahu(z.vykup, H.kwh)) errors.push(`Výkup musí byť ${H.textKwh}.`);
+    if (!vRozsahu(z.popDod, H.rok) || !vRozsahu(z.popDist, H.rok)) errors.push(`Ročné poplatky musia byť ${H.textRok}.`);
     if (!vRozsahu(z.odber, Z.kwhMax) || !vRozsahu(z.dodavka, Z.kwhMax)) errors.push('Odber či dodávka za rok sú mimo rozsahu.');
     if (!PREBYTKY.includes(z.prebytok)) errors.push('Vyber, čo dostávaš za prebytok do siete.');
 }
@@ -201,9 +207,10 @@ export function checkTariff(tariff) {
      const errors = [];
      const warnings = [];
     const L = TARIFF_LIMITS;
-    checkBands(tariff.bands, errors);
-    if (tariff.zlozky) checkZlozky(tariff.zlozky, errors);
-    if (!CURRENCIES.includes(tariff.currency.trim())) errors.push(`Mena musí byť jedna z: ${CURRENCIES.join(', ')}.`);
+    const mena = tariff.currency.trim();
+    checkBands(tariff.bands, mena, errors);
+    if (tariff.zlozky) checkZlozky(tariff.zlozky, mena, errors);
+    if (!CURRENCIES.includes(mena)) errors.push(`Mena musí byť jedna z: ${CURRENCIES.join(', ')}.`);
     if (tariff.schedules.length < 1 || tariff.schedules.length > L.maxSchedules) errors.push(`Rozvrhov môže byť 1 až ${L.maxSchedules}.`);
     const ids = new Set(tariff.bands.map((b) => b.id));
     tariff.schedules.forEach((s, i) => checkSchedule(s, i, ids, errors));

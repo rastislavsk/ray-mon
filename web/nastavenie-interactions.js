@@ -31,7 +31,8 @@ import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
 import { initOdhlasenie } from './odhlasenie.js';
 import { zacniOdznova } from './ucenie.js';
 import { zmenCiel } from './klima-riadenie.js';
-import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveTeplomer } from './storage.js';
+import { bezCasti } from '../shared/oprava.js';
+import { clearStored, saveDoma, saveIzbaPohodlie, saveKlimaNast, saveLook, saveNahrady, saveTeplomer } from './storage.js';
 import { zmenPohodlie } from '../shared/izba.js';
 import { skriptVonku } from '../shared/vonku-skript.js';
 import { obnovIzbu } from './izba.js';
@@ -93,6 +94,13 @@ function initFolds(store, dom) {
 
 const APP = './';
 
+function potvrdDoma(nahrady) {
+    if (nahrady?.doma === undefined) return nahrady;
+    const zvysok = bezCasti(nahrady, ['doma']);
+    saveNahrady(zvysok);
+    return zvysok;
+}
+
 function initDoma(store, dom) {
     dom.nsDoma.addEventListener('click', (e) => {
         const el = e.target instanceof Element ? e.target : null;
@@ -116,7 +124,7 @@ function initDoma(store, dom) {
         const id = btn.dataset.device;
         const doma = prepniSpotrebic(store.get().doma, id);
         saveDoma(doma);
-        store.setState({ doma });
+        store.setState({ doma, nahrady: potvrdDoma(store.get().nahrady) });
         if (!doma.includes(id)) vypniOznamyVeci(store, id, doma);
     });
 }

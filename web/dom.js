@@ -591,6 +591,12 @@ function wizardDom() {
         wzSub: byId('wz-sub'),
         wzTitle: byId('wz-title'),
         wzLead: byId('wz-lead'),
+        wzOprava: byId('wz-oprava'),
+        wzCoordRozsah: byId('wz-coord-rozsah'),
+        wzWpRozsah: byId('wz-wp-rozsah'),
+        wzKwpRozsah: byId('wz-kwp-rozsah'),
+        wzPanelsRozsah: byId('wz-panels-rozsah'),
+        wzAcRozsah: byId('wz-ac-rozsah'),
         wzGroupTabs: byId('wz-group-tabs'),
         wzRoofTabs: byId('wz-roof-tabs'),
         wzTariffTabs: byId('wz-tariff-tabs'),
@@ -913,6 +919,7 @@ export function collectDom() {
         vecBublina: byId('vec-bublina'),
         vecBublinaText: byId('vec-bublina-text'),
         vecBublinaVrat:  (byId('vec-bublina-vrat')),
+        ...collectOprava(),
         cenyBublina: byId('ceny-bublina'),
         cenyBublinaText: byId('ceny-bublina-text'),
         cenyBublinaUprav:  (byId('ceny-bublina-uprav')),
@@ -930,3 +937,9 @@ export function collectDom() {
     };
 }
 
+const collectOprava = () => ({
+    opravaBublina: byId('oprava-bublina'),
+    opravaBublinaText: byId('oprava-bublina-text'),
+    opravaBublinaOk:  (byId('oprava-bublina-ok')),
+    opravaBublinaOprav:  (byId('oprava-bublina-oprav')),
+});

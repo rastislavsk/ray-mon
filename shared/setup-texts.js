@@ -1,5 +1,5 @@
 import { installedKw, SETTINGS_LIMITS, SETUP } from './config.js';
-import { fmt2, hoursText, kwpText, minutesToTimeStr } from './format.js';
+import { fmt2, fmtSum, hoursText, kwpText, minutesToTimeStr } from './format.js';
 import { checkSettings, sameSettings, settingsHint, siteMetaText, totalPanels } from './settings.js';
 import { SETUP_SECTIONS, setupSection } from './setup.js';
 import { isWelcome, savedSettings, schedIndex, znovaModel } from './setup-flow.js';
@@ -10,6 +10,7 @@ import { kioskApiUrl } from './kiosk.js';
 import { lenPozera, menoZnacky, odberZoZdroja, sposobOf, zdrojText, znackaOf } from './zdroje.js';
 import { datumText, pripomienkaCien, textTerminu } from './tarifa-pripomienka.js';
 import { cenyRiadenia, ODBER_FAKTURA, odberRoka, poZlozkach } from './tarifa-ceny.js';
+import { inRange } from './valid.js';
 
 export const DIRS = [
     { az: 0, short: 'S', name: 'Sever' },
@@ -29,6 +30,17 @@ export const TILT_PRESETS = [
     { deg: 45, name: 'Strmá', sub: '~45°' },
     { deg: 90, name: 'Na stene', sub: 'fasáda, 90°' },
 ];
+
+const rozsahCislo = (n) => (n < 1000 ? String(n).replace('.', ',') : fmtSum(n, 0));
+const odDo = (r) => `${rozsahCislo(r.min)} do ${rozsahCislo(r.max)}`;
+
+export const ROZSAHY = {
+    panel: `Od ${odDo(SETTINGS_LIMITS.panelWp)} Wp. Číslo je na štítku panelu alebo vo faktúre.`,
+    celkom: `Od ${odDo(SETTINGS_LIMITS.totalKwp)} kWp. Pozor, 6 000 Wp je 6 kWp.`,
+    pocet: `Celé číslo od ${odDo(SETTINGS_LIMITS.panels)}.`,
+    menic: `Od ${odDo(SETTINGS_LIMITS.acLimitKw)} kW. Menič s 800 W zapíš ako 0,8.`,
+    suradnice: 'Šírka od −90 do 90, dĺžka od −180 do 180. Z mapy sem môžeš vložiť obe naraz.',
+};
 
 const WELCOME = {
     title: 'Kde máš elektráreň?',
@@ -136,7 +148,7 @@ export function effectivePick(pick, value, choices) {
 const roofKwp = (s, x) => (Number.isFinite(s.plant.panelWp) ? kwpText(installedKw({ ...s.plant, strings: [x] })) : null);
 
 export function textsFor(state, draft, step) {
-    if (isWelcome(state, step)) return WELCOME;
+    if (isWelcome(state, step)) return state.zachranene ? { ...WELCOME, lead: '' } : WELCOME;
     if (step === 'panel' && state.setupKwp !== null)
         return {
             title: 'Aký výkon má celá elektráreň?',
@@ -169,7 +181,7 @@ const ZDROJ_TEXTS = {
 };
 
 export function stepLabel(state, step) {
-    if (isWelcome(state, step)) return 'Vitaj';
+    if (isWelcome(state, step)) return state.zachranene ? 'Oprava · Poloha' : 'Vitaj';
     const section = setupSection(step);
     const name = section >= 0 ? SETUP_SECTIONS[section].name : '';
     if (state.setupReturn !== null) return `Úprava · ${name}`;
@@ -190,7 +202,7 @@ function nextLabel(state, draft, step) {
     const labels = {
         start: 'Začať',
         odkaz: 'Pozrieť a prevziať',
-        lokalita: state.known === 'nic' ? 'Nastaviť panely' : 'Ďalej',
+        lokalita: state.zachranene ? 'Uložiť polohu' : state.known === 'nic' ? 'Nastaviť panely' : 'Ďalej',
         dalsia: draft.plant.strings.length >= SETTINGS_LIMITS.maxStrings ? 'Ďalej' : 'Nie, to je všetko',
         meranie: state.setupLive ? 'Ďalej' : 'Preskočiť',
         pripoj: 'Ďalej',
@@ -284,13 +296,14 @@ export function menicModel(draft, ac) {
     const kwp = Number.isFinite(draft.plant.panelWp) ? installedKw(draft.plant) : 0;
     const top = Math.max(kwp, Number.isFinite(ac) ? ac : 0) * 1.05 || 1;
     const ratio = kwp / ac;
-    const note = !Number.isFinite(ratio)
-        ? null
-        : ratio > SETTINGS_LIMITS.dcAcWarnRatio
-          ? { text: `Panely majú viac, než menič zvládne. Za jasných dní bude menič orezávať špičky na ${kwText(ac)}.`, ok: false }
-          : ratio > 1
-            ? { text: 'Menič je o trochu menší než panely. To je bežné a skoro nič to nestojí.', ok: true }
-            : { text: 'Menič zvládne plný výkon panelov.', ok: true };
+    const note =
+        !Number.isFinite(ratio) || !inRange(ac, SETTINGS_LIMITS.acLimitKw)
+            ? null
+            : ratio > SETTINGS_LIMITS.dcAcWarnRatio
+              ? { text: `Panely majú viac, než menič zvládne. Za jasných dní bude menič orezávať špičky na ${kwText(ac)}.`, ok: false }
+              : ratio > 1
+                ? { text: 'Menič je o trochu menší než panely. To je bežné a skoro nič to nestojí.', ok: true }
+                : { text: 'Menič zvládne plný výkon panelov.', ok: true };
     return {
         pv: { share: kwp / top, text: kwpText(kwp) },
         ac: { share: (Number.isFinite(ac) ? ac : 0) / top, text: Number.isFinite(ac) ? kwText(ac) : '–' },

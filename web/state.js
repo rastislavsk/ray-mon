@@ -38,6 +38,12 @@ const vetranieStart = (vetranieOznam = false) => ({
     vetranieStav:  (null),
 });
 
+const opravaStart = ({ zachranene = null, nahrady = {} }) => ({
+    zachranene,
+    nahrady,
+    opravaBublina:  (null),
+});
+
 const telefon = ({
     oznamenia = oznameniaDefault(),
     oznamStav =  ('ok'),
@@ -165,6 +171,7 @@ export function initialState(
         parts: {},
         meranieBublina:  (''),
         spatBublina: false,
+        ...opravaStart(phone),
         ...telefon(phone),
         ...vetranieStart(phone.vetranieOznam),
         ...setupInit(start, known, pripojPamat),

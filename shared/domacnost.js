@@ -1,4 +1,5 @@
 import { DOMA_DEVICES } from './doma.js';
+import { castiNahrad } from './oprava.js';
 import { parseStoredSettings } from './settings.js';
 import { ODBER_FAKTURA, poZlozkach } from './tarifa-ceny.js';
 import { parseStoredTariff } from './tariff.js';
@@ -75,19 +76,39 @@ export function zladeneZ(raw, z) {
     return ok ?  ({ z, at: o.at, k: o.k }) : null;
 }
 
-export function zladenie({ moje, spolocne, zladene, z, pozera, prve = false }) {
+const lenCasti = (n, casti) => (casti.length ? Object.fromEntries(casti.map((c) => [c, n[c]])) : null);
+
+const CAST_NAHRADY = {
+    poloha: 'elektraren',
+    plochy: 'elektraren',
+    panel: 'elektraren',
+    menic: 'elektraren',
+    tarifa: 'tarifa',
+    ceny: 'tarifa',
+    doma: 'doma',
+};
+
+export const nahradyCasti = (nahrady, casti) => castiNahrad(nahrady).filter((c) => casti.some((x) => x === CAST_NAHRADY[c]));
+
+export function zladenie({ moje, spolocne, zladene, z, pozera, prve = false, nahrady = {} }) {
     const mam = odtlacky(moje);
     const stare = zladene ?? { z, at: 0, k: mam };
-    const zmenene = pozera ? [] : CASTI.filter((c) => mam[c] !== stare.k[c]);
-    if (!spolocne) return { posli: !pozera && (prve || zmenene.length) ? moje : null, prevezmi: null, zladene: stare };
-    const posli = zmenene.length ?  (Object.fromEntries(zmenene.map((c) => [c, moje[c]]))) : null;
-    if (spolocne.at === stare.at) return { posli, prevezmi: null, zladene: stare };
+    const zle = CASTI.filter((c) => nahradyCasti(nahrady, [c]).length > 0);
+    const zmenene = pozera ? [] : CASTI.filter((c) => mam[c] !== stare.k[c] && !zle.includes(c));
+    if (!spolocne) {
+        const smie = !pozera && !zle.length;
+        return { posli: smie && (prve || zmenene.length) ? moje : null, prevezmi: null, zladene: stare };
+    }
+    const posli = lenCasti(moje, zmenene);
+    if (spolocne.at === stare.at && !zle.length) return { posli, prevezmi: null, zladene: stare };
     const ich = odtlacky(spolocne.n);
     const nove = CASTI.filter((c) => !zmenene.includes(c));
-    const ine = nove.filter((c) => ich[c] !== mam[c]);
     return {
         posli,
-        prevezmi: ine.length ?  (Object.fromEntries(ine.map((c) => [c, spolocne.n[c]]))) : null,
+        prevezmi: lenCasti(
+            spolocne.n,
+            nove.filter((c) => ich[c] !== mam[c] || zle.includes(c)),
+        ),
         zladene: { z, at: spolocne.at, k: { ...stare.k, ...Object.fromEntries(nove.map((c) => [c, ich[c]])) } },
     };
 }

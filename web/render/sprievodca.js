@@ -15,7 +15,7 @@ import { escapeHtml, hoursText, kwpText, minutesToTimeStr } from '../../shared/f
 import { editTabs } from '../../shared/nastavenie.js';
 import { checkSettings, readLink } from '../../shared/settings.js';
 import { SETUP_SECTIONS, TARIFF_STEPS } from '../../shared/setup.js';
-import { brushOf, schedIndex, setupDraft, setupReady, udajeReady, znovaModel } from '../../shared/setup-flow.js';
+import { brushOf, schedIndex, setupDraft, setupReady, suradniceZ, udajeReady, znovaModel } from '../../shared/setup-flow.js';
 import * as T from '../../shared/setup-texts.js';
 import { localDateKey, orientationShare } from '../../shared/solar.js';
 import {
@@ -31,6 +31,8 @@ import { jeBeta, polaOf, sposobOf, sposobyOf, ZNACKY, znackaOf } from '../../sha
 import { compassSvg, miniCompassSvg, panelGridSvg, panelLabelSvg, plantRoseSvg, tariffMiniSvg, tariffRingSvg, tiltSvg } from '../svg.js';
 import { okoHtml } from '../heslo-oko.js';
 import { prazdneZlozky } from '../../shared/tarifa-ceny.js';
+import { POLOHA_TEXT } from '../../shared/oprava.js';
+import { inRange } from '../../shared/valid.js';
 import { setHtml, setText, show } from './write.js';
 
 const msgHtml = (m) => (m ? `<p class="wz-msg${m.err ? ' err' : m.ok ? ' ok' : ''}">${escapeHtml(m.text)}</p>` : '');
@@ -81,6 +83,21 @@ function renderOdkaz(state, dom) {
     setHtml(dom.wzLinkPreview, `<small>V odkaze je</small><p><b>${escapeHtml(p.name)}</b> · ${p.kwp}</p><p>${escapeHtml(p.meta)}</p>`);
 }
 
+function renderRozsah(el, text, polia, zle) {
+    const chyba = zle && polia.some((x) => x.value.trim() !== '');
+    setText(el, text);
+    el.classList.toggle('err', chyba);
+    for (const x of polia) x.setAttribute('aria-invalid', String(chyba));
+}
+
+function renderRozsahSuradnic(state, dom) {
+    const { lat, lon } = state.settingsDraft.site;
+    const mimo = ( x,  max) => !(Math.abs(x) <= max);
+    const maLon = dom.wzLon.value.trim() !== '' || !!suradniceZ(dom.wzLat.value);
+    const zle = (dom.wzLat.value.trim() !== '' && mimo(lat, 90)) || (maLon && mimo(lon, 180));
+    renderRozsah(dom.wzCoordRozsah, T.ROZSAHY.suradnice, [dom.wzLat, dom.wzLon], zle);
+}
+
 function renderLokalita(state, draft, dom) {
     const note = T.geoNote(state.geo);
     const list = state.geo.status === 'done' && !note;
@@ -107,7 +124,8 @@ function renderLokalita(state, draft, dom) {
                   `<span>${c.set}<small>západ</small></span></p><p class="meta">${escapeHtml(c.meta)}</p></div>`
             : '',
     );
-    show(dom.wzWelcome, state.known === 'nic');
+    show(dom.wzWelcome, state.known === 'nic' && !state.zachranene);
+    renderRozsahSuradnic(state, dom);
     show(dom.wzLater, setupReady(state));
 }
 
@@ -134,6 +152,9 @@ function renderPanel(state, dom) {
     show(dom.wzWpOther, pick === 'other');
     show(dom.wzWpGuess, pick === 'guess');
     setText(dom.wzWpGuess, T.WP_GUESS);
+    const L = SETTINGS_LIMITS;
+    renderRozsah(dom.wzWpRozsah, T.ROZSAHY.panel, [dom.wzWp], !inRange(wp, L.panelWp));
+    renderRozsah(dom.wzKwpRozsah, T.ROZSAHY.celkom, [dom.wzKwp], !inRange(state.setupKwp ?? NaN, L.totalKwp));
 }
 
 function qualityHtml(draft, roof, what) {
@@ -179,6 +200,13 @@ function renderSklon(draft, roof, dom) {
 
 function renderPocet(state, draft, roof, dom) {
     setHtml(dom.wzPanelGrid, panelGridSvg(panelGridModel(draft.plant.strings[roof].panels)));
+    const { panels } = draft.plant.strings[roof];
+    renderRozsah(
+        dom.wzPanelsRozsah,
+        T.ROZSAHY.pocet,
+        [dom.wzPanels],
+        !Number.isInteger(panels) || !inRange(panels, SETTINGS_LIMITS.panels),
+    );
     const line = T.panelsLine(state, draft, roof);
     setHtml(dom.wzPanelsKwp, `${escapeHtml(line.text)}${line.strong ? `<b>${line.strong}</b>` : ''}`);
 }
@@ -212,6 +240,7 @@ function renderMenic(state, draft, dom) {
     show(dom.wzAcOther, pick === 'other');
     show(dom.wzAcGuess, pick === 'guess');
     setText(dom.wzAcGuess, T.AC_GUESS);
+    renderRozsah(dom.wzAcRozsah, T.ROZSAHY.menic, [dom.wzAc], !inRange(ac, SETTINGS_LIMITS.acLimitKw));
 }
 
 function renderMeranie(state, dom) {
@@ -541,6 +570,8 @@ function renderHead(state, draft, step, roof, dom) {
     setText(dom.wzTitle, texts.title);
     setText(dom.wzLead, texts.lead);
     show(dom.wzLead, !!texts.lead);
+    show(dom.wzOprava, !!state.zachranene && step === 'lokalita');
+    setText(dom.wzOprava, POLOHA_TEXT);
     const tabs = editTabs(state, draft, step);
     renderTabs(dom.wzGroupTabs, tabs.group);
     show(dom.wzRoofTabs, tabs.roof);
