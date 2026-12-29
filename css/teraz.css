@@ -864,6 +864,95 @@
     transform-origin: 0 0;
     animation: svitanie-obeh 3.2s linear infinite;
 }
+.svitanie-pomoc {
+    position: fixed;
+    inset: calc(50% + 62px) 24px auto;
+    z-index: 1;
+    margin: 0 auto;
+    max-width: 320px;
+    text-align: center;
+    font-weight: 700;
+    line-height: 1.35;
+}
+.svitanie-pomoc p {
+    margin: 0 0 12px;
+}
+.svitanie-pomoc a {
+    display: inline-block;
+    min-height: 44px;
+    padding: 10px 20px;
+    border-radius: 999px;
+    background: #fff;
+    color: var(--ink);
+    font-weight: 800;
+    text-decoration: none;
+}
+.svitanie-zasek,
+.svitanie-zasek .zle {
+    display: none;
+}
+.svitanie:not(.hidden) + .svitanie-zasek {
+    display: block;
+    animation: svitanie-pomoc 0.4s ease-out 20s both;
+}
+:root[data-start='chyba'] .svitanie-zasek {
+    display: block;
+    inset-block-start: 42%;
+    animation: none;
+}
+:root[data-start='chyba'] .svitanie-zasek .zle {
+    display: block;
+}
+:root[data-start='chyba'] .svitanie-zasek .dlho {
+    display: none;
+}
+:root[data-start='chyba'] .tabs {
+    opacity: 0.35;
+    pointer-events: none;
+}
+.svitanie-pomoc.bez-skriptu {
+    inset-block: 84px calc(84px + env(safe-area-inset-bottom));
+    max-width: 380px;
+    overflow-y: auto;
+}
+.bez-skriptu ol {
+    margin: 0 0 14px;
+    padding: 14px 16px 14px 36px;
+    border-radius: 18px;
+    background: rgba(10, 16, 38, 0.55);
+    text-align: left;
+    font-weight: 500;
+}
+.bez-skriptu li + li {
+    margin-top: 10px;
+}
+.bez-skriptu .js-pozn {
+    font-size: 0.9rem;
+    font-weight: 500;
+}
+.bez-skriptu .js-iphone {
+    display: none;
+}
+@supports (-webkit-touch-callout: none) {
+    .bez-skriptu .js-iphone {
+        display: block;
+    }
+    .bez-skriptu .js-chrome {
+        display: none;
+    }
+}
+@media (scripting: none) {
+    .svitanie,
+    .svitanie:not(.hidden) + .svitanie-zasek {
+        display: none;
+    }
+}
+@keyframes svitanie-pomoc {
+    from {
+        opacity: 0;
+        visibility: hidden;
+    }
+}
 @keyframes svitanie-zjav {
     from {
         opacity: 0;

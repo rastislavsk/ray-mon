@@ -69,8 +69,16 @@ async function getJson(url, fetchImpl) {
 
 const validPv = (pv) => (pv && validatePv(pv).length === 0 ?  (pv) : null);
 
-function postWorker(url, body, fetchImpl) {
-    return fetchImpl(url, { method: 'POST', body, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT.appMs) });
+async function postWorker(url, body, fetchImpl) {
+    const dovod = ( d) => console.warn(`server: ${new URL(url).pathname} ${d}`);
+    try {
+        const res = await fetchImpl(url, { method: 'POST', body, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT.appMs) });
+        if (!res.ok) dovod(res.status);
+        return res;
+    } catch (err) {
+        dovod(err instanceof Error ? err.name : typeof err);
+        throw err;
+    }
 }
 
 async function loadPv(zdroj, fetchImpl) {

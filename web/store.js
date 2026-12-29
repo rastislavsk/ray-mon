@@ -8,7 +8,15 @@ export function createStore(initial) {
             if (!keys.some((k) => patch[k] !== state[k])) return;
             const prev = state;
             state = { ...state, ...patch };
-            listeners.forEach((fn) => fn(state, prev));
+            for (const fn of [...listeners]) {
+                try {
+                    fn(state, prev);
+                } catch (err) {
+                    queueMicrotask(() => {
+                        throw err;
+                    });
+                }
+            }
         },
         subscribe(fn) {
             listeners.push(fn);

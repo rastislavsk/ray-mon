@@ -52,9 +52,14 @@ async function recover(err) {
         } catch {
         }
     }
-    const line = document.getElementById('hdr-status');
-    if (line) line.textContent = 'appka sa nenačítala, skús to o chvíľu';
-    document.getElementById('tz-stav')?.classList.remove('hidden');
+    if (document.querySelector('.svitanie-zasek')) {
+        document.documentElement.dataset.start = 'chyba';
+        document.querySelector('.tabs')?.setAttribute('inert', '');
+    } else {
+        const line = document.getElementById('hdr-status');
+        if (line) line.textContent = 'appka sa nenačítala, skús to o chvíľu';
+        document.getElementById('tz-stav')?.classList.remove('hidden');
+    }
     document.getElementById('tz-svitanie')?.classList.add('hidden');
 }
 

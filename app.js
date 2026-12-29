@@ -36,6 +36,7 @@ import { obnovOznamAuta } from './web/auto-nabija.js';
 import { initVetraniePecat, obnovOznamVetrania } from './web/vetranie.js';
 import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
 import { collectDom } from './web/dom.js';
+import { initChyba } from './web/chyba.js';
 import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
 import { initOprava, initOpravaBublina } from './web/oprava.js';
 import { initInteractions } from './web/interactions.js';
@@ -44,6 +45,7 @@ import { render } from './web/render/index.js';
 import { initialState, layoutOf } from './web/state.js';
 
 const dom = collectDom();
+initChyba(dom);
 const { saved, zachranene, nahrady } = nacitajNastavenie();
 const site = saved || zachranene ? null : loadSite();
 const hash = linkHash(location.pathname, location.hash, loadVlastnaAdresa(), saved !== null || zachranene !== null || loadVymazane());

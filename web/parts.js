@@ -1,3 +1,4 @@
+import { obnovSubory } from './obnov.js';
 import { neededParts, PARTS } from './state.js';
 
 export const loaded = {};
@@ -48,12 +49,7 @@ function loadLater(part, store, dom, refresh) {
 async function recover(store) {
     try {
         sessionStorage.setItem(KEY, '1');
-        const own = performance
-            .getEntriesByType('resource')
-            .map((entry) => new URL(entry.name))
-            .filter((url) => url.origin === location.origin && url.pathname.endsWith('.js'));
-        await Promise.all(own.map((url) => fetch(url, { cache: 'reload' })));
-        location.reload();
+        await obnovSubory();
     } catch {
         const parts = store.get().parts;
         store.setState({ parts: Object.fromEntries(PARTS.map((p) => [p, parts[p] === 'chyba' ? 'koniec' : parts[p]])) });

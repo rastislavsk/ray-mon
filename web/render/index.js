@@ -58,11 +58,14 @@ function renderWait(state, dom) {
 
 export function render(raw, dom) {
     const state = sNaucenim(raw);
-    renderSky(state, dom);
-    renderHeader(state, dom);
-    renderPanels(state, dom);
-    renderWait(state, dom);
-    renderMozem(state, dom);
-    renderTeraz(state, dom);
-    for (const part of PARTS) if (state.parts[part] === 'ok') loaded[part]?.render(state, dom);
+    const casti = PARTS.map((part) => (state.parts[part] === 'ok' ? loaded[part]?.render : undefined));
+     const chyby = [];
+    for (const kresli of [renderSky, renderHeader, renderPanels, renderWait, renderMozem, renderTeraz, ...casti]) {
+        try {
+            kresli?.(state, dom);
+        } catch (err) {
+            chyby.push(err);
+        }
+    }
+    if (chyby.length) throw chyby[0];
 }

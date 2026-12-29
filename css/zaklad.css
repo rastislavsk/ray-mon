@@ -318,7 +318,8 @@ button.live:enabled #hdr-status::after {
     visibility: hidden;
 }
 .page:not([data-panel]) .stav:has(#hdr-status:not(:empty)),
-.page:not([data-panel]) .svitanie {
+.page:not([data-panel]) .svitanie,
+.page:not([data-panel]) .svitanie-pomoc {
     visibility: visible;
 }
 .ttl {

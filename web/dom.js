@@ -232,6 +232,11 @@ function terazDom() {
     return {
         wx: byId('wx'),
         tzSvitanie: byId('tz-svitanie'),
+        chybaBublina: byId('chyba-bublina'),
+        chybaText: byId('chyba-bublina-text'),
+        chybaOffline: byId('chyba-bublina-offline'),
+        chybaZavri: byId('chyba-bublina-zavri'),
+        chybaObnov: byId('chyba-bublina-obnov'),
         tzSub: byId('tz-sub'),
         tzCo: byId('tz-co'),
         tzHreben: byId('tz-hreben'),

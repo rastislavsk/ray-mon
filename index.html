@@ -44,6 +44,7 @@
         <link rel="modulepreload" href="web/vetranie.js" />
         <link rel="modulepreload" href="web/zasuvka-oznam.js" />
         <link rel="modulepreload" href="web/dom.js" />
+        <link rel="modulepreload" href="web/chyba.js" />
         <link rel="modulepreload" href="web/ceny-pripomienka.js" />
         <link rel="modulepreload" href="web/oprava.js" />
         <link rel="modulepreload" href="web/interactions.js" />
@@ -77,6 +78,8 @@
         <link rel="modulepreload" href="shared/setup-texts.js" />
         <link rel="modulepreload" href="web/data.js" />
         <link rel="modulepreload" href="shared/vetranie.js" />
+        <link rel="modulepreload" href="shared/chyba-appky.js" />
+        <link rel="modulepreload" href="web/obnov.js" />
         <link rel="modulepreload" href="shared/solar.js" />
         <link rel="modulepreload" href="shared/tarifa-pripomienka.js" />
         <link rel="modulepreload" href="web/domacnost.js" />
@@ -271,6 +274,24 @@
                     <button type="button" id="tz-elektraren" class="scena-elektraren hidden"></button>
                     <button type="button" id="tz-dom" class="scena-dom hidden"></button>
                 </div>
+                <noscript>
+                    <div class="svitanie-pomoc bez-skriptu">
+                        <p>Appka potrebuje JavaScript, v tomto prehliadači je vypnutý.</p>
+                        <p>Ako ho zapnúť:</p>
+                        <ol class="js-chrome">
+                            <li>Otvoriť Chrome a ťuknúť na tri bodky vpravo hore.</li>
+                            <li>Vybrať <b>Nastavenia</b>, potom <b>Nastavenia webu</b>.</li>
+                            <li>Ťuknúť na <b>JavaScript</b> a zapnúť ho.</li>
+                        </ol>
+                        <p class="js-chrome js-pozn">V počítači sú Nastavenia webu v časti Ochrana súkromia a zabezpečenie.</p>
+                        <ol class="js-iphone">
+                            <li>Otvoriť <b>Nastavenia</b> iPhonu a ťuknúť na <b>Apky</b>.</li>
+                            <li>Vybrať <b>Safari</b> a úplne dole <b>Rozšírené</b>.</li>
+                            <li>Zapnúť <b>JavaScript</b>.</li>
+                        </ol>
+                        <a href="./">Hotovo, skúsiť znova</a>
+                    </div>
+                </noscript>
                 <div id="tz-svitanie" class="svitanie" aria-hidden="true">
                     <svg viewBox="-50 -50 100 100" width="76" height="76">
                         <defs>
@@ -292,6 +313,11 @@
                         </g>
                         <line class="svitanie-obzor" x1="-46" y1="0" x2="46" y2="0" />
                     </svg>
+                </div>
+                <div class="svitanie-pomoc svitanie-zasek">
+                    <p class="dlho">Načítava sa to nezvyčajne dlho.</p>
+                    <p class="zle">Appka sa nenačítala.</p>
+                    <a href="./">Skúsiť znova</a>
                 </div>
                 <p id="tz-sub" class="sub"></p>
                 <div id="tz-note" class="cta note hidden">
@@ -1096,6 +1122,19 @@
             <div class="ceny-bublina-btns">
                 <button type="button" id="oprava-bublina-ok" class="vec-bublina-vrat">Neskôr</button>
                 <button type="button" id="oprava-bublina-oprav" class="vec-bublina-vrat">Opraviť</button>
+            </div>
+        </div>
+
+        <div id="chyba-bublina" class="vec-bublina ceny-bublina chyba-bublina hidden" role="alert">
+            <svg viewBox="0 0 24 24" aria-hidden="true">
+                <circle cx="12" cy="12" r="11" />
+                <path d="M12 6v8M12 17.5v.5" />
+            </svg>
+            <span id="chyba-bublina-text">Appka narazila na chybu. Čísla na obrazovke môžu byť staré.</span>
+            <span id="chyba-bublina-offline" class="hidden">Nedá sa obnoviť, chýba internet.</span>
+            <div class="ceny-bublina-btns">
+                <button type="button" id="chyba-bublina-zavri" class="vec-bublina-vrat">Zavrieť</button>
+                <button type="button" id="chyba-bublina-obnov" class="vec-bublina-vrat">Obnoviť</button>
             </div>
         </div>
 

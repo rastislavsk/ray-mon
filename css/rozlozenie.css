@@ -180,6 +180,9 @@
 .ceny-bublina .vec-bublina-vrat {
     color: var(--amber-text);
 }
+.chyba-bublina {
+    z-index: 8;
+}
 :root:is([data-layout='medium'], [data-layout='wide']) .vec-bublina {
     bottom: calc(24px + env(safe-area-inset-bottom));
 }
@@ -267,7 +270,7 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-    *,
+    *:not(.svitanie-zasek),
     *::before,
     *::after {
         transition: none !important;
