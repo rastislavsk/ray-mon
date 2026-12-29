@@ -19,6 +19,15 @@ export const TERAZ_SCENA_TEXTS = {
     },
 };
 
+export const NEZNAME = '–';
+
+const SVIETI_KW = 0.05;
+
+export function vyrobaPreDom(meraneKw, odhadKw) {
+    if (typeof meraneKw === 'number' && Number.isFinite(meraneKw)) return Math.max(0, meraneKw);
+    return typeof odhadKw === 'number' && odhadKw < SVIETI_KW ? 0 : null;
+}
+
 const LUCE_MAX = 7;
 const BODY_MAX = 3;
 
@@ -26,16 +35,16 @@ const medzi = (n, od, po) => Math.max(od, Math.min(po, n));
 
 export function scenaModel({ vyrobaKw, odhad, sietKw }) {
     const kw = Math.max(0, Number.isFinite(vyrobaKw) ?  (vyrobaKw) : 0);
-    const svieti = kw >= 0.05;
+    const svieti = kw >= SVIETI_KW;
     const vyroba = svieti ? `${odhad ? '~' : ''}${fmt1(kw)}` : null;
-    const dom = sietKw === null ? null : fmt1(Math.max(0, kw - sietKw));
+    const dom = domOf(vyrobaPreDom(odhad ? null : vyrobaKw, vyrobaKw), sietKw);
     const tok = tokSiete(sietKw);
     const siet = tok && sietKw !== null ? { smer: tok.smer, kw: fmt1(Math.abs(sietKw)) } : null;
     return {
         vyroba,
         dom,
         siet,
-        cisla: cislaOf(vyrobaKw, odhad, vyroba, dom, siet),
+        cisla: { slnko: slnkoOf(vyrobaKw, odhad, vyroba), ...(sietKw === null ? { dom: null, siet: null } : sietOf(dom, siet)) },
         luce: svieti ? medzi(Math.round(kw * 1.15), 1, LUCE_MAX) : 0,
         jas: svieti ? Math.round(Math.min(1, 0.35 + kw / 7) * 100) / 100 : 0,
         body: siet && sietKw !== null ? medzi(Math.ceil(Math.abs(sietKw) / 1.6), 1, BODY_MAX) : 0,
@@ -43,11 +52,14 @@ export function scenaModel({ vyrobaKw, odhad, sietKw }) {
     };
 }
 
-function cislaOf(vyrobaKw, odhad, vyroba, dom, siet) {
-    const nula = fmt1(0);
-    const slnko = Number.isFinite(vyrobaKw) ? (vyroba ?? `${odhad ? '~' : ''}${nula}`) : null;
-    const sietCislo = dom === null ? null : siet ? { k: siet.smer, kw: siet.kw } : { k: 'nula', kw: nula };
-    return { slnko, dom, siet: sietCislo };
+const domOf = (vyrobaKw, sietKw) => (sietKw === null || vyrobaKw === null ? null : fmt1(Math.max(0, vyrobaKw - sietKw)));
+
+function slnkoOf(vyrobaKw, odhad, vyroba) {
+    return Number.isFinite(vyrobaKw) ? (vyroba ?? `${odhad ? '~' : ''}${fmt1(0)}`) : null;
+}
+
+function sietOf(dom, siet) {
+    return { dom: dom ?? NEZNAME, siet: siet ? { k: siet.smer, kw: siet.kw } : { k: 'nula', kw: fmt1(0) } };
 }
 
 function popisOf(vyroba, odhad, dom, siet) {

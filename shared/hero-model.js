@@ -1,10 +1,11 @@
-import { powerThresholds, STALE_PV_MS, STALE_PV_SUN_DEG } from './config.js';
+import { MENIC_MLCI_MIN, powerThresholds, STALE_PV_MS, STALE_PV_SUN_DEG } from './config.js';
 import { dayKwAt, realCurveBoundary } from './chart-model.js';
 import { minutesToTimeStr, pad2 } from './format.js';
 import { localMinutes, solarPosition } from './solar.js';
 import { planAt } from './day-plan.js';
 import { getSlotMessage, STAV_SLOVO, voiceTexts } from './messages-core.js';
 import { neplatiOf } from './pristup.js';
+import { lenPozera } from './zdroje.js';
 
 export function freshPowerKw({ now, pv, site, pokusAt }) {
     if (!pv || !Number.isFinite(pv.realTimePowerKw)) return null;
@@ -52,10 +53,15 @@ export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
 export function stavMerania(s) {
     const base = { cas: '', neplati: null, pricina: null, mlci: null };
     if (s.pv) {
+        const poradit = lenPozera(s.zdroj) ? {} : { znovaPripoj:  (true) };
         const f = pvFreshness({ now: s.now, pv: s.pv, site: s.site, pokusAt: s.pokusAt });
-        if (f.pricina) return { ...base, druh: 'zastarane', cas: f.time, pricina: f.pricina, mlci: f.mlci };
+        if (f.pricina) {
+            const dlho = f.pricina === 'menic' && (f.mlci ?? 0) >= MENIC_MLCI_MIN;
+            return { ...base, druh: 'zastarane', cas: f.time, pricina: f.pricina, mlci: f.mlci, ...(dlho ? poradit : {}) };
+        }
         if (f.spi) return { ...base, druh: 'spi', cas: f.time, mlci: f.mlci };
-        return { ...base, druh: freshPowerKw(s) === null ? 'neprislo' : 'zive', cas: f.time };
+        if (freshPowerKw(s) === null) return { ...base, druh: 'neprislo', cas: f.time, bezVykonu: true, ...poradit };
+        return { ...base, druh: 'zive', cas: f.time };
     }
     const neplati = neplatiOf(s);
     if (neplati) return { ...base, druh: 'znova', neplati };

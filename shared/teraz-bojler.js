@@ -120,6 +120,7 @@ export const TERAZ_BOJLER_TEXTS = {
         odbery: 'zvyčajné odbery',
     },
     tokNadpis: 'Elektrina teraz',
+    nevie: 'bez merania',
     tokPod: 'meranie elektromera o',
     panely: 'panely',
     dom: 'dom',
@@ -139,11 +140,11 @@ export function tokDetail({ vyrobaKw, sietKw, meraneAt }, now, tz) {
     const tok = tokSiete(sietKw);
     if (!tok || typeof sietKw !== 'number') return null;
     const T = TERAZ_BOJLER_TEXTS;
-    const vyroba = Math.max(0, vyrobaKw ?? 0);
-    const dom = Math.max(0, vyroba - sietKw);
+    const vyroba = vyrobaKw === null ? null : Math.max(0, vyrobaKw);
+    const kw = (v) => (v === null ? '–' : `${fmt1(v)} kW`);
     const uzly = [
-        { id:  ('slnko'), kw: `${fmt1(vyroba)} kW`, l: T.panely },
-        { id:  ('dom'), kw: `${fmt1(dom)} kW`, l: T.dom },
+        { id:  ('slnko'), kw: kw(vyroba), l: T.panely },
+        { id:  ('dom'), kw: kw(vyroba === null ? null : Math.max(0, vyroba - sietKw)), l: T.dom },
         { id:  ('stlp'), kw: tok.kw, l: tok.slovo },
     ];
     return {
@@ -151,9 +152,9 @@ export function tokDetail({ vyrobaKw, sietKw, meraneAt }, now, tz) {
         pod: `${T.tokPod} ${cas(meraneAt, now, tz)}`,
         smer: tok.smer,
         uzly,
-        krokSlnko: vyroba >= 0.05 ? krok(vyroba) : null,
+        krokSlnko: vyroba !== null && vyroba >= 0.05 ? krok(vyroba) : null,
         krokSiet: krok(Math.abs(sietKw)),
-        popis: uzly.map((u) => `${u.l} ${u.kw}`).join(', '),
+        popis: uzly.map((u) => `${u.l} ${u.kw === '–' ? T.nevie : u.kw}`).join(', '),
     };
 }
 

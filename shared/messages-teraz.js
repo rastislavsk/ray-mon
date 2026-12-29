@@ -319,7 +319,7 @@ export function stavMeraniaSlovo(stav) {
     return stav.druh === 'spi' ? 'menič spí' : '';
 }
 
-function stojiText(stav) {
+function stojiText(stav, w) {
     const mlci = stav.mlci ?? null;
     if (stav.druh === 'spi')
         return {
@@ -342,8 +342,17 @@ function stojiText(stav) {
             : `Menič mlčí od ${stav.cas}, už ${countdownText(mlci)}, hoci slnko svieti.`;
     return {
         nadpis: 'Meranie je zastarané',
-        text: `${odkedy} Karty zatiaľ rátajú s predpoveďou. Býva za tým výpadok internetu pri meniči alebo u výrobcu – appka to skúša ďalej sama.`,
+        text: `${odkedy} Karty zatiaľ rátajú s predpoveďou. Býva za tým výpadok internetu pri meniči alebo u výrobcu – appka to skúša ďalej sama.${stav.znovaPripoj ? ` Ak ${w.mas} nový menič, ${w.pripoj} meranie znova v Nastavení.` : ''}`,
         tlacidlo: '',
+    };
+}
+
+function bezVykonuText(stav, w) {
+    const rada = ` Ak to trvá celé hodiny alebo ${w.mas} nový menič, ${w.pripoj} meranie znova v Nastavení.`;
+    return {
+        nadpis: 'Menič neposiela výkon',
+        text: `Spojenie s výrobcom funguje, ale výkon meniča v dátach chýba. Karty rátajú s predpoveďou a appka to skúša ďalej.${stav.znovaPripoj ? rada : ''}`,
+        tlacidlo: stav.znovaPripoj ? 'Pripojiť znova ›' : '',
     };
 }
 
@@ -358,8 +367,9 @@ export function stavMeraniaText(stav, voice = 'drzy') {
             };
         case 'spi':
         case 'zastarane':
-            return stojiText(stav);
+            return stojiText(stav, w);
         case 'neprislo':
+            if (stav.bezVykonu) return bezVykonuText(stav, w);
             return {
                 nadpis: 'Meranie neprišlo',
                 text: `Appka sa na meranie pýtala, ale odpoveď neprišla. Karty rátajú s predpoveďou. O chvíľu to skúsi znova, ${w.nemusis} nič robiť.`,
@@ -388,6 +398,7 @@ const STAV_SLOVA = {
     zadal: 'si zadal',
     nepripojis: 'nepripojíš',
     pripoj: 'pripoj',
+    mas: 'máš',
 };
 const STAV_SLOVA_SLUSNE = {
     tvoja: 'vaša',
@@ -397,4 +408,5 @@ const STAV_SLOVA_SLUSNE = {
     zadal: 'ste zadali',
     nepripojis: 'nepripojíte',
     pripoj: 'pripojte',
+    mas: 'máte',
 };

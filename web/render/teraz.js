@@ -18,7 +18,7 @@ import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-
 import { klucOkna, zasuvkyMeraju } from '../../shared/nastavenie-zasuvky.js';
 import { localDateKey, localMinutes } from '../../shared/solar.js';
 import { pripomienkaCien, textBubliny } from '../../shared/tarifa-pripomienka.js';
-import { oknaSvietia, scenaModel } from '../../shared/teraz-scena.js';
+import { oknaSvietia, scenaModel, vyrobaPreDom } from '../../shared/teraz-scena.js';
 import { farbaSvetla, rgbNaHs, stavSvetla, svieti, SVETLO_TEXTS } from '../../shared/svetlo.js';
 import { IZBA_TEXTS, izbaPanel, pohodlieZ } from '../../shared/izba.js';
 import { VONKU_TEXTS } from '../../shared/vonku.js';
@@ -472,9 +472,10 @@ function renderTokPole(s, co, dom) {
     dom.tzTok.disabled = !!co.den || !s.siet;
 }
 
-function renderTokSheet(state, dom) {
+function renderTokSheet(state, model, dom) {
     const m = state.tzChip === 'tok' ? meranieToku(state) : null;
-    const d = m ? tokDetail(m, state.now, state.site.timezone) : null;
+    const vyrobaKw = vyrobaPreDom(m?.vyrobaKw, 'vykon' in model ? model.vykon : null);
+    const d = m ? tokDetail({ ...m, vyrobaKw }, state.now, state.site.timezone) : null;
     if (d) {
         setHtml(dom.tzTokIco, tokIcon('dom'));
         setText(dom.tzTokTtl, d.nadpis);
@@ -734,7 +735,7 @@ export function renderTeraz(state, dom) {
     renderAutoSheet(state, dom);
     renderKlimaSheet(state, dom);
     renderZasuvkySheet(state, dom);
-    renderTokSheet(state, dom);
+    renderTokSheet(state, m, dom);
     renderSvetloSheet(state, dom);
     renderVonkuSheet(state, dom);
 }

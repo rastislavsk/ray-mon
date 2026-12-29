@@ -997,6 +997,7 @@ export const TIMEOUT = {
 export const VYROBCA_RETRY = { attempts: 2, delayMs: 500, timeoutMs: 5 * 1000 };
 
 export const STALE_PV_MS = 20 * 60 * 1000;
+export const MENIC_MLCI_MIN = 2 * 60;
 
 export const SPAT = { bublinaMs: 2000 };
 

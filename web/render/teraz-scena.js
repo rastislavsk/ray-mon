@@ -1,4 +1,5 @@
 import { escapeHtml } from '../../shared/format.js';
+import { NEZNAME } from '../../shared/teraz-scena.js';
 import { tokIcon } from './icons.js';
 
 export const SCENA = { w: 330, h: 234 };
@@ -125,7 +126,8 @@ const SVG = `<svg viewBox="0 0 ${SCENA.w} ${SCENA.h}" preserveAspectRatio="xMidY
 
 export function tokPoleHtml(s, { jednotka = 'kW', stoji = false } = {}) {
     const { slnko, dom, siet } = s.cisla;
-    const uzol = (id, v, k) => `<span class="tp-u" data-k="${k}">${tokIcon(id)}<b>${escapeHtml(v)}</b><small>${jednotka}</small></span>`;
+    const uzol = (id, v, k) =>
+        `<span class="tp-u" data-k="${k}">${tokIcon(id)}<b>${escapeHtml(v)}</b>${v === NEZNAME ? '' : `<small>${jednotka}</small>`}</span>`;
     const ved = (smer) =>
         smer
             ? `<span class="tp-v" data-smer="${smer}"${stoji ? ' data-stoji' : ''}>${stoji ? '' : '<i class="tp-imp"></i>'}<i class="tp-sipka"></i></span>`
