@@ -17,12 +17,13 @@ export function krivkaZBodov(body, now, tz) {
     };
 }
 
-export function krivkaDnes(krivka, kw, now, tz) {
+export function krivkaDnes(krivka, kw, now, tz, meraneAt = now) {
     if (!krivka || krivka.den !== localDateKey(now, tz) || !Array.isArray(krivka.body) || !krivka.body.length) return [];
     const hour = ( min) => Number((min / 60).toFixed(4));
     const body = krivka.body.map(([min, v]) => ({ hour: hour(min), kw: v }));
-    const teraz = localMinutes(now, tz);
-    if (kw !== null && teraz > krivka.body[krivka.body.length - 1][0]) body.push({ hour: hour(teraz), kw });
+    const teraz = localMinutes(meraneAt, tz);
+    if (kw !== null && localDateKey(meraneAt, tz) === krivka.den && teraz > krivka.body[krivka.body.length - 1][0])
+        body.push({ hour: hour(teraz), kw });
     return body;
 }
 

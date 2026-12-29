@@ -26,17 +26,24 @@ function casPosudku(hodiny, updated, pokusAt) {
     return new Date(Math.min(hodiny.getTime(), Math.max(pokusAt, updated.getTime())));
 }
 
+function poslednyRaz(pv, now, nowMinutes, tz) {
+    const bod = realCurveBoundary(pv.realCurveToday, nowMinutes);
+    const zKrivky = { measured: bod, mlci: bod === null ? null : nowMinutes - bod };
+    const at = pv.measuredAt ? Date.parse(pv.measuredAt) : NaN;
+    if (!Number.isFinite(at)) return zKrivky;
+    const vek = Math.max(0, Math.floor((now.getTime() - at) / 60000));
+    if (zKrivky.mlci !== null && zKrivky.mlci >= vek) return zKrivky;
+    return { measured: vek ? localMinutes(new Date(at), tz) : nowMinutes, mlci: vek };
+}
+
 export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
     const updated = new Date(pv.updatedAt);
     const now = casPosudku(hodiny, updated, pokusAt);
     const nowMinutes = localMinutes(now, site.timezone);
     const fetchStale = now.getTime() - updated.getTime() > STALE_PV_MS;
-    const measured =
-        realCurveBoundary(pv.realCurveToday, nowMinutes) ??
-        (pv.measuredAt ? Math.min(localMinutes(new Date(pv.measuredAt), site.timezone), nowMinutes) : null);
+    const { measured, mlci } = poslednyRaz(pv, now, nowMinutes, site.timezone);
     const windowStart = new Date(now.getTime() - STALE_PV_MS);
     const sunUp = solarPosition(windowStart, site.lat, site.lon).elevationDeg > STALE_PV_SUN_DEG;
-    const mlci = measured === null ? null : nowMinutes - measured;
     const quiet = mlci === null || mlci * 60000 > STALE_PV_MS;
     const pricina = fetchStale ? 'spojenie' : sunUp && quiet ? 'menic' : null;
     const time = minutesToTimeStr(measured === null ? localMinutes(updated, site.timezone) : measured);
