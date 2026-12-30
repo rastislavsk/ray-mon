@@ -31,10 +31,8 @@ import { initOznamZosulad, initOznamZrkadlo, oznamStav } from './web/oznamenia.j
 import { initOznamKlik } from './web/oznamenia-klik.js';
 import { initHesloOko } from './web/heslo-oko.js';
 import { initBezZoomu } from './web/bez-zoomu.js';
-import { obnovOznamBojlera } from './web/bojler-oznam.js';
-import { obnovOznamAuta } from './web/auto-nabija.js';
-import { initVetraniePecat, obnovOznamVetrania } from './web/vetranie.js';
-import { obnovOznamZasuvky } from './web/zasuvka-oznam.js';
+import { initOznamDomacnosti } from './web/oznam-domacnosti.js';
+import { initVetraniePecat } from './web/vetranie.js';
 import { collectDom } from './web/dom.js';
 import { initChyba } from './web/chyba.js';
 import { initCenyBublina, initCenyPripomienka } from './web/ceny-pripomienka.js';
@@ -89,10 +87,7 @@ const store = createStore(
 initUrlMirror(store);
 initOznamZrkadlo(store, './');
 initOznamZosulad(store);
-obnovOznamBojlera(store);
-obnovOznamAuta(store);
-obnovOznamZasuvky(store);
-obnovOznamVetrania(store);
+initOznamDomacnosti(store);
 initVetraniePecat(store);
 initCenyPripomienka(store);
 initCenyBublina(store, dom);

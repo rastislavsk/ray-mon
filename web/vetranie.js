@@ -1,33 +1,11 @@
-import { VETRANIE, WORKER_VETRANIE_OZNAM_URL } from '../shared/config.js';
+import { VETRANIE } from '../shared/config.js';
 import { znackaVetrania } from '../shared/vetranie.js';
 import { akciaVetrania } from './data.js';
-import { odberSTextom, posliSOdberom } from './oznamenia.js';
-import { saveVetranieOznam } from './storage.js';
 
 const pecatNb = (store) => {
     const { zdroj } = store.get();
     return zdroj?.sposob === 'huawei-northbound' ? zdroj.pecat : null;
 };
-
-export async function zmenOznamVetrania(store, on) {
-    const pecat = pecatNb(store);
-    if (!pecat || store.get().vetranieOznamStav === 'uklada') return;
-    store.setState({ vetranieOznamStav: 'uklada' });
-    const odber = await odberSTextom(on);
-    const jeOdber = odber !== null && typeof odber !== 'string';
-    const ok = jeOdber ? await posliSOdberom(WORKER_VETRANIE_OZNAM_URL, { pecat, ...odber, on }) : !on;
-    if (ok) saveVetranieOznam(on);
-    store.setState(
-        ok ? { vetranieOznam: on, vetranieOznamStav: null } : { vetranieOznamStav: odber === 'zakazane' ? 'zakazane' : 'chyba' },
-    );
-}
-
-export async function obnovOznamVetrania(store) {
-    const pecat = pecatNb(store);
-    if (!pecat || !store.get().vetranieOznam) return;
-    const odber = await odberSTextom(false);
-    if (odber && typeof odber !== 'string') await posliSOdberom(WORKER_VETRANIE_OZNAM_URL, { pecat, ...odber, on: true });
-}
 
 export function initVetraniePecat(store) {
     if (!('caches' in window)) return;

@@ -22,6 +22,7 @@ import {
     OPRAVA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
     ODBER_STORAGE_KEY,
+    ODBER_ZMENA_STORAGE_KEY,
     OZNAMENIA_STORAGE_KEY,
     PREDPOVED_HIST_STORAGE_KEY,
     PRISTUP_STORAGE_KEY,
@@ -51,6 +52,7 @@ import { teplomerZ } from '../shared/nastavenie-bojler.js';
 import { klimaNastZ } from '../shared/nastavenie-klima.js';
 import { pohodlieZ } from '../shared/izba.js';
 import { parseRanna } from '../shared/den-trieda.js';
+import { odberZmenaZ } from '../shared/oznam-stav.js';
 import { parseOznamenia } from '../shared/oznamenia.js';
 import { parseUlozenyModel } from '../shared/radar-data.js';
 import { parseOdmietnutie } from '../shared/pristup.js';
@@ -278,6 +280,9 @@ export function loadOznamenia() {
 export function saveOznamenia(o) {
     return write(OZNAMENIA_STORAGE_KEY, JSON.stringify(o));
 }
+
+export const loadOdberZmena = () => readJson(ODBER_ZMENA_STORAGE_KEY, odberZmenaZ, null);
+export const saveOdberZmena = (z) => (z ? write(ODBER_ZMENA_STORAGE_KEY, JSON.stringify(z)) : removeAll([ODBER_ZMENA_STORAGE_KEY]));
 
 export function loadOdberAt() {
     const at = Number(read(ODBER_STORAGE_KEY));

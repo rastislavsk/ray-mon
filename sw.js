@@ -1,4 +1,5 @@
 import {
+    ODBERY,
     OZNAMENIA,
     openMeteoUrl,
     VETRANIE,
@@ -104,14 +105,20 @@ async function klik(action, data) {
 
 async function obnovOdber(e) {
     const z = await citaj(OZNAMENIA.mirror, null);
-    if (!z) return;
+    const cache = await caches.open(ODBERY.cache);
+    const o = (await (await cache.match(ODBERY.subor))?.json()) ?? null;
+    if (!z && !o) return;
     const sub =
         e.newSubscription ??
         (await self.registration.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: vapidKeyBytes() }));
-    await ziskaj(WORKER_OZNAMENIA_URL, {
-        method: 'POST',
-        body: JSON.stringify({ endpoint: sub.endpoint, on: true, hour: z.hour, tz: z.site.timezone }),
-    });
+    const { endpoint } = sub;
+    const { keys } = sub.toJSON();
+    const posli = (url, telo) => ziskaj(url, { method: 'POST', body: JSON.stringify(telo) }).then((r) => r.ok);
+    const ranne = z ? posli(WORKER_OZNAMENIA_URL, { endpoint, on: true, hour: z.hour, tz: z.site.timezone }) : null;
+    const domacnost = (o?.poslat ?? []).map(({ url, telo }) => posli(url, { ...telo, endpoint, keys, predosly: o.endpoint }));
+    const [, ...prijate] = await Promise.allSettled([ranne, ...domacnost]);
+    if (o && prijate.every((r) => r.status === 'fulfilled' && r.value))
+        await cache.put(ODBERY.subor, new Response(JSON.stringify({ ...o, endpoint })));
 }
 
 self.addEventListener('install', () => self.skipWaiting());

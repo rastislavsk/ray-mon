@@ -1,3 +1,4 @@
+import { chybaOznamu } from './oznam-stav.js';
 import { ZASUVKA } from './config.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { klimaUkaz } from './klima.js';
@@ -131,7 +132,6 @@ function pripojenia(s, id) {
 }
 
 function oznamOkna(s, okno) {
-    const chyba = (stav, T) => (stav === 'zakazane' ? T.zakazane : stav === 'chyba' ? T.chyba : '');
     if (okno === 'bojler') {
         const T = TERAZ_BOJLER_TEXTS.oznam;
         const termin = s.bojler ? terminObjem(s.bojler).termin : null;
@@ -150,7 +150,7 @@ function oznamOkna(s, okno) {
                       ]),
             ],
             busy: s.bojlerOznamStav === 'uklada' || s.bojlerTerminOznamStav === 'uklada',
-            chyba: chyba(s.bojlerOznamStav, T) || chyba(s.bojlerTerminOznamStav, T),
+            chyba: chybaOznamu(s.bojlerOznamStav, T) || chybaOznamu(s.bojlerTerminOznamStav, T),
         };
     }
     if (okno === 'auto') {
@@ -162,7 +162,7 @@ function oznamOkna(s, okno) {
                 { key: 'k', label: T.oznamK, small: '', on: o.k },
             ],
             busy: s.autoOznamStav === 'uklada',
-            chyba: chyba(s.autoOznamStav, T),
+            chyba: chybaOznamu(s.autoOznamStav, T),
         };
     }
     if (ZASUVKA.veci.includes(okno)) {
@@ -170,7 +170,7 @@ function oznamOkna(s, okno) {
         return {
             prepinace: [{ key: 'zasuvka', label: T.oznam, small: DOMA_TEXTS.zasuvkaOznamPozn, on: s.zasuvkaOznam ?? false }],
             busy: s.zasuvkaOznamStav === 'uklada',
-            chyba: chyba(s.zasuvkaOznamStav, T),
+            chyba: chybaOznamu(s.zasuvkaOznamStav, T),
         };
     }
     return { prepinace: [], busy: false, chyba: '' };

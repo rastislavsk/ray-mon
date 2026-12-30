@@ -8,6 +8,7 @@ import { localDateKey } from '../shared/solar.js';
 import { potvrdCeny } from '../shared/tarifa-pripomienka.js';
 import { bezCasti, castiNahrad, vyriesene } from '../shared/oprava.js';
 import { loadRytmus, saveNahrady, savePripojPamat, saveRytmus, saveSettings, saveSite } from './storage.js';
+import { zmenaElektrarne } from './oznam-domacnosti.js';
 
 function numberOf(input) {
     const text = input.value.trim().replace(',', '.');
@@ -54,6 +55,7 @@ export function applySettings(store, next, refresh, extra = {}, krok = null) {
         ...(novePripojenie(store.get().zdroj, next.zdroj) ? { meranieBublina: 'pripojene' } : {}),
         ...extra,
     });
+    zmenaElektrarne( (store), s.zdroj);
 }
 
 function ulozPolohu(store, site, refresh, extra) {

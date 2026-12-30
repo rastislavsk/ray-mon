@@ -23,11 +23,9 @@ import { prepniSpotrebic } from '../shared/doma.js';
 import { nsOkno } from '../shared/nastavenie-doma.js';
 import { klucOkna } from '../shared/nastavenie-zasuvky.js';
 import { initZasuvky } from './nastavenie-zasuvky.js';
-import { zmenOznamAuta } from './auto-nabija.js';
-import { zmenOznamBojlera } from './bojler-oznam.js';
-import { zmenOznamZasuvky } from './zasuvka-oznam.js';
+import { zmenOznam, zmenOznamAuta } from './oznam-domacnosti.js';
 import { klucSkriptu, ulozHranicuBojlera, ulozTerminBojlera, zdielajPecat } from './data.js';
-import { nastavOznamenia, vypniOznamenia } from './oznamenia.js';
+import { nastavOznamenia, vymazOznamenia } from './oznamenia.js';
 import { initOdhlasenie } from './odhlasenie.js';
 import { zacniOdznova } from './ucenie.js';
 import { zmenCiel } from './klima-riadenie.js';
@@ -136,9 +134,9 @@ function initOkno(store, dom) {
         if (!(btn instanceof HTMLButtonElement) || btn.disabled) return;
         const s = store.get();
         const key = btn.dataset.oznam;
-        if (key === 'bojler') zmenOznamBojlera(store, !s.bojlerOznam);
-        else if (key === 'bojlerTermin') zmenOznamBojlera(store, !s.bojlerTerminOznam, 'termin');
-        else if (key === 'zasuvka') zmenOznamZasuvky(store, !s.zasuvkaOznam);
+        if (key === 'bojler') zmenOznam(store, 'bojler', !s.bojlerOznam);
+        else if (key === 'bojlerTermin') zmenOznam(store, 'termin', !s.bojlerTerminOznam);
+        else if (key === 'zasuvka') zmenOznam(store, 'zasuvka', !s.zasuvkaOznam);
         else if (key === 'z' || key === 'k') zmenOznamAuta(store, key, !(s.autoOznam ?? { z: false, k: false })[key]);
     });
 }
@@ -404,7 +402,7 @@ function initAppSheets(store, dom, refresh) {
         store.setState(sharePecat ? { sharePecat } : { ...bezMerania, shareKioskFail: true });
     });
     dom.nsResetOk.addEventListener('click', async () => {
-        await vypniOznamenia();
+        await vymazOznamenia();
         clearStored();
         history.replaceState(null, '', location.pathname + location.search);
         location.reload();

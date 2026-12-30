@@ -1,6 +1,6 @@
-import { OZNAMENIA, WORKER_OZNAMENIA_URL } from '../shared/config.js';
+import { ODBERY, OZNAMENIA, VETRANIE, WORKER_OZNAMENIA_URL } from '../shared/config.js';
 import { odberTrebaObnovit, vapidKeyBytes } from '../shared/oznamenia.js';
-import { loadOdberAt, saveOdberAt, saveOznamenia } from './storage.js';
+import { loadOdberAt, loadVymazane, saveOdberAt, saveOznamenia } from './storage.js';
 
 const APPKY = ['./', 'obloha/'];
 
@@ -35,9 +35,13 @@ async function odbery() {
 
 const odber = async () => (await odbery())[0]?.sub ?? null;
 
-async function zrusOdber(sub) {
+async function zrusRanne(sub) {
     const body = JSON.stringify({ endpoint: sub.endpoint, on: false });
-    await doLimitu(fetch(WORKER_OZNAMENIA_URL, { method: 'POST', body })).catch(() => null);
+    return (await doLimitu(fetch(WORKER_OZNAMENIA_URL, { method: 'POST', body })).catch(() => null))?.ok === true;
+}
+
+async function zrusOdber(sub) {
+    await zrusRanne(sub);
     await doLimitu(sub.unsubscribe());
 }
 
@@ -81,20 +85,39 @@ export async function odberSTextom(pytaj) {
             if ((await Notification.requestPermission()) !== 'granted') return 'zakazane';
             sub = await prihlas('./');
         }
-        const keys = sub.toJSON().keys;
-        return keys?.p256dh && keys.auth ? { endpoint: sub.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } : 'chyba';
+        return sKlucmi(sub);
     } catch {
         return 'chyba';
     }
 }
 
-export async function posliSOdberom(url, body) {
+function sKlucmi(sub) {
+    const keys = sub.toJSON().keys;
+    return keys?.p256dh && keys.auth ? { endpoint: sub.endpoint, keys: { p256dh: keys.p256dh, auth: keys.auth } } : 'chyba';
+}
+
+export async function odberPriStarte() {
+    if (oznamStav() !== 'ok' || Notification.permission !== 'granted') return 'zakazane';
     try {
-        return (await doLimitu(fetch(url, { method: 'POST', body: JSON.stringify(body) }))).ok;
+        const sub = await odber();
+        if (sub) return sKlucmi(sub);
+        return navigator.onLine ? sKlucmi(await prihlas('./')) : 'offline';
     } catch {
-        return false;
+        return navigator.onLine ? 'chyba' : 'offline';
     }
 }
+
+export async function zapisOdber(url, body) {
+    try {
+        const { ok, status } = await doLimitu(fetch(url, { method: 'POST', body: JSON.stringify(body) }));
+        if (ok) return 'ok';
+        return status === 409 ? 'plno' : status === 400 || status === 403 ? 'odmietnute' : 'chyba';
+    } catch {
+        return 'chyba';
+    }
+}
+
+export const posliSOdberom = async (url, body) => (await zapisOdber(url, body)) === 'ok';
 
 function cakajNaAktivny(reg) {
     return new Promise((resolve) => {
@@ -104,19 +127,34 @@ function cakajNaAktivny(reg) {
     });
 }
 
-export async function vypniOznamenia() {
+async function vypniRanne() {
     try {
-        for (const { sub } of await doLimitu(odbery())) await zrusOdber(sub);
-        if ('caches' in window) await doLimitu(caches.delete(OZNAMENIA.cache));
+        for (const { sub } of await doLimitu(odbery())) if (!(await zrusRanne(sub))) return false;
     } catch {
+        return false;
     }
+    await zmazCache(OZNAMENIA.cache);
+    return true;
+}
+
+const zmazCache = async (meno) => {
+    if ('caches' in window) await doLimitu(caches.delete(meno)).catch(() => null);
+};
+
+export async function vymazOznamenia() {
+    for (const meno of [OZNAMENIA.cache, ODBERY.cache, VETRANIE.cache]) await zmazCache(meno);
+    for (const { sub } of await doLimitu(odbery()).catch(() => [])) await zrusOdber(sub).catch(() => null);
 }
 
 export async function nastavOznamenia(o, zmena, { app, timeZone }) {
     const next = { ...o, ...zmena };
      let stav = oznamStav();
-    if (zmena.on === false) await vypniOznamenia();
-    else if (next.on && (zmena.on === true || (zmena.hour !== undefined && zmena.hour !== o.hour))) {
+    if (zmena.on === false) {
+        if (!(await vypniRanne())) {
+            next.on = true;
+            stav = 'chyba';
+        }
+    } else if (next.on && (zmena.on === true || (zmena.hour !== undefined && zmena.hour !== o.hour))) {
         const res = await zapniOznamenia({ app, hour: next.hour, timeZone });
         stav = res === 'zatvorene' ? 'ok' : res;
         if (res !== 'ok' && zmena.on === true) next.on = false;
@@ -127,17 +165,31 @@ export async function nastavOznamenia(o, zmena, { app, timeZone }) {
 }
 
 export async function initOznamZosulad(store) {
-    const o = store.get().oznamenia;
-    if (!o.on) return;
-    const granted = 'Notification' in window && Notification.permission === 'granted';
-    const sub = granted ? await odber().catch(() => null) : null;
-    if (sub) {
-        if (odberTrebaObnovit(loadOdberAt(), Date.now())) await posliOdber(sub, o.hour, store.get().site.timezone).catch(() => false);
-        return;
+    if (store.get().known === 'nic' && loadVymazane()) return vymazOznamenia();
+    if (!store.get().oznamenia.on) return;
+    const bol = await odber().catch(() => null);
+    const teraz = await odberPriStarte();
+    if (teraz === 'offline') return;
+    if (typeof teraz !== 'string') {
+        if (!bol || odberTrebaObnovit(loadOdberAt(), Date.now())) ranneCaka = true;
+        return dorucRanne(store);
     }
     const next = { ...store.get().oznamenia, on: false };
     saveOznamenia(next);
-    store.setState({ oznamenia: next });
+    store.setState({ oznamenia: next, oznamStav: teraz });
+}
+
+let ranneCaka = false;
+let ranneNaposledy = 0;
+
+async function dorucRanne(store) {
+    if (!ranneCaka || Date.now() - ranneNaposledy < ODBERY.znovaMs) return;
+    ranneNaposledy = Date.now();
+    const { oznamenia: o, site } = store.get();
+    const sub = o.on ? await odber().catch(() => null) : null;
+    if (!sub || !(await posliOdber(sub, o.hour, site.timezone).catch(() => false))) return;
+    const s = store.get();
+    if (s.site.timezone === site.timezone && s.oznamenia.hour === o.hour) ranneCaka = false;
 }
 
 export function initOznamZrkadlo(store, app) {
@@ -173,13 +225,17 @@ export function initOznamZrkadlo(store, app) {
             .catch(() => {
                 posledne = '';
             });
-        if (pasmo && pasmo !== s.site.timezone)
-            odber()
-                .then((sub) => sub && posliOdber(sub, hour, s.site.timezone))
-                .catch(() => null);
+        if (pasmo && pasmo !== s.site.timezone) {
+            ranneCaka = true;
+            ranneNaposledy = 0;
+            saveOdberAt(0);
+        }
         pasmo = s.site.timezone;
     };
     mirror(store.get());
-    store.subscribe(mirror);
+    store.subscribe((s) => {
+        mirror(s);
+        void dorucRanne(store);
+    });
 }
 

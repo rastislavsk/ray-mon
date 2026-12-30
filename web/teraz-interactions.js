@@ -4,10 +4,8 @@ import { localDateKey, localMinutes } from '../shared/solar.js';
 import { rytmusSBojlerom } from '../shared/zdroje.js';
 import { zladBehy } from './bezi-spolocne.js';
 import { ulozRezimBojlera } from './data.js';
-import { zmenOznamBojlera } from './bojler-oznam.js';
-import { zmenOznamZasuvky } from './zasuvka-oznam.js';
-import { zapisVetranie, zmenOznamVetrania } from './vetranie.js';
-import { zmenOznamAuta } from './auto-nabija.js';
+import { zmenOznam, zmenOznamAuta } from './oznam-domacnosti.js';
+import { zapisVetranie } from './vetranie.js';
 import { objednajKoniec } from './koniec.js';
 import { stepBack } from './nav-back.js';
 import { klucOkna } from '../shared/nastavenie-zasuvky.js';
@@ -46,12 +44,12 @@ export function initTeraz(store, dom, refresh) {
         const btn = e.target instanceof Element ? e.target.closest('[data-bojler-rezim]') : null;
         if (btn instanceof HTMLElement) zmenRezim(store, btn.dataset.bojlerRezim === 'rucne');
     });
-    dom.tzBojlerOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerOznam));
-    dom.tzBojlerTerminOznam.addEventListener('click', () => zmenOznamBojlera(store, !store.get().bojlerTerminOznam, 'termin'));
+    dom.tzBojlerOznam.addEventListener('click', () => zmenOznam(store, 'bojler', !store.get().bojlerOznam));
+    dom.tzBojlerTerminOznam.addEventListener('click', () => zmenOznam(store, 'termin', !store.get().bojlerTerminOznam));
     dom.tzBojlerVarBtn.addEventListener('click', () =>
         store.setState({ ...panelChange(store.get().panel, 'nastavenie'), nsOpen: 'doma', appSheet: 'bojler' }),
     );
-    dom.tzVecOznam.addEventListener('click', () => zmenOznamZasuvky(store, !store.get().zasuvkaOznam));
+    dom.tzVecOznam.addEventListener('click', () => zmenOznam(store, 'zasuvka', !store.get().zasuvkaOznam));
     initSheet(dom.tzAutoSheet, () => stepBack(store, { tzVec: null }));
     initSheet(dom.tzKlimaSheet, () => stepBack(store, { tzVec: null }));
     dom.tzVetranieBtn.addEventListener('click', () => {
@@ -63,7 +61,7 @@ export function initTeraz(store, dom, refresh) {
         if (!(btn instanceof HTMLElement)) return;
         zapisVetranie(store, { co: 'odpoved', id: Number(btn.dataset.vt), ano: btn.dataset.ano === 'true' });
     });
-    dom.tzVetranieOznam.addEventListener('click', () => zmenOznamVetrania(store, !store.get().vetranieOznam));
+    dom.tzVetranieOznam.addEventListener('click', () => zmenOznam(store, 'vetranie', !store.get().vetranieOznam));
     initSheet(dom.tzZasuvkySheet, () => stepBack(store, { tzVec: klucOkna(store.get().tzVec) ? 'zasuvky' : null }));
     dom.tzZasuvkyZoznam.addEventListener('click', (e) => {
         const btn = e.target instanceof Element ? e.target.closest('[data-zv]') : null;

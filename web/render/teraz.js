@@ -1,3 +1,4 @@
+import { chybaOznamu } from '../../shared/oznam-stav.js';
 import { spotrebicePlanu } from '../../shared/spotreba-dna.js';
 import { AUTO_NABIJA_TEXTS, autoDetail } from '../../shared/auto-nabija.js';
 import { BEZI, HVIEZDY, SVETLO } from '../../shared/config.js';
@@ -339,7 +340,7 @@ function renderZasuvka(state, v, dom) {
     dom.tzVecOznam.setAttribute('aria-checked', String(state.zasuvkaOznam ?? false));
     const stav = state.zasuvkaOznamStav ?? null;
     dom.tzVecOznam.disabled = stav === 'uklada';
-    const chyba = !meria ? '' : stav === 'zakazane' ? Z.zakazane : stav === 'chyba' ? Z.chyba : '';
+    const chyba = meria ? chybaOznamu(stav, Z) : '';
     show(dom.tzVecOznamChyba, !!chyba);
     setText(dom.tzVecOznamChyba, chyba);
 }
@@ -670,7 +671,7 @@ function renderBojlerOznam(state, dom, oznam) {
     setText(dom.tzBojlerTerminOznamT, oznam ?? '');
     dom.tzBojlerTerminOznam.setAttribute('aria-checked', String(state.bojlerTerminOznam ?? false));
     dom.tzBojlerTerminOznam.disabled = t === 'uklada';
-    const chybaT = t === 'zakazane' ? O.zakazane : t === 'chyba' ? O.chyba : '';
+    const chybaT = chybaOznamu(t, O);
     show(dom.tzBojlerTerminOznamChyba, !!termin && !!chybaT);
     setText(dom.tzBojlerTerminOznamChyba, chybaT);
     renderOznamZmien(state, dom);
@@ -682,7 +683,7 @@ function renderOznamZmien(state, dom) {
     setText(dom.tzBojlerOznamT, O.nazov);
     dom.tzBojlerOznam.setAttribute('aria-checked', String(state.bojlerOznam ?? false));
     dom.tzBojlerOznam.disabled = stav === 'uklada';
-    const chyba = stav === 'zakazane' ? O.zakazane : stav === 'chyba' ? O.chyba : '';
+    const chyba = chybaOznamu(stav, O);
     show(dom.tzBojlerOznamChyba, !!chyba);
     setText(dom.tzBojlerOznamChyba, chyba);
 }
@@ -1034,7 +1035,7 @@ function renderVetranie(state, v, dom) {
     dom.tzVetranieOznam.setAttribute('aria-checked', String(state.vetranieOznam ?? false));
     const stav = state.vetranieOznamStav ?? null;
     dom.tzVetranieOznam.disabled = stav === 'uklada';
-    const chyba = stav === 'zakazane' ? T.zakazane : stav === 'chyba' ? T.chyba : '';
+    const chyba = chybaOznamu(stav, T);
     show(dom.tzVetranieOznamChyba, !!chyba);
     setText(dom.tzVetranieOznamChyba, chyba);
 }
@@ -1124,7 +1125,7 @@ function renderAutoOznam(state, dom) {
     dom.tzAutoOznamK.setAttribute('aria-checked', String(o.k));
     dom.tzAutoOznamZ.disabled = stav === 'uklada';
     dom.tzAutoOznamK.disabled = stav === 'uklada';
-    const chyba = stav === 'zakazane' ? T.zakazane : stav === 'chyba' ? T.chyba : '';
+    const chyba = chybaOznamu(stav, T);
     show(dom.tzAutoOznamChyba, !!chyba);
     setText(dom.tzAutoOznamChyba, chyba);
 }

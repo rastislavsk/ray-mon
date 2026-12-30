@@ -529,6 +529,7 @@ export const VYMAZANE_STORAGE_KEY = 'vymazane-v1';
 
 export const OZNAMENIA_STORAGE_KEY = 'oznamenia-v1';
 export const ODBER_STORAGE_KEY = 'odber-v1';
+export const ODBER_ZMENA_STORAGE_KEY = 'odber-zmena-v1';
 
 export const DOMA_STORAGE_KEY = 'doma-v1';
 
@@ -643,6 +644,7 @@ export const STORAGE_KEYS = [
     VYMAZANE_STORAGE_KEY,
     OZNAMENIA_STORAGE_KEY,
     ODBER_STORAGE_KEY,
+    ODBER_ZMENA_STORAGE_KEY,
     DOMA_STORAGE_KEY,
     BOJLER_STORAGE_KEY,
     BEZI_STORAGE_KEY,
@@ -718,6 +720,9 @@ export const WORKER_KONIEC_URL = new URL(WORKER_KONIEC_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_OZNAM_PATH = '/bojler-oznamenia';
 export const WORKER_BOJLER_OZNAM_URL = new URL(WORKER_BOJLER_OZNAM_PATH, WORKER_URL).href;
 export const PUSH_TEXT = { maxText: 200, maxDopreduH: 8, maxOdberov: 10 };
+export const WORKER_TELEFON_ELEKTRAREN_PATH = '/telefon-elektraren';
+export const WORKER_TELEFON_ELEKTRAREN_URL = new URL(WORKER_TELEFON_ELEKTRAREN_PATH, WORKER_URL).href;
+export const ODBERY = { cache: 'ray-mon-odbery', subor: 'odbery.json', znovaMs: 60000 };
 export const WORKER_CENY_PATH = '/pripomienka-cien';
 export const WORKER_CENY_URL = new URL(WORKER_CENY_PATH, WORKER_URL).href;
 export const WORKER_ZDIELAJ_PATH = '/zdielaj';
