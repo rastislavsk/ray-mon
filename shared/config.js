@@ -577,6 +577,7 @@ export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
 export const VETRANIE_OZNAM_STORAGE_KEY = 'vetranie-oznam-v1';
 
 export const BEZI_CAKA_STORAGE_KEY = 'bezi-caka-v1';
+export const KONCE_STORAGE_KEY = 'konce-v1';
 
 export const HISTORIA = { dni: 60, snimkaOdMin: 5 * 60 };
 export const PREDPOVED_HIST_STORAGE_KEY = 'predpoved-hist-v1';
@@ -649,6 +650,7 @@ export const STORAGE_KEYS = [
     BOJLER_STORAGE_KEY,
     BEZI_STORAGE_KEY,
     BEZI_CAKA_STORAGE_KEY,
+    KONCE_STORAGE_KEY,
     BOJLER_OZNAM_STORAGE_KEY,
     BOJLER_TERMIN_OZNAM_STORAGE_KEY,
     PREDPOVED_HIST_STORAGE_KEY,
@@ -720,6 +722,7 @@ export const WORKER_KONIEC_URL = new URL(WORKER_KONIEC_PATH, WORKER_URL).href;
 export const WORKER_BOJLER_OZNAM_PATH = '/bojler-oznamenia';
 export const WORKER_BOJLER_OZNAM_URL = new URL(WORKER_BOJLER_OZNAM_PATH, WORKER_URL).href;
 export const PUSH_TEXT = { maxText: 200, maxDopreduH: 8, maxOdberov: 10 };
+export const DORUCENIE = { znovaMin: [1, 5], programS: 6 * 3600, pushMs: 8000 };
 export const WORKER_TELEFON_ELEKTRAREN_PATH = '/telefon-elektraren';
 export const WORKER_TELEFON_ELEKTRAREN_URL = new URL(WORKER_TELEFON_ELEKTRAREN_PATH, WORKER_URL).href;
 export const ODBERY = { cache: 'ray-mon-odbery', subor: 'odbery.json', znovaMs: 60000 };

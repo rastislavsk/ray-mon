@@ -117,3 +117,20 @@ export function prevezmi(lokalne, spolocne, caka, d) {
     const zWorkera = parseBezi(spolocne).filter((z) => z.d === d && !moje.has(z.id));
     return parseBezi([...zWorkera, ...lokalne.filter((z) => z.d === d && moje.has(z.id))]);
 }
+
+export function parseKonce(raw) {
+    if (!Array.isArray(raw)) return [];
+     const out = [];
+    for (const x of raw) {
+        if (!isObj(x) || !vecDna(x.id, x.d) || out.some((o) => o.id === x.id)) continue;
+        if (x.k !== null && !cele(x.k, 1, 2 * MINUTES_PER_DAY)) continue;
+        out.push( ({ id: x.id, d: x.d, k: x.k, ok: x.ok === true }));
+    }
+    return out;
+}
+
+export function koncePoslat(konce, list, d, nowMin, meria) {
+    const nechaj = konce.filter((o) => o.d === d && !meria(o.id) && !(o.ok && o.k !== null && o.k <= nowMin));
+    const inak = ( o) => !o.ok || (beziaci(list, o.id, d, nowMin)?.k ?? null) !== o.k;
+    return { poslat: nechaj.filter(inak).map((o) => o.id), konce: nechaj };
+}

@@ -90,7 +90,7 @@ export function koniecNotice(input, { id, devices }) {
     return koniecText({
         id,
         name: vec(id).device.name,
-        caka: r ? { name: vec(r.id).device.name, slnko: r.kind === 'sun' } : null,
+        caka: r ? { name: vec(r.id).device.name } : null,
         behy: beh
             ? behySpravy(
                   list.filter((z) => z.id === id),

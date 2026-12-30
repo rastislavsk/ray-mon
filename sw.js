@@ -37,7 +37,6 @@ async function ukaz() {
         if (!z) throw new Error('bez nastavenia');
         const weather = await (await ziskaj(openMeteoUrl(z.site))).json();
         const n = swNotice(z, await citaj(OZNAMENIA.reminders, []), weather, new Date(), await citaj(OZNAMENIA.vyhlad, null));
-        await posliVstupyBojlera(z, weather);
         await zapis(OZNAMENIA.reminders, n.keep);
         await zapis(OZNAMENIA.vyhlad, n.vyhlad);
         const actions = n.remind
@@ -47,10 +46,11 @@ async function ukaz() {
               ]
             : [];
         const ciel = n.vec ? { udalost: 'pripomen', vec: n.vec } : { udalost: 'plan' };
-        return ukazOznamenie(n.reminder ? TAG.remind : TAG.plan, n, {
+        await ukazOznamenie(n.reminder ? TAG.remind : TAG.plan, n, {
             data: { app: z.app, remind: n.remind, voice: z.voice, ciel },
             actions,
         });
+        await posliVstupyBojlera(z, weather);
     } catch {
         return ukazOznamenie(TAG.plan, oznameniaTexts(z?.voice).fail, { data: { app: z?.app ?? './' } });
     }
@@ -129,6 +129,7 @@ async function ukazText(d) {
         ...(Array.isArray(d.akcie) ? { actions: d.akcie } : {}),
         ...(d.tiche === true ? { silent: true } : {}),
         ...(d.bezZvonenia === true ? { renotify: false } : {}),
+        ...(Number.isFinite(d.at) ? { timestamp: d.at } : {}),
     });
 }
 

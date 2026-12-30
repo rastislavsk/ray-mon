@@ -164,7 +164,7 @@ export function oznameniaTexts(voice = 'drzy') {
 const HOTOVE = { pracka: 'Pranie je hotové.', susicka: 'Sušenie je hotové.', umyvacka: 'Riad je umytý.' };
 
 export function koniecText({ id, name, caka, behy = [] }) {
-    const veta = caka ? (caka.slnko ? `${caka.name} má teraz slnko.` : `${caka.name} pôjde zo siete.`) : '';
+    const veta = caka ? `${caka.name} je na rade.` : '';
     const cas = ( min) => minutesToTimeStr(min % MINUTES_PER_DAY);
     const riadky = behy.map((b) => `${cas(b.m)} – ${cas(b.k)}${b.wh === undefined ? '' : ` · ${fmt1(b.wh / 1000)} kWh`}`);
     const uvod = [HOTOVE[id] ?? 'Program skončil.', veta].filter(Boolean).join(' ');

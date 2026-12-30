@@ -28,6 +28,7 @@ import { posliVstupyBojlera } from './bojler-plan.js';
 import { obnovUcenie } from './ucenie.js';
 import { zladDomacnost } from './domacnost.js';
 import { zladBehy } from './bezi-spolocne.js';
+import { zladKonce } from './koniec.js';
 import { obnovAuto } from './auto-nabija.js';
 import { obnovKlimu } from './klima.js';
 import { posliPredpovedKlime } from './klima-riadenie.js';
@@ -168,7 +169,7 @@ export function createRefresh(store) {
         });
         zapamatajRannu(store);
         void obnovUcenie(store).then(() => Promise.all([obnovAutoDen(store), posliVstupyBojlera(store)]));
-        void zladBehy(store);
+        void zladBehy(store).then(() => zladKonce( (store)));
         void obnovAuto(store);
         void obnovKlimu(store).then(() => posliPredpovedKlime(store));
         void obnovZasuvky(store);

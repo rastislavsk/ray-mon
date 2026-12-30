@@ -3,6 +3,7 @@ import {
     BEHY_HIST_STORAGE_KEY,
     BEZI_STORAGE_KEY,
     BEZI_CAKA_STORAGE_KEY,
+    KONCE_STORAGE_KEY,
     AUTO_OZNAM_STORAGE_KEY,
     BOJLER_OZNAM_STORAGE_KEY,
     BOJLER_TERMIN_OZNAM_STORAGE_KEY,
@@ -42,7 +43,7 @@ import {
 } from '../shared/config.js';
 import { rychlostZ } from '../shared/prehravanie.js';
 import { autoDenZ } from '../shared/auto-slnko.js';
-import { parseBezi, parseCaka } from '../shared/bezi.js';
+import { parseBezi, parseCaka, parseKonce } from '../shared/bezi.js';
 import { parseDayLog } from '../shared/daylog.js';
 import { parsePredpovedHist, pridajBehy, snimkaPredpovede } from '../shared/historia.js';
 import { nauceneZ, staraKlima } from '../shared/ucenie.js';
@@ -322,6 +323,14 @@ export function loadBeziCaka() {
 
 export function saveBeziCaka(caka) {
     return write(BEZI_CAKA_STORAGE_KEY, JSON.stringify(caka));
+}
+
+export function loadKonce() {
+    return readJson(KONCE_STORAGE_KEY, parseKonce, []);
+}
+
+export function saveKonce(konce) {
+    return write(KONCE_STORAGE_KEY, JSON.stringify(konce));
 }
 
 export function loadUcenie() {
