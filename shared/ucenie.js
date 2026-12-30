@@ -1,3 +1,4 @@
+import { menicStoji } from './chart-model.js';
 import { HISTORIA, HOUSE_BASE_KW, KLIMA_STROJ, MOZEM_ITEMS, PLAN_ZIVE, UCENIE, UCENIE_KLIMA, ZASUVKY } from './config.js';
 import { addDays } from './solar.js';
 import { DATE_RE, isObj } from './valid.js';
@@ -367,6 +368,7 @@ function opravaDna(t, w, s, vaha) {
         const f = priemerHodiny(s.k, hod);
         const c = s.c[hod];
         if (!x || x[0] === null || x[2] < UCENIE.minMerani || f === null || f < UCENIE.minKw || c === null || hod * 60 < s.m) return;
+        if (menicStoji(x[0], f)) return;
         const p = t[triedaOblacnosti(c)][hod];
         p.w += vaha;
         p.x += vaha * orez(x[0] / f, UCENIE.pomer);

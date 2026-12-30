@@ -588,7 +588,7 @@ export const PREDPOVED_HIST_STORAGE_KEY = 'predpoved-hist-v1';
 export const BEHY_HIST_STORAGE_KEY = 'behy-hist-v1';
 
 export const UCENIE = {
-    verzia: 2,
+    verzia: 3,
     polcasDni: 14,
     minDni: 5,
     minDniBojler: 3,
