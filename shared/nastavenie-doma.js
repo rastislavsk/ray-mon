@@ -14,6 +14,7 @@ import { pripojenieVonku, vonkuSekcia } from './nastavenie-vonku.js';
 import { stavZasuvky, zasuvkaSekcia } from './nastavenie-zasuvka.js';
 import { bojlerRiadeny, TERAZ_BOJLER_TEXTS } from './teraz-bojler.js';
 import { DOMA_DEVICES } from './doma.js';
+import { ineText } from './ine-shelly.js';
 import { lenPozera } from './zdroje.js';
 import { klucOkna, suhrnZasuviek, ZASUVKY_NAST_TEXTS, zasuvkaOkno, zasuvkyMeraju, zasuvkySekcia } from './nastavenie-zasuvky.js';
 
@@ -200,6 +201,7 @@ function oknoModel(s, veci) {
         oznamNadpis: oznam.prepinace.length ? DOMA_TEXTS.oznamenia : '',
         casti,
         ...oznam,
+        ine: ineText(s, id),
         bojler: id === 'bojler' ? bojlerSekcia(ucinne) : null,
         klima: id === 'klima' ? klimaSekcia(s) : null,
         ...sekciaZariadenia(s, id),
@@ -220,6 +222,7 @@ function oknoZasuviek(s, id) {
         prepinace:  ([]),
         busy: false,
         chyba: '',
+        ine: vlastna ? ineText(s, id, { k: vlastna.k, meno: vlastna.title }) : '',
         bojler: null,
         klima: null,
         svetlo: null,

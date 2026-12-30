@@ -39,6 +39,7 @@ import { svetloZ } from '../shared/svetlo.js';
 import { izbaStavZ } from '../shared/izba.js';
 import { vonkuStavZ } from '../shared/vonku.js';
 import { pocetBehovZ } from '../shared/bezi.js';
+import { ineZ } from '../shared/ine-shelly.js';
 import { zasuvkyZ } from '../shared/zasuvka.js';
 import { vlastneZ } from '../shared/zasuvky.js';
 import { bojlerInfoZ } from '../shared/bojler.js';
@@ -127,7 +128,7 @@ export async function spolocneBehy(pecat, d, zmeny, fetchImpl = fetch) {
         const res = await postWorker(WORKER_BEZI_URL, JSON.stringify({ pecat, d, zmeny }), fetchImpl);
         const body = res.ok ? await res.json() : null;
         return isObj(body) && Array.isArray(body.bezi)
-            ? { bezi: body.bezi, zasuvky: zasuvkyZ(body.zasuvky), dni: pocetBehovZ(body.dni) }
+            ? { bezi: body.bezi, zasuvky: zasuvkyZ(body.zasuvky), dni: pocetBehovZ(body.dni), ine: ineZ(body.ine, Date.now()) }
             : null;
     } catch {
         return null;

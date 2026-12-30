@@ -482,6 +482,7 @@ function nastavenieDom() {
         nsBojlerUcenieS: byId('ns-bojler-ucenie-s'),
         nsBojlerStav: byId('ns-bojler-stav'),
         nsBojlerBez: byId('ns-bojler-bez'),
+        nsIne: ['ns-bojler-ine', 'ns-zasuvka-ine', 'ns-vlastna-ine'].map(byId),
         nsBojlerSkript:  (byId('ns-bojler-skript')),
         nsBojlerSprava: byId('ns-bojler-sprava'),
         nsBojlerText:  (byId('ns-bojler-text')),

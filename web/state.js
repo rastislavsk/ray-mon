@@ -15,6 +15,7 @@ export const NS_FOLDS =  (
 
 const vlastneStav = () => ({
     vlastne:  (null),
+    ine:  ({}),
     zasuvkyUi:  ({
         uklada: false,
         chyba: null,

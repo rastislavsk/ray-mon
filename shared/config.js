@@ -573,6 +573,7 @@ export const ZASUVKA = {
 };
 export const ZASUVKY = { max: 5, ozyvaMin: 10, zapnutaW: 10, dni: 60, medzeraMin: 30, bodMin: 5, menoMax: 30, ucenieDni: 3 };
 export const POCITADLO = { zasuvkaKw: 5, autoKw: 45, rezervaMin: 2 };
+export const INE_SHELLY = { zapisMin: 5, platiMin: 15 };
 export const ZASUVKA_OZNAM_STORAGE_KEY = 'zasuvka-oznam-v1';
 export const VETRANIE_OZNAM_STORAGE_KEY = 'vetranie-oznam-v1';
 

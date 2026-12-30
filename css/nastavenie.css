@@ -566,7 +566,8 @@
 .ns-okno-cast .pbtn {
     flex: 1;
 }
-.ns-bojler-bez {
+.ns-bojler-bez,
+.ns-varovanie {
     margin: 4px 0 0;
     padding: 10px 12px;
     border: 1.5px solid var(--amber-text);

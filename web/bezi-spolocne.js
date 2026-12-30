@@ -12,6 +12,10 @@ function prevezmiDni(store, behyDni) {
     if (JSON.stringify(behyDni) !== JSON.stringify(store.get().behyDni ?? {})) store.setState({ behyDni });
 }
 
+function prevezmiIne(store, ine) {
+    if (JSON.stringify(ine) !== JSON.stringify(store.get().ine ?? {})) store.setState({ ine });
+}
+
 let poslany = 0;
 let prevzaty = 0;
 
@@ -31,6 +35,7 @@ export async function zladBehy(store, zmena) {
     prevzaty = cislo;
     prevezmiZasuvky(store, spolocne.zasuvky);
     prevezmiDni(store, spolocne.dni);
+    prevezmiIne(store, spolocne.ine);
     const lokalne = teraz.bezi ?? [];
     const ostava = loadBeziCaka().filter((c) => {
         const poslana = zmeny.find((z) => z.id === c.id && z.d === c.d);

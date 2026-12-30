@@ -132,6 +132,10 @@ function renderOkno(o, dom, pozera) {
     );
     show(dom.nsOknoOznamChyba, !!o.chyba);
     setText(dom.nsOknoOznamChyba, o.chyba);
+    for (const el of dom.nsIne) {
+        show(el, !!o.ine);
+        setText(el, o.ine);
+    }
     renderBojler(o.bojler, dom, pozera);
     show(dom.nsBojlerRiadenie, !!o.casti.bojler);
     show(dom.nsBojlerTepl, !!o.casti.teplomer);
