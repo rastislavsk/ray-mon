@@ -42,6 +42,23 @@ export function prudkaZmena(body) {
     return null;
 }
 
+export function pridajVetranie(useky, body) {
+    const po = body.at(-1);
+    if (!po) return useky;
+    const okno = body.filter((b) => b[0] >= po[0] - V.oknoMin);
+    const zaciatky =  ([1, 2]).map((i) => {
+        const naj = Math.max(...okno.map((b) => b[i]));
+        return naj - po[i] >= V.spolu[i - 1] ?  (okno.filter((b) => b[i] === naj).at(-1))[0] : null;
+    });
+    if (zaciatky[0] === null || zaciatky[1] === null) return useky;
+    const od = Math.min(zaciatky[0], zaciatky[1]);
+    const posl = useky.at(-1);
+    if (posl && od < posl[1] + V.oknoMin) return useky;
+    return [...useky.filter((u) => u[1] > po[0] - V.dni * 1440), [od, od + V.drziMin]];
+}
+
+export const vetraSa = (useky, min) => useky.some(([od, po]) => min >= od && min < po);
+
 function odPoklesu(p, min) {
     if (!p) return Infinity;
     return p.b === null ? min - Math.max(p.od, p.at ?? 0, p.do ?? 0) : 0;

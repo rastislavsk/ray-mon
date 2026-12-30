@@ -1,7 +1,8 @@
 import { KLIMA_RIADENIE, UCENIE_KLIMA, VONKU } from './config.js';
-import { addDays } from './solar.js';
+import { addDays, localDateKey, localMinutes } from './solar.js';
 import { pamatDni, prikonKurenia } from './ucenie.js';
 import { isObj } from './valid.js';
+import { vetraSa } from './vetranie.js';
 
 const R = KLIMA_RIADENIE;
 const MIN = 60 * 1000;
@@ -46,6 +47,26 @@ export function naucKrivku({ klima, snimky, vonku, izba, today, k }) {
     const b = orez(body.reduce((s, p) => s + p.w * (p.x - mx) * (p.y - my), 0) / xx, [0, 1.5]);
     const model = k ? { ua: k.ua, zaklad: k.zaklad, maxW: k.maxW } : null;
     return { d: today, a: Math.round((my - b * mx) * 100) / 100, b: Math.round(b * 1000) / 1000, n: body.length, koniec, k: model };
+}
+
+export function bezVetrania(izba, useky, tz) {
+    const hodiny = new Set(
+        useky.flatMap(([od, po]) =>
+            [od, po - 1].map((m) => {
+                const at = new Date(m * MIN);
+                return `${localDateKey(at, tz)} ${Math.floor(localMinutes(at, tz) / 60)}`;
+            }),
+        ),
+    );
+     let pred = null;
+    return izba.map((x) => ({
+        ...x,
+        t: x.t.map((t, h) => {
+            if (t === null || (pred !== null && hodiny.has(`${x.d} ${h}`))) return t === null ? null : pred;
+            pred = t;
+            return t;
+        }),
+    }));
 }
 
 export function pamatTeraz(krivka, body, { min, dnes, polnoc }) {
@@ -111,10 +132,13 @@ function teplotaDaikinu({ ciel, izba, pamat, krivka, predpoved, now, prihriat })
     return { c: orez(zaklad + dopredu + zIzby + vecer, R.stempC), dovod };
 }
 
-function podHranicou(pod, { izba, ciel, now, minuta }) {
+function podHranicou(pod, { izba, ciel, now, minuta, vetra }) {
     const hranica = pasmoIzby(ciel)[0] - (jeNoc(minuta) ? R.nocRezervaC : 0);
-    return izba !== null && izba < r1(hranica) ? (pod ?? now) : null;
+    return !vetra && izba !== null && izba < r1(hranica) ? (pod ?? now) : null;
 }
+
+const drziVentilator = (stary, vetra) =>
+    vetra && stary ? { f: stary.f, fAt: stary.fAt, dF: stary.dF, pod: null, auto: stary.auto } : null;
 
 function ventilator(stary, v) {
     const { now } = v;
@@ -123,21 +147,23 @@ function ventilator(stary, v) {
     const nestiha = pod !== null && now - pod >= R.nestihaMin * MIN;
      const dovod = v.riziko === 'vysoke' ? 'namraza' : nestiha ? 'nestiha' : null;
     if (dovod) return { f: 'A', fAt: pred.f === 'A' ? pred.fAt : now, dF: dovod, pod, auto: now };
+    const drzi = drziVentilator(stary, v.vetra);
+    if (drzi) return drzi;
     if (pred.f === 'A' && now - Number(pred.auto) < R.automatMin * MIN) return { f: 'A', fAt: pred.fAt, dF: pred.dF, pod, auto: pred.auto };
     return { f: 'B', fAt: pred.f === 'B' ? pred.fAt : now, dF: 'ticho', pod, auto: pred.auto };
 }
 
 export function navrhni(stary, v) {
-    const { now, polnocMs, pamat, krivka, predpoved, ciel, izba } = v;
+    const { now, polnocMs, pamat, krivka, predpoved, ciel, izba, vetra = false } = v;
     const minuta = Math.floor((now - polnocMs) / MIN);
     const riziko = rizikoZ(namraza(v.vonku.t, v.vonku.rh, v.hz));
     const noc = nocZPredpovede(predpoved, krivka, pamat, { now, polnocMs }, v.hz);
     const vecer = minuta >= R.prihriatOd && minuta < R.nocOd;
     const prihriat = vecer && !!noc && (noc.riziko === 'vysoke' || noc.t < pamat - R.chladnejsieC);
     const { c, dovod } = teplotaDaikinu({ ciel, izba, pamat, krivka, predpoved, now, prihriat });
-    const f = ventilator(stary, { izba, ciel, riziko, now, minuta });
+    const f = ventilator(stary, { izba, ciel, riziko, now, minuta, vetra });
     if (!stary) return { navrh: { st: pol(c), stAt: now, dS: dovod, ...f }, riziko, noc };
-    const zmen = Math.abs(c - stary.st) > R.krokC / 2 + 0.1 && now - stary.stAt >= R.krokMin * MIN;
+    const zmen = !vetra && Math.abs(c - stary.st) > R.krokC / 2 + 0.1 && now - stary.stAt >= R.krokMin * MIN;
     const teplota = zmen
         ? { st: stary.st + Math.sign(c - stary.st) * R.krokC, stAt: now, dS: dovod }
         : { st: stary.st, stAt: stary.stAt, dS: stary.dS };
@@ -181,25 +207,28 @@ export function noveNastavenie(stare, req) {
 
 const zive = (x, at) => !!x && at - x.at < VONKU.tichoMin * MIN;
 
+const platnostPravidiel = (stary, min) => ({ pravidla: R.pravidla, od: stary?.pravidla === R.pravidla ? (stary.od ?? min) : min });
+
 export function krokSkusky(v) {
     const { nast, krivka, klima, vonku, at, dnes } = v;
     const izba = v.izba && zive(v.izba, at) ? v.izba.t : null;
+    const min = Math.floor(at / MIN);
+    const verzia = platnostPravidiel(v.stary, min);
     const bez = ( stav) => ({
-        stav: { den: dnes, krivka, izba, stav, navrh: null, riziko: null, noc: null, pamat: null },
+        stav: { ...verzia, den: dnes, krivka, izba, stav, navrh: null, riziko: null, noc: null, pamat: null },
         zaznam: v.zaznam,
     });
     if (!klima.pow || klima.rezim !== 'kurenie') return bez('nekuri');
     if (!krivka) return bez('ucenie');
     if (!vonku?.a || !zive(vonku, at)) return bez('vonku');
-    const min = Math.floor(at / MIN);
     const polnoc = min - v.minuta;
     const pamat = pamatTeraz(krivka, v.body, { min, dnes, polnoc });
     const r = navrhni(v.stary?.navrh ?? null, {
         ...{ ciel: nast.ciel, izba, vonku, hz: klima.hz ?? 0, pamat, krivka, predpoved: nast.predpoved },
-        ...{ now: at, polnocMs: polnoc * MIN },
+        ...{ now: at, polnocMs: polnoc * MIN, vetra: vetraSa(v.vetrania, min) },
     });
     return {
-        stav: { den: dnes, krivka, izba, stav: 'ok', ...r, pamat: r1(pamat) },
+        stav: { ...verzia, den: dnes, krivka, izba, stav: 'ok', ...r, pamat: r1(pamat) },
         zaznam: pridajZaznamSkusky(v.zaznam, r.navrh, { min, st: klima.stempC, f: klima.ventilator, izba }),
     };
 }
@@ -217,7 +246,10 @@ export function infoSkusky(nast, s, zaznam, min) {
     return {
         ...{ ciel: nast.ciel, stav, navrh, riziko, noc, dni, pamat, izba },
         zaznam: zmenySkusky(zaznam, min),
-        suhrn: suhrnSkusky(zaznam, min),
+        suhrn: suhrnSkusky(
+            zaznam.filter((z) => z[0] >= (s?.od ?? 0)),
+            min,
+        ),
     };
 }
 
