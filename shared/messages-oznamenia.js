@@ -187,6 +187,7 @@ export function bojlerZmenaText({ zapol, dovod, kw, hranica, termin, najnizsia, 
         nahriata: 'Voda je nahriata, viac netreba.',
         najnizsia: `Voda klesla pod ${najnizsia ?? ''} °C, dohrieva ju.`,
         najnizsiaKoniec: `Voda má znova viac ako ${najnizsia ?? ''} °C.`,
+        teplomer: 'Teplota sa pri hriatí nehýbala, ďalej hreje podľa odhadu.',
         planKoniec:
             termin == null ? 'Na zvyčajné odbery je teplej vody dosť.' : `Teraz netreba, podľa plánu znova o ${minutesToTimeStr(termin)}.`,
     };
@@ -215,6 +216,18 @@ export function terminText({ druh, info, t, kontaktAt }, tz) {
     const kedy = info.dohreje === null ? '' : ` Nahriata okolo ${minutesToTimeStr(info.dohreje)}.`;
     const body = `${voda ? `${voda}, b` : 'B'}ojler hreje.${kedy}`;
     return { title: druh === 'nestihne' ? `Voda nestihne ${termin}` : `Voda sa nestihla nahriať do ${termin}`, body };
+}
+
+export function tichoBojleraText(kontaktAt, tz) {
+    const od = minutesToTimeStr(localMinutes(new Date(kontaktAt), tz));
+    return { title: 'Zásuvka bojlera sa neozýva', body: `Od ${od} nehlási a bojler nehreje. Skontroluj, či má prúd a Wi-Fi.` };
+}
+
+export function teplomerStojiText(t) {
+    return {
+        title: `Teplomer bojlera ukazuje stále ${Math.round(t)} °C`,
+        body: 'Bojler hrial, ale teplota sa nepohla. Skontroluj, či snímač nevypadol z puzdra. Zatiaľ hreje podľa odhadu.',
+    };
 }
 
 export function autoZmenaText({ zacal, beh, slnkoKw }, tz, behy = []) {

@@ -185,6 +185,7 @@ function zapis(store, id, zmena, pytaj = false) {
 }
 
 function otvorTok(store, dom) {
+    if (dom.tzScena.hasAttribute('data-elektromer')) return store.setState({ stavTip: true, panel: 'terazky' });
     store.setState(dom.tzScena.hasAttribute('data-tok') ? { tzChip: 'tok', panel: 'terazky' } : { panel: 'terazky' });
 }
 

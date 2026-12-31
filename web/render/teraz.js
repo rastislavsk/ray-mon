@@ -443,7 +443,12 @@ function renderScena(state, m, dom) {
         return null;
     }
     const siet = meranieToku(state)?.sietKw;
-    const s = scenaModel({ vyrobaKw: m.vykon, odhad: m.odhadVykonu, sietKw: typeof siet === 'number' ? siet : null });
+    const s = scenaModel({
+        vyrobaKw: m.vykon,
+        odhad: m.odhadVykonu,
+        sietKw: typeof siet === 'number' ? siet : null,
+        elektromerMlci: siet === null,
+    });
     const noc = m.pocasie?.noc === true;
     const farba = sv && svieti(sv) ? { rgb: farbaSvetla(sv), jas: sv.jas } : null;
     setHtml(dom.tzScenaKresba, scenaSvg(s, noc, oknaSvietia(noc, state.now, state.site.timezone), farba));
@@ -457,6 +462,7 @@ function renderObloha(vonku, s, dom) {
     dom.tzScena.setAttribute('aria-label', vonku ? VONKU_TEXTS.obloha : s.popis);
     dom.tzScena.toggleAttribute('data-vonku', vonku);
     dom.tzScena.toggleAttribute('data-tok', !!s.siet);
+    dom.tzScena.toggleAttribute('data-elektromer', s.elektromerMlci === true);
 }
 
 function renderDom(ok, svetlo, izba, dom) {
@@ -470,7 +476,7 @@ function renderTokPole(s, co, dom) {
     if (!s || !co) return;
     setHtml(dom.tzTok, co.den ? tokPoleHtml(co.den, { jednotka: 'kWh', stoji: true }) : tokPoleHtml(s));
     dom.tzTok.toggleAttribute('data-den', !!co.den);
-    dom.tzTok.disabled = !!co.den || !s.siet;
+    dom.tzTok.disabled = !!co.den || !(s.siet || s.elektromerMlci);
 }
 
 function renderTokSheet(state, model, dom) {
@@ -522,6 +528,7 @@ function renderVarovanie(v, dom) {
     setText(dom.tzBojlerVarN, v?.nadpis ?? '');
     setText(dom.tzBojlerVarT, v?.text ?? '');
     setText(dom.tzBojlerVarBtn, v?.tlacidlo ?? '');
+    show(dom.tzBojlerVarBtn, !!v?.tlacidlo);
 }
 
 function renderBojlerSheet(state, dom, plan) {

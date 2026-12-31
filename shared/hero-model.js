@@ -57,6 +57,8 @@ export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
     };
 }
 
+const bezSieteOf = (pv, bojler) => (pv.sietKw === null ? { bezSiete: bojler && !bojler.rucne ? 'bojler' : 'dom' } : {});
+
 export function stavMerania(s) {
     const base = { cas: '', neplati: null, pricina: null, mlci: null };
     if (s.pv) {
@@ -66,9 +68,10 @@ export function stavMerania(s) {
             const dlho = f.pricina === 'menic' && (f.mlci ?? 0) >= MENIC_MLCI_MIN;
             return { ...base, druh: 'zastarane', cas: f.time, pricina: f.pricina, mlci: f.mlci, ...(dlho ? poradit : {}) };
         }
-        if (f.spi) return { ...base, druh: 'spi', cas: f.time, mlci: f.mlci };
+        const siet = bezSieteOf(s.pv, s.bojler);
+        if (f.spi) return { ...base, druh: 'spi', cas: f.time, mlci: f.mlci, ...siet };
         if (freshPowerKw(s) === null) return { ...base, druh: 'neprislo', cas: f.time, bezVykonu: true, ...poradit };
-        return { ...base, druh: 'zive', cas: f.time };
+        return { ...base, druh: 'zive', cas: f.time, ...siet };
     }
     const neplati = neplatiOf(s);
     if (neplati) return { ...base, druh: 'znova', neplati };

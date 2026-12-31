@@ -356,8 +356,18 @@ function bezVykonuText(stav, w) {
     };
 }
 
+function bezSieteText(stav) {
+    const bojler = stav.bezSiete === 'bojler' ? ' Bojler zatiaľ nevyužíva slnko navyše, hreje podľa plánu.' : '';
+    return {
+        nadpis: 'Elektromer nehlási',
+        text: `V meraní o ${stav.cas} chýba údaj elektromera. Appka preto nevie, koľko berie dom a koľko ide do siete.${bojler} Skúša to ďalej sama.`,
+        tlacidlo: '',
+    };
+}
+
 export function stavMeraniaText(stav, voice = 'drzy') {
     const w = polite(voice) ? STAV_SLOVA_SLUSNE : STAV_SLOVA;
+    if (stav.bezSiete) return bezSieteText(stav);
     switch (stav.druh) {
         case 'zive':
             return {

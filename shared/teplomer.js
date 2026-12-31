@@ -1,5 +1,5 @@
 import { bojlerStav } from './bojler.js';
-import { vodaTeraz } from './bojler-voda.js';
+import { stupne, vodaTeraz } from './bojler-voda.js';
 import { minutesToTimeStr } from './format.js';
 import { localDateKey, localMinutes } from './solar.js';
 
@@ -9,11 +9,13 @@ export const TEPLOMER_TEXTS = {
         heslo: 'teplomer odmieta heslo, skopíruj skript so správnym heslom',
         siet: 'teplomer v sieti neodpovedá, skontroluj adresu a či má prúd',
         snimac: 'teplomer nečíta snímač, skontroluj Add-on a kábel snímača',
+        stoji: 'bojler hrial, ale teplota sa nepohla, skontroluj, či snímač nevypadol z puzdra',
         odpoved: 'teplomer poslal nezrozumiteľnú odpoveď',
         'http:429': 'teplomer po zlých heslách zablokoval prihlásenie, skopíruj skript so správnym heslom',
     },
     http: ( kod) => `teplomer vrátil chybu ${kod}`,
     nadpis: 'Teplomer neposiela teplotu',
+    stoji: ( t) => `Teplomer ukazuje stále ${t}`,
     od: ( kedy,  dovod) => `od ${kedy} – ${dovod}`,
     neznamy: 'skontroluj adresu a heslo teplomera',
     tlacidlo: 'Opraviť v Nastavení',
@@ -37,5 +39,7 @@ export function dovodTichaText(b) {
 export function teplomerVarovanie(b, now, tz) {
     if (!b.voda || vodaTeraz(b, now.getTime()) || bojlerStav(b, now.getTime()) === 'mlci') return null;
     const T = TEPLOMER_TEXTS;
-    return { nadpis: T.nadpis, text: T.od(kedy(b.voda.at, now, tz), dovodTichaText(b) || T.neznamy), tlacidlo: T.tlacidlo };
+    const stoji = b.vodaTicho === 'stoji';
+    const nadpis = stoji ? T.stoji(stupne(b.voda.t)) : T.nadpis;
+    return { nadpis, text: T.od(kedy(b.voda.at, now, tz), dovodTichaText(b) || T.neznamy), tlacidlo: stoji ? '' : T.tlacidlo };
 }

@@ -186,6 +186,7 @@ function dovodVypnutia(stary, novy) {
     const hrialo = coHrialo(stary, novy);
     if (hrialo === 'slnko' && naStrope(novy)) return 'hranica';
     if (HREJE_M2.includes(d)) return 'neznamy';
+    if (hrialo === 'najnizsia' && novy.vodaTicho === 'stoji') return 'teplomer';
     return koniecOhrevu(hrialo, !!stary.termin?.nasilu, d === undefined);
 }
 

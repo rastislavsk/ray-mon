@@ -50,6 +50,7 @@ export const BOJLER_TEXTS = {
         mlci: ( kedy) => `neodpovedá od ${kedy} – skontroluj adresu a heslo`,
         caka: 'zatiaľ bez teploty – vlož skript do zásuvky znova',
         bezOd: ( kedy,  dovod) => `bez teploty od ${kedy} – ${dovod}`,
+        stoji: ( kedy,  dovod) => `teplota neplatí od ${kedy} – ${dovod}`,
         bezNikdy: ( dovod) => `zatiaľ bez teploty – ${dovod}`,
         ip: 'Adresa teplomera v domácej sieti',
         heslo: 'Heslo teplomera (meno admin)',
@@ -152,6 +153,7 @@ function stavTeplomera(b, on, now, tz) {
     const voda = b ? vodaTeraz(b, now.getTime()) : null;
     if (voda) return T.voda(stupne(voda.t), kedy(voda.at, now, tz));
     const dovod = dovodTichaText(b);
+    if (b?.voda && b.vodaTicho === 'stoji') return T.stoji(kedy(b.voda.at, now, tz), dovod);
     if (b?.voda) return dovod ? T.bezOd(kedy(b.voda.at, now, tz), dovod) : T.mlci(kedy(b.voda.at, now, tz));
     if (!on) return T.small;
     return dovod ? T.bezNikdy(dovod) : T.caka;

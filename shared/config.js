@@ -318,6 +318,10 @@ export const BOJLER = {
     qMin: TARIFF_LIMITS.stepMin,
 };
 
+export const BOJLER_CIDLO = { ohrevC: 12, minHreje: 60, pohybC: 2, vratC: 5, oknoH: 24 };
+
+export const BOJLER_TICHO = { min: 60 };
+
 export const BOJLER_TERMIN = {
     predvolenyMin: 1080,
     krokMin: 30,

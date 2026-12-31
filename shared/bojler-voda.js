@@ -1,4 +1,4 @@
-import { BOJLER, MINUTES_PER_DAY } from './config.js';
+import { BOJLER, BOJLER_CIDLO, BOJLER_TERMIN, MINUTES_PER_DAY } from './config.js';
 import { fmt1 } from './format.js';
 import { localDateKey, localMinutes } from './solar.js';
 import { ciarySkaly, krokSkaly, rozlozCiary } from './teraz-panel.js';
@@ -50,6 +50,21 @@ export function strazVodu(nad, t, hranica) {
     if (hranica === null || t === null) return false;
     if (t >= hranica) return true;
     return t > hranica - BOJLER.vodaHystC && nad;
+}
+
+export function krokCidla(stary, { t, rele, w, at, objemL }) {
+    const C = BOJLER_CIDLO;
+    if (t === null) return stary ? { ...stary, at } : null;
+    const nove = { ref: t, od: at, wh: 0, min: 0, at, stoji: false };
+    if (!stary) return nove;
+    const pohyb = Math.abs(t - stary.ref);
+    if (stary.stoji) return pohyb >= C.vratC ? nove : { ...stary, at };
+    if (pohyb >= C.pohybC || at - stary.od > C.oknoH * 60 * MIN) return nove;
+    const dt = Math.min(BOJLER.tichoMin, Math.max(0, (at - stary.at) / MIN));
+    const hreje = rele && w >= BOJLER.hotovoW;
+    const wh = stary.wh + (hreje ? (w * dt) / 60 : 0);
+    const min = stary.min + (hreje ? dt : 0);
+    return { ...stary, at, wh, min, stoji: min >= C.minHreje && wh >= C.ohrevC * objemL * BOJLER_TERMIN.whNaLiterC };
 }
 
 const W = 288;
