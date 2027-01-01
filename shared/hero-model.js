@@ -36,7 +36,11 @@ function poslednyRaz(pv, now, nowMinutes, tz) {
     return { measured: vek ? localMinutes(new Date(at), tz) : nowMinutes, mlci: vek };
 }
 
-export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
+const pricinaOf = (spojenie, menic) => (spojenie ? 'spojenie' : menic ? 'menic' : null);
+
+const serverOdpoveda = (server, now) => !!server && server.zije > server.zle && now - server.zije <= STALE_PV_MS;
+
+export function pvFreshness({ now: hodiny, pv, site, pokusAt, server }) {
     const updated = new Date(pv.updatedAt);
     const now = casPosudku(hodiny, updated, pokusAt);
     const nowMinutes = localMinutes(now, site.timezone);
@@ -45,7 +49,8 @@ export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
     const windowStart = new Date(now.getTime() - STALE_PV_MS);
     const sunUp = solarPosition(windowStart, site.lat, site.lon).elevationDeg > STALE_PV_SUN_DEG;
     const quiet = mlci === null || mlci * 60000 > STALE_PV_MS;
-    const pricina = fetchStale ? 'spojenie' : sunUp && quiet ? 'menic' : null;
+    const vyrobca = fetchStale && serverOdpoveda(server, now.getTime());
+    const pricina = pricinaOf(fetchStale && !vyrobca, vyrobca || (sunUp && quiet));
     const time = minutesToTimeStr(measured === null ? localMinutes(updated, site.timezone) : measured);
     return {
         label: measured === null ? 'aktualizované' : 'meranie',
@@ -53,20 +58,42 @@ export function pvFreshness({ now: hodiny, pv, site, pokusAt }) {
         stale: pricina !== null,
         pricina,
         spi: pricina === null && !sunUp && quiet,
-        mlci,
+        mlci: vyrobca ? null : mlci,
     };
 }
 
 const bezSieteOf = (pv, bojler) => (pv.sietKw === null ? { bezSiete: bojler && !bojler.rucne ? 'bojler' : 'dom' } : {});
 
+function serverOdOf(f, { server, site, bojler }) {
+    if (f.pricina !== 'spojenie' || server?.internet !== true) return {};
+    const serverOd = server.zije ? minutesToTimeStr(localMinutes(new Date(server.zije), site.timezone)) : f.time;
+    return bojler && !bojler.rucne ? { serverOd, bojlerVypne: true } : { serverOd };
+}
+
+function bezMeraniaOf(s) {
+    const { server, site } = s;
+    if (!server || server.internet === null || server.zle <= server.zije) return {};
+    const cas = server.zije ? minutesToTimeStr(localMinutes(new Date(server.zije), site.timezone)) : '';
+    if (server.internet) return serverOdOf({ pricina: 'spojenie', time: cas }, s);
+    return cas ? { cas, pricina: 'spojenie' } : {};
+}
+
 export function stavMerania(s) {
     const base = { cas: '', neplati: null, pricina: null, mlci: null };
     if (s.pv) {
         const poradit = lenPozera(s.zdroj) ? {} : { znovaPripoj:  (true) };
-        const f = pvFreshness({ now: s.now, pv: s.pv, site: s.site, pokusAt: s.pokusAt });
+        const f = pvFreshness({ now: s.now, pv: s.pv, site: s.site, pokusAt: s.pokusAt, server: s.server });
         if (f.pricina) {
             const dlho = f.pricina === 'menic' && (f.mlci ?? 0) >= MENIC_MLCI_MIN;
-            return { ...base, druh: 'zastarane', cas: f.time, pricina: f.pricina, mlci: f.mlci, ...(dlho ? poradit : {}) };
+            return {
+                ...base,
+                druh: 'zastarane',
+                cas: f.time,
+                pricina: f.pricina,
+                mlci: f.mlci,
+                ...(dlho ? poradit : {}),
+                ...serverOdOf(f, s),
+            };
         }
         const siet = bezSieteOf(s.pv, s.bojler);
         if (f.spi) return { ...base, druh: 'spi', cas: f.time, mlci: f.mlci, ...siet };
@@ -75,7 +102,7 @@ export function stavMerania(s) {
     }
     const neplati = neplatiOf(s);
     if (neplati) return { ...base, druh: 'znova', neplati };
-    return { ...base, druh: s.zdroj ? 'neprislo' : 'odhad' };
+    return { ...base, druh: s.zdroj ? 'neprislo' : 'odhad', ...(s.zdroj ? bezMeraniaOf(s) : {}) };
 }
 
 export function bodkaMerania(stav) {
@@ -83,10 +110,10 @@ export function bodkaMerania(stav) {
     return stav.druh === 'zastarane' ? 'stale' : 'odhad';
 }
 
-export function liveStatus({ now, pv, site, zdroj, loading, pokusAt }) {
+export function liveStatus({ now, pv, site, zdroj, loading, pokusAt, server }) {
     if (!zdroj) return null;
     if (!pv) return loading ? { tone: 'wait', text: 'pripájam…' } : { tone: 'off', text: 'nepripojené' };
-    const { time, pricina } = pvFreshness({ now, pv, site, pokusAt });
+    const { time, pricina } = pvFreshness({ now, pv, site, pokusAt, server });
     return pricina ? { tone: 'stale', text: `${STAV_SLOVO[pricina]} · ${time}` } : { tone: 'ok', text: `pripojené · ${time}` };
 }
 

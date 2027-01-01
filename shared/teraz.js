@@ -2,7 +2,7 @@ import { autoDlazdicaMlci, autoDlazdicaNabija, autoMlci, nabijaSa } from './auto
 import { autoDna } from './auto-slnko.js';
 import { daSaZapisat, navrhBehu, zoZvysku } from './bezi.js';
 import { interpolate } from './chart-model.js';
-import { installedKw, MINUTES_PER_DAY, MOZEM_ITEMS, PLAN_DNA, TARIFF_LIMITS } from './config.js';
+import { installedKw, MINUTES_PER_DAY, MOZEM_ITEMS, PLAN_DNA, TARIFF_LIMITS, ZASUVKA } from './config.js';
 import { dayPlan } from './day-plan.js';
 import { heroModel } from './hero-model.js';
 import {
@@ -24,7 +24,7 @@ import {
     terazWindowText,
     voiceTexts,
 } from './messages-core.js';
-import { TERAZ_BEZI } from './messages-teraz.js';
+import { TERAZ_BEZI, terazBehTichoText, terazTichoVecText } from './messages-teraz.js';
 import { dayCtx, planWindows } from './mozem-jadro.js';
 import { mozemModel } from './mozem.js';
 import { offlineLead, pvStatus } from './mozem-sky.js';
@@ -36,6 +36,7 @@ import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { tokDnaModel } from './teraz-scena.js';
 import { spotrebaDna } from './spotreba-dna.js';
+import { dlhoTicho, kedyTicho, ktoMlci, TICHO_TEXTS, ticheNaKarte } from './ticho.js';
 import { dalsieSlnko, denInyModel, dniTyzdna, hrebenModel, nudzaRiadok } from './tyzden.js';
 import { nudzoveCasy, vec } from './nudza.js';
 import { domSKlimou } from './ucenie.js';
@@ -53,7 +54,7 @@ export function terazModel(input, { online = true, voice = 'drzy', devices, den 
     const note = estimate ? null : noteOf(input, now, voice);
     const m = mozemModel(input, { voice, devices });
     const { rows, behy: planBehy, bojler } = m.plan ?? { rows: [], behy: [], bojler: null };
-    const behy = sMeranim(planBehy, input);
+    const behy = sTichom(sMeranim(planBehy, input), input);
     const os = denOs({ from: 0, to: MINUTES_PER_DAY }, localMinutes(input.now, input.site.timezone));
     const teraz = { nowMin: now.minutes, behy };
     return {
@@ -98,7 +99,7 @@ function autoDlazdica(input, index) {
     if (!a) return null;
     const t = { ...terazAutoText(a), podiel: a.kwh > 0 ? 100 : null, detail };
     if (index > 0 || !input.autoNabija || !autoMlci(input.autoNabija, input.now.getTime())) return t;
-    const m = autoDlazdicaMlci(input.autoNabija, input.now.getTime());
+    const m = autoDlazdicaMlci(input.autoNabija, input.now.getTime(), input.server);
     return { ...t, ...m, odr: [...m.odr, ...t.odr] };
 }
 
@@ -167,10 +168,16 @@ function dnesOf(input, vsetky, teraz, span, voice) {
                 const z = meraZapis(b.id);
                 const zapis = z ?? { stav:  ('bezi'), hotove: hotove(b.id), cas: cas(b.id) };
                 const d = { ...behDetail(b, span, zapis, teraz.nowMin), ...dnesBehy(b.id) };
+                if (b.ticho) return { ...d, ...tichyDetail(b, b.ticho, input) };
                 return z ? { ...d, why: typeof b.dlhsiW === 'number' ? TERAZ_BEZI.zasuvka.whyDlhsi : TERAZ_BEZI.zasuvka.why } : d;
             }),
         ],
     };
+}
+
+function tichyDetail(b, t, input) {
+    const od = kedyTicho(t.od, input.now, input.site.timezone);
+    return t.kto === 'spojenie' ? { kedy: TICHO_TEXTS.spojenie(od) } : terazTichoVecText(b, od);
 }
 
 function behDetail(b, span, zapis, nowMin) {
@@ -224,6 +231,20 @@ function sMeranim(behy, input) {
         return { ...d, podiel: e.slnko / wh, draha: e.vt / wh, zdroje: { slnko: e.slnko, siet: e.siet, vt: e.vt } };
     });
 }
+
+function sTichom(behy, input) {
+    const now = input.now.getTime();
+    return behy.map((b) => {
+        const z = input.zasuvky?.[b.id];
+        const kto = b.kind === 'run' && z?.bezi ? ktoMlci(z.at, now, ZASUVKA.ozyvaMin, input.server) : null;
+        return z && kto ? { ...b, ticho: { od: z.at, dlho: dlhoTicho(now - z.at), kto } } : b;
+    });
+}
+
+export const ticheSpotrebice = (zasuvky, now, server) =>
+    Object.entries(zasuvky ?? {}).flatMap(([id, z]) =>
+        ktoMlci(z.at, now, ZASUVKA.ozyvaMin, server) === 'zariadenie' && ticheNaKarte(z.at, now, true) ? [id] : [],
+    );
 
 function zmeraneStvrte(b, z) {
     const x = !z ? null : b.kind === 'run' ? (z.bezi ? z : null) : (z.dnes?.find((d) => d.m === b.start) ?? null);
@@ -420,9 +441,8 @@ export function coZapnutModel(rows, { nowMin, nudza = [], potom = {}, behy = [] 
     };
     const beh = ( b) => ({
         id: b.id,
-        tone:  ('bezi'),
+        ...behDlazdica(b, nowMin),
         meno: b.name,
-        ...(typeof b.dlhsiW === 'number' ? terazBehDlhsiText(b, b.dlhsiW) : terazBehText(b, nowMin)),
         podiel: pct(b.podiel),
         draha: pct(b.draha),
     });
@@ -438,6 +458,11 @@ export function coZapnutModel(rows, { nowMin, nudza = [], potom = {}, behy = [] 
             .sort((a, b) => a.start - b.start)
             .map(beh),
     };
+}
+
+function behDlazdica(b, nowMin) {
+    if (b.ticho?.kto === 'zariadenie') return { tone: 'chyba', ...terazBehTichoText(b, b.ticho.dlho) };
+    return { tone: 'bezi', ...(typeof b.dlhsiW === 'number' ? terazBehDlhsiText(b, b.dlhsiW) : terazBehText(b, nowMin)) };
 }
 
 function horeTeraz(teraz, potom, voice) {

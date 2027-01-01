@@ -8,6 +8,7 @@ import { doStvrte, pasmo, slnkoTeraz, zdrojeBehu, zoSiete } from './slnko-spotre
 import { localDateKey, localMinutes } from './solar.js';
 import { maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, krivkaVyroby, kwhDna, PANEL_TEXTS, skalaKw, spoluKwh } from './teraz-panel.js';
+import { dlhoTicho, kedyTicho, ktoMlci, TICHO_TEXTS } from './ticho.js';
 import { isObj } from './valid.js';
 
 const MIN = 60 * 1000;
@@ -151,8 +152,6 @@ export const kmBehu = (b) => kmOf(b.wh / 1000);
 
 const hm = (at, tz) => minutesToTimeStr(localMinutes(new Date(at), tz));
 
-const ticho = (ms) => (ms < 60 * MIN ? `${Math.max(0, Math.floor(ms / MIN))} min` : `${Math.floor(ms / (60 * MIN))} h`);
-
 export const AUTO_NABIJA_TEXTS = {
     nadpis: 'Auto',
     od: ( cas) => `nabíja sa od ${cas}`,
@@ -163,6 +162,7 @@ export const AUTO_NABIJA_TEXTS = {
     menoMlci: 'Off-line',
     bezSpojenia: 'Shelly pri wallboxe sa neozýva',
     vTomto: 'v tomto behu',
+    poKedy: ( kwh,  kedy) => `${kwh} kWh do ${kedy}, ďalej nevieme.`,
     zoSlnka: ( pct) => `${pct} % zo slnka`,
     dnes: 'dnes',
     vcera: 'včera',
@@ -194,10 +194,11 @@ export function autoDlazdicaNabija(b, tz) {
     };
 }
 
-export function autoDlazdicaMlci(info, now) {
+export function autoDlazdicaMlci(info, now, server) {
     const T = AUTO_NABIJA_TEXTS;
-    const dlho = ticho(now - info.at);
-    return { tone: 'chyba', meno: T.menoMlci, mv: [male('ticho', dlho)], odr: [T.bezSpojenia, dlho] };
+    const dlho = dlhoTicho(now - info.at);
+    const kto = ktoMlci(info.at, now, AUTO_NABIJA.ozyvaMin, server) === 'spojenie' ? TICHO_TEXTS.bezSpojenia : T.bezSpojenia;
+    return { tone: 'chyba', meno: T.menoMlci, mv: [male('ticho', dlho)], odr: [kto, dlho] };
 }
 
 const energiaBehu = (b, tariff, tz) => zdrojeBehu(b.m, b.q, tariff, tz);
@@ -237,15 +238,19 @@ function useky(behy, { now, tz, tariff }) {
     return out;
 }
 
-function podText(teraz, posl, { info, now, tz }) {
+function podText(teraz, posl, { info, now, tz, server }) {
     const T = AUTO_NABIJA_TEXTS;
     if (teraz) return `${T.od(hm(teraz.m, tz))} · ${T.kw(teraz.kw)}`;
-    if (autoMlci(info, now.getTime())) return T.mlci(kedy(info.at, now, tz));
+    if (autoMlci(info, now.getTime())) {
+        const od = kedyTicho(info.at, now, tz);
+        return ktoMlci(info.at, now.getTime(), AUTO_NABIJA.ozyvaMin, server) === 'spojenie' ? TICHO_TEXTS.spojenie(od) : T.mlci(od);
+    }
     return posl ? T.naposledy(kedy( (posl.k), now, tz)) : T.nenabija;
 }
 
-function behModel(b, e, { teraz, tz }) {
+function behModel(b, e, { teraz, tz, nevieme }) {
     const T = AUTO_NABIJA_TEXTS;
+    if (nevieme) return { km: `+${kmBehu(b)}`, veta: T.poKedy(fmt1(b.wh / 1000), nevieme) };
     const kedy = teraz ? T.vTomto : `${hm(b.m, tz)} – ${hm( (b.k), tz)}`;
     const slnko = b.wh > 0 ? T.zoSlnka(Math.round((100 * e.slnko) / b.wh)) : '';
     return {
@@ -316,10 +321,15 @@ function osAuta(behy, info, { now, tz, tariff, vyroba }) {
     };
 }
 
-export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
+function behyPanela(info, teraz) {
+    const tichy = teraz ? null : (info.behy.find((b) => b.k === null) ?? null);
+    return { tichy: tichy?.m ?? null, behy: info.behy.map((b) => (b === tichy ? { ...b, k: Math.max(b.m, info.at), kw: 0 } : b)) };
+}
+
+export function autoDetail(info, { now, tz, tariff, slnko, vyroba, server }) {
     const T = AUTO_NABIJA_TEXTS;
     const teraz = nabijaSa(info, now.getTime());
-    const behy = info.behy.filter((b) => b.k !== null || b === teraz);
+    const { behy, tichy } = behyPanela(info, teraz);
     const posl = behy[behy.length - 1] ?? null;
     const sVt = maDrahu(tariff, localDateKey(now, tz));
     const e = posl ? energiaBehu(posl, tariff, tz) : null;
@@ -332,14 +342,21 @@ export function autoDetail(info, { now, tz, tariff, slnko, vyroba }) {
             },
             { kwh: 0, uspora: 0 },
         );
-    const pod = podText(teraz, posl, { info, now, tz });
+    const pod = podText(teraz, posl, { info, now, tz, server });
     const eDnes = energiaDnes(behy, { now, tz, tariff });
     return {
         nadpis: T.nadpis,
         pod: pod.charAt(0).toUpperCase() + pod.slice(1),
         nabija: !!teraz,
         os: osAuta(behy, info, { now, tz, tariff, vyroba }),
-        beh: posl && e ? behModel(posl, e, { teraz: posl === teraz, tz }) : null,
+        beh:
+            posl && e
+                ? behModel(posl, e, {
+                      teraz: posl === teraz,
+                      tz,
+                      nevieme: posl.m === tichy ? kedyTicho(info.at, now, tz) : null,
+                  })
+                : null,
         energia: casti(eDnes, sVt),
         spolu: spoluKwh(casti(eDnes, sVt)),
         dni: dniPanela(dniAuta(behy, { tz, tariff }), localDateKey(now, tz), kwhDna),

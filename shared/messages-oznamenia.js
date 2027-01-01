@@ -223,6 +223,29 @@ export function tichoBojleraText(kontaktAt, tz) {
     return { title: 'Zásuvka bojlera sa neozýva', body: `Od ${od} nehlási a bojler nehreje. Skontroluj, či má prúd a Wi-Fi.` };
 }
 
+const EST_ROBILA = { pracka: 'prala', susicka: 'sušila', umyvacka: 'umývala' };
+
+export function tichoBehuText({ id, name, at, wh }, tz) {
+    const od = minutesToTimeStr(localMinutes(new Date(at), tz));
+    const skontroluj = 'Skontroluj, či má prúd a Wi-Fi.';
+    if (id === 'auto')
+        return {
+            title: 'Auto: nevieme, či sa nabíja',
+            body: `Shelly pri wallboxe sa neozýva od ${od}. Dovtedy sa nabilo ${fmt1(wh / 1000)} kWh. ${skontroluj}`,
+        };
+    return {
+        title: `${name}: nevieme, kedy skončí`,
+        body: `Zásuvka sa neozýva od ${od}, vtedy ešte ${EST_ROBILA[id] ?? 'bežala'}. ${skontroluj}`,
+    };
+}
+
+export function tichoViacText(mena, at, tz) {
+    const male = mena.map((m) => m.toLowerCase());
+    const zoznam = `${male.slice(0, -1).join(', ')} ani ${male[male.length - 1]}`;
+    const od = minutesToTimeStr(localMinutes(new Date(at), tz));
+    return { title: 'Zariadenia doma sa neozývajú', body: `Od ${od} nehlási ${zoznam}. Asi vypadol internet alebo Wi-Fi.` };
+}
+
 export function teplomerStojiText(t) {
     return {
         title: `Teplomer bojlera ukazuje stále ${Math.round(t)} °C`,

@@ -3,9 +3,9 @@ import { pvFreshness } from './hero-model.js';
 import { mozemGuessText, mozemOfflineText } from './messages-core.js';
 import { mozemModel } from './mozem.js';
 
-export function pvStatus({ now, site, pv, zdroj, pokusAt }) {
+export function pvStatus({ now, site, pv, zdroj, pokusAt, server }) {
     if (!zdroj || !pv) return { ok: false, since: null };
-    const fresh = pvFreshness({ now, pv, site, pokusAt });
+    const fresh = pvFreshness({ now, pv, site, pokusAt, server });
     return { ok: !fresh.stale, since: fresh.stale ? fresh.time : null };
 }
 

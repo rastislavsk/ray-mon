@@ -37,6 +37,7 @@ import { obnovSvetlo } from './svetlo.js';
 import { obnovIzbu } from './izba.js';
 import { obnovRadarTeraz } from './radar-teraz.js';
 import { obnovVonku } from './vonku.js';
+import { obnovZapamatane, zapisSpojenie } from './zariadenia.js';
 
 export function nextPv(prev, result, now) {
     if (result.pv || !result.pvFailed || !prev) return result.pv;
@@ -142,6 +143,7 @@ export function createRefresh(store) {
             const forecast = keptForecast({ site, plant }, new Date());
             if (forecast) store.setState({ forecast });
         }
+        obnovZapamatane(store);
         void obnovRadarTeraz(store);
         const stiahnute = await stiahni(store.get(), { site, plant, zdroj }, skus);
         const { due, rytmus, cerstvy } = stiahnute;
@@ -169,10 +171,12 @@ export function createRefresh(store) {
         });
         zapamatajRannu(store);
         void obnovUcenie(store).then(() => Promise.all([obnovAutoDen(store), posliVstupyBojlera(store)]));
-        void zladBehy(store).then(() => zladKonce( (store)));
-        void obnovAuto(store);
-        void obnovKlimu(store).then(() => posliPredpovedKlime(store));
-        void obnovZasuvky(store);
+        const behy = zladBehy(store);
+        void behy.then(() => zladKonce( (store)));
+        const auto = obnovAuto(store);
+        const klima = obnovKlimu(store);
+        void klima.then(() => posliPredpovedKlime(store));
+        void zapisSpojenie(store, [behy, auto, klima, obnovZasuvky(store)]);
         void obnovSvetlo(store);
         void obnovIzbu(store);
         void obnovVonku(store);

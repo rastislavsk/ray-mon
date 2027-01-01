@@ -155,6 +155,24 @@ export function terazBehDlhsiText(r, w) {
     };
 }
 
+const ROBI = { pracka: 'perie', susicka: 'suší', umyvacka: 'umýva' };
+
+export function terazBehTichoText(r, dlho) {
+    return {
+        zn:  ('ticho'),
+        velky: dlho,
+        odr: [`obvykle by skončila okolo ${hm(r.end % MINUTES_PER_DAY)}`],
+        mv: [male('zasuvka', TICHO_ZASUVKY)],
+    };
+}
+
+export const TICHO_ZASUVKY = 'zásuvka mlčí';
+
+export const terazTichoVecText = (r, od) => ({
+    kedy: `Zásuvka sa neozýva od ${od} · nevieme, či ešte ${ROBI[r.id] ?? 'beží'}`,
+    cas: `${hm(r.start)} –`,
+});
+
 export function terazBehVecText(r, name, zvysok, dlhsi = false) {
     return {
         kedy: 'Beží',
@@ -330,6 +348,12 @@ function stojiText(stav, w) {
                     : `Posledné meranie prišlo o ${stav.cas}, odvtedy slnko zapadlo a menič nemá čo merať. Ráno sa ozve sám.`,
             tlacidlo: '',
         };
+    if (stav.serverOd !== undefined)
+        return {
+            nadpis: 'Server appky neodpovedá',
+            text: `Telefón internet má, ale server appky${stav.serverOd ? ` od ${stav.serverOd}` : ''} neodpovedá. Karty zatiaľ rátajú s predpoveďou.${stav.bojlerVypne ? ' Keď to trvá dlhšie, bojler sa pre istotu vypne.' : ''} Appka to skúša ďalej sama.`,
+            tlacidlo: '',
+        };
     if (stav.pricina === 'spojenie')
         return {
             nadpis: 'Appka nemá spojenie',
@@ -365,6 +389,16 @@ function bezSieteText(stav) {
     };
 }
 
+function neprisloText(stav, w) {
+    if (stav.bezVykonu) return bezVykonuText(stav, w);
+    if (stav.pricina === 'spojenie' || stav.serverOd !== undefined) return stojiText(stav, w);
+    return {
+        nadpis: 'Meranie neprišlo',
+        text: `Appka sa na meranie pýtala, ale odpoveď neprišla. Karty rátajú s predpoveďou. O chvíľu to skúsi znova, ${w.nemusis} nič robiť.`,
+        tlacidlo: '',
+    };
+}
+
 export function stavMeraniaText(stav, voice = 'drzy') {
     const w = polite(voice) ? STAV_SLOVA_SLUSNE : STAV_SLOVA;
     if (stav.bezSiete) return bezSieteText(stav);
@@ -379,12 +413,7 @@ export function stavMeraniaText(stav, voice = 'drzy') {
         case 'zastarane':
             return stojiText(stav, w);
         case 'neprislo':
-            if (stav.bezVykonu) return bezVykonuText(stav, w);
-            return {
-                nadpis: 'Meranie neprišlo',
-                text: `Appka sa na meranie pýtala, ale odpoveď neprišla. Karty rátajú s predpoveďou. O chvíľu to skúsi znova, ${w.nemusis} nič robiť.`,
-                tlacidlo: '',
-            };
+            return neprisloText(stav, w);
         case 'znova':
             return {
                 nadpis: 'Meranie treba pripojiť znova',

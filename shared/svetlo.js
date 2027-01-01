@@ -1,7 +1,6 @@
 import { SVETLO } from './config.js';
-import { minutesToTimeStr } from './format.js';
 import { polite } from './messages-zaklad.js';
-import { localMinutes } from './solar.js';
+import { bezServera, kedyTicho, TICHO_TEXTS } from './ticho.js';
 import { isObj } from './valid.js';
 
 const KOMPONENT = 'rgbcct:0';
@@ -32,11 +31,16 @@ function sprava(text) {
     }
 }
 
+function komponentZ(m) {
+    if (isObj(m.params) && isObj(m.params[KOMPONENT])) return m.params[KOMPONENT];
+    return isObj(m.result) && 'output' in m.result ? m.result : null;
+}
+
 export function zSpravy(stary, text, nowMs) {
     const m = sprava(text);
     if (!m) return null;
     const id = idZariadenia(m.src) ?? stary?.id ?? '';
-    const c = isObj(m.params) && isObj(m.params[KOMPONENT]) ? m.params[KOMPONENT] : null;
+    const c = komponentZ(m);
     if (!c && !stary && !id) return null;
     const z = { ...(stary ?? prazdny(nowMs)), at: nowMs, id };
     return c ? zlozSvetlo(z, c) : z;
@@ -57,6 +61,7 @@ export function svetloZ(raw) {
         jas: Math.round( (raw.jas)),
         w: vRozsahu(raw.w, 0, 1000) ?  (raw.w) : null,
         spojene: raw.spojene === true,
+        ...(raw.neiste === true ? { neiste:  (true) } : {}),
     };
 }
 
@@ -82,9 +87,17 @@ export function rpcNastav(p, cislo) {
     };
 }
 
+export const rpcStav = (cislo) => ({ id: cislo, src: 'ray-mon', method: 'RGBCCT.GetStatus', params: { id: 0 } });
+
+export function odpovedZ(text) {
+    const m = sprava(text);
+    if (!m || typeof m.id !== 'number' || 'method' in m) return null;
+    return { id: m.id, ok: !('error' in m) };
+}
+
 export const poPrikaze = (s, p) => ({ ...s, mode: p.mode, jas: p.jas, ...(p.mode === 'rgb' ? { rgb: p.rgb } : { ct: p.ct }) });
 
-export const svieti = (s) => !!s && s.spojene && s.output;
+export const svieti = (s) => !!s && s.spojene && !s.neiste && s.output;
 
 export function farbaBielej(k) {
     const t = k / 100;
@@ -122,6 +135,7 @@ export const SVETLO_TEXTS = {
     teplota: 'Teplota bielej',
     svieti: 'Svieti',
     nesvieti: 'Nesvieti',
+    neodpoveda: 'Neodpovedá · možno je vypnuté vypínačom',
     ked:  ([
         'Farbu zmeníš, keď svetlo svieti. Zapína ho vypínač alebo appka Shelly.',
         'Farbu zmeníte, keď svetlo svieti. Zapína ho vypínač alebo appka Shelly.',
@@ -130,21 +144,29 @@ export const SVETLO_TEXTS = {
         'Zmena sa nedostala k svetlu. Skús to znova.',
         'Zmena sa nedostala k svetlu. Skúste to znova.',
     ]),
+    nepotvrdene:  ([
+        'Svetlo zmenu nepotvrdilo. Skontroluj vypínač a skús to znova.',
+        'Svetlo zmenu nepotvrdilo. Skontrolujte vypínač a skúste to znova.',
+    ]),
     kelvin: ( k) => `${k} K`,
     percent: ( p) => `${p} %`,
     kruh: 'Farba svetla',
     dom: 'Svetlo v dome',
 };
 
-export function stavSvetla(s) {
+export function stavSvetla(s, now, tz, server) {
     const T = SVETLO_TEXTS;
+    if (server?.at && bezServera(server, now.getTime())) return TICHO_TEXTS.spojenie(kedyTicho(server.at, now, tz));
+    if (s.spojene && s.neiste) return T.neodpoveda;
     if (!svieti(s)) return T.nesvieti;
     return s.w === null ? T.svieti : `${T.svieti} · ${Math.round(s.w)} W`;
 }
 
 export function pripojenieSvetla(s, now, tz) {
+    const kedy = kedyTicho(s.at, now, tz);
+    if (s.spojene && s.neiste) return { tone: 'wait', text: `neodpovedá od ${kedy}` };
     if (s.spojene) return { tone: 'ok', text: s.output ? 'pripojené · svieti' : 'pripojené · nesvieti' };
-    return { tone: 'wait', text: `bez spojenia od ${minutesToTimeStr(localMinutes(new Date(s.at), tz))}` };
+    return { tone: 'wait', text: `bez spojenia od ${kedy}` };
 }
 
 export const SVETLO_NAST_TEXTS = {

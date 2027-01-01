@@ -322,6 +322,8 @@ export const BOJLER_CIDLO = { ohrevC: 12, minHreje: 60, pohybC: 2, vratC: 5, okn
 
 export const BOJLER_TICHO = { min: 60 };
 
+export const TICHO_ZARIADENI = { serverMin: 3, ukazDni: 7, zlucMin: 2, behMaxH: 24 };
+
 export const BOJLER_TERMIN = {
     predvolenyMin: 1080,
     krokMin: 30,
@@ -477,6 +479,9 @@ export const SVETLO = {
     jasMin: 1,
     posielanieMs: 150,
     obnovaMs: 2000,
+    odpovedMs: 2500,
+    overMs: 60000,
+    znovaMs: 10000,
 };
 
 export const IZBA = {
@@ -525,6 +530,8 @@ export const PRISTUP = { odmietnutia: 2, skusMs: 60 * 60 * 1000, pripomenutMs: 7
 export const PRISTUP_STORAGE_KEY = 'pristup-v1';
 
 export const MERANIE_STORAGE_KEY = 'meranie-v1';
+
+export const ZARIADENIA_STORAGE_KEY = 'zariadenia-v1';
 
 export const SUCTY_STORAGE_KEY = 'sucty-v1';
 
@@ -649,6 +656,7 @@ export const STORAGE_KEYS = [
     WEATHER_STORAGE_KEY,
     PRISTUP_STORAGE_KEY,
     MERANIE_STORAGE_KEY,
+    ZARIADENIA_STORAGE_KEY,
     SUCTY_STORAGE_KEY,
     VYMAZANE_STORAGE_KEY,
     OZNAMENIA_STORAGE_KEY,
@@ -995,6 +1003,7 @@ export const OZNAMENIA = {
     auto: 'auto',
     ceny: 'ceny',
     vetranie: 'vetranie',
+    ticho: 'ticho',
 };
 
 export const KIOSK = {

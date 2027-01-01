@@ -1,13 +1,12 @@
-import { MINUTES_PER_DAY } from './config.js';
+import { KLIMA, MINUTES_PER_DAY } from './config.js';
 import { dateParts, dayNameShort, fmt1 } from './format.js';
-import { klimaSpojena } from './klima.js';
+import { klimaSpojena, klimaUkaz } from './klima.js';
 import { male } from './messages-teraz.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
 import { casti, ciarySkaly, krokSkaly, PANEL_TEXTS, rozlozCiary, skala, spoluKwh, uhniPopisky } from './teraz-panel.js';
+import { dlhoTicho, kedyTicho, ktoMlci, TICHO_TEXTS, ticheNaKarte } from './ticho.js';
 import { vonkuTicho } from './vonku.js';
-
-const MIN = 60 * 1000;
 
 export const TERAZ_KLIMA_TEXTS = {
     meno: 'Klíma',
@@ -22,7 +21,8 @@ export const TERAZ_KLIMA_TEXTS = {
     rezim: { kurenie: 'kúri', chladenie: 'chladí', auto: 'automaticky', susenie: 'suší', ventilator: 'vetrá' },
     pod: ( rezim,  nast,  kw) => `${rezim} na ${nast} · ${kw} kW`,
     vypnuta: 'vypnutá',
-    neozyva: ( ako) => `neozýva sa ${ako}`,
+    neozyva: ( od) => `Neozýva sa od ${od}`,
+    stare: ( od) => `Údaje sú z ${od}, novšie nemáme.`,
     doma: 'doma',
     vonku: 'vonku',
     nastavene: 'nastavené',
@@ -63,8 +63,6 @@ export const TERAZ_KLIMA_TEXTS = {
 const st = (t) => (t === null ? '–' : `${Number.isInteger(t) ? String(t) : fmt1(t).replace(/,0$/, '')}°`);
 
 const tep = (t) => `${Number.isInteger(t) ? String(t) : fmt1(t).replace(/,0$/, '')} °C`;
-
-const ticho = (ms) => (ms < 60 * MIN ? `${Math.max(0, Math.floor(ms / MIN))} min` : `${Math.floor(ms / (60 * MIN))} h`);
 
 const kwh = (wh) => fmt1(wh / 1000);
 
@@ -111,28 +109,30 @@ function krivkaVonku(k, vonku, now, tz) {
     return { body, posledna: vonkuTicho(vonku, now.getTime()) ? null : vonku.t };
 }
 
-export function klimaDlazdica(k, now, tz, tariff, vonku) {
+const pasikDna = (e, spolu) => ({
+    podiel: spolu > 0 ? Math.round((100 * e.slnko) / spolu) : null,
+    draha: spolu > 0 ? Math.round((100 * e.vt) / spolu) : 0,
+});
+
+const dlazdicaMlci = (dlho, kto) => ({
+    tone: 'chyba',
+    riadi: 'mlci',
+    zn:  ('ticho'),
+    velky: dlho,
+    meno: TERAZ_KLIMA_TEXTS.menoMlci,
+    odr: kto === 'spojenie' ? [TICHO_TEXTS.bezSpojenia] : [TERAZ_KLIMA_TEXTS.mlci, TERAZ_KLIMA_TEXTS.bezSpojenia],
+    mv: [],
+});
+
+export function klimaDlazdica(k, now, tz, tariff, { vonku, server } = {}) {
     const T = TERAZ_KLIMA_TEXTS;
     const dnes = localDateKey(now, tz);
     const e = energiaDnes(k, dnes, tariff);
     const spolu = e.slnko + e.siet + e.vt;
-    const pasik = {
-        podiel: spolu > 0 ? Math.round((100 * e.slnko) / spolu) : null,
-        draha: spolu > 0 ? Math.round((100 * e.vt) / spolu) : 0,
-    };
+    const pasik = pasikDna(e, spolu);
     const dnesKwh = T.dnesKwh(kwh(spolu));
-    if (!klimaSpojena(k, now.getTime())) {
-        return {
-            tone: 'chyba',
-            riadi: 'mlci',
-            zn: 'ticho',
-            velky: ticho(now.getTime() - k.at),
-            meno: T.menoMlci,
-            odr: [T.mlci, T.bezSpojenia],
-            mv: [],
-            ...pasik,
-        };
-    }
+    const mlci = ktoMlci(k.at, now.getTime(), KLIMA.tichoMin, server);
+    if (mlci) return { ...dlazdicaMlci(dlhoTicho(now.getTime() - k.at), mlci), ...pasik };
     const bezi = k.pow && (k.hz ?? 0) > 0;
     const vent = k.pow ? ventilatorStupen(k.ventilator) : null;
     const tv = teplotaVonku(k, vonku, now.getTime()).t;
@@ -278,9 +278,10 @@ function rokModel(k, dnes) {
     };
 }
 
-function podText(k, now) {
+function podText(k, now, tz, server) {
     const T = TERAZ_KLIMA_TEXTS;
-    if (!klimaSpojena(k, now.getTime())) return T.neozyva(ticho(now.getTime() - k.at));
+    const kto = ktoMlci(k.at, now.getTime(), KLIMA.tichoMin, server);
+    if (kto) return (kto === 'spojenie' ? TICHO_TEXTS.spojenie : T.neozyva)(kedyTicho(k.at, now, tz));
     if (!k.pow) return T.vypnuta;
     const r = T.rezim[k.rezim];
     return T.pod(r.charAt(0).toUpperCase() + r.slice(1), k.stempC === null ? '–' : `${fmt1(k.stempC)} °C`, fmt1((k.w ?? 0) / 1000));
@@ -298,21 +299,26 @@ function podrobnosti(k, now) {
     if (k.chyba !== null) riadky.push([R.chyba, k.chyba === 0 ? R.ziadna : String(k.chyba)]);
     if (k.wifi !== null) riadky.push([R.wifi, `${k.wifi} dBm`.replace('-', '−')]);
     if (k.fw) riadky.push([R.adapter, k.fw]);
-    riadky.push([R.udaje, R.pred(ticho(now.getTime() - k.at))]);
+    riadky.push([R.udaje, R.pred(dlhoTicho(now.getTime() - k.at))]);
     return riadky;
 }
 
-export function klimaDetail(k, now, tz, tariff, vonku) {
+export function klimaDetail(k, now, tz, tariff, { vonku, server } = {}) {
     const T = TERAZ_KLIMA_TEXTS;
     const dnes = localDateKey(now, tz);
-    const beh = k.behMin === null ? '' : T.bezi(k.behMin >= 60 ? `${Math.floor(k.behMin / 60)} h ${k.behMin % 60} min` : `${k.behMin} min`);
+    const mlci = !klimaSpojena(k, now.getTime());
+    const zDneska = localDateKey(new Date(k.at), tz) === dnes;
+    const beh =
+        k.behMin === null || !zDneska
+            ? ''
+            : T.bezi(k.behMin >= 60 ? `${Math.floor(k.behMin / 60)} h ${k.behMin % 60} min` : `${k.behMin} min`);
     const e = energiaDnes(k, dnes, tariff);
-    const vcera = k.vcera === null ? '' : T.vcera(kwh(k.vcera));
+    const vcera = k.vcera === null || !zDneska ? '' : T.vcera(kwh(k.vcera));
     return {
         nadpis: T.meno,
-        pod: podText(k, now),
+        pod: podText(k, now, tz, server),
         velke: cidlo(k, k.domaC) === null ? '' : tep( (k.domaC)),
-        veta: vonkuVeta(teplotaVonku(k, vonku, now.getTime())),
+        veta: mlci ? T.stare(kedyTicho(k.at, now, tz)) : vonkuVeta(teplotaVonku(k, vonku, now.getTime())),
         graf: grafDna(k, dnes, localMinutes(now, tz), krivkaVonku(k, vonku, now, tz)),
         energia: casti(e, maDrahu(tariff, dnes)),
         spolu: spoluKwh(casti(e, maDrahu(tariff, dnes))),
@@ -322,3 +328,5 @@ export function klimaDetail(k, now, tz, tariff, vonku) {
         podrobnosti: podrobnosti(k, now),
     };
 }
+
+export const klimaNaKarte = (k, now, doma) => klimaUkaz(k, now) || (!!k && ticheNaKarte(k.at, now, doma.includes('klima')));

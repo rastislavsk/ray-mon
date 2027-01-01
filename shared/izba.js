@@ -2,6 +2,7 @@ import { HISTORIA, IZBA, VONKU } from './config.js';
 import { fmt1, minutesToTimeStr } from './format.js';
 import { polite } from './messages-zaklad.js';
 import { localDateKey, localMinutes } from './solar.js';
+import { kedyTicho, ktoMlci, TICHO_TEXTS } from './ticho.js';
 import { isObj } from './valid.js';
 
 const vRozsahu = (v, min, max) => typeof v === 'number' && Number.isFinite(v) && v >= min && v <= max;
@@ -181,7 +182,9 @@ export const IZBA_TEXTS = {
     domBezSvetla: 'Doma: teplota a vlhkosť',
 };
 
-export const izbaTicho = (i, nowMs) => nowMs - i.at > (i.ble ? VONKU.tichoMin : IZBA.tichoMin) * 60e3;
+export const izbaTicho = (i, nowMs) => nowMs - i.at > tichoMinIzby(i) * 60e3;
+
+const tichoMinIzby = (i) => (i.ble ? VONKU.tichoMin : IZBA.tichoMin);
 
 const slabaBateria = (i) => !i.usb && i.bat !== null && i.bat <= 15;
 
@@ -207,11 +210,14 @@ function delenie(od, po, kroky) {
     return Array.from({ length: Math.floor((po - prvy) / krok) + 1 }, (_, i) => prvy + i * krok);
 }
 
-export function izbaPanel(s, p, now, tz) {
+export function izbaPanel(s, p, now, tz, server) {
     const T = IZBA_TEXTS;
     const ticho = izbaTicho(s, now.getTime());
     const dnes = localDateKey(now, tz);
     const body = s.body.filter((b) => localDateKey(new Date(b[0]), tz) === dnes);
+    const zDneska = localDateKey(new Date(s.at), tz) === dnes;
+    const kedy = kedyTicho(s.at, now, tz);
+    const spojenie = ktoMlci(s.at, now.getTime(), tichoMinIzby(s), server) === 'spojenie';
     const teploty = [...body.map((b) => b[1]), s.t];
     const vlhkosti = [...body.map((b) => b[2]), s.rh];
     const [tOd, tDo] = os(IZBA.mapa.t, [...teploty, p.tOd, p.tDo], 1);
@@ -219,7 +225,7 @@ export function izbaPanel(s, p, now, tz) {
     const x = ( rh) => Math.round(((rh - rOd) / (rDo - rOd)) * 1000) / 10;
     const y = ( t) => Math.round(((tDo - t) / (tDo - tOd)) * 1000) / 10;
     const stav = stavPohodlia(s.t, s.rh, p);
-    const pod = ticho ? T.ticho(cas(s.at, tz)) : T.meranie(cas(s.at, tz));
+    const pod = spojenie ? TICHO_TEXTS.spojenie(kedy) : ticho ? T.ticho(kedy) : T.meranie(kedy);
     const bat = slabaBateria(s) ? T.bateria( (s.bat)) : '';
     return {
         nadpis: T.nazov,
@@ -230,7 +236,7 @@ export function izbaPanel(s, p, now, tz) {
         rh: String(s.rh),
         jednotkaT: T.jednotkaT,
         jednotkaRh: T.jednotkaRh,
-        dnes: T.dnes(fmt1(Math.min(...teploty)), fmt1(Math.max(...teploty))),
+        dnes: zDneska ? T.dnes(fmt1(Math.min(...teploty)), fmt1(Math.max(...teploty))) : '',
         stav,
         stavText: T.stav[stav],
         mapa: {
@@ -244,13 +250,13 @@ export function izbaPanel(s, p, now, tz) {
         },
         podrobnosti: {
             nadpis: T.podrobnosti,
-            riadky: [...(s.usb || s.bat !== null ? [[T.bateriaL, s.usb ? T.usb : `${s.bat} %`]] : []), [T.posledne, cas(s.at, tz)]],
+            riadky: [...(s.usb || s.bat !== null ? [[T.bateriaL, s.usb ? T.usb : `${s.bat} %`]] : []), [T.posledne, kedy]],
         },
     };
 }
 
 export function pripojenieIzby(i, now, tz) {
-    if (izbaTicho(i, now.getTime())) return { tone: 'stale', text: `neozýva sa od ${cas(i.at, tz)}` };
+    if (izbaTicho(i, now.getTime())) return { tone: 'stale', text: `neozýva sa od ${kedyTicho(i.at, now, tz)}` };
     const bat = i.usb ? '' : i.bat === null ? '' : ` · batéria ${i.bat} %`;
     return { tone: slabaBateria(i) ? 'wait' : 'ok', text: `meranie ${cas(i.at, tz)}${bat}` };
 }

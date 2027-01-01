@@ -19,6 +19,7 @@ import {
     IZBA_STORAGE_KEY,
     LOOK_STORAGE_KEY,
     MERANIE_STORAGE_KEY,
+    ZARIADENIA_STORAGE_KEY,
     OLD_STORAGE_KEYS,
     OPRAVA_STORAGE_KEY,
     PRIPOJ_PAMAT_STORAGE_KEY,
@@ -224,6 +225,14 @@ export function saveOdmietnutie(o) {
     } catch {
         return false;
     }
+}
+
+export function loadZariadenia() {
+    return readJson(ZARIADENIA_STORAGE_KEY, (z) => z, null);
+}
+
+export function saveZariadenia(z) {
+    return write(ZARIADENIA_STORAGE_KEY, JSON.stringify(z));
 }
 
 export function loadRytmus() {

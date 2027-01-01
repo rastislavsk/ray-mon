@@ -42,7 +42,7 @@ export function renderVonkuSheet(state, dom) {
     const s = state.tzChip === 'vonku' && state.vonku?.par ? state.vonku : null;
     if (s) {
         const T = VONKU_TEXTS;
-        const o = vonkuPanel(s, state.forecast?.days, state.now, state.site.timezone);
+        const o = vonkuPanel(s, state.forecast?.days, state.now, state.site.timezone, state.server);
         setHtml(dom.tzVonkuIco, vecIcon('vonku'));
         setText(dom.tzVonkuTtl, o.nadpis);
         setText(dom.tzVonkuPod, o.pod);

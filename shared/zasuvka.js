@@ -44,7 +44,7 @@ const minut = (od, po) => Math.round((po - od) / MIN);
 
 export const minEnergia = (vec) => Math.round((MOZEM_ITEMS.find((i) => i.id === vec)?.runKwh ?? 1) * 1000 * ZASUVKA.minPodielWh);
 
-const potvrdeny = (beh) => beh.ok !== false;
+export const potvrdeny = (beh) => beh.ok !== false;
 
 const sPotvrdenim = (vec, beh, e) => ({ ...beh, ok: potvrdeny(beh) || e - beh.e0 >= minEnergia(vec) });
 

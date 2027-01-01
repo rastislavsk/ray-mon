@@ -49,6 +49,7 @@ import { parseGeocode } from '../shared/settings.js';
 import { buildForecast } from '../shared/solar.js';
 import { parseZoznam, zaokruhli } from '../shared/trasy.js';
 import { isObj, objs, textOf } from '../shared/valid.js';
+import { SERVER_ZACIATOK } from '../shared/ticho.js';
 import { vetranieZ } from '../shared/vetranie.js';
 import { isIso, isPecat } from '../shared/zdroje.js';
 import { loadStoredWeather, saveStoredWeather } from './storage.js';
@@ -70,13 +71,37 @@ async function getJson(url, fetchImpl) {
 
 const validPv = (pv) => (pv && validatePv(pv).length === 0 ?  (pv) : null);
 
+const spojenie = { ...SERVER_ZACIATOK };
+
+export const spojenieServera = () => ({ ...spojenie });
+
+export async function maInternet(fetchImpl = fetch) {
+    try {
+        await fetchImpl('./verzia.json', { method: 'HEAD', cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT.appMs) });
+        return true;
+    } catch {
+        return false;
+    }
+}
+
+function zapisOdpoved(res) {
+    if (!res.ok && res.status !== 502 && res.status >= 500) {
+        spojenie.zle = Date.now();
+        return;
+    }
+    spojenie.zije = Date.now();
+    if (res.ok) spojenie.at = spojenie.zije;
+}
+
 async function postWorker(url, body, fetchImpl) {
     const dovod = ( d) => console.warn(`server: ${new URL(url).pathname} ${d}`);
     try {
         const res = await fetchImpl(url, { method: 'POST', body, cache: 'no-store', signal: AbortSignal.timeout(TIMEOUT.appMs) });
+        zapisOdpoved(res);
         if (!res.ok) dovod(res.status);
         return res;
     } catch (err) {
+        spojenie.zle = Date.now();
         dovod(err instanceof Error ? err.name : typeof err);
         throw err;
     }

@@ -8,6 +8,7 @@ import { oznameniaDefault } from '../shared/oznamenia.js';
 import { DEFAULT_LOOK, typicalSettings } from '../shared/settings.js';
 import { emptySettings, SETUP_STEPS } from '../shared/setup.js';
 import { setupInit } from '../shared/setup-flow.js';
+import { SERVER_ZACIATOK } from '../shared/ticho.js';
 
 export const NS_FOLDS =  (
     NASTAVENIE_SEKCIE.filter((k) => k !== 'appka')
@@ -15,6 +16,7 @@ export const NS_FOLDS =  (
 
 const vlastneStav = () => ({
     vlastne:  (null),
+    server: SERVER_ZACIATOK,
     ine:  ({}),
     zasuvkyUi:  ({
         uklada: false,
@@ -93,7 +95,7 @@ const telefon = ({
     ...vlastneStav(),
     svetlo:  (null),
     svetloAdresa: '',
-    svetloChyba: false,
+    svetloChyba:  (false),
     svetloKopia:  ('nic'),
     izba:  (null),
     izbaAdresa: '',

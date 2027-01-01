@@ -9,6 +9,7 @@ import { addDays, localDateKey, localMinutes } from './solar.js';
 import { bandAt, bandById, scheduleFor } from './tariff.js';
 import { casti, dniPanela, kwhDna, PANEL_TEXTS, spoluKwh } from './teraz-panel.js';
 import { teplomerVarovanie } from './teplomer.js';
+import { dlhoTicho, kedyTicho, ktoMlci, TICHO_TEXTS, ticheNaKarte } from './ticho.js';
 
 const MIN = 60 * 1000;
 
@@ -102,6 +103,8 @@ export const TERAZ_BOJLER_TEXTS = {
     m2: {
         pct: ( p) => `${p} %`,
         plneho: 'plného bojlera',
+        plnehoO: ( kedy) => `plného bojlera o ${kedy}`,
+        nevieme: ( kedy) => `plného bojlera o ${kedy}. Koľko teplej vody je teraz, nevieme.`,
         treba: ( kedy,  p) => `na ${kedy} treba asi ${p} %`,
         zajtra: ( kedy,  p) => `zajtra ${kedy} treba asi ${p} %`,
         dohreje: ( od,  doC,  zdroj = '') =>
@@ -128,6 +131,11 @@ export const TERAZ_BOJLER_TEXTS = {
 
 export const bojlerRiadeny = (b, now) => !!b && now.getTime() - b.kontaktAt < BOJLER.riadenyHod * 60 * MIN;
 
+export const bojlerNaKarte = (b, now, doma) =>
+    bojlerRiadeny(b, now) || (!!b && ticheNaKarte(b.kontaktAt, now.getTime(), doma.includes('bojler')));
+
+const mlciBojler = (b, now, server) => ktoMlci(b.kontaktAt, now.getTime(), BOJLER.tichoMin, server);
+
 export function tokSiete(sietKw) {
     if (typeof sietKw !== 'number' || Math.abs(sietKw) < 0.05) return null;
     const T = TERAZ_BOJLER_TEXTS;
@@ -149,7 +157,7 @@ export function tokDetail({ vyrobaKw, sietKw, meraneAt }, now, tz) {
     ];
     return {
         nadpis: T.tokNadpis,
-        pod: `${T.tokPod} ${cas(meraneAt, now, tz)}`,
+        pod: `${T.tokPod} ${kedyTicho(meraneAt, now, tz)}`,
         smer: tok.smer,
         uzly,
         krokSlnko: vyroba !== null && vyroba >= 0.05 ? krok(vyroba) : null,
@@ -157,16 +165,6 @@ export function tokDetail({ vyrobaKw, sietKw, meraneAt }, now, tz) {
         popis: uzly.map((u) => `${u.l} ${u.kw === '–' ? T.nevie : u.kw}`).join(', '),
     };
 }
-
-function cas(at, now, tz) {
-    const d = new Date(at);
-    const hhmm = minutesToTimeStr(localMinutes(d, tz));
-    if (localDateKey(d, tz) === localDateKey(now, tz)) return hhmm;
-    const [, m, den] = localDateKey(d, tz).split('-');
-    return `${Number(den)}. ${Number(m)}. ${hhmm}`;
-}
-
-const ticho = (ms) => (ms < 60 * MIN ? `${Math.floor(ms / MIN)} min` : `${Math.floor(ms / (60 * MIN))} h`);
 
 const dnes = (b, now, tz) => (b.den && b.den.den === localDateKey(now, tz) ? b.den : null);
 
@@ -291,29 +289,32 @@ function dlazdicaRucne(b, stav, den) {
     return { tone: 'tiche', riadi: 'vyp', velky: '0 kW', odr: [T.vypnuty, ...odText(vypnuteOd(den))] };
 }
 
-export function bojlerDlazdica(b, now, tz, plan = null) {
-    const d = dlazdicaBezVarovania(b, now, tz, plan);
+export function bojlerDlazdica(b, now, tz, plan = null, server = undefined) {
+    const d = dlazdicaBezVarovania(b, now, tz, plan, server);
     const v = teplomerVarovanie(b, now, tz);
     return v ? { ...d, tone: 'chyba', vykricnik: true, odr: [...d.odr, `${v.nadpis} ${v.text}`] } : d;
 }
 
-function dlazdicaBezVarovania(b, now, tz, plan) {
+function dlazdicaMlci(b, now, server) {
+    const T = TERAZ_BOJLER_TEXTS;
+    const spojenie = mlciBojler(b, now, server) === 'spojenie';
+    return {
+        tone: 'chyba',
+        riadi: 'mlci',
+        zn:  ('ticho'),
+        velky: dlhoTicho(now.getTime() - b.kontaktAt),
+        odr: spojenie ? [TICHO_TEXTS.bezSpojenia] : [T.mlci, T.bezSpojenia],
+        mv: spojenie ? [] : [male('zasuvka', T.mlci)],
+    };
+}
+
+function dlazdicaBezVarovania(b, now, tz, plan, server) {
     const T = TERAZ_BOJLER_TEXTS;
     const stav = bojlerStav(b, now.getTime());
     const meno = T.meno;
     const den = dnes(b, now, tz);
     const podiel = podielDnes(den);
-    if (stav === 'mlci')
-        return {
-            tone: 'chyba',
-            riadi: 'mlci',
-            zn: 'ticho',
-            velky: ticho(now.getTime() - b.kontaktAt),
-            meno,
-            odr: [T.mlci, T.bezSpojenia],
-            mv: [],
-            podiel,
-        };
+    if (stav === 'mlci') return { ...dlazdicaMlci(b, now, server), meno, podiel };
     const voda = vodaTeraz(b, now.getTime());
     const sVodou = (d) => (voda ? { ...d, velky: stupne(voda.t) } : d);
     const s = den ? suctyDna(den) : null;
@@ -381,7 +382,7 @@ function pasDna(den, terazMin, tariff, plan = null, zoSiete = false) {
      const kusy = [];
     if (den) {
         const jeDraha = drahaDna(tariff, den.den);
-        for (const [od, po, tone] of den.behy.flatMap((b) => kusyBehu(den, b, terazMin, jeDraha))) {
+        for (const [od, po, tone] of den.behy.flatMap((b) => kusyBehu(den, b, den.poMin ?? terazMin, jeDraha))) {
             const posl = kusy[kusy.length - 1];
             if (po <= od) continue;
             if (posl && posl[2] === tone && Math.abs(posl[1] - od) < 0.01) posl[1] = po;
@@ -400,7 +401,7 @@ function pasDna(den, terazMin, tariff, plan = null, zoSiete = false) {
 const velke = (t) => t.charAt(0).toUpperCase() + t.slice(1);
 
 function podDetail(b, den, now, tz, tariff) {
-    const stav = bojlerStav(b, now.getTime());
+    const stav =  (bojlerStav(b, now.getTime()));
     const od = den?.behy.find((x) => x.do === null)?.od;
     const odC = od == null ? null : minutesToTimeStr(od);
     const k = {
@@ -412,7 +413,6 @@ function podDetail(b, den, now, tz, tariff) {
         hranica: hranicaText(b),
         tariff,
     };
-    if (stav === 'mlci') return TERAZ_BOJLER_TEXTS.stav.mlci(cas(b.kontaktAt, now, tz));
     return (
         podVzdy(b, den, stav, k.teraz) ??
         podRucne(b, den, stav, odC) ??
@@ -603,9 +603,9 @@ function zoSieteKvoliTerminu(b, plan) {
 
 const vetaPanela = (b, plan, now, teraz) => velke(terminText(b, bojlerStav(b, now.getTime()), teraz) ?? planText(plan));
 
-function terminOs(b) {
+function terminOs(b, mlci) {
     if (!b.termin || b.rucne || b.m2?.rezim === 'ucenie') return null;
-    return { at: naPase(b.termin.min), cas: minutesToTimeStr(b.termin.min), nestihla: b.termin.nestihla };
+    return { at: naPase(b.termin.min), cas: minutesToTimeStr(b.termin.min), nestihla: b.termin.nestihla && !mlci };
 }
 
 const trebaPct = (m) => (m.dalsi && m.plnyWh > 0 ? Math.round((100 * m.dalsi.wh) / m.plnyWh) : 0);
@@ -661,6 +661,14 @@ function velkeAVeta(b, plan, now, teraz, sVt) {
     return { velke, veta: b.m2 && !b.rucne ? vetaM2(b, b.m2, teraz, sVt) : vetaPanela(b, plan, now, teraz) };
 }
 
+function tichaHlava(b, kto, now, tz) {
+    const kedy = kedyTicho(b.kontaktAt, now, tz);
+    const pod = kto === 'spojenie' ? TICHO_TEXTS.spojenie(kedy) : TERAZ_BOJLER_TEXTS.stav.mlci(kedy);
+    if (!b.m2) return { pod, velke: '', veta: '' };
+    const T = TERAZ_BOJLER_TEXTS.m2;
+    return { pod, velke: T.pct(b.m2.pct), veta: kto === 'spojenie' ? T.plnehoO(kedy) : T.nevieme(kedy) };
+}
+
 function odberyOs(b) {
     if (!b.m2 || b.rucne) return null;
     const T = TERAZ_BOJLER_TEXTS.m2;
@@ -670,18 +678,18 @@ function odberyOs(b) {
     };
 }
 
-const m2Casti = (b, den, now, tz, tariff) => ({
+const m2Casti = (b, den, now, tz, { tariff, mlci }) => ({
     odbery: odberyOs(b),
     oznam: oznamText(b),
-    dennik: dennikBojlera(b, den, now, tz, tariff),
+    dennik: dennikBojlera(b, den, now, tz, { tariff, mlci }),
 });
 
-function dennikBojlera(b, den, now, tz, tariff) {
+function dennikBojlera(b, den, now, tz, { tariff, mlci }) {
     const teraz = localMinutes(now, tz);
     const jeDraha = drahaDna(tariff, localDateKey(now, tz));
     return dennikPanela(b.historia ?? [], now, tz, {
         buduce:
-            b.m2 && !b.rucne
+            b.m2 && !b.rucne && !mlci
                 ? buduceM2(b.m2, teraz, localDateKey(now, tz), tariff)
                 : { plan: null, planZdroj: null, odber: null, draha: null },
         hotovo: den?.hotovo ?? null,
@@ -721,7 +729,8 @@ function oznamText(b) {
 
 const krivkaBojlera = (b) => krivkaVody(b.teploty ?? [], b.hranica ?? null, b.m2?.najnizsiaC ?? null);
 
-export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
+export function bojlerDetail(b, now, tz, planDna = null, { tariff = null, server } = {}) {
+    const mlci = mlciBojler(b, now, server);
     const T = TERAZ_BOJLER_TEXTS;
     const den = dnes(b, now, tz);
     const teraz = localMinutes(now, tz);
@@ -730,14 +739,21 @@ export function bojlerDetail(b, now, tz, plan = null, tariff = null) {
     const e = den ? energiaDna(den, tariff, teraz) : { slnko: 0, siet: 0, vt: 0 };
     return {
         nadpis: T.meno,
-        pod: podDetail(b, den, now, tz, tariff) + prikon(b, now),
         varovanie: teplomerVarovanie(b, now, tz),
-        ...velkeAVeta(b, plan, now, teraz, sVt),
-        termin: terminOs(b),
-        ...m2Casti(b, den, now, tz, tariff),
+        ...(mlci
+            ? {
+                  ...tichaHlava(b, mlci, now, tz),
+                  pas: pasDna(den && { ...den, poMin: localMinutes(new Date(b.kontaktAt), tz) }, teraz, tariff),
+              }
+            : {
+                  pod: podDetail(b, den, now, tz, tariff) + prikon(b, now),
+                  ...velkeAVeta(b, planDna, now, teraz, sVt),
+                  pas: pasDna(den, teraz, tariff, planDna, zoSieteKvoliTerminu(b, planDna)),
+              }),
+        termin: terminOs(b, !!mlci),
+        ...m2Casti(b, den, now, tz, { tariff, mlci: !!mlci }),
         voda: krivkaBojlera(b),
         rezim: { rucne: b.rucne, popis: b.rucne ? T.rezim.popisRucne : T.rezim.popisAppka },
-        pas: pasDna(den, teraz, tariff, plan, zoSieteKvoliTerminu(b, plan)),
         energia: casti(e, sVt),
         spolu: spoluKwh(casti(e, sVt)),
         hrial: velke([hrialText(den), vceraText(b, localDateKey(now, tz))].filter(Boolean).join(' · ')),

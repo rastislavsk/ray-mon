@@ -3,6 +3,7 @@ import { dayNameShort, fmt1, minutesToTimeStr } from './format.js';
 import { menaShelly } from './shelly-mena.js';
 import { addDays, localDateKey, localMinutes } from './solar.js';
 import { ciarySkaly, krokSkaly, PANEL_TEXTS } from './teraz-panel.js';
+import { ktoMlci, TICHO_TEXTS } from './ticho.js';
 import { isObj, objs } from './valid.js';
 
 const MIN = 60e3;
@@ -303,11 +304,12 @@ function podrobnosti(s, kedy) {
     return [...riadky,  ([T.posledne, kedy])];
 }
 
-export function vonkuPanel(s, days, now, tz) {
+export function vonkuPanel(s, days, now, tz, server) {
     const T = VONKU_TEXTS;
     const dnes = localDateKey(now, tz);
     const ticho = vonkuTicho(s, now.getTime());
     const kedy = kedyVonku(s.at, now, tz);
+    const bezSpojenia = ktoMlci(s.at, now.getTime(), VONKU.tichoMin, server) === 'spojenie';
     const at = new Date(s.at);
     const posledny =  ([localMinutes(at, tz), s.t, s.rh]);
     const body = localDateKey(at, tz) === dnes ? [...s.body, posledny] : s.body;
@@ -315,7 +317,7 @@ export function vonkuPanel(s, days, now, tz) {
     const bat = slabaBateriaVonku(s) ? ` · ${T.bateria( (s.bat))}` : '';
     return {
         nadpis: T.nazov,
-        pod: (ticho ? T.ticho(kedy) : T.meranie(kedy)) + bat,
+        pod: (bezSpojenia ? TICHO_TEXTS.spojenie(kedy) : ticho ? T.ticho(kedy) : T.meranie(kedy)) + bat,
         upozorni: ticho || !!bat,
         ticho,
         t: cislo(s.t),

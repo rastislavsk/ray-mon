@@ -1,13 +1,14 @@
 import { programDraw } from './mozem-jadro.js';
 import { chosen } from './plan-dna.js';
-import { bojlerRiadeny } from './teraz-bojler.js';
+import { bojlerNaKarte, bojlerRiadeny } from './teraz-bojler.js';
 import { domSKlimou, klimaKw, potrebaBojlera, teplotaDna } from './ucenie.js';
 
 const suma = (a) => a.reduce((x, y) => x + y, 0);
 
 export const maBojler = (input, devices) => devices.includes('bojler') || (!!input.bojler && bojlerRiadeny(input.bojler, input.now));
 
-export const spotrebicePlanu = (doma, bojler, now) => (bojlerRiadeny(bojler ?? null, now) ? doma.filter((d) => d !== 'bojler') : doma);
+export const spotrebicePlanu = (doma, bojler, now) =>
+    bojlerNaKarte(bojler ?? null, now, doma) ? doma.filter((d) => d !== 'bojler') : doma;
 
 export const energiaProgramu = ({ item, device }) => suma(programDraw(item, device.powerKw).map((x) => x.kw)) / 60;
 

@@ -5,16 +5,16 @@ import { BEZI, HVIEZDY, SVETLO } from '../../shared/config.js';
 import { dayPlan } from '../../shared/day-plan.js';
 import { escapeHtml } from '../../shared/format.js';
 import { hlavickaModel, stavRiadok } from '../../shared/hlavicka.js';
-import { klimaUkaz } from '../../shared/klima.js';
 import { PLAN_DNA_NOTE, polite, TERAZ_BEZI, TERAZ_HREBEN, terazBublinaText, vetaDlazdice, voiceTexts } from '../../shared/messages-core.js';
-import { terazModel } from '../../shared/teraz.js';
+import { TICHO_ZASUVKY } from '../../shared/messages-teraz.js';
+import { terazModel, ticheSpotrebice } from '../../shared/teraz.js';
 import { krivkaVyroby, PANEL_TEXTS, skalaKw } from '../../shared/teraz-panel.js';
-import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerRiadeny, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
+import { bojlerDetail, bojlerDlazdica, bojlerDrahaDnes, bojlerNaKarte, TERAZ_BOJLER_TEXTS, tokDetail } from '../../shared/teraz-bojler.js';
 import { lenPozera } from '../../shared/zdroje.js';
 import { POLOHA_TEXT, textOpravy } from '../../shared/oprava.js';
 import { skuskaPanel } from '../../shared/teraz-klima-riadenie.js';
 import { VETRANIE_TEXTS, vetraniePanel } from '../../shared/vetranie.js';
-import { klimaDetail, klimaDlazdica, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
+import { klimaDetail, klimaDlazdica, klimaNaKarte, TERAZ_KLIMA_TEXTS } from '../../shared/teraz-klima.js';
 import { zasuvkaPanel, zasuvkyDlazdica, zasuvkyPanel } from '../../shared/teraz-zasuvky.js';
 import { klucOkna, zasuvkyMeraju } from '../../shared/nastavenie-zasuvky.js';
 import { localDateKey, localMinutes } from '../../shared/solar.js';
@@ -129,10 +129,14 @@ function prvyVPlane(co) {
     return id ? { id, druh: 'plan' } : null;
 }
 
-function renderCo(co, dom, bojler, ciel, vpravo = []) {
+function renderCo(co, dom, bojler, ciel, { vpravo = [], tiche = [] } = {}) {
     show(dom.tzCo, !!co);
     if (!co) return [];
-    const veci = dlazdiceCo(co, bojler, vpravo);
+    const veci = dlazdiceCo(co, bojler, vpravo).map((d) =>
+        !co.den && tiche.includes(d.id) && d.tone !== 'chyba'
+            ? { ...d, tone: 'chyba', vykricnik: true, odr: [...d.odr, TICHO_ZASUVKY] }
+            : d,
+    );
     const html = dlazdiceHtml(veci, ozivenie(ciel, co, veci));
     setHtml(dom.tzDlazdice, html);
     show(dom.tzDlazdice, html !== '');
@@ -422,7 +426,7 @@ function renderVecBublina(state, dom) {
     setText(dom.vecBublinaVrat, TERAZ_BEZI.vratit);
 }
 
-const riadeny = (state) => bojlerRiadeny(state.bojler ?? null, state.now);
+const riadeny = (state) => bojlerNaKarte(state.bojler ?? null, state.now, state.doma);
 
 const spotrebice = (state) => spotrebicePlanu(state.doma, state.bojler, state.now);
 
@@ -518,7 +522,7 @@ function bojlerTeraz(state, co, plan) {
     const b = state.bojler;
     return {
         id: 'bojler',
-        ...bojlerDlazdica(b, state.now, state.site.timezone, plan),
+        ...bojlerDlazdica(b, state.now, state.site.timezone, plan, state.server),
         draha: bojlerDrahaDnes(b, state.now, state.site.timezone, state.tariff),
     };
 }
@@ -534,7 +538,7 @@ function renderVarovanie(v, dom) {
 function renderBojlerSheet(state, dom, plan) {
     const b = state.tzVec === 'bojler' && riadeny(state) ? state.bojler : null;
     if (b) {
-        const d = bojlerDetail(b, state.now, state.site.timezone, plan, state.tariff);
+        const d = bojlerDetail(b, state.now, state.site.timezone, plan, state);
         setHtml(dom.tzBojlerIco, vecIcon('bojler'));
         setText(dom.tzBojlerTtl, d.nadpis);
         setText(dom.tzBojlerPod, d.pod);
@@ -736,7 +740,10 @@ export function renderTeraz(state, dom) {
     setText(dom.tzAskBtn, T.askBtn);
     renderHreben(m.co ? m.hreben : null, dom);
     const vpravo = [klimaTeraz(state), zasuvkyTeraz(state)].filter((d) => d !== null);
-    const dlazdice = renderCo(m.co, dom, bojlerTeraz(state, m.co, m.bojler), state.tzOziv, vpravo);
+    const dlazdice = renderCo(m.co, dom, bojlerTeraz(state, m.co, m.bojler), state.tzOziv, {
+        vpravo,
+        tiche: ticheSpotrebice(state.zasuvky, state.now.getTime(), state.server),
+    });
     renderTokPole(s, m.co, dom);
     renderVecSheet(state, m, dom, dlazdice);
     renderBojlerSheet(state, dom, m.bojler);
@@ -763,11 +770,11 @@ function renderSvetloSheet(state, dom) {
         if (!izba) {
             setHtml(dom.tzSvetloIco, vecIcon('svetlo'));
             setText(dom.tzSvetloTtl, T.nazov);
-            setText(dom.tzSvetloPod, stavSvetla(s));
+            setText(dom.tzSvetloPod, stavSvetla(s, state.now, state.site.timezone, state.server));
         }
         show(dom.tzSvetloHl, !!izba);
         setText(dom.tzSvetloHlN, T.nazov);
-        setText(dom.tzSvetloHlPod, stavSvetla(s));
+        setText(dom.tzSvetloHlPod, stavSvetla(s, state.now, state.site.timezone, state.server));
         setText(dom.tzSvetloViacN, IZBA_TEXTS.farba);
         dom.tzSvetloViac.toggleAttribute('data-zbalit', !!izba);
         if (!izba) dom.tzSvetloViac.open = true;
@@ -808,7 +815,8 @@ function renderSvetloOvladanie(state, s, dom) {
     dom.tzSvetloJas.value = String(s.jas);
     dom.tzSvetloJas.disabled = !zap;
     const v = polite(state.voice) ? 1 : 0;
-    const msg = !zap ? T.ked[v] : state.svetloChyba ? T.neulozene[v] : '';
+    const chyba = state.svetloChyba === 'svetlo' ? T.nepotvrdene[v] : state.svetloChyba ? T.neulozene[v] : '';
+    const msg = chyba || (zap ? '' : T.ked[v]);
     show(dom.tzSvetloMsg, !!msg);
     setText(dom.tzSvetloMsg, msg);
 }
@@ -818,7 +826,7 @@ function renderDomaHlava(state, izba, dom) {
     show(dom.tzIzba, !!izba);
     dom.tzSvetloPod.removeAttribute('data-upozorni');
     if (!izba) return;
-    const o = izbaPanel(izba, state.izbaPohodlie ?? pohodlieZ(null), state.now, state.site.timezone);
+    const o = izbaPanel(izba, state.izbaPohodlie ?? pohodlieZ(null), state.now, state.site.timezone, state.server);
     setHtml(dom.tzSvetloIco, vecIcon('izba'));
     setText(dom.tzSvetloTtl, o.nadpis);
     setText(dom.tzSvetloPod, o.pod);
@@ -878,6 +886,7 @@ function renderAutoSheet(state, dom) {
             tariff: state.tariff,
             slnko: state.autoDen?.d === dnes ? state.autoDen : null,
             vyroba,
+            server: state.server,
         });
         dom.tzAutoSheet.toggleAttribute('data-nabija', d.nabija);
         setHtml(dom.tzAutoIco, vecIcon('auto'));
@@ -916,26 +925,26 @@ function renderAutoSheet(state, dom) {
 
 function klimaTeraz(state) {
     const k = state.klima ?? null;
-    if (!k || !klimaUkaz(k, state.now.getTime())) return null;
-    return { id: 'klima', ...klimaDlazdica(k, state.now, state.site.timezone, state.tariff, state.vonku) };
+    if (!k || !klimaNaKarte(k, state.now.getTime(), state.doma)) return null;
+    return { id: 'klima', ...klimaDlazdica(k, state.now, state.site.timezone, state.tariff, state) };
 }
 
 function zasuvkyTeraz(state) {
     const s = { ...state, vlastne: state.vlastne ?? null };
     if (!state.doma.includes('zasuvky') && !zasuvkyMeraju(s)) return null;
-    const d = zasuvkyDlazdica(s.vlastne, state.now, state.site.timezone, state.tariff);
+    const d = zasuvkyDlazdica(s.vlastne, state.now, state.site.timezone, state.tariff, state.server);
     return d ? { id: 'zasuvky', ...d } : null;
 }
 
 function renderZasuvkySheet(state, dom) {
     const k = klucOkna(state.tzVec);
     const tz = state.site.timezone;
-    const args =  ([state.now, tz, state.tariff]);
+    const args =  ([state.now, tz, state.tariff, state.server]);
     const p =
         state.tzVec === 'zasuvky'
             ? zasuvkyPanel(state.vlastne ?? null, ...args)
             : k
-              ? zasuvkaPanel(state.vlastne ?? null, k, ...args)
+              ? zasuvkaPanel(state.vlastne ?? null, k, state.now, tz, state)
               : null;
     if (p) {
         setHtml(dom.tzZasuvkyIco, vecIcon('zasuvky'));
@@ -968,9 +977,9 @@ function renderZasuvkySheet(state, dom) {
 }
 
 function renderKlimaSheet(state, dom) {
-    const k = state.tzVec === 'klima' && klimaUkaz(state.klima ?? null, state.now.getTime()) ? state.klima : null;
+    const k = state.tzVec === 'klima' && klimaNaKarte(state.klima ?? null, state.now.getTime(), state.doma) ? state.klima : null;
     if (k) {
-        const d = klimaDetail(k, state.now, state.site.timezone, state.tariff, state.vonku);
+        const d = klimaDetail(k, state.now, state.site.timezone, state.tariff, state);
         setHtml(dom.tzKlimaIco, vecIcon('klima'));
         setText(dom.tzKlimaTtl, d.nadpis);
         setText(dom.tzKlimaPod, d.pod);

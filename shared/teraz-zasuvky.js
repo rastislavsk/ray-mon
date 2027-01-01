@@ -1,9 +1,10 @@
 import { MINUTES_PER_DAY, ZASUVKY } from './config.js';
-import { fmt1, minutesToTimeStr } from './format.js';
+import { fmt1 } from './format.js';
 import { male } from './messages-teraz.js';
-import { localDateKey, localMinutes } from './solar.js';
+import { localDateKey } from './solar.js';
 import { drahaDna, maDrahu } from './teraz-bojler.js';
 import { casti, dniPanela, kwhDna, skalaKw, spoluKwh, VRCH_KRIVKY } from './teraz-panel.js';
+import { kedyTicho, ktoMlci, TICHO_TEXTS } from './ticho.js';
 
 const MIN = 60 * 1000;
 
@@ -22,6 +23,7 @@ export const TERAZ_ZASUVKY_TEXTS = {
     neozvala: 'Ešte sa neozvala',
     neozyva: ( kedy) => `Neozýva sa od ${kedy}`,
     zoznamMlci: 'mlčí',
+    zoznamNevieme: '–',
     zoznamDnes: ( kwh) => `${kwh} kWh dnes`,
 };
 
@@ -44,7 +46,7 @@ function energiaDnes(zs, dnes, tariff) {
 
 const pct = (cast, spolu) => (spolu > 0 ? Math.round((100 * cast) / spolu) : null);
 
-export function zasuvkyDlazdica(vlastne, now, tz, tariff) {
+export function zasuvkyDlazdica(vlastne, now, tz, tariff, server) {
     const zs = (vlastne ?? []).filter((z) => z.at !== null);
     if (!zs.length) return null;
     const T = TERAZ_ZASUVKY_TEXTS;
@@ -62,7 +64,12 @@ export function zasuvkyDlazdica(vlastne, now, tz, tariff) {
         velky: kw,
         za: T.kw,
         meno: T.meno,
-        odr: [T.teraz(kw), T.dnes(dnes), T.zapnute(pocet), ...tiche.map((z) => T.mlci(z.n))],
+        odr: [
+            T.teraz(kw),
+            T.dnes(dnes),
+            T.zapnute(pocet),
+            ...tiche.map((z) => (bezSpojenia(z, t, server) ? TICHO_TEXTS.bezSpojenia : T.mlci(z.n))),
+        ],
         mv: [male('kwh', `${dnes} kWh`), male('zasuvka', String(pocet))],
         podiel: pct(e.slnko, spolu),
         draha: pct(e.vt, spolu) ?? 0,
@@ -110,13 +117,7 @@ function dni14(zs, dnes) {
 
 const sum = ( a) => a.reduce((x, y) => x + y, 0);
 
-function kedy(at, now, tz) {
-    const d = new Date(at);
-    const cas = minutesToTimeStr(localMinutes(d, tz));
-    if (localDateKey(d, tz) === localDateKey(now, tz)) return cas;
-    const [, m, den] = localDateKey(d, tz).split('-');
-    return `${Number(den)}. ${Number(m)}. ${cas}`;
-}
+const bezSpojenia = (z, t, server) => z.at !== null && ktoMlci(z.at, t, ZASUVKY.ozyvaMin, server) === 'spojenie';
 
 function spolocne(zs, now, tz, tariff) {
     const dnes = localDateKey(now, tz);
@@ -125,16 +126,20 @@ function spolocne(zs, now, tz, tariff) {
     return { e, energia: c, spolu: spoluKwh(c), dni: dni14(zs, dnes), krivka: krivkaPrikonu(zs) };
 }
 
-export function zasuvkyPanel(vlastne, now, tz, tariff) {
+export function zasuvkyPanel(vlastne, now, tz, tariff, server) {
     const zs = vlastne ?? [];
     if (!zs.length) return null;
     const T = TERAZ_ZASUVKY_TEXTS;
     const t = now.getTime();
     const p = spolocne(zs, now, tz, tariff);
     const w = zs.reduce((s, z) => s + (ozyva(z, t) ? z.w : 0), 0);
+    const posledna = Math.max(0, ...zs.map((z) => z.at ?? 0));
     return {
         nadpis: T.meno,
-        pod: `${T.zapnute(zs.filter((z) => zapnuta(z, t)).length)} · ${Math.round(w)} W`,
+        pod:
+            posledna && zs.every((z) => z.at === null || bezSpojenia(z, t, server))
+                ? TICHO_TEXTS.spojenie(kedyTicho(posledna, now, tz))
+                : `${T.zapnute(zs.filter((z) => zapnuta(z, t)).length)} · ${Math.round(w)} W`,
         velke: p.spolu,
         veta: T.vetaSpolu,
         krivka: p.krivka,
@@ -142,7 +147,7 @@ export function zasuvkyPanel(vlastne, now, tz, tariff) {
             k: z.k,
             n: z.n,
             vec: `zv:${z.k}`,
-            w: ozyva(z, t) ? `${Math.round(z.w)} W` : T.zoznamMlci,
+            w: ozyva(z, t) ? `${Math.round(z.w)} W` : bezSpojenia(z, t, server) ? T.zoznamNevieme : T.zoznamMlci,
             ticho: !ozyva(z, t),
             kwh: T.zoznamDnes(fmt1(sum(z.dnes?.h ?? []) / 1000)),
         })),
@@ -152,13 +157,14 @@ export function zasuvkyPanel(vlastne, now, tz, tariff) {
     };
 }
 
-export function zasuvkaPanel(vlastne, k, now, tz, tariff) {
+export function zasuvkaPanel(vlastne, k, now, tz, { tariff, server }) {
     const z = (vlastne ?? []).find((x) => x.k === k);
     if (!z) return null;
     const T = TERAZ_ZASUVKY_TEXTS;
     const t = now.getTime();
     const p = spolocne([z], now, tz, tariff);
-    const pod = z.at === null ? T.neozvala : !ozyva(z, t) ? T.neozyva(kedy(z.at, now, tz)) : zapnuta(z, t) ? T.zapnuta(z.w) : T.vypnuta;
+    const stara = ( at) => (bezSpojenia(z, t, server) ? TICHO_TEXTS.spojenie : T.neozyva)(kedyTicho(at, now, tz));
+    const pod = z.at === null ? T.neozvala : !ozyva(z, t) ? stara(z.at) : zapnuta(z, t) ? T.zapnuta(z.w) : T.vypnuta;
     return {
         nadpis: z.n,
         pod,
