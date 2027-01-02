@@ -479,9 +479,6 @@ export const SVETLO = {
     jasMin: 1,
     posielanieMs: 150,
     obnovaMs: 2000,
-    odpovedMs: 2500,
-    overMs: 60000,
-    znovaMs: 10000,
 };
 
 export const IZBA = {

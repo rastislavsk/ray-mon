@@ -95,7 +95,7 @@ const telefon = ({
     ...vlastneStav(),
     svetlo:  (null),
     svetloAdresa: '',
-    svetloChyba:  (false),
+    svetloChyba: false,
     svetloKopia:  ('nic'),
     izba:  (null),
     izbaAdresa: '',

@@ -815,8 +815,7 @@ function renderSvetloOvladanie(state, s, dom) {
     dom.tzSvetloJas.value = String(s.jas);
     dom.tzSvetloJas.disabled = !zap;
     const v = polite(state.voice) ? 1 : 0;
-    const chyba = state.svetloChyba === 'svetlo' ? T.nepotvrdene[v] : state.svetloChyba ? T.neulozene[v] : '';
-    const msg = chyba || (zap ? '' : T.ked[v]);
+    const msg = !zap ? T.ked[v] : state.svetloChyba ? T.neulozene[v] : '';
     show(dom.tzSvetloMsg, !!msg);
     setText(dom.tzSvetloMsg, msg);
 }

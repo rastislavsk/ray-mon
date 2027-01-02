@@ -121,9 +121,11 @@ async function stiahni(s, settings, skus) {
     const rytmus = rytmusOf(loadRytmus(), zdroj);
     const due = pvNow(s, zdroj, skus, rytmus?.at ?? 0);
     if (due && zdroj) saveRytmus(dalsiRytmus(rytmus, zdroj, new Date(), null));
-    const result = await loadData({ ...settings, zdroj: due ? zdroj : null }, new Date());
+    const [result, cerstvy] = await Promise.all([
+        loadData({ ...settings, zdroj: due ? zdroj : null }, new Date()),
+        due ? {} : cerstvyBojler(zdroj, s.bojler ?? rytmus?.bojler, new Date()),
+    ]);
     if (due && zdroj && result.pv) saveRytmus(dalsiRytmus(rytmus, zdroj, new Date(), result.pv, result.bojler));
-    const cerstvy = due ? {} : await cerstvyBojler(zdroj, s.bojler ?? rytmus?.bojler, new Date());
     return { due, rytmus, result, cerstvy };
 }
 
@@ -136,6 +138,18 @@ async function cerstvyBojler(zdroj, bojler, now) {
     return { bojler: novy };
 }
 
+function obnovZariadenia(store) {
+    void obnovSvetlo(store);
+    void obnovIzbu(store);
+    void obnovVonku(store);
+    return {
+        behy: zladBehy(store),
+        auto: obnovAuto(store),
+        klima: obnovKlimu(store),
+        zasuvky: obnovZasuvky(store),
+    };
+}
+
 export function createRefresh(store) {
     let bezi = null;
     const obnov = async ({ site, plant, zdroj }, skus) => {
@@ -145,6 +159,7 @@ export function createRefresh(store) {
         }
         obnovZapamatane(store);
         void obnovRadarTeraz(store);
+        const zariadenia = obnovZariadenia(store);
         const stiahnute = await stiahni(store.get(), { site, plant, zdroj }, skus);
         const { due, rytmus, cerstvy } = stiahnute;
         const result = { ...stiahnute.result, pv: sSuctami(stiahnute.result.pv, zdroj, site) };
@@ -171,15 +186,9 @@ export function createRefresh(store) {
         });
         zapamatajRannu(store);
         void obnovUcenie(store).then(() => Promise.all([obnovAutoDen(store), posliVstupyBojlera(store)]));
-        const behy = zladBehy(store);
-        void behy.then(() => zladKonce( (store)));
-        const auto = obnovAuto(store);
-        const klima = obnovKlimu(store);
-        void klima.then(() => posliPredpovedKlime(store));
-        void zapisSpojenie(store, [behy, auto, klima, obnovZasuvky(store)]);
-        void obnovSvetlo(store);
-        void obnovIzbu(store);
-        void obnovVonku(store);
+        void zariadenia.behy.then(() => zladKonce( (store)));
+        void zariadenia.klima.then(() => posliPredpovedKlime(store));
+        void zapisSpojenie(store, Object.values(zariadenia));
         void zladDomacnost( (store), refresh);
     };
     const refresh = ({ skus = false } = {}) => {

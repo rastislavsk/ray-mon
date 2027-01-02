@@ -46,6 +46,8 @@ export const minEnergia = (vec) => Math.round((MOZEM_ITEMS.find((i) => i.id === 
 
 export const potvrdeny = (beh) => beh.ok !== false;
 
+const ukazany = (beh, at) => potvrdeny(beh) || beh.pod === null || minut(beh.pod, at) < ZASUVKA.pauzaMin;
+
 const sPotvrdenim = (vec, beh, e) => ({ ...beh, ok: potvrdeny(beh) || e - beh.e0 >= minEnergia(vec) });
 
 function uzavri(vec, s, beh, koniec, e) {
@@ -53,7 +55,7 @@ function uzavri(vec, s, beh, koniec, e) {
     const wh = Math.round(Math.max(0, e - beh.e0));
     const zapis = { id: vec, d: beh.d, m: beh.m, k: beh.m + Math.min(MINUTES_PER_DAY, Math.max(1, min)) };
     if (min < ZASUVKA.minBehMin || wh < minEnergia(vec)) {
-        return { zapis: null, zrus: potvrdeny(beh) ? zapis : null, skoncil: null, falosny: { min, wh }, behy: s.behy };
+        return { zapis: null, zrus: zapis, skoncil: null, falosny: { min, wh }, behy: s.behy };
     }
     const hotovy = { min, wh, d: beh.d, m: beh.m, ...(beh.q ? { od: beh.at, q: beh.q } : {}) };
     return { zapis, zrus: null, skoncil: hotovy, behy: [...s.behy, hotovy].slice(-ZASUVKA.typBehov) };
@@ -68,9 +70,11 @@ export function krokZasuvky(vec, stary0, h0, tz, slnkoKw = null) {
     const r = s.beh
         ? vBehu(vec, s, sEnergiou(s.beh, { od: poTichu.at, wh: h.e - poTichu.e, h, slnkoKw }), h)
         : bezBehu(vec, s, stary, h, { tz, slnkoKw });
-    if (!r.beh || !potvrdeny(r.beh)) return { ...out, ...r.vysledok, stav: r.stav };
+    if (!r.beh) return { ...out, ...r.vysledok, stav: r.stav };
     const k = r.beh.m + Math.min(MINUTES_PER_DAY, Math.max(typickaDlzka(vec, r.stav.behy), minut(r.beh.at, h.at) + 1));
-    return { ...out, stav: r.stav, zapis: { id: vec, d: r.beh.d, m: r.beh.m, k } };
+    const zapis = { id: vec, d: r.beh.d, m: r.beh.m, k };
+    if (ukazany(r.beh, h.at)) return { ...out, stav: r.stav, zapis };
+    return { ...out, stav: r.stav, zrus: s.beh && ukazany(s.beh, poTichu.at) ? zapis : null };
 }
 
 function posunute(stav, posun) {
@@ -142,7 +146,7 @@ export const infoZasuviek = (zasuvky, d) =>
             {
                 at: s.at,
                 w: s.w,
-                bezi: !!s.beh && potvrdeny(s.beh),
+                bezi: !!s.beh && ukazany(s.beh, s.at),
                 wh: s.beh ? Math.round(Math.max(0, s.e - s.beh.e0)) : 0,
                 ...(s.beh?.q ? { od: s.beh.at, q: s.beh.q } : {}),
                 dnes: s.behy.flatMap((b) =>

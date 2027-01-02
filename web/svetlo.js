@@ -6,7 +6,6 @@ let dopyt = 0;
 let zmena = 0;
 let caka = null;
 let posiela = false;
-let potvrdeny = null;
 
 const pecatOf = (store) => {
     const z = store.get().zdroj;
@@ -26,7 +25,6 @@ export async function obnovSvetlo(store) {
 export function zmenSvetlo(store, prikaz) {
     const s = store.get().svetlo ?? null;
     if (!s || !svieti(s)) return;
-    if (!posiela && !caka) potvrdeny = s;
     zmena++;
     caka = prikaz;
     store.setState({ svetlo: { ...s, ...poPrikaze(s, prikaz) }, svetloChyba: false });
@@ -43,10 +41,9 @@ async function posli(store) {
             const pecat = pecatOf(store);
             const r = pecat ? await nastavSvetlo(pecat, p) : null;
             if (!r?.ok) {
-                const svetlo = r?.svetlo ?? potvrdeny;
-                store.setState({ svetloChyba: r ? 'svetlo' : 'server', ...(svetlo ? { svetlo } : {}) });
+                store.setState({ svetloChyba: true, ...(r?.svetlo ? { svetlo: r.svetlo } : {}) });
                 caka = null;
-            } else if (r.svetlo) potvrdeny = r.svetlo;
+            }
             await new Promise((ok) => setTimeout(ok, SVETLO.posielanieMs));
         }
     } finally {
